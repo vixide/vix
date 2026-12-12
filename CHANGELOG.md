@@ -6,6 +6,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Fixed: with git not installed, Git menu actions say git is missing and how to get it, instead of "not a Git repository"; Jujutsu actions run `jj` without a shell, so a missing `jj` is named with its install hint instead of "Command failed: No such file or directory". A test runs git, jj and Prettier with nothing on `PATH` (T997, in part).
 - Fixed: the welcome panel names your keymap's keys (Ctrl+X Ctrl+F to open a file in Emacs, SPC f f in Spacemacs, Space f in Helix), or the menu path where the keymap has none (File → Save in Vi), instead of the Apple keymap's Ctrl+O, Ctrl+S, Ctrl+W, Ctrl+B, Ctrl+E and Ctrl+P everywhere; the Alt menu shortcuts are mentioned only where Alt+F opens the File menu (not in Emacs). The first message names Spacemacs's palette key as SPC SPC, not Space. `vix-keybindings` gains `key_hint` and `vix-menu` gains `menu_path` (T994).
 - Fixed: after Edit Source Block opens a block's body, the status line says to run Edit Source Block again to apply it, instead of naming Emacs's C-c ', which other keymaps bind to nothing or to something else (T994, in part).
 - Contributors: the key-hint guard lists 27 overlay hints as allowed, each with the handler that reads its keys (the DB workbench, agent panels, structured editors, Git graph and rebase, notebook, file browser, theme editor), since those overlays take every key before any keymap does; 11 strings are left to convert (T994, in part).

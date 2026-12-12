@@ -18,7 +18,11 @@ output) get no change gutter, where every line read as added.
 - **Runners** (shell out to the `git` CLI): [`is_repo`], [`branch`],
 [`status`], [`head_blob`], and the staging/commit helpers. Using the user's
 own `git` means credential helpers, SSH agents, and hooks all behave exactly
-as on the command line. [`staged_diff`] (T125) is one of these: it feeds
+as on the command line. Without a `git` on `PATH`, [`is_repo`] is false for
+every folder, so [`installed`] (T997: a `git` on this machine's `PATH`;
+always true under another authority, whose side finds its own) lets the
+App say "git is not installed" (`msg.git_not_installed`) rather than "not a
+Git repository". [`staged_diff`] (T125) is one of these: it feeds
 `git diff --staged` to the host's AI commit-message generator (the Git
 panel's `g` key) — see `docs/menus/index.md`'s AI menu section. With
 `ai = "off"` (T730) `g` warns that AI is off and runs neither `git diff` nor
