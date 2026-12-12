@@ -175,9 +175,7 @@ const ALLOWED: &[(&str, &str)] = &[
 /// `tasks.md`): convert each to a placeholder filled from the active keymap,
 /// or move it to [`ALLOWED`] with the reason the key is the same in every
 /// keymap (an overlay that reads the key itself), and delete it here.
-const NOT_YET: &[&str] = &[
-    "welcome.body",
-];
+const NOT_YET: &[&str] = &["welcome.body"];
 
 /// A modified key as UI text writes one: `Ctrl+X`/`Alt+X`/`Shift+X`/
 /// `Cmd+X` (and `Ctrl X`), Emacs `C-x`/`M-x`, and caret `^S`.
