@@ -15,7 +15,7 @@
 mod accessibility;
 mod shell;
 #[cfg(feature = "tasks")]
-use shell::shell_command;
+use shell::{shell_command, spawn_shell_on};
 #[cfg(any(feature = "git", feature = "jj", feature = "oc"))]
 mod argv;
 #[cfg(any(feature = "git", feature = "jj", feature = "oc"))]
@@ -15450,31 +15450,6 @@ fn apply_project_env(auth: &dyn crate::authority::Authority, command: &mut std::
 #[cfg(feature = "tasks")]
 fn spawn_shell(script: &str, dir: &Path, no_tty: bool) -> std::io::Result<std::process::Child> {
     spawn_shell_on(&*crate::authority::current(), script, dir, no_tty)
-}
-
-/// [`spawn_shell`] under a chosen authority: the AI `cli` provider always
-/// runs on this machine (T712), wherever the workspace is.
-#[cfg(feature = "tasks")]
-fn spawn_shell_on(
-    auth: &dyn crate::authority::Authority,
-    script: &str,
-    dir: &Path,
-    no_tty: bool,
-) -> std::io::Result<std::process::Child> {
-    let mut spec = shell_command(auth, script).current_dir(dir);
-    if no_tty {
-        spec = no_tty_prompts(spec);
-    }
-    let mut command = auth.command(&spec)?;
-    apply_project_env(auth, &mut command);
-    if no_tty {
-        detach_from_tty(&mut command);
-    }
-    command
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::null())
-        .spawn()
 }
 
 /// Without `tasks` Vix never starts a shell.

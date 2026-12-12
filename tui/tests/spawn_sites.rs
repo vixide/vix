@@ -24,6 +24,11 @@ const ALLOWED: &[(&str, &str, &str)] = &[
         "`git` / `jj` / `oc` features (runtime-filtered by `src/capability.rs`)",
     ),
     (
+        "tui/src/app/shell.rs",
+        "`spawn_shell_on`: the dock's command lines, tasks and the AI `cli` provider in the platform shell (`sh -c` or `cmd /C`), naming a shell that is not on PATH (T997)",
+        "`tasks` feature (without it Vix starts no shell)",
+    ),
+    (
         "tui/src/app/pipe.rs",
         "`run_shell_filter`: Pipe Selection Through Command and Insert Command Output (T659), the user's own command line in the platform shell, killed after 10 s, output capped (T1004)",
         "`tasks` feature (without it the filter reports the capability missing)",

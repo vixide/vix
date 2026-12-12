@@ -69,6 +69,37 @@ fn body() {
         .map_or_default(vix::editor::Tab::text);
     assert_eq!(text, "let a=1\n");
 
+    // Remote workspaces: the program that reaches the target is named.
+    for (name, host, program) in [
+        ("ssh://vix-t997.invalid/srv", "vix-t997.invalid", "ssh"),
+        ("docker://vix-t997-ctr/srv", "docker:vix-t997-ctr", "docker"),
+    ] {
+        let mut files = vec![std::path::PathBuf::from(name)];
+        let err = vix::remote::connect_cli(&mut files, "off").unwrap_err();
+        let want = t!("msg.remote_program_missing", host = host, program = program);
+        assert_eq!(err, want.to_string(), "{name}");
+    }
+
+    // A dock command line: the shell itself is named when it is missing.
+    app.run_action("tools.run_command");
+    for c in "echo hi".chars() {
+        app.on_key(vix_input::KeyEvent::new(
+            vix_input::KeyCode::Char(c),
+            vix_input::KeyModifiers::NONE,
+        ));
+    }
+    app.on_key(vix_input::KeyEvent::new(
+        vix_input::KeyCode::Enter,
+        vix_input::KeyModifiers::NONE,
+    ));
+    let sh = t!("msg.program_not_installed", program = "sh").to_string();
+    let failed = t!("msg.command_failed", error = sh.as_str()).to_string();
+    assert!(messages(&app).contains(&failed), "{:?}", messages(&app));
+    assert_eq!(
+        app.bottom_dock.lines.last(),
+        Some(&format!("[error: {sh}]"))
+    );
+
     // jj: a Jujutsu action names jj and how to get it.
     app.run_action("jj.status");
     assert!(
