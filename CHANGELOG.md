@@ -6,6 +6,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Fixed: the welcome panel names your keymap's keys (Ctrl+X Ctrl+F to open a file in Emacs, SPC f f in Spacemacs, Space f in Helix), or the menu path where the keymap has none (File → Save in Vi), instead of the Apple keymap's Ctrl+O, Ctrl+S, Ctrl+W, Ctrl+B, Ctrl+E and Ctrl+P everywhere; the Alt menu shortcuts are mentioned only where Alt+F opens the File menu (not in Emacs). The first message names Spacemacs's palette key as SPC SPC, not Space. `vix-keybindings` gains `key_hint` and `vix-menu` gains `menu_path` (T994).
 - Fixed: after Edit Source Block opens a block's body, the status line says to run Edit Source Block again to apply it, instead of naming Emacs's C-c ', which other keymaps bind to nothing or to something else (T994, in part).
 - Contributors: the key-hint guard lists 27 overlay hints as allowed, each with the handler that reads its keys (the DB workbench, agent panels, structured editors, Git graph and rebase, notebook, file browser, theme editor), since those overlays take every key before any keymap does; 11 strings are left to convert (T994, in part).
 - Added: a test fails when a message spells a modified key (`Ctrl+O`, `C-c`, `^S`) that another keymap binds differently; the 38 strings that still do are listed for conversion, and the accessibility spec states the rule (T994, in part).

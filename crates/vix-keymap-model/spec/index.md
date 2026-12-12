@@ -385,6 +385,18 @@ table's coverage figure (how many actions run from IntelliJ's key, from
 another key, or from none), written by `list_commands --write` and checked
 by `keymap_upstream::the_keybinding_reference_shows_intellij_coverage`.
 
+## Text names actions, not keys (T994)
+
+Each keymap binds different keys, so UI text never spells one keymap's key.
+A message, hint or the welcome panel names the action and shows the active
+keymap's key for it (`vix_keybindings::key_hint`: `Ctrl+O` in Apple,
+`Ctrl+X Ctrl+F` in Emacs, `SPC f f` in Spacemacs), or the action's menu
+path where the keymap has no key (`vix_menu::menu_path`: `File → Open` in
+Vi). Switching keymaps changes the keys the text names
+(`the_welcome_panel_names_the_active_keymaps_keys` in
+`tui/src/app/welcome.rs`). The rule and its catalog guard are in
+[`spec/accessibility`](../../../spec/accessibility/index.md) §5.
+
 ## As implemented in Vix
 
 The list of keymaps is pure data in the `keymap_model` module

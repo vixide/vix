@@ -527,6 +527,14 @@ lifecycle leaf's shortcut column shows its `C-c p c …` chord.
 | ------------------ | --------------------------------- |
 | Keyboard Shortcuts | Open the help overlay (also `F1`) |
 
+## Menu paths in text (T994)
+
+`menu_path(action)` is where an action sits in the menu bar, as a person
+follows it: the localized menu and item labels joined by ` → `, with no
+trailing ellipsis (`File → Open`), or `None` when no item runs the action.
+A hint names it when the active keymap binds no key to the action (the
+welcome panel in Vi says `File → Save`).
+
 ## For all menu items
 
 - Left-align the menu item title (e.g. "Open…").

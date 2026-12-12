@@ -1,13 +1,13 @@
 //! T994: user-facing text names actions, not keys. A key spelled in a
 //! catalog string (`Ctrl+O`, `Alt+Enter`, `C-c`, `^S`) is right in one
 //! keymap and wrong in the others, so a hint gets the active keymap's key
-//! from `vix_keybindings::key_for` and passes it as a placeholder instead.
+//! from `vix_keybindings::key_hint` (or the action's menu path, from
+//! `vix_menu::menu_path`) and passes it as a placeholder instead.
 //!
 //! This test reads every English catalog string and fails on one that spells
-//! a modified key, unless the string is listed below: [`ALLOWED`] for text
-//! that is right in every keymap, [`NOT_YET`] for the strings T994 has still
-//! to convert, a list that may only shrink (a listed key that no longer spells
-//! a key fails too, so the list is trimmed as they are fixed).
+//! a modified key, unless the string is in [`ALLOWED`], text that is right in
+//! every keymap, with the reason (a listed key that no longer spells a key
+//! fails too, so the list stays exact).
 
 use std::collections::BTreeSet;
 
@@ -166,16 +166,14 @@ const ALLOWED: &[(&str, &str)] = &[
         "the terminal (`App::terminal_key`, Shift+End) reads this key itself, before any keymap sees it",
     ),
     (
+        "welcome.mnemonics",
+        "shown only in a keymap that leaves Alt+F to the menu bar (app/welcome.rs `body`)",
+    ),
+    (
         "ui.theme_editor_hint",
         "the theme editor (`App::theme_editor_key`) reads this key itself, before any keymap sees it",
     ),
 ];
-
-/// Strings that still spell a key a keymap may bind to something else (T994,
-/// `tasks.md`): convert each to a placeholder filled from the active keymap,
-/// or move it to [`ALLOWED`] with the reason the key is the same in every
-/// keymap (an overlay that reads the key itself), and delete it here.
-const NOT_YET: &[&str] = &["welcome.body"];
 
 /// A modified key as UI text writes one: `Ctrl+X`/`Alt+X`/`Shift+X`/
 /// `Cmd+X` (and `Ctrl X`), Emacs `C-x`/`M-x`, and caret `^S`.
@@ -213,25 +211,20 @@ fn spelled_keys() -> BTreeSet<String> {
 #[test]
 fn catalog_strings_name_actions_not_keys() {
     let found = spelled_keys();
-    let listed: BTreeSet<String> = ALLOWED
-        .iter()
-        .map(|(key, _)| *key)
-        .chain(NOT_YET.iter().copied())
-        .map(str::to_string)
-        .collect();
+    let listed: BTreeSet<String> = ALLOWED.iter().map(|(key, _)| (*key).to_string()).collect();
     let new: Vec<_> = found.difference(&listed).collect();
     assert!(
         new.is_empty(),
         "these catalog strings spell a key, which another keymap binds to \
          something else; pass the active keymap's key as a placeholder \
-         (vix_keybindings::key_for + key_label, T994) or, when the key is the \
+         (vix_keybindings::key_hint, or vix_menu::menu_path, T994) or, when the key is the \
          same in every keymap, add it to ALLOWED with the reason: {new:?}"
     );
     let stale: Vec<_> = listed.difference(&found).collect();
     assert!(
         stale.is_empty(),
         "these listed strings no longer spell a key (or are gone); delete \
-         them from ALLOWED/NOT_YET in tui/tests/key_hints.rs: {stale:?}"
+         them from ALLOWED in tui/tests/key_hints.rs: {stale:?}"
     );
 }
 
