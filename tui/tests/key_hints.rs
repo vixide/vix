@@ -130,6 +130,42 @@ const ALLOWED: &[(&str, &str)] = &[
         "the notebook (`App::notebook_key`) reads this key itself, before any keymap sees it",
     ),
     (
+        "menu.item.cowork.terminal.help",
+        "the shared terminal (`App::cowork_terminal_key`, Ctrl+]) reads this key itself, before any keymap sees it",
+    ),
+    (
+        "menu.item.lsp.open_link.help",
+        "Ctrl/Cmd+click is a mouse gesture the editor reads itself (`open_link_at_mouse`); no keymap binds clicks",
+    ),
+    (
+        "status.cowork_terminal_can_type",
+        "the shared terminal (`App::cowork_terminal_key`, Ctrl+]) reads this key itself, before any keymap sees it",
+    ),
+    (
+        "status.cowork_terminal_read_only",
+        "the shared terminal (`App::cowork_terminal_key`, Ctrl+]) reads this key itself, before any keymap sees it",
+    ),
+    (
+        "status.hierarchy_n",
+        "the hierarchy list in workspace search (`app/hierarchy.rs`, Alt+D) reads this key itself, before any keymap sees it",
+    ),
+    (
+        "ui.cowork_terminal_input",
+        "the shared terminal (`App::cowork_terminal_key`, Ctrl+]) reads this key itself, before any keymap sees it",
+    ),
+    (
+        "ui.cowork_terminal_read_only",
+        "the shared terminal (`App::cowork_terminal_key`, Ctrl+]) reads this key itself, before any keymap sees it",
+    ),
+    (
+        "ui.terminal",
+        "the terminal (`App::terminal_key`, Ctrl+]) reads this key itself, before any keymap sees it",
+    ),
+    (
+        "ui.terminal_scrolled",
+        "the terminal (`App::terminal_key`, Shift+End) reads this key itself, before any keymap sees it",
+    ),
+    (
         "ui.theme_editor_hint",
         "the theme editor (`App::theme_editor_key`) reads this key itself, before any keymap sees it",
     ),
@@ -140,16 +176,6 @@ const ALLOWED: &[(&str, &str)] = &[
 /// or move it to [`ALLOWED`] with the reason the key is the same in every
 /// keymap (an overlay that reads the key itself), and delete it here.
 const NOT_YET: &[&str] = &[
-    "menu.item.cowork.terminal.help",
-    "menu.item.lsp.open_link.help",
-    "status.cowork_terminal_can_type",
-    "status.cowork_terminal_read_only",
-    "status.hierarchy_n",
-    "status.org_src_editing",
-    "ui.cowork_terminal_input",
-    "ui.cowork_terminal_read_only",
-    "ui.terminal",
-    "ui.terminal_scrolled",
     "welcome.body",
 ];
 

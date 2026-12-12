@@ -12604,10 +12604,12 @@ the maintainer.
   conversation, AI panel, structured editors, Column View, file browser,
   Git graph and rebase, notebook, theme editor and the multi-line prompts
   take every key while open and read these keys in their own handlers
-  (`tui/src/app/overlays.rs`), so the keymap never sees them. Left: convert the 11
-  `NOT_YET` strings in `tui/tests/key_hints.rs` (the terminal and shared
-  terminal's Ctrl+], Alt+D in the hierarchy, C-c ' for Edit Source Block,
-  the LSP link's Ctrl+click, `welcome.body`; each to a placeholder
+  (`tui/src/app/overlays.rs`), so the keymap never sees them. The terminal and shared terminal's Ctrl+]
+  and Shift+End, the hierarchy list's Alt+D and the LSP link's Ctrl+click
+  are read by their own handlers too and are in `ALLOWED`;
+  `status.org_src_editing` names the action alone ("run Edit Source Block
+  again"), without Emacs's C-c '. Left: convert `welcome.body`, the last
+  `NOT_YET` string in `tui/tests/key_hints.rs` (to placeholders
   filled by `key_for` + `key_label`, or to `ALLOWED` with the reason the
   key is the same in every keymap, such as an overlay that reads it
   itself), deleting each from the list; a menu-path fallback

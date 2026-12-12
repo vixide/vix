@@ -6,6 +6,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Fixed: after Edit Source Block opens a block's body, the status line says to run Edit Source Block again to apply it, instead of naming Emacs's C-c ', which other keymaps bind to nothing or to something else (T994, in part).
 - Contributors: the key-hint guard lists 27 overlay hints as allowed, each with the handler that reads its keys (the DB workbench, agent panels, structured editors, Git graph and rebase, notebook, file browser, theme editor), since those overlays take every key before any keymap does; 11 strings are left to convert (T994, in part).
 - Added: a test fails when a message spells a modified key (`Ctrl+O`, `C-c`, `^S`) that another keymap binds differently; the 38 strings that still do are listed for conversion, and the accessibility spec states the rule (T994, in part).
 - Fixed: the second welcome message names the file explorer and focus keys of your keymap, and is left out in keymaps that bind neither to a single key (Emacs, Vi), instead of naming Ctrl B and Ctrl E, which run other commands there (T994, in part).
