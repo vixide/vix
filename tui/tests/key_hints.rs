@@ -25,6 +25,114 @@ const ALLOWED: &[(&str, &str)] = &[
         "status.emacs_universal",
         "shown only in the Emacs keymap, after C-u itself was typed",
     ),
+    (
+        "msg.db_ai_ready",
+        "the DB workbench (vix-db `key_workbench`) reads this key itself, before any keymap sees it",
+    ),
+    (
+        "msg.db_running",
+        "the DB workbench (vix-db `execute`, busy keys) reads this key itself, before any keymap sees it",
+    ),
+    (
+        "prompt.org_capture_review",
+        "the prompt (`App::prompt_key`, Alt+Enter) reads this key itself, before any keymap sees it",
+    ),
+    (
+        "prompt.org_close_note",
+        "the prompt (`App::prompt_key`, Alt+Enter) reads this key itself, before any keymap sees it",
+    ),
+    (
+        "ui.agent_conversation_hint",
+        "the agent conversation (`App::native_agent_key`) reads this key itself, before any keymap sees it",
+    ),
+    (
+        "ui.agent_decision",
+        "the agent conversation (`App::native_agent_key`) reads this key itself, before any keymap sees it",
+    ),
+    (
+        "ui.agent_handoff_preview",
+        "the agent conversation (`App::native_agent_key`) reads this key itself, before any keymap sees it",
+    ),
+    (
+        "ui.agent_queue_active",
+        "the agent conversation (`App::native_agent_key`) reads this key itself, before any keymap sees it",
+    ),
+    (
+        "ui.agent_queue_keys",
+        "the agent queue list (`native_agents/queue.rs`) reads this key itself, before any keymap sees it",
+    ),
+    (
+        "ui.agent_queue_paused",
+        "the agent conversation (`App::native_agent_key`) reads this key itself, before any keymap sees it",
+    ),
+    (
+        "ui.ai_panel_hint",
+        "the AI panel (`App::ai_panel_key`) reads this key itself, before any keymap sees it",
+    ),
+    (
+        "ui.column_view_hint",
+        "Column View (vix-column-view `handle_key`) reads this key itself, before any keymap sees it",
+    ),
+    (
+        "ui.commit_hint",
+        "the commit prompt (`App::prompt_key`, Alt+Enter) reads this key itself, before any keymap sees it",
+    ),
+    (
+        "ui.db_hint",
+        "the DB workbench (vix-db `key_workbench`) reads this key itself, before any keymap sees it",
+    ),
+    (
+        "ui.db_query_running",
+        "the DB workbench (vix-db `execute`, busy keys) reads this key itself, before any keymap sees it",
+    ),
+    (
+        "ui.db_results_empty",
+        "the DB workbench (vix-db `key_workbench`) reads this key itself, before any keymap sees it",
+    ),
+    (
+        "ui.db_saved_empty",
+        "the DB workbench (vix-db `workbench_ctrl_chord`) reads this key itself, before any keymap sees it",
+    ),
+    (
+        "ui.edit_bytes_hint",
+        "the byte editor (vix-edit-bytes `handle_key`) reads this key itself, before any keymap sees it",
+    ),
+    (
+        "ui.edit_outline_hint",
+        "the outline editor (vix-edit-outline `handle_key`) reads this key itself, before any keymap sees it",
+    ),
+    (
+        "ui.edit_sql_hint",
+        "the SQL editor (vix-edit-sql `handle_key`) reads this key itself, before any keymap sees it",
+    ),
+    (
+        "ui.edit_table_hint",
+        "the table editor (vix-edit-table `handle_key`) reads this key itself, before any keymap sees it",
+    ),
+    (
+        "ui.edit_value_hint",
+        "the value editor (vix-edit-value `handle_key`) reads this key itself, before any keymap sees it",
+    ),
+    (
+        "ui.file_browser_hint",
+        "the file browser (`file_browser_input::command_for`) reads this key itself, before any keymap sees it",
+    ),
+    (
+        "ui.git_graph_hint",
+        "the Git graph (`App::git_graph_browse_key`) reads this key itself, before any keymap sees it",
+    ),
+    (
+        "ui.git_rebase_hint",
+        "the rebase overlay (`App::git_rebase_key`) reads this key itself, before any keymap sees it",
+    ),
+    (
+        "ui.notebook_hint",
+        "the notebook (`App::notebook_key`) reads this key itself, before any keymap sees it",
+    ),
+    (
+        "ui.theme_editor_hint",
+        "the theme editor (`App::theme_editor_key`) reads this key itself, before any keymap sees it",
+    ),
 ];
 
 /// Strings that still spell a key a keymap may bind to something else (T994,
@@ -34,41 +142,14 @@ const ALLOWED: &[(&str, &str)] = &[
 const NOT_YET: &[&str] = &[
     "menu.item.cowork.terminal.help",
     "menu.item.lsp.open_link.help",
-    "msg.db_ai_ready",
-    "msg.db_running",
-    "prompt.org_capture_review",
-    "prompt.org_close_note",
     "status.cowork_terminal_can_type",
     "status.cowork_terminal_read_only",
     "status.hierarchy_n",
     "status.org_src_editing",
-    "ui.agent_conversation_hint",
-    "ui.agent_decision",
-    "ui.agent_handoff_preview",
-    "ui.agent_queue_active",
-    "ui.agent_queue_keys",
-    "ui.agent_queue_paused",
-    "ui.ai_panel_hint",
-    "ui.column_view_hint",
-    "ui.commit_hint",
     "ui.cowork_terminal_input",
     "ui.cowork_terminal_read_only",
-    "ui.db_hint",
-    "ui.db_query_running",
-    "ui.db_results_empty",
-    "ui.db_saved_empty",
-    "ui.edit_bytes_hint",
-    "ui.edit_outline_hint",
-    "ui.edit_sql_hint",
-    "ui.edit_table_hint",
-    "ui.edit_value_hint",
-    "ui.file_browser_hint",
-    "ui.git_graph_hint",
-    "ui.git_rebase_hint",
-    "ui.notebook_hint",
     "ui.terminal",
     "ui.terminal_scrolled",
-    "ui.theme_editor_hint",
     "welcome.body",
 ];
 

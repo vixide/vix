@@ -6,6 +6,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Contributors: the key-hint guard lists 27 overlay hints as allowed, each with the handler that reads its keys (the DB workbench, agent panels, structured editors, Git graph and rebase, notebook, file browser, theme editor), since those overlays take every key before any keymap does; 11 strings are left to convert (T994, in part).
 - Added: a test fails when a message spells a modified key (`Ctrl+O`, `C-c`, `^S`) that another keymap binds differently; the 38 strings that still do are listed for conversion, and the accessibility spec states the rule (T994, in part).
 - Fixed: the second welcome message names the file explorer and focus keys of your keymap, and is left out in keymaps that bind neither to a single key (Emacs, Vi), instead of naming Ctrl B and Ctrl E, which run other commands there (T994, in part).
 - Fixed: the first message names the command palette's key in your keymap (Alt+X in Emacs, Ctrl+Shift+P in VS Code) instead of always "Ctrl P", which is a different command in some keymaps; a keymap with no palette key is pointed to the Tools menu (T994, in part). `vix-keybindings` gains `key_for` and `key_label`.

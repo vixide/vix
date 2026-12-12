@@ -12597,11 +12597,17 @@ the maintainer.
   `the_explorer_hint_names_the_keymaps_keys_or_is_left_out`. The guard:
   `tui/tests/key_hints.rs` fails on an English catalog string that spells
   a modified key (`Ctrl+X`, `Ctrl X`, `C-x`, `M-x`, `^S`), outside an
-  `ALLOWED` list with reasons (2) and a `NOT_YET` list of the 38 strings
+  `ALLOWED` list with reasons and a `NOT_YET` list of the strings
   still to convert, which fails when an entry goes stale; the pattern test
   plants each spelling and checks ranges and placeholders pass.
-  `spec/accessibility` §5 states the rule. Left: convert the 38
-  `NOT_YET` strings in `tui/tests/key_hints.rs` (each to a placeholder
+  `spec/accessibility` §5 states the rule. 27 overlay hints moved to `ALLOWED`: the DB workbench, agent
+  conversation, AI panel, structured editors, Column View, file browser,
+  Git graph and rebase, notebook, theme editor and the multi-line prompts
+  take every key while open and read these keys in their own handlers
+  (`tui/src/app/overlays.rs`), so the keymap never sees them. Left: convert the 11
+  `NOT_YET` strings in `tui/tests/key_hints.rs` (the terminal and shared
+  terminal's Ctrl+], Alt+D in the hierarchy, C-c ' for Edit Source Block,
+  the LSP link's Ctrl+click, `welcome.body`; each to a placeholder
   filled by `key_for` + `key_label`, or to `ALLOWED` with the reason the
   key is the same in every keymap, such as an overlay that reads it
   itself), deleting each from the list; a menu-path fallback
