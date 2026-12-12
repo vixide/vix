@@ -12668,10 +12668,16 @@ the maintainer.
   harnesses, each with how the program is found, its missing-program key, its
   time and size bounds and its test; `tui/tests/spawn_sites.rs` fails when an
   allowlisted spawn file is in no row or a cited key is not in the catalog,
-  with a planted-table test of its parser; gaps are T1002–T1004. Left: one
-  test per family that runs with `PATH` emptied and checks the message; only
-  language servers, debug adapters, native agents and dev containers have
-  one today.) Romacs's
+  with a planted-table test of its parser; gaps are T1002–T1004.
+  `tui/tests/empty_path.rs` re-runs its test binary with `PATH` set to one
+  empty folder and checks git, jj and Prettier: it found that with no git
+  every Git action said "not a Git repository" (now `msg.git_not_installed`,
+  through `vix_git::installed`) and that a jj action ran through `sh -c`
+  and said "Command failed: No such file or directory" (now an argv and
+  `msg.jj_not_installed`). Left: the same empty-`PATH` check for the
+  other families (Poppler, ssh, container engines, the Azure CLI, Jupyter,
+  the terminal, tasks); language servers, debug adapters, native agents
+  and dev containers have one through their own test seams.) Romacs's
   `CONTRACT.md` gives every outside program the same rules: optional and
   found at run time in a stated order, a clear message naming what is missing
   and how to get it, bounded frames, errors as data, and a hang or crash

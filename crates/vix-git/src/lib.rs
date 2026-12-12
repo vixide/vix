@@ -42,6 +42,8 @@ mod changelist;
 mod codeowners;
 #[cfg(feature = "process")]
 mod index_refresh;
+#[cfg(feature = "process")]
+mod program;
 mod rebase;
 mod scope;
 mod stash;
@@ -58,6 +60,10 @@ pub use index_refresh::{
     IndexRefresh, REFRESH_MIN_RACY_BYTES, REFRESH_MIN_RACY_ENTRIES, RacyEntries, racy_entries,
     refresh_racy_index,
 };
+#[cfg(feature = "process")]
+use program::git_program;
+#[cfg(feature = "process")]
+pub use program::installed;
 pub use rebase::{
     RebaseAction, RebasePlan, RebaseTodo, TodoCommit, TodoItem, TodoProblem, check_todo,
     parse_todo, plan, serialize_todo,
@@ -628,62 +634,6 @@ pub fn blame_line(
 }
 
 // ----- runners (shell out to `git`) --------------------------------------
-
-#[cfg(feature = "process")]
-/// Absolute path to the `git` executable, resolved from `PATH` exactly once.
-///
-/// Every git runner sets `current_dir(dir)` to the opened repository, which is
-/// attacker-controllable content. On Windows, `Command::new("git")` (a bare
-/// name) is resolved by `CreateProcessW` using a search order that includes the
-/// child's current directory — so a repo shipping a `git.exe`/`git.bat` in its
-/// root would run that planted binary. Resolving against `PATH` only (never the
-/// cwd) closes this binary-planting vector. Falls back to the bare name if the
-/// lookup fails (behaviour unchanged on systems where `git` isn't on `PATH`).
-fn git_program() -> &'static OsString {
-    static PROG: OnceLock<OsString> = OnceLock::new();
-    PROG.get_or_init(|| which_on_path("git").unwrap_or_else(|| "git".into()))
-}
-
-#[cfg(feature = "process")]
-/// Find `name` within a `PATH`-formatted string, using Windows `PATHEXT`
-/// semantics when `windows` is true. Never consults empty segments (cwd).
-fn which_on_path_in(
-    name: &str,
-    path: &std::ffi::OsStr,
-    windows: bool,
-    pathext: Option<&str>,
-) -> Option<OsString> {
-    let exts: Vec<String> = if windows {
-        pathext
-            .unwrap_or(".EXE")
-            .split(';')
-            .map(str::to_string)
-            .collect()
-    } else {
-        vec![String::new()]
-    };
-    for dir in std::env::split_paths(path) {
-        if dir.as_os_str().is_empty() {
-            continue; // an empty PATH entry means cwd — never search it
-        }
-        for ext in &exts {
-            let candidate = dir.join(format!("{name}{ext}"));
-            if candidate.is_file() {
-                return Some(candidate.into_os_string());
-            }
-        }
-    }
-    None
-}
-
-#[cfg(feature = "process")]
-/// Find `name` on `PATH` (honouring `PATHEXT` on Windows), returning its
-/// absolute path. Never consults the current directory.
-fn which_on_path(name: &str) -> Option<OsString> {
-    let path = std::env::var_os("PATH")?;
-    let pathext = std::env::var("PATHEXT").ok();
-    which_on_path_in(name, &path, cfg!(windows), pathext.as_deref())
-}
 
 #[cfg(feature = "process")]
 /// Whether `name` is safe to pass to `git` as a positional ref argument: not
@@ -2162,7 +2112,7 @@ mod tests {
     #[test]
     fn which_on_path_never_returns_a_relative_or_cwd_path() {
         // Tolerates a CI image without git: then there is nothing to check.
-        if let Some(p) = which_on_path("git") {
+        if let Some(p) = crate::program::which_on_path("git") {
             assert!(
                 Path::new(&p).is_absolute(),
                 "git resolved to non-absolute: {p:?}"
@@ -2632,15 +2582,18 @@ mod tests {
         let dir = scratch_repo("branch");
         assert!(is_repo(&dir));
         assert_eq!(branch(&dir).as_deref(), Some("main"));
-        assert!(which_on_path("vix-definitely-not-installed-binary-xyz").is_none());
+        assert!(crate::program::which_on_path("vix-definitely-not-installed-binary-xyz").is_none());
         let exe = dir.join("fakegit.EXE");
         std::fs::write(&exe, b"").unwrap();
         let pv = std::env::join_paths([std::path::PathBuf::new(), dir.clone()]).unwrap();
         assert_eq!(
-            which_on_path_in("fakegit", &pv, true, None),
+            crate::program::which_on_path_in("fakegit", &pv, true, None),
             Some(exe.into_os_string())
         );
-        assert_eq!(which_on_path_in("nope", &pv, true, Some(".COM;.BAT")), None);
+        assert_eq!(
+            crate::program::which_on_path_in("nope", &pv, true, Some(".COM;.BAT")),
+            None
+        );
         assert_eq!(Change::from_code('?'), Some(Change::Untracked));
         let _ = std::fs::remove_dir_all(&dir);
     }

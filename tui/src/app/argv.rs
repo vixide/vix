@@ -86,6 +86,22 @@ pub(super) fn spawn_argv(
     Ok((child, reader))
 }
 
+#[cfg(feature = "git")]
+impl super::App {
+    /// Why a Git action cannot run in the workspace: not a repository, or,
+    /// with no `git` on `PATH`, git itself is missing (T997), where every
+    /// folder reads as "not a repository" and the message would mislead.
+    pub(super) fn report_not_a_git_repo(&mut self) {
+        if crate::git::installed() {
+            self.status = t!("status.git_not_repo").into();
+        } else {
+            let hint = t!("msg.git_not_installed").to_string();
+            self.status.clone_from(&hint);
+            self.messages.error(hint);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::missing_program_message;

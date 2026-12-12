@@ -50,6 +50,7 @@ mod crate_layering;
 mod db_smoke;
 mod docs_crate_graph;
 mod e2e_tmux;
+mod empty_path;
 mod example_scripts;
 mod i18n_keys;
 mod ide_parity_ledger;
