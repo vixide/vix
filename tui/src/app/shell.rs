@@ -142,6 +142,49 @@ pub(super) fn shell_command(
     shell_command_for(auth.shell_is_posix(), script)
 }
 
+/// Start `script` in the platform shell of `auth` (the AI `cli` provider
+/// always runs on this machine, T712, wherever the workspace is): in `dir`,
+/// with stdin closed, stdout piped and stderr discarded; `no_tty` also
+/// applies [`super::no_tty_prompts`]. A local shell that is not on `PATH`
+/// is named (T997, rule 3 of `spec/external-programs`): the error then says
+/// `sh` (or `cmd`) is not installed, where it said only "No such file or
+/// directory".
+#[cfg(feature = "tasks")]
+pub(super) fn spawn_shell_on(
+    auth: &dyn crate::authority::Authority,
+    script: &str,
+    dir: &std::path::Path,
+    no_tty: bool,
+) -> std::io::Result<std::process::Child> {
+    let posix = auth.shell_is_posix();
+    let mut spec = shell_command_for(posix, script).current_dir(dir);
+    if no_tty {
+        spec = super::no_tty_prompts(spec);
+    }
+    let mut command = auth.command(&spec)?;
+    super::apply_project_env(auth, &mut command);
+    if no_tty {
+        super::detach_from_tty(&mut command);
+    }
+    command
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .map_err(|e| {
+            let shell = if posix { "sh" } else { "cmd" };
+            let missing = e.kind() == std::io::ErrorKind::NotFound
+                && auth.name() == "local"
+                && vix_fileops::which_on_path(shell).is_none();
+            if missing {
+                let text = t!("msg.program_not_installed", program = shell).to_string();
+                std::io::Error::new(std::io::ErrorKind::NotFound, text)
+            } else {
+                e
+            }
+        })
+}
+
 #[cfg(test)]
 mod tests {
     use super::{for_each_line, missing_program_hint};

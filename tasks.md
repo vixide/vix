@@ -12674,9 +12674,11 @@ the maintainer.
   every Git action said "not a Git repository" (now `msg.git_not_installed`,
   through `vix_git::installed`) and that a jj action ran through `sh -c`
   and said "Command failed: No such file or directory" (now an argv and
-  `msg.jj_not_installed`). Left: the same empty-`PATH` check for the
-  other families (Poppler, ssh, container engines, the Azure CLI, Jupyter,
-  the terminal, tasks); language servers, debug adapters, native agents
+  `msg.jj_not_installed`). The same test opens `ssh://` and `docker://`
+  targets (`msg.remote_program_missing`) and runs a dock command line with
+  no `sh`, which said "No such file or directory" and now names `sh`
+  (`shell::spawn_shell_on`). Left: the same empty-`PATH` check for
+  Poppler, the Azure CLI, Jupyter and the terminal; language servers, debug adapters, native agents
   and dev containers have one through their own test seams.) Romacs's
   `CONTRACT.md` gives every outside program the same rules: optional and
   found at run time in a stated order, a clear message naming what is missing
