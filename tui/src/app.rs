@@ -3700,7 +3700,7 @@ impl App {
     /// build a clean, overlay-free app.
     pub fn maybe_show_welcome(&mut self) {
         if self.settings.startup.show_welcome_dialog {
-            self.welcome = Some(WelcomePanel::open(Self::welcome_lines()));
+            self.welcome = Some(WelcomePanel::open(self.welcome_lines()));
             self.settings.startup.show_welcome_dialog = false;
             self.store_settings_or_warn();
         }

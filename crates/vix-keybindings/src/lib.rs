@@ -59,7 +59,7 @@ mod vim;
 mod vscode;
 mod zed;
 
-pub use hint::{key_for, key_label};
+pub use hint::{key_for, key_hint, key_label};
 pub use overrides::{Conflict, Override, Resolved, Shadow, Source, resolve};
 pub use shared::{SHARED, lookup_shared};
 pub use user_bindings::UserBinding;

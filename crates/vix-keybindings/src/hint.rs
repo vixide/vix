@@ -26,6 +26,72 @@ pub fn key_for(keymap_id: &str, action_id: &str) -> Option<&'static str> {
         .map(|b| b.key_token)
 }
 
+/// The key `keymap_id` binds to `action_id`, as a person reads it: the
+/// keymap's own top-level key, else a key every keymap shares, else a
+/// chord or leader sequence (`Ctrl+X Ctrl+F` in Emacs, `Space f` in
+/// Helix). Spacemacs's top level is its `SPC` leader, so its sequences are
+/// named with the leader (`SPC f f`, `SPC SPC`). `None` when the keymap
+/// binds no key to the action (it is reached from the menus or the palette).
+///
+/// # Examples
+/// ```
+/// use vix_keybindings::key_hint;
+/// assert_eq!(key_hint("apple", "file.open").as_deref(), Some("Ctrl+O"));
+/// assert_eq!(key_hint("emacs", "file.open").as_deref(), Some("Ctrl+X Ctrl+F"));
+/// assert_eq!(key_hint("spacemacs", "file.open").as_deref(), Some("SPC f f"));
+/// assert_eq!(key_hint("vi", "file.save"), None);
+/// ```
+#[must_use]
+pub fn key_hint(keymap_id: &str, action_id: &str) -> Option<String> {
+    let table = TABLES.iter().find(|t| t.keymap_id == keymap_id);
+    let contexts = table.map_or(&[][..], |t| t.contexts);
+    let top = contexts
+        .iter()
+        .find(|c| c.name.is_empty())
+        .and_then(|c| c.bindings.iter().find(|b| b.action_id == action_id));
+    if let Some(binding) = top {
+        return Some(if keymap_id == SPACEMACS {
+            leader_label(binding.key_token)
+        } else {
+            key_label(binding.key_token)
+        });
+    }
+    if let Some(binding) = SHARED.iter().find(|b| b.action_id == action_id) {
+        return Some(key_label(binding.key_token));
+    }
+    contexts
+        .iter()
+        .filter(|c| !c.name.is_empty())
+        .find_map(|c| {
+            let binding = c.bindings.iter().find(|b| b.action_id == action_id)?;
+            let prefix: Vec<String> = c.name.split(' ').map(key_label).collect();
+            Some(format!(
+                "{} {}",
+                prefix.join(" "),
+                key_label(binding.key_token)
+            ))
+        })
+}
+
+/// The keymap whose top-level table is a leader's sequences, not keys.
+const SPACEMACS: &str = "spacemacs";
+
+/// A Spacemacs leader sequence as typed: `SPC`, then each key (`ff` is
+/// `SPC f f`, `" "` is `SPC SPC`).
+fn leader_label(sequence: &str) -> String {
+    let keys: Vec<String> = sequence
+        .chars()
+        .map(|c| {
+            if c == ' ' {
+                "SPC".to_string()
+            } else {
+                c.to_string()
+            }
+        })
+        .collect();
+    format!("SPC {}", keys.join(" "))
+}
+
 /// A key token as a person reads it: `C-S-p` is `Ctrl+Shift+P`, `A-x` is
 /// `Alt+X`, `F1` stays `F1`, `" "` is `Space`. A typed sequence (`gd`) or a
 /// lone symbol (`?`) is shown as it is.
@@ -71,7 +137,7 @@ pub fn key_label(token: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{key_for, key_label};
+    use super::{key_for, key_hint, key_label};
 
     #[test]
     fn labels_read_as_people_say_them() {
@@ -98,5 +164,24 @@ mod tests {
         }
         assert_eq!(key_for("vscode-macos", "no.such.action"), None);
         assert_eq!(key_for("no-such-keymap", "help.shortcuts"), Some("F1"));
+    }
+
+    /// T994: a hint names top-level keys, shared keys, chords and leader
+    /// sequences, and nothing for an action the keymap leaves unbound.
+    #[test]
+    fn hints_name_keys_chords_and_leader_sequences() {
+        let hint = |keymap, action| key_hint(keymap, action);
+        assert_eq!(hint("apple", "file.save").as_deref(), Some("Ctrl+S"));
+        assert_eq!(hint("vi", "help.shortcuts").as_deref(), Some("F1"));
+        assert_eq!(hint("emacs", "file.save").as_deref(), Some("Ctrl+X Ctrl+S"));
+        assert_eq!(hint("emacs", "file.close").as_deref(), Some("Ctrl+X k"));
+        assert_eq!(hint("helix", "file.open").as_deref(), Some("Space f"));
+        assert_eq!(
+            hint("spacemacs", "tools.palette").as_deref(),
+            Some("SPC SPC")
+        );
+        assert_eq!(hint("spacemacs", "file.save").as_deref(), Some("SPC f s"));
+        assert_eq!(hint("vi", "file.open"), None);
+        assert_eq!(hint("apple", "no.such.action"), None);
     }
 }
