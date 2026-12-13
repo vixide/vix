@@ -6,6 +6,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Fixed: a Jupyter kernel whose program is not installed says so by name ("Could not start the Python 3 kernel: python3 is not installed, or not on PATH.") instead of "No such file or directory" (T997, in part).
 - Contributors: the empty-`PATH` test (`tui/tests/empty_path.rs`) also checks that opening a PDF without Poppler, sending a request that needs the Azure CLI and opening a terminal whose `SHELL` is not installed each name the missing program (T997, in part).
 - Fixed: a command line run from Vix when no `sh` is on `PATH` says `sh` is not installed, instead of "No such file or directory"; the empty-`PATH` test also covers opening `ssh://` and `docker://` workspaces (T997, in part).
 - Fixed: with git not installed, Git menu actions say git is missing and how to get it, instead of "not a Git repository"; Jujutsu actions run `jj` without a shell, so a missing `jj` is named with its install hint instead of "Command failed: No such file or directory". A test runs git, jj and Prettier with nothing on `PATH` (T997, in part).
