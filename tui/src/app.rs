@@ -11207,7 +11207,7 @@ impl App {
             MouseEventKind::Down(MouseButton::Left) => {
                 self.focus = Focus::Messages;
                 if mouse.row >= inner_top {
-                    let idx = usize::from(mouse.row.minus(inner_top));
+                    let idx = usize::from(mouse.row.minus(inner_top)).plus(self.messages.top);
                     if idx < self.messages.items.len() {
                         self.messages.selected = idx;
                         // Clicking near the right edge hits the close "x".

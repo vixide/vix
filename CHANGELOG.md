@@ -6,6 +6,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Fixed: once the Messages dock had scrolled, clicking a message selected (or, by its close x, closed) the one that many rows from the top of the whole list instead of the one clicked.
 - Fixed: with the Messages dock open, every frame built a row for every message the session had collected, so a long session drew more slowly (31 ms a frame at 16,000 messages); only the rows on screen are built now (T999, in part).
 - Changed: each state a buffer's undo history drops now leaves 8 bytes behind instead of 152, so a long editing session's history grows 19 times more slowly (T999, in part).
 - Fixed: once a buffer's undo history was full (1,000 states), every edit made after an undo spent about 0.4 ms walking the whole history to drop one old state; it now takes a few microseconds. Found by the new slope probes, `tui/tests/slope/`, which fail when an operation gets slower as a buffer or a session's history grows (T999, in part).
