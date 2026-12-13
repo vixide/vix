@@ -1005,7 +1005,8 @@ an undo walked the whole root-to-current path to prune (about 0.4 ms an
 edit; fixed in `History::prune`), and twenty frames with the Messages dock
 open and 2,000 and 16,000 messages (`messages.rs`), which found that each
 frame built and cloned a row for every message a session had collected
-(5 ms a frame at 2,000, 31 ms at 16,000; now only the rows on screen).
+(5 ms a frame at 2,000, 31 ms at 16,000; now only the rows on screen),
+and a key plus a frame with 50 and 400 tabs open (`tabs.rs`, flat).
 
 To add one: a new file in `tui/tests/slope/` with a `#[test]` that calls
 `check(name, class, n, setup)`, where `setup(size)` builds the fixture

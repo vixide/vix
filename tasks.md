@@ -12742,7 +12742,8 @@ the maintainer.
   closes) the wrong message (`App::messages_mouse`); fixed: drawing
   records the first row shown in `Messages::top` and a click adds it
   (`messages_pane_click_on_a_scrolled_list_picks_the_drawn_row`). Left:
-  probes for open tabs, completion candidates and session length; counting work where it can
+  probes for completion candidates and session length (open tabs:
+  `tabs.rs`, a key and a frame with 50 and 400 tabs, ratio 1.2); counting work where it can
   be counted; the history's arena keeps a tombstone per pruned state, so
   its memory grows with session length (each node is now boxed, so a
   tombstone is 8 bytes, not 152: 100,000 edits leave 0.8 MB, not 15 MB;
