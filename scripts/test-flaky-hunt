@@ -169,9 +169,21 @@ alive=
 for p in $pids; do kill -0 "$p" 2>/dev/null && alive="$alive $p"; done
 if [ -z "$alive" ]; then ok "the load is stopped when the hunt ends"; else bad "load still running:$alive"; fi
 child=$(cat "$work/child" 2>/dev/null)
+# The hunt signals that child and waits only for its own load shell; the
+# signalled child is not its to reap, so for a moment it may still exist
+# (not yet dead, or a zombie until init reaps it). Allow it 5 s to go: it
+# would live 60 s if the hunt had left it running (CI failed on the
+# immediate check, 2026-12-13).
+gone=
+if [ -n "$child" ]; then
+	for _ in $(seq 50); do
+		if ! kill -0 "$child" 2>/dev/null; then gone=1; break; fi
+		sleep 0.1
+	done
+fi
 if [ -z "$child" ]; then
 	bad "the --load-cmd's own child wrote its pid"
-elif kill -0 "$child" 2>/dev/null; then
+elif [ -z "$gone" ]; then
 	bad "the --load-cmd's own child is stopped too"
 	kill "$child" 2>/dev/null
 else
