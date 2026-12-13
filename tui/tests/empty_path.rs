@@ -100,6 +100,34 @@ fn body() {
         Some(&format!("[error: {sh}]"))
     );
 
+    // Azure CLI: a request whose token comes from `az` names it.
+    let http = Path::new(&home).join("work").join("a.http");
+    std::fs::write(
+        &http,
+        "GET https://vix-t997.invalid/\nAuthorization: Bearer {{$aadToken}}\n",
+    )
+    .unwrap();
+    app.open_initial(&http);
+    app.run_action("tools.http_send");
+    // The token is a secret, so Vix asks before reading it; yes reads it.
+    app.on_key(vix_input::KeyEvent::new(
+        vix_input::KeyCode::Char('y'),
+        vix_input::KeyModifiers::NONE,
+    ));
+    let az = t!("msg.http_az_missing").to_string();
+    assert!(messages(&app).contains(&az), "{:?}", messages(&app));
+
+    // Poppler: opening a PDF names the missing renderer and opens nothing.
+    app.picker = Some(ratatui_image::picker::Picker::halfblocks());
+    let pdf = Path::new(&home).join("work").join("b.pdf");
+    std::fs::write(&pdf, "%PDF-1.4\n%%EOF\n").unwrap();
+    let tabs = app.editor.tabs.len();
+    app.open_initial(&pdf);
+    let poppler = t!("msg.pdf_no_renderer").to_string();
+    assert_eq!(app.status, poppler);
+    assert!(messages(&app).contains(&poppler), "{:?}", messages(&app));
+    assert_eq!(app.editor.tabs.len(), tabs, "no PDF tab opens");
+
     // jj: a Jujutsu action names jj and how to get it.
     app.run_action("jj.status");
     assert!(
