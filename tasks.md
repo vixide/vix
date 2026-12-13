@@ -12680,9 +12680,13 @@ the maintainer.
   (`shell::spawn_shell_on`). It also opens a PDF (Poppler's hint, no
   tab) and sends a request whose token comes from `az` (the Azure CLI's
   hint). With `SHELL=zsh`, Terminal → New names the
-  missing shell and opens none. Left: the same empty-`PATH` check for
-  Jupyter (an opt-in feature, outside the default test binary); language servers, debug adapters, native agents
-  and dev containers have one through their own test seams.) Romacs's
+  missing shell and opens none. A Jupyter kernel whose program is not
+  installed is named too (`tui/src/app/jupyter/start.rs`; it said "cannot start
+  the kernel: No such file or directory"), checked by
+  `a_missing_kernel_program_is_reported_not_run`; language servers, debug adapters, native agents
+  and dev containers have one through their own test seams. Left: the
+  Matrix helper's test counts its lines and the keyring helpers' tests
+  check time and size, not the message a missing helper gives.) Romacs's
   `CONTRACT.md` gives every outside program the same rules: optional and
   found at run time in a stated order, a clear message naming what is missing
   and how to get it, bounded frames, errors as data, and a hang or crash
