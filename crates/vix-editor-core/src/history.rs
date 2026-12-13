@@ -68,9 +68,9 @@ pub struct UndoNode {
 /// there is nothing to redo (the new edit is the active branch's tip).
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct History {
-    /// Arena of nodes; slots are tombstoned (`None`) when pruned. `nodes[0]` is
-    /// the root (the buffer's initial state).
-    nodes: Vec<Option<Node>>,
+    /// Arena of boxed nodes; slots are tombstoned (`None`, one pointer, T999)
+    /// when pruned. `nodes[0]` is the root (the buffer's initial state).
+    nodes: Vec<Option<Box<Node>>>,
     /// Arena index of the current state.
     current: usize,
     /// Cap on the number of live nodes; off-path leaves are pruned first, and
@@ -125,7 +125,7 @@ impl History {
             at: now_secs(),
         };
         Self {
-            nodes: vec![Some(root)],
+            nodes: vec![Some(Box::new(root))],
             current: 0,
             max_items,
             live_count: 1,
@@ -140,13 +140,13 @@ impl History {
         // Node ids are arena indices and slots are tombstoned, never reused,
         // so `seq` stays a stable id for the life of the history.
         let new = self.nodes.len();
-        self.nodes.push(Some(Node {
+        self.nodes.push(Some(Box::new(Node {
             batch: Some(batch),
             parent: Some(self.current),
             children: Vec::new(),
             active_child: None,
             at: now_secs(),
-        }));
+        })));
         if self.live_count > 0 {
             self.live_count = self.live_count.saturating_add(1);
         }
@@ -239,12 +239,12 @@ impl History {
 
     /// The live state at `i`, if there is one.
     fn node(&self, i: usize) -> Option<&Node> {
-        self.nodes.get(i).and_then(Option::as_ref)
+        self.nodes.get(i).and_then(Option::as_deref)
     }
 
     /// The live state at `i`, to change, if there is one.
     fn node_mut(&mut self, i: usize) -> Option<&mut Node> {
-        self.nodes.get_mut(i).and_then(Option::as_mut)
+        self.nodes.get_mut(i).and_then(Option::as_deref_mut)
     }
 
     /// Step back to the parent state, returning the batch to invert (or `None` at
