@@ -1002,7 +1002,10 @@ The probes: typing into a 10,000- and an 80,000-line buffer
 (`typing.rs`), and an edit with its undo after 1,000 and 8,000 edits
 (`undo.rs`), which found that once the history was full, every edit after
 an undo walked the whole root-to-current path to prune (about 0.4 ms an
-edit; fixed in `History::prune`).
+edit; fixed in `History::prune`), and twenty frames with the Messages dock
+open and 2,000 and 16,000 messages (`messages.rs`), which found that each
+frame built and cloned a row for every message a session had collected
+(5 ms a frame at 2,000, 31 ms at 16,000; now only the rows on screen).
 
 To add one: a new file in `tui/tests/slope/` with a `#[test]` that calls
 `check(name, class, n, setup)`, where `setup(size)` builds the fixture

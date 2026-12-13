@@ -13,6 +13,7 @@
 
 use std::time::{Duration, Instant};
 
+mod messages;
 mod typing;
 mod undo;
 
