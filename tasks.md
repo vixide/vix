@@ -12727,7 +12727,9 @@ the maintainer.
   spec/test "Slope probes". Left: probes for open tabs, messages,
   completion candidates and session length; counting work where it can
   be counted; the history's arena keeps a tombstone per pruned state, so
-  its memory grows with session length.)
+  its memory grows with session length (each node is now boxed, so a
+  tombstone is 8 bytes, not 152: 100,000 edits leave 0.8 MB, not 15 MB;
+  reclaiming the slots needs ids that survive compaction).)
   Romacs runs scaling probes in its gate, and "a pause whose cost grows with
   the session's history" is a defect. Vix measured caches over a long session
   once (T830). Acceptance: a gate test runs each probe at a size N and 8N
