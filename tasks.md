@@ -12684,9 +12684,10 @@ the maintainer.
   installed is named too (`tui/src/app/jupyter/start.rs`; it said "cannot start
   the kernel: No such file or directory"), checked by
   `a_missing_kernel_program_is_reported_not_run`; language servers, debug adapters, native agents
-  and dev containers have one through their own test seams. Left: the
-  Matrix helper's test counts its lines and the keyring helpers' tests
-  check time and size, not the message a missing helper gives.) Romacs's
+  and dev containers have one through their own test seams. The Matrix
+  helper's test checks its message too. Left: the keyring helpers' tests
+  check time and size, not the message a missing `secret-tool` gives
+  (Linux only; macOS and Windows start no process).) Romacs's
   `CONTRACT.md` gives every outside program the same rules: optional and
   found at run time in a stated order, a clear message naming what is missing
   and how to get it, bounded frames, errors as data, and a hang or crash
