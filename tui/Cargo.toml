@@ -511,6 +511,8 @@ tokio = { workspace = true }
 rcgen = { workspace = true }
 rustls = { workspace = true }
 zeromq = { workspace = true }
+# The 1-minute load the slope probes refuse to time above (T999, T886).
+sysinfo = { workspace = true }
 
 # Benchmarks run with Criterion's own harness, not libtest's.
 [[bench]]
