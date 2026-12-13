@@ -67,6 +67,7 @@ mod prettier;
 mod quality_metrics;
 mod rebind_sandbox;
 mod secret_scan;
+mod slope;
 mod snapshots;
 mod spawn_sites;
 mod spec_test_names;

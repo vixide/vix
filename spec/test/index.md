@@ -986,6 +986,30 @@ also checks that the hook still names that file. The hook's side is tested by
 `scripts/test-attest`, which also checks that `tui/tests/code_lints.rs` still
 compiles alone with `rustc` (no crate), as the hook runs it that way.
 
+## Slope probes
+
+A cost that grows with a buffer's size or a session's history is a defect
+even when each step is fast today (T999, Romacs's rule). A slope probe in
+`tui/tests/slope/` times one operation at a size N and at 8N and fails
+when the ratio is over the bound for the operation's expected class:
+`Class::Constant` accepts 3, `Class::Linear` 24 (quadratic growth gives
+64). Each figure is the fastest of seven runs, N and 8N interleaved, and a
+machine whose 1-minute load is over 10 (T886's limit) gives no result
+instead of a verdict. `a_planted_quadratic_probe_fails` checks the harness
+tells a quadratic cost from a linear one.
+
+The probes: typing into a 10,000- and an 80,000-line buffer
+(`typing.rs`), and an edit with its undo after 1,000 and 8,000 edits
+(`undo.rs`), which found that once the history was full, every edit after
+an undo walked the whole root-to-current path to prune (about 0.4 ms an
+edit; fixed in `History::prune`).
+
+To add one: a new file in `tui/tests/slope/` with a `#[test]` that calls
+`check(name, class, n, setup)`, where `setup(size)` builds the fixture
+(not timed) and returns the operation to time; make the operation take a
+millisecond or more at N (repeat it), so timer noise does not decide; and
+add the file to `mod.rs`.
+
 ## Flaky tests
 
 A test that fails now and then is a race until shown otherwise, usually in the
