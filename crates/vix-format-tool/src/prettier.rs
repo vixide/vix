@@ -155,6 +155,14 @@ mod tests {
         Ok(p)
     }
 
+    /// The deadline for tests that are not about the deadline (T1020): the
+    /// first run of a script just written costs macOS a check of the new
+    /// executable (55 ms against 13 ms for the second run on a quiet M4,
+    /// 267 ms for the very first), and under a full gate at load ~30 with
+    /// many tests writing scripts at once that wait reached the 10 s
+    /// [`TIMEOUT`]. [`hang_times_out`] tests the deadline itself.
+    const SETTLE: Duration = Duration::from_secs(60);
+
     /// [`format`], retried while the script is "busy" (ETXTBSY, T789):
     /// another test's fork may still hold the just-written script open for
     /// writing until it execs. This file may not start a process itself
@@ -219,7 +227,7 @@ mod tests {
         let d = tmp("fmt").unwrap();
         let bin = script(&d, "p", r#"echo "// $1 $2"; cat"#).unwrap();
         let file = d.join("a.ts");
-        let out = format_settled(&bin, &file, "let x=1\n", TIMEOUT).unwrap();
+        let out = format_settled(&bin, &file, "let x=1\n", SETTLE).unwrap();
         assert_eq!(
             out,
             format!("// --stdin-filepath {}\nlet x=1\n", file.display())
@@ -230,7 +238,7 @@ mod tests {
     fn nonzero_exit_is_failed_with_stderr() {
         let d = tmp("fail").unwrap();
         let bin = script(&d, "p", "echo 'SyntaxError' >&2; exit 2").unwrap();
-        match format_settled(&bin, &d.join("a.ts"), "x", TIMEOUT) {
+        match format_settled(&bin, &d.join("a.ts"), "x", SETTLE) {
             Err(PrettierError::Failed(m)) => assert_eq!(m, "SyntaxError"),
             other => panic!("unexpected: {other:?}"),
         }
@@ -279,7 +287,7 @@ mod tests {
         let capped = |body: &str, out_cap, err_cap| {
             let bin = script(&dir, &format!("bin/p{out_cap}-{err_cap}"), body).unwrap();
             for _ in 0..50 {
-                match crate::run::format_capped(&bin, &file, "x", TIMEOUT, out_cap, err_cap) {
+                match crate::run::format_capped(&bin, &file, "x", SETTLE, out_cap, err_cap) {
                     Err(PrettierError::Io(e))
                         if e.kind() == std::io::ErrorKind::ExecutableFileBusy =>
                     {
