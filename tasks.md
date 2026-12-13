@@ -12739,7 +12739,9 @@ the maintainer.
   measures and scans for links only the rows on screen (ratio 6.0 to 1.0).
   Found on the way: a click in the Messages dock picks the row's index as
   if the list never scrolled, so once it has scrolled a click selects (or
-  closes) the wrong message (`App::messages_mouse`). Left: that click;
+  closes) the wrong message (`App::messages_mouse`); fixed: drawing
+  records the first row shown in `Messages::top` and a click adds it
+  (`messages_pane_click_on_a_scrolled_list_picks_the_drawn_row`). Left:
   probes for open tabs, completion candidates and session length; counting work where it can
   be counted; the history's arena keeps a tombstone per pruned state, so
   its memory grows with session length (each node is now boxed, so a

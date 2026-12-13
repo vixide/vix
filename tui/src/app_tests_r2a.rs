@@ -2761,6 +2761,26 @@ fn messages_pane_mouse_selects_and_closes_by_the_right_edge() {
     assert_eq!(a.messages.items.len(), n - 1);
 }
 
+/// A click on a row selects the message drawn there once the list has
+/// scrolled: `Messages::top` is the first one drawn.
+#[test]
+fn messages_pane_click_on_a_scrolled_list_picks_the_drawn_row() {
+    let mut a = app();
+    for i in 0..30 {
+        a.messages.info(format!("message {i}"));
+    }
+    a.layout.messages = Rect::new(60, 2, 20, 10);
+    let total = a.messages.items.len();
+    a.messages.top = 16;
+    a.messages_mouse(left_click(62, 4));
+    assert_eq!(a.messages.selected, 17, "row 1 of a list scrolled to 16");
+    assert_eq!(a.messages.items.len(), total);
+    let clicked = a.messages.items[17].text.clone();
+    a.messages_mouse(left_click(78, 4));
+    assert_eq!(a.messages.items.len(), total - 1, "the close x of that row");
+    assert!(a.messages.items.iter().all(|m| m.text != clicked));
+}
+
 #[test]
 fn bottom_dock_keys_scroll_and_return_focus() {
     let mut a = app();

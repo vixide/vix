@@ -204,3 +204,26 @@ fn the_message_window_keeps_the_selection_in_view() {
     assert_eq!(message_window(2, 3, 10), (0, 3));
     assert_eq!(message_window(0, 1, 0), (0, 0));
 }
+
+/// Drawing records the first message shown, so a click maps its row to the
+/// message drawn there once the list has scrolled.
+#[test]
+fn drawing_the_messages_records_the_first_row_shown() {
+    let mut app = app_at(&temp("messages-top"));
+    for i in 0..30 {
+        app.messages.info(format!("message {i}"));
+    }
+    let total = app.messages.items.len();
+    app.messages.selected = total - 5;
+    let buf = render(&mut app, 30, 11, draw_messages);
+    let top = app.messages.top;
+    assert_eq!(top, total - 5 + 1 - 10, "ten rows ending at the selection");
+    let first = app.messages.items[top].text.clone();
+    let before = app.messages.items[top - 1].text.clone();
+    assert!(text(&buf).contains(&format!("{first} ")), "{}", text(&buf));
+    assert!(
+        !text(&buf).contains(&format!("{before} ")),
+        "{}",
+        text(&buf)
+    );
+}

@@ -308,6 +308,7 @@ pub(super) fn draw_messages(app: &mut App, frame: &mut Frame, area: Rect) {
     let off = app.messages_hscroll;
 
     let (start, len) = window(usize::from(body_h));
+    app.messages.top = start;
     let rows = rows_of((start, len));
     let items: Vec<ListItem> = rows
         .iter()
