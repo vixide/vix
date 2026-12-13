@@ -3,7 +3,13 @@
 //! then runs one action per program family and checks the user sees the
 //! family's "not installed" message, not a hang, a panic or a misleading
 //! one (with no git, Git actions said "not a Git repository").
-#![cfg(all(unix, feature = "git", feature = "jj", feature = "tasks"))]
+#![cfg(all(
+    unix,
+    feature = "git",
+    feature = "jj",
+    feature = "tasks",
+    feature = "terminal"
+))]
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -128,6 +134,14 @@ fn body() {
     assert!(messages(&app).contains(&poppler), "{:?}", messages(&app));
     assert_eq!(app.editor.tabs.len(), tabs, "no PDF tab opens");
 
+    // The terminal: a SHELL given by name is looked up on PATH, and a missing
+    // one is named, with what to do, before any terminal opens.
+    assert_eq!(std::env::var("SHELL").as_deref(), Ok("zsh"));
+    app.run_action("terminal.new");
+    let shell = t!("msg.terminal_shell_missing", shell = "zsh").to_string();
+    assert!(messages(&app).contains(&shell), "{:?}", messages(&app));
+    assert!(!app.terminal_visible(), "no terminal opened");
+
     // jj: a Jujutsu action names jj and how to get it.
     app.run_action("jj.status");
     assert!(
@@ -173,7 +187,7 @@ fn outside_programs_with_an_empty_path() {
         .env("HOME", &home)
         .env("XDG_CONFIG_HOME", &config)
         .env("XDG_DATA_HOME", home.join("data"))
-        .env_remove("SHELL")
+        .env("SHELL", "zsh")
         .output()
         .unwrap();
     let _ = std::fs::remove_dir_all(&base);

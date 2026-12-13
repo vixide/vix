@@ -12679,7 +12679,9 @@ the maintainer.
   no `sh`, which said "No such file or directory" and now names `sh`
   (`shell::spawn_shell_on`). It also opens a PDF (Poppler's hint, no
   tab) and sends a request whose token comes from `az` (the Azure CLI's
-  hint). Left: the same empty-`PATH` check for Jupyter and the terminal; language servers, debug adapters, native agents
+  hint). With `SHELL=zsh`, Terminal → New names the
+  missing shell and opens none. Left: the same empty-`PATH` check for
+  Jupyter (an opt-in feature, outside the default test binary); language servers, debug adapters, native agents
   and dev containers have one through their own test seams.) Romacs's
   `CONTRACT.md` gives every outside program the same rules: optional and
   found at run time in a stated order, a clear message naming what is missing
