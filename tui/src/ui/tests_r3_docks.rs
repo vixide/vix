@@ -191,3 +191,16 @@ fn the_messages_drawer_lists_every_message_and_scrolls_long_ones() {
         "a scrollbar glyph is drawn: {right_col:?}"
     );
 }
+
+/// T999: the window starts at the top until the selection would fall off the
+/// bottom, then ends at the selection; it never runs past the list.
+#[test]
+fn the_message_window_keeps_the_selection_in_view() {
+    use super::message_window;
+    assert_eq!(message_window(0, 100, 10), (0, 10));
+    assert_eq!(message_window(9, 100, 10), (0, 10));
+    assert_eq!(message_window(10, 100, 10), (1, 10));
+    assert_eq!(message_window(99, 100, 10), (90, 10));
+    assert_eq!(message_window(2, 3, 10), (0, 3));
+    assert_eq!(message_window(0, 1, 0), (0, 0));
+}
