@@ -17123,7 +17123,7 @@ mod tests {
         app.org_set_tags("work urgent");
         app.org_set_property("Effort 2h");
         let text = app.editor.active_tab().unwrap().text();
-        assert!(text.contains("* One :work:urgent:"), "{text:?}");
+        assert!(text.starts_with(&format!("* One{}:work:urgent:", " ".repeat(59))));
         assert!(
             text.contains(":PROPERTIES:\n:Effort:   2h\n:END:"),
             "{text:?}"

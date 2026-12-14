@@ -41,5 +41,8 @@
       ("priority-up" (org-priority-up))
       ("priority-down" (org-priority-down))
       ("toggle-checkbox" (org-toggle-checkbox))
+      ("move-subtree-up" (org-move-subtree-up))
+      ("move-subtree-down" (org-move-subtree-down))
+      ("set-tags" (org-set-tags (vix-golden--field spec "tags")))
       (_ (error "Unknown command %s" command)))
     (write-region (point-min) (point-max) after nil 'silent)))

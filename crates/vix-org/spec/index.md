@@ -105,7 +105,7 @@ The **Org** menu (`Alt+O`):
 | Mark Done with Note… | `org.close_note` | Prompt for a closing note (multiline; Alt+Enter = newline), then mark the headline `DONE`, stamp `CLOSED: [now]` under it, and log the note into its `:LOGBOOK:` drawer. |
 | Toggle Checkbox | `org.toggle_checkbox` | Toggle a list item's `[ ]` ⇄ `[X]` (`[x]` is read as checked too). |
 | Update Statistics | `org.update_statistics` | Recompute every checkbox parent state and `[/]`/`[%]` cookie in the buffer. |
-| Tags & Properties → Set Tags… | `org.set_tags` | Prompt (seeded with the current tags) and replace the governing headline's trailing `:tag:tag:` group; empty input clears them. |
+| Tags & Properties → Set Tags… | `org.set_tags` | Prompt (seeded with the current tags) and replace the governing headline's trailing `:tag:tag:` group, aligned as Org aligns it (ending at display column 77, Org's default `org-tags-column`, or one space after a longer heading); empty input clears them. |
 | Tags & Properties → Set Property… | `org.set_property` | Prompt for `NAME VALUE`; create or update the `:NAME:` line in the headline's `:PROPERTIES:` drawer (created after any planning line when missing), written as Org writes it: at the drawer's (or planning line's) indentation, the name padded to 10 (`:NAME:     VALUE`). |
 | Tags & Properties → Column View → Turn On | `org.column_view` | Org `C-c C-x C-c`: open the interactive, write-through Column View overlay on the outline at the cursor (see [Column view](#column-view) below). |
 | Tags & Properties → Column View → Quick Column Export | `org.column_view_export` | The old one-shot behavior: tabulate every headline (ITEM indented by level, TODO, PRIORITY, TAGS) as a static Org table in a new tab. |
@@ -667,14 +667,16 @@ final newline is not compared (Org drops it when it writes a note at the
 end of a file).
 
 The commands so far: `todo-done` (`cycle_todo_at`), `promote-subtree`,
-`demote-subtree`, `priority-up`, `priority-down` and `toggle-checkbox`
-(`toggle_checkbox` then `update_statistics`). To add a case, write its
+`demote-subtree`, `move-subtree-up`, `move-subtree-down`, `priority-up`,
+`priority-down`, `set-tags` (the `.cmd`'s `tags:` field) and
+`toggle-checkbox` (`toggle_checkbox` then `update_statistics`). To add a case, write its
 `.before.org` and `.cmd`, run `scripts/org-goldens` with Emacs and Org at
 the pinned versions, and commit the `.after.org` it writes; a new command
 needs an arm in `record.el` and in the test's `replay`. The first run
 found that toggling a checkbox on wrote `[x]` where Org writes `[X]`
 (fixed), and that Vix starts a priority at the default where Org starts
-below the lowest (kept, in `KNOWN_DIFFS`).
+below the lowest (kept, in `KNOWN_DIFFS`). The second found that Set Tags
+put the tags one space after the heading where Org aligns them (fixed).
 
 ## Coexisting with Emacs (T1013)
 

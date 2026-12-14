@@ -6,6 +6,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Changed: Org → Set Tags (and column view's TAGS) aligns the tags as Org does, ending at column 77, instead of one space after the heading; found by new Emacs golden cases, which now cover moving subtrees, tags and more checkboxes (T1009).
 - Changed: Org → Toggle Checkbox writes `[X]`, as Org does, instead of `[x]` (both read as checked). Contributors: `scripts/org-goldens` records Org golden cases with Emacs, and `crates/vix-org/tests/goldens.rs` checks Vix against them without Emacs, with a list of deliberate differences (T1009, in part).
 - Changed: Org properties are written as Org writes them, at the drawer's indentation with the name padded (`:ID:       42`), by Set Property, column view and repeating tasks; a repeating task's state line takes its planning line's indentation. Checked against Org 9.8.7 in Emacs 31.1 (T1011).
 - Added: Org hour repeaters (`<2026-12-14 Mon 08:00 +2h>`, `++`, `.+`) move a done task's time on, past midnight into the next day, keeping a time range's length (T1011, in part).
