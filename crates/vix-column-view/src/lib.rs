@@ -890,7 +890,7 @@ mod tests {
         }
         view.handle_key(code(KeyCode::Enter), &mut buf);
         assert!(!view.is_editing());
-        assert!(buf.contains(":EFFORT: 3h"), "{buf:?}");
+        assert!(buf.contains(":EFFORT:   3h"), "{buf:?}");
         assert_eq!(view.cell(1, 2), "3h", "child's own display updated");
         assert_eq!(
             view.cell(0, 2),
@@ -1322,7 +1322,7 @@ mod tests {
         view.handle_key(code(KeyCode::Right), &mut buf);
         view.handle_key(ctrl_c(), &mut buf);
         view.handle_key(ctrl_c(), &mut buf);
-        assert!(buf.contains(":Done: [X]"), "{buf}");
+        assert!(buf.contains(":Done:     [X]"), "{buf}");
         assert_eq!(view.cell(1, 1), "[X]");
     }
 

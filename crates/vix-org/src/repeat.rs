@@ -199,7 +199,13 @@ pub fn cycle_todo_at(text: &str, line: usize, now: &str) -> Option<String> {
         }
         at = next(at);
     }
-    let indent = " ".repeat(next(headline_level(head)?));
+    // Org writes the note at the planning line's indentation (checked against
+    // Org 9.8.7: column 0 under a flush planning line, three spaces under an
+    // indented one).
+    let indent: String = plan_line
+        .chars()
+        .take_while(|c| *c == ' ' || *c == '\t')
+        .collect();
     let state = format!(
         "{indent}- State {:<12} from {:<12} [{now}]",
         "\"DONE\"", "\"TODO\""
@@ -234,7 +240,7 @@ mod tests {
             repeat("* TODO Water\nSCHEDULED: <2026-12-10 Thu +1w>\nbody\n"),
             "* TODO Water\nSCHEDULED: <2026-12-17 Thu +1w>\n:PROPERTIES:\n\
              :LAST_REPEAT: [2026-12-14 Mon 09:00]\n:END:\n\
-             \x20 - State \"DONE\"       from \"TODO\"       [2026-12-14 Mon 09:00]\nbody\n"
+             - State \"DONE\"       from \"TODO\"       [2026-12-14 Mon 09:00]\nbody\n"
         );
     }
 
@@ -313,6 +319,27 @@ mod tests {
         assert_eq!(
             repeat("* TODO t\nSCHEDULED: <2026-12-14 Mon +2h>"),
             "* DONE t\nSCHEDULED: <2026-12-14 Mon +2h>"
+        );
+    }
+
+    /// T1011: under an indented entry the layout is Org's, as Org 9.8.7 wrote
+    /// it in Emacs 31.1 (batch, 2026-12-14 09:00 UTC): the property joins the
+    /// drawer at its indentation, padded as `%-10s %s`, and the state line
+    /// takes the planning line's indentation. Org also dropped the file's
+    /// final newline; Vix keeps it.
+    #[test]
+    fn the_layout_under_an_indented_entry_is_orgs() {
+        let emacs = "** TODO Deep\n   SCHEDULED: <2026-12-17 Thu +1w>\n   :PROPERTIES:\n   :ID: x\n   \
+                     :LAST_REPEAT: [2026-12-14 Mon 09:00]\n   :END:\n   \
+                     - State \"DONE\"       from \"TODO\"       [2026-12-14 Mon 09:00]";
+        let vix = repeat(
+            "** TODO Deep\n   SCHEDULED: <2026-12-10 Thu +1w>\n   :PROPERTIES:\n   :ID: x\n   :END:\n",
+        );
+        assert_eq!(vix, format!("{emacs}\n"));
+        // A new drawer under an indented planning line (org-entry-put).
+        assert_eq!(
+            crate::set_property("** Deep\n   SCHEDULED: <2026-12-10 Thu>\n", 0, "NAME", "v"),
+            Some("** Deep\n   SCHEDULED: <2026-12-10 Thu>\n   :PROPERTIES:\n   :NAME:     v\n   :END:\n".to_string())
         );
     }
 

@@ -12987,7 +12987,12 @@ and T1015; then T1016–T1018; T1019 needs the maintainer.
   ranges and warning cookies kept, back to `TODO`, `:LAST_REPEAT:` and a
   state line logged; Cycle TODO and the agenda's `t` use it; five unit
   tests and an App test; hour repeaters move the time, a range keeping
-  its length and midnight moving the date. Left: `org_log_repeat` and
+  its length and midnight moving the date. Checked by hand against Org
+  9.8.7 in Emacs 31.1 (batch, fixed clock): the dates of every case
+  matched; the state line now takes the planning line's indentation and a
+  property is padded and indented as Org writes it (`set_property`, so Set
+  Property and column view too), `the_layout_under_an_indented_entry_is_orgs`;
+  Org drops a file's final newline there, Vix keeps it. Left: `org_log_repeat` and
   `#+STARTUP: nologrepeat`, the keyword set's first state (T1010), and
   the T1009 goldens.) Marking a task with a `+1w`, `++1m` or
   `.+1d` repeater done in Org shifts its `SCHEDULED`/`DEADLINE` dates,
