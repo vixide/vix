@@ -12,9 +12,7 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
-use super::{
-    TAGS, governing, headline_level, line_of_char, split_keyword, strip_priority, subtree_range,
-};
+use super::{TAGS, governing, headline_level, line_of_char, strip_priority, subtree_range};
 use crate::export::{BARE_LINK, LINK};
 use crate::{add_or, line_at, next, sub_or};
 
@@ -96,18 +94,14 @@ fn sparse_folds(text: &str, pred: impl Fn(&str) -> bool) -> Vec<(usize, usize)> 
     folds
 }
 
-/// Whether a line is a headline whose keyword is `TODO`.
-fn is_todo_headline(line: &str) -> bool {
-    headline_level(line).is_some_and(|lv| {
-        line.get(lv..).unwrap_or_default().split_whitespace().next() == Some("TODO")
-    })
-}
-
-/// Sparse-tree folds showing only `TODO` headlines (Org `C-c / t`): every
-/// subtree without a TODO folds down to its headline.
+/// Sparse-tree folds showing only not-done headlines (Org `C-c / t`), by the
+/// file's keyword sets (T1010): every subtree without one folds to its headline.
 #[must_use]
 pub fn todo_tree_folds(text: &str) -> Vec<(usize, usize)> {
-    sparse_folds(text, is_todo_headline)
+    let sets = crate::todo_meta::keywords::todo_sets(text);
+    sparse_folds(text, |l| {
+        crate::todo_meta::keywords::todo_state(&sets, l) == Some(false)
+    })
 }
 
 /// Sparse-tree folds showing only subtrees containing `query`
@@ -319,6 +313,7 @@ pub fn replace_src_body(text: &str, begin_line: usize, body: &str) -> Option<Str
 #[must_use]
 pub fn column_view(text: &str) -> String {
     let mut out = String::from("| ITEM | TODO | PRIORITY | TAGS |\n|---|---|---|---|\n");
+    let sets = crate::todo_meta::keywords::todo_sets(text);
     for line in text.split('\n') {
         let Some(level) = headline_level(line) else {
             continue;
@@ -327,7 +322,10 @@ pub fn column_view(text: &str) -> String {
         let tags = TAGS
             .captures(line)
             .map_or_else(String::new, |c| c[1].to_string());
-        let (keyword, body) = split_keyword(bare.get(level..).unwrap_or_default().trim());
+        let (keyword, body) = crate::todo_meta::keywords::split_spaced(
+            &sets,
+            bare.get(level..).unwrap_or_default().trim(),
+        );
         let (prio, title) = match strip_priority(body) {
             Some((p, after)) => (format!("[#{p}]"), after),
             None => (String::new(), body),

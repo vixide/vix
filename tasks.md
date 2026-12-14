@@ -12991,10 +12991,11 @@ and T1015; then T1016–T1018; T1019 needs the maintainer.
   new strings in every locale. (Started: `crates/vix-org/src/keywords.rs`
   reads `#+TODO:`/`#+SEQ_TODO:`/`#+TYP_TODO:` sets as Org does; Cycle TODO
   and repeats use them (a sequence resets to its first state, a type set to
-  the state it had, the state line naming both keywords); 17 goldens under
-  `keywords/`, all matching Org 9.8.7. Left: the `org_todo_keywords`
-  setting, set switching and fast selection, logging markers, and the
-  sets in priority, agenda, column view and statistics cookies.)
+  the state it had, the state line naming both keywords), and so do priority, Mark Done,
+  statistics cookies, the agenda's TODO lists, stuck projects and the TODO
+  sparse tree; 24 goldens under `keywords/`, all matching Org 9.8.7. Left:
+  the `org_todo_keywords` setting, set switching and fast selection,
+  logging markers, and column view's own keyword list.)
 
 - [~] **T1011 — Repeating tasks.** (Started: `vix_org::cycle_todo_at`
   repeats a task marked done whose planning line has a `+`, `++` or `.+`

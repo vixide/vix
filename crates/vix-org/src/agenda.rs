@@ -59,13 +59,14 @@ pub struct AgendaItem {
 pub fn agenda_items(files: &[(String, String)]) -> Vec<AgendaItem> {
     let mut items: Vec<AgendaItem> = Vec::new();
     for (name, content) in files {
+        let sets = crate::todo_meta::keywords::todo_sets(content);
         let mut current = String::new();
         let mut current_line = 0;
         for (idx, line) in content.lines().enumerate() {
             if let Some(level) = headline_level(line) {
                 current = line.get(level..).unwrap_or_default().trim().to_string();
                 current_line = idx;
-                if current.split_whitespace().next() == Some("TODO") {
+                if headline_todo(&sets, line) == Some(false) {
                     items.push(AgendaItem {
                         date: None,
                         kind: "TODO".to_string(),
@@ -191,8 +192,9 @@ fn list_item(headline: &str, file: &str, line: usize) -> AgendaItem {
 pub fn todo_list(files: &[(String, String)]) -> Vec<AgendaItem> {
     let mut out = Vec::new();
     for (name, content) in files {
+        let sets = crate::todo_meta::keywords::todo_sets(content);
         for (idx, line) in content.lines().enumerate() {
-            if headline_todo(line) == Some(false) {
+            if headline_todo(&sets, line) == Some(false) {
                 out.push(list_item(line, name, idx));
             }
         }
@@ -331,11 +333,12 @@ pub fn stuck_projects(files: &[(String, String)]) -> Vec<AgendaItem> {
     let mut out = Vec::new();
     for (name, content) in files {
         let lines: Vec<&str> = content.lines().collect();
+        let sets = crate::todo_meta::keywords::todo_sets(content);
         for (idx, line) in lines.iter().enumerate() {
             let Some(level) = headline_level(line) else {
                 continue;
             };
-            if headline_todo(line) == Some(true) {
+            if headline_todo(&sets, line) == Some(true) {
                 continue; // the project itself is already DONE
             }
             let mut end = next(idx);
@@ -346,7 +349,9 @@ pub fn stuck_projects(files: &[(String, String)]) -> Vec<AgendaItem> {
             }
             let children = lines.get(next(idx)..end).unwrap_or(&[]);
             let has_child = children.iter().any(|l| headline_level(l).is_some());
-            let has_next_action = children.iter().any(|l| headline_todo(l) == Some(false));
+            let has_next_action = children
+                .iter()
+                .any(|l| headline_todo(&sets, l) == Some(false));
             if has_child && !has_next_action {
                 out.push(list_item(line, name, idx));
             }

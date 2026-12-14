@@ -112,9 +112,9 @@ fn cycling_keyword_only_headlines() {
 fn set_headline_keyword_replaces_inserts_and_ignores_non_headlines() {
     assert_eq!(set_headline_keyword("plain", DONE), "plain");
     assert_eq!(set_headline_keyword("* TODO x", DONE), "* DONE x");
-    assert_eq!(set_headline_keyword("* DONE x", TODO), "* TODO x");
+    assert_eq!(set_headline_keyword("* DONE x", "TODO"), "* TODO x");
     assert_eq!(set_headline_keyword("* TODO", DONE), "* DONE");
-    assert_eq!(set_headline_keyword("* DONE", TODO), "* TODO");
+    assert_eq!(set_headline_keyword("* DONE", "TODO"), "* TODO");
     assert_eq!(set_headline_keyword("* x", DONE), "* DONE x");
 }
 

@@ -117,6 +117,49 @@ pub(crate) fn keyword_of<'a>(sets: &[TodoSet], line: &'a str) -> Option<&'a str>
     split(sets, line.get(crate::next(stars)..)?).0
 }
 
+/// [`split`] in the shape the priority code wants: the keyword with its
+/// trailing space (`""` when there is none) and the text after it.
+pub(crate) fn split_spaced<'a>(sets: &[TodoSet], rest: &'a str) -> (&'a str, &'a str) {
+    match split(sets, rest) {
+        (Some(k), body) if body.is_empty() && rest == k => (rest, ""),
+        (Some(k), body) => (rest.get(..=k.len()).unwrap_or(rest), body),
+        (None, body) => ("", body),
+    }
+}
+
+/// The state of headline `line`: `Some(true)` done, `Some(false)` not done,
+/// `None` without a keyword (or off a headline).
+pub(crate) fn todo_state(sets: &[TodoSet], line: &str) -> Option<bool> {
+    keyword_of(sets, line).map(|k| is_done(sets, k))
+}
+
+/// The done state Org's `org-todo 'done` picks for a headline whose keyword
+/// is `current`: the first done state of its set (the first set's when it has
+/// none).
+pub(crate) fn first_done<'a>(sets: &'a [TodoSet], current: Option<&str>) -> Option<&'a str> {
+    let set = current.and_then(|k| find(sets, k)).map_or(0, |(s, _)| s);
+    let set = sets.get(set)?;
+    set.states
+        .get(set.open)
+        .or_else(|| set.states.last())
+        .map(String::as_str)
+}
+
+/// `headline` with its keyword (by `sets`) replaced by `keyword`, or
+/// `keyword` put before the title when it has none; unchanged off a headline.
+pub(crate) fn set_keyword(sets: &[TodoSet], headline: &str, keyword: &str) -> String {
+    let Some(stars) = crate::headline_level(headline) else {
+        return headline.to_string();
+    };
+    let (prefix, rest) = headline.split_at(crate::next(stars).min(headline.len()));
+    let body = split(sets, rest).1;
+    if body.is_empty() {
+        format!("{prefix}{keyword}")
+    } else {
+        format!("{prefix}{keyword} {body}")
+    }
+}
+
 /// [`crate::cycle_todo`] with the keyword sets `text` declares.
 pub(crate) fn cycle_todo(text: &str, line: usize) -> Option<String> {
     let sets = todo_sets(text);
