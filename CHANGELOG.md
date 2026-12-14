@@ -6,6 +6,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Added: saving a file that Emacs has locked (a `.#name` lock beside it) asks first and names who holds the lock; `y` saves anyway, `n` cancels. Auto-save skips such a file quietly, and Vix never creates or removes a lock (T1013, in part).
 - Changed: over SSH and in containers, Vix reads at most 1 GiB of what a remote command prints (the largest file it opens) and 64 KiB of its error text; past that the operation fails and says so, where a remote side that never stopped printing could fill memory (T1004, in part).
 - Changed: Vix reads at most 256 MiB of what git prints and 64 KiB of its error text; past that git is stopped and the action reports it, where a runaway git could fill memory (T1004, in part).
 - Fixed: once the Messages dock had scrolled, clicking a message selected (or, by its close x, closed) the one that many rows from the top of the whole list instead of the one clicked.
