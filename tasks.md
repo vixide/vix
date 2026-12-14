@@ -13212,6 +13212,136 @@ first-hour UX), then T1026, then T1027.
   and Windows; it never blocks a merge; a failure is filed as a task; the CI
   spec lists it.
 
+## Run GRID — vix-data-grid (2026-12-14)
+
+The maintainer asked for an assessment of Vix's grids, then for a shared
+`vix-data-grid` crate with a selection checkbox column (select-all in the
+header), click-and-drag row selection with Shift and Ctrl clicks, a
+right-click menu acting on the selection, virtual scrolling for 10,000+ rows,
+and resizable, sortable columns.
+
+Today Vix has three row-and-column surfaces drawn by the TUI (the GUIs draw
+the TUI's cells): the Table Editor (`vix-edit-table`, drawn by
+`tui/src/ui/edit_surfaces.rs`), Org Column View (`vix-column-view`, same
+file) and the database results grid (`vix-db::results::Grid`, drawn by
+`tui/src/ui/db.rs`). Org tables are edited as text and are not a grid view.
+Each grid has its own copy of column widths, horizontal scrolling and row
+drawing; all three measure cells by character count; all three rescan every
+row on every frame to size columns; none handles the mouse (only
+keyboard); the one right-click menu (`App::open_context_menu`, fixed
+`CONTEXT_ITEMS`) serves the text editor only. They also disagree: `s`/`S`
+sort in the Table Editor but `s` cycles the sort in the results grid; `/`
+filters only in the results grid; find exists only in the Table Editor; the
+width cap is 24 in two grids and 40 in Column View; Column View forgets its
+horizontal scroll every frame.
+
+Order: T1028 first (a bug, independent), then T1029 (the crate and virtual
+scrolling), then T1030 and T1031 in parallel, then T1032, T1033 and T1034;
+T1035 needs the maintainer. Every task adds to the `vix-data-grid` spec,
+keeps all user-facing text in `t!` with the locale files, and works the
+same in the TUI and the GUIs.
+
+- [ ] **T1028 — Measure grid cells by display width.** All three grids
+  measure and cut cells by character count (`fit` and `column_widths` in
+  `tui/src/ui/edit_surfaces.rs`, `ColumnView::column_width`, the width
+  scan in `draw_db_results`), so a cell with CJK text or emoji, two
+  terminal cells per character, is drawn wider than its column and pushes
+  every column after it out of line. Acceptance: a failing render test per
+  grid first (a column of `日本語` beside an ASCII column); widths, padding
+  and cutting use `unicode-width` (already a workspace dependency) and never
+  split a wide character or a grapheme cluster; a cut cell ends in `…`;
+  tests with CJK, emoji, a combining mark and a zero-width joiner sequence.
+
+- [ ] **T1029 — The `vix-data-grid` crate, with virtual scrolling.**
+  Acceptance: a new crate `crates/vix-data-grid` (with its spec, in the
+  crate map) owns column widths, the horizontal and vertical scroll offsets
+  (remembered, so Column View stops recomputing its offset every frame), the
+  visible-column and visible-row calculation, and drawing of the header,
+  cells, selection, sort marker and edit buffer, over a small trait each
+  grid implements (row count, column count, header, cell, editable or not);
+  the Table Editor, Column View and results grid use it and the three
+  private copies in `edit_surfaces.rs` and `db.rs` are deleted. **Virtual
+  scrolling:** only the visible rows are read and built; column widths come
+  from the header and a bounded sample (the first and the visible rows),
+  widen as wider cells scroll into view and never shrink while scrolling,
+  and are cached on a revision the grid bumps when a cell changes; a test
+  counts row reads across idle frames and over a scroll (as
+  `code::full_text_scans` does for the editor); the scrollbar shows the
+  position in the whole row count; a criterion bench opens, scrolls and
+  pages a 100,000-row, 20-column CSV with p99 frame time within a budget in
+  `scripts/bench-budgets.json` (T886 noise rules), and a 10,000-row case is
+  in the gate; existing render tests still pass.
+
+- [ ] **T1030 — The same keys in every grid.** Acceptance: one key table in
+  the `vix-data-grid` spec used by all three grids for moving, paging,
+  first/last row and column, sort, `/` filter, find next and previous,
+  widening and narrowing a column, and copying a cell or the selected rows;
+  sorting shares one comparison (numbers as numbers, then text, empty last)
+  and one rule (`s` cycles ascending, descending, off on the current
+  column); a key a grid cannot honor (editing a read-only result set) says
+  so in the status line instead of doing nothing; the keybinding reference
+  and cheat sheets are regenerated; a test drives each key in each grid.
+
+- [ ] **T1031 — Row selection with a checkbox column.** Acceptance: the
+  grid keeps a set of selected rows, by a stable row id (so a sort or a
+  filter keeps the selection, and a filtered-out row stays selected but is
+  counted apart), separate from the cell cursor; an optional first column
+  draws `[ ]`/`[x]` per row (`☐`/`☑` where the font has them, chosen as
+  the other check glyphs are) and a header checkbox that is empty, checked,
+  or partial (`[-]`) when some visible rows are selected; clicking or
+  pressing Space on a row's box toggles it; clicking the header box or
+  `Ctrl+A` selects every visible (filtered) row, and again clears them;
+  the status line shows "N of M selected"; the column is on in the results
+  grid and the Table Editor and off in Column View (a setting can turn it
+  on); unit tests for the selection set across sort, filter, insert and
+  delete; render tests for the three header states.
+
+- [ ] **T1032 — Select rows with the mouse.** Acceptance: a click on a row
+  selects just that row and moves the cursor there; a drag selects the
+  rows from where it started to where the pointer is, scrolling one row per
+  tick when held past the top or bottom edge (as the editor does, T581);
+  Shift+click extends the selection from the anchor row; Ctrl+click (Cmd+click
+  on macOS in the GUIs) adds or removes one row; Shift+↑/↓ and
+  Shift+Page Up/Down extend it from the keyboard, so every mouse action has a
+  key; terminals that do not report Ctrl or Shift with a click are listed in
+  the spec, with the keys to use there; the App routes mouse events to the
+  open grid (none of the three handles the mouse today); tests with synthetic
+  mouse events in the TUI and in one GUI.
+
+- [ ] **T1033 — A right-click menu on the selection.** The only context menu
+  is the editor's (`App::open_context_menu`, a fixed `CONTEXT_ITEMS` list).
+  Acceptance: the context menu takes its items from the surface it opened
+  on; a right-click on a selected row keeps the selection, and on an
+  unselected row selects only that row first; the grid's items act on every
+  selected row: Copy (as TSV), Copy as CSV, Copy as JSON, Copy as SQL
+  `INSERT` (results grid), Delete Rows (Table Editor; staged deletes in the
+  results grid, T774–T786), Duplicate Rows (Table Editor), Export Selected
+  Rows, and Select All / Clear Selection; an item that cannot apply is shown
+  disabled with its reason; the menu opens from the keyboard with the Menu
+  key and Shift+F10 at the cursor row; every item is also an action id with a
+  `run_action` arm, so keymaps and the palette reach it; one undo step per
+  item in the Table Editor; tests per item and for both open paths.
+
+- [ ] **T1034 — Resize and sort columns with the mouse.** Acceptance:
+  dragging the border to the right of a header cell resizes that column (a
+  minimum of 3 cells, no maximum); double-clicking the border fits the
+  column to its widest cell over the T1029 sample; clicking a header cycles
+  its sort as `s` does, with the ▲/▼ marker; Shift+click on a second
+  header adds it as a secondary sort key, numbered in the header; the
+  keyboard has the same (T1030 widen, narrow, fit, sort); widths set by hand
+  survive a reload of the same file or query in the session (`vix-session`),
+  and in Column View they are the existing `width_overrides`; tests for
+  resize limits, fit, single and multi-key sort, and persistence.
+
+- [ ] **T1035 — More grid views (maintainer decision).** Candidates, each
+  reusing T1029: open a CSV or TSV too large to load as a whole (through
+  `vix-large-file`) as a read-only grid; show a JSON array of objects, or a
+  Jupyter data frame output, as a grid; let a result set from the database
+  open in the Table Editor. Acceptance: present the maintainer one paragraph
+  per candidate with its cost; build only those approved, each with tests
+  and a spec section, and record the others as declined in the
+  `vix-data-grid` spec.
+
 ## Ideas backlog (unscoped)
 
 Bigger or more speculative than the tasks above — not yet sized, not yet
@@ -13317,7 +13447,7 @@ scratch each time they come up.
 
 Generated by `cargo run --example list_commands -p vix-tui -- --write` (T888) from the checkboxes in this file, subtasks included: `- [x]` ticked, `- [~]` partial (started, some of it done), `- [ ]` open. A test fails when this block is stale.
 
-**596 tasks: 534 ticked, 12 partial, 50 open.**
+**604 tasks: 534 ticked, 12 partial, 58 open.**
 
 | Heading | Ticked | Partial | Open | Partial and open tasks |
 |---|---:|---:|---:|---|
@@ -13363,7 +13493,8 @@ Generated by `cargo run --example list_commands -p vix-tui -- --write` (T888) fr
 | Run OMZ — lessons from Org Mode Zero (2026-12-11) | 1 | 4 | 8 | T1008, T1009 (partial), T1010 (partial), T1011 (partial), T1012, T1013 (partial), T1014, T1015, T1016, T1017, T1018, T1019 |
 | Run TX — lessons from Texist (2026-12-14) | 0 | 0 | 4 | T1021, T1022, T1023, T1024 |
 | Run TD — lessons from text-document (2026-12-14) | 0 | 0 | 3 | T1025, T1026, T1027 |
-| **All** | 534 | 12 | 50 | |
+| Run GRID — vix-data-grid (2026-12-14) | 0 | 0 | 8 | T1028, T1029, T1030, T1031, T1032, T1033, T1034, T1035 |
+| **All** | 534 | 12 | 58 | |
 
 <!-- status:end -->
 
