@@ -19,6 +19,10 @@ use std::path::{Path, PathBuf};
 /// Cases where Vix differs from Org on purpose, with the reason.
 const KNOWN_DIFFS: &[(&str, &str)] = &[
     (
+        "footnote/second",
+        "Org puts a new definition first in the Footnotes section, above [fn:1] and with no blank line; Vix appends it, keeping the numbers in order",
+    ),
+    (
         "priority/up-none",
         "Org treats no priority as below the lowest, so up gives [#C]; Vix starts at org_priority_default ([#B]), as its spec says",
     ),
@@ -59,6 +63,15 @@ fn case_name(cmd: &Path) -> String {
 /// with the case's `.cmd` as `spec` for commands that take an argument.
 fn replay(command: &str, spec: &str, before: &str, line: usize) -> Option<String> {
     match command {
+        "footnote-new" => {
+            let col: usize = field(spec, "col").and_then(|c| c.parse().ok()).unwrap_or(0);
+            let start: usize = before
+                .split('\n')
+                .take(line)
+                .map(|l| l.chars().count() + 1)
+                .sum();
+            Some(vix_org::footnote(before, start + col).0)
+        }
         "new-heading" => Some(vix_org::new_heading(before, line).0),
         "paste-subtree" => {
             let clip = field(spec, "clip").unwrap_or_default().replace("\\n", "\n");
@@ -115,7 +128,7 @@ fn field<'a>(spec: &'a str, key: &str) -> Option<&'a str> {
 #[test]
 fn vix_does_what_org_does_on_every_golden_case() {
     let cases = cases();
-    assert!(cases.len() >= 54, "found only {} cases", cases.len());
+    assert!(cases.len() >= 57, "found only {} cases", cases.len());
     let mut differs = Vec::new();
     let mut known_matched = Vec::new();
     for cmd in &cases {

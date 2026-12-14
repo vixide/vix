@@ -675,8 +675,8 @@ the `.cmd`'s `col:`, a 0-based column) and `toggle-checkbox`
 (`plan`; the `.cmd` gives Org a `date:` and Vix a `stamp:`), `close`
 (`close_headline`, Org with `org-log-done` set to `time`) `sort-alpha`
 (`sort_children`), `new-heading` (`new_heading`, the cursor at the end of the
-line) and `paste-subtree` (`paste_subtree`, the `.cmd`'s `clip:` with `\n` for
-a newline). Table cases live in
+line) `paste-subtree` (`paste_subtree`, the `.cmd`'s `clip:` with `\n` for
+a newline) and `footnote-new` (`footnote` at the `.cmd`'s `col:`). Table cases live in
 `crates/vix-org-table/tests/golden/` and replay in
 `crates/vix-org-table/tests/goldens.rs` (align, next field, insert, kill and move rows and
 columns, hlines, transpose), the `.cmd` adding a 0-based byte `col:`; the
@@ -694,7 +694,9 @@ does too. The fourth found that Org puts a new planning keyword, and
 `CLOSED:`, at the front of an existing planning line where Vix appended
 them or wrote a line of their own (fixed). The fifth found that pasting after
 the last subtree put the paste after the file's final newline, leaving a
-blank line before it (fixed).
+blank line before it (fixed). The footnote cases matched, except that Org
+puts a second definition first in the Footnotes section; Vix keeps number
+order (kept, in `KNOWN_DIFFS`).
 
 ## Coexisting with Emacs (T1013)
 

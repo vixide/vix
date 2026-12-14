@@ -12967,8 +12967,8 @@ and T1015; then T1016–T1018; T1019 needs the maintainer.
   spec documents how to add a case. (Started: `scripts/org-goldens`
   records with `crates/vix-org/tests/golden/record.el` (Emacs 31.1, Org
   9.8.7 in `golden/PIN`, clock fixed at 2026-12-14 09:00 UTC);
-  `crates/vix-org/tests/goldens.rs` replays 54 cases (repeaters, planning, closing, sorting, new
-  headings, pasting subtrees,
+  `crates/vix-org/tests/goldens.rs` replays 57 cases (repeaters, planning, closing, sorting, new
+  headings, pasting subtrees, footnotes,
   promote/demote, moving subtrees, priority, tags, checkboxes, TODO
   cycling, shifting dates), and `crates/vix-org-table/tests/goldens.rs`
   25 table cases with `KNOWN_DIFFS`; vix-org spec

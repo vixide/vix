@@ -45,6 +45,7 @@
       ("todo-cycle" (org-todo))
       ("day-up" (org-timestamp-up-day))
       ("day-down" (org-timestamp-down-day))
+      ("footnote-new" (org-footnote-new))
       ("new-heading" (end-of-line) (org-insert-heading))
       ("paste-subtree"
        (end-of-line)
