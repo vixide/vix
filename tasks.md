@@ -12897,7 +12897,13 @@ the maintainer.
   `a_listing_over_its_cap_is_refused`. git: 256 MiB of output in the
   `vix-git` runners (`program::MAX_OUTPUT`), past which git is stopped and
   the run is an error saying so, and 64 KiB of error text,
-  `git_output_and_error_text_are_capped`. Left: ssh scripts.)
+  `git_output_and_error_text_are_capped`. ssh scripts (and the container
+  authorities, which share the runner): 1 GiB of output, the largest text
+  file Vix opens, and 64 KiB of error text, in the new
+  `crates/vix-authority/src/ssh/output.rs`,
+  `script_output_and_error_text_are_capped`. Left: the connect and
+  `check` probes (`exit 0` and the `stat` probe) still read with
+  `Command::output`.)
 
 ## Run OMZ — lessons from Org Mode Zero (2026-12-11)
 

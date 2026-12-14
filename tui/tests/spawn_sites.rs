@@ -74,6 +74,11 @@ const ALLOWED: &[(&str, &str, &str)] = &[
         "`ssh` feature (implies `process`), enabled only by root `tasks`",
     ),
     (
+        "crates/vix-authority/src/ssh/output.rs",
+        "reads the transport process's output within its caps (T1004) and starts nothing itself; its tests start `sh` to check the caps",
+        "`ssh` feature (implies `process`), enabled only by root `tasks`",
+    ),
+    (
         "crates/vix-authority/src/ssh/transport.rs",
         "the `Transport::shell` signature (T718): builds no process itself",
         "`ssh` feature (implies `process`), enabled only by root `tasks`",

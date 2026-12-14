@@ -579,7 +579,7 @@ impl<T: Transport> ShellAuthority<T> {
                     let _ = io::Write::write_all(&mut w, data);
                 });
             }
-            child.wait_with_output()
+            super::output::wait_capped(child)
         })?;
         finish(&self.transport, &out)
     }
