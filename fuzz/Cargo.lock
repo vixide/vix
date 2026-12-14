@@ -2916,6 +2916,7 @@ name = "vix-org-table"
 version = "3.2.0"
 dependencies = [
  "evalexpr",
+ "unicode-width",
 ]
 
 [[package]]

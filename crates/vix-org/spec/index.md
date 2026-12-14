@@ -671,7 +671,11 @@ The commands so far: `todo-done` (`cycle_todo_at`), `promote-subtree`,
 `priority-down`, `set-tags` (the `.cmd`'s `tags:` field), `todo-cycle`
 (`cycle_todo`), `day-up` and `day-down` (`shift_timestamp_at`, the cursor at
 the `.cmd`'s `col:`, a 0-based column) and `toggle-checkbox`
-(`toggle_checkbox` then `update_statistics`). To add a case, write its
+(`toggle_checkbox` then `update_statistics`). Table cases live in
+`crates/vix-org-table/tests/golden/` and replay in
+`crates/vix-org-table/tests/goldens.rs` (align, next field, insert, kill and move rows and
+columns, hlines, transpose), the `.cmd` adding a 0-based byte `col:`; the
+recorder and `PIN` are shared. To add a case, write its
 `.before.org` and `.cmd`, run `scripts/org-goldens` with Emacs and Org at
 the pinned versions, and commit the `.after.org` it writes; a new command
 needs an arm in `record.el` and in the test's `replay`. The first run

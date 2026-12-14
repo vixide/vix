@@ -7204,6 +7204,7 @@ version = "3.2.0"
 dependencies = [
  "evalexpr",
  "proptest",
+ "unicode-width",
 ]
 
 [[package]]
