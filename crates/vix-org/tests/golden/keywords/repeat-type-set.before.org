@@ -1,0 +1,3 @@
+#+TYP_TODO: Fred Sara | DONE
+* Sara Task
+SCHEDULED: <2026-12-10 Thu +1w>

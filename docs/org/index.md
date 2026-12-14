@@ -110,7 +110,10 @@ sorting_children_reorders_the_subtree_under_the_cursor). -->
 
 ## Tasks, priorities and checkboxes
 
-- **Org → Cycle TODO** cycles a headline: none, `TODO`, `DONE`, none.
+- **Org → Cycle TODO** cycles a headline: none, `TODO`, `DONE`, none. A file
+  can name its own keywords as Org does, one set per line, for example
+  `#+TODO: TODO NEXT | DONE CANCELLED` (states after the `|` are done);
+  Cycle TODO then steps through that set.
 - **Org → Mark Done with Note…** asks for a *"Closing note (Alt+Enter =
   newline)"*, then marks the headline `DONE`, adds a `CLOSED: [now]` line
   and logs the note in the headline's `:LOGBOOK:` drawer.
