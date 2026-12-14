@@ -33,6 +33,8 @@ mod command_palette;
 #[cfg(feature = "git")]
 mod commit_cleanup;
 mod compare;
+mod confirm_kind;
+pub use confirm_kind::ConfirmKind;
 mod completion;
 mod coverage;
 #[cfg(feature = "cowork")]
@@ -48,6 +50,7 @@ mod diff_tool;
 mod dir_edit;
 mod doc_links;
 mod edit_plan;
+mod emacs_lock;
 mod event_loop;
 mod ex_substitute;
 mod fhir;
@@ -953,73 +956,6 @@ pub struct PasteOp {
     pub skip_all: bool,
     /// The source currently awaiting a conflict decision, if any.
     pub conflict: Option<PathBuf>,
-}
-
-/// What a [`Confirm`] does when answered yes.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum ConfirmKind {
-    /// Delete [`Confirm::paths`] (explorer Delete).
-    #[default]
-    Delete,
-    /// `git add -A`, then open the commit prompt (T577).
-    StageAllAndCommit,
-    /// Open [`Confirm::paths`] (one file) although it is above `large_file_mb` (T571).
-    OpenLarge,
-    /// Open [`Confirm::paths`] (one file) in the byte editor: it is binary (T571).
-    OpenBinary,
-    /// Open [`Confirm::paths`] (one file) in the Large File Viewer. Since T830
-    /// a file past the 1 GiB ceiling opens there without asking, so Vix no
-    /// longer raises this prompt; the variant stays (and still works if raised)
-    /// so the published enum keeps its variants and order.
-    OpenLargeViewer,
-    /// Discard the unstaged changes to [`Confirm::paths`] (one root-relative
-    /// file) from the Git panel (T657).
-    GitDiscard,
-    /// Share the integrated terminal with the Cowork session's guests
-    /// (T697); the message warns that everything it shows is visible.
-    CoworkShareTerminal,
-    /// Let Cowork guests with terminal permission type in the shared
-    /// terminal (T697).
-    CoworkTerminalInput,
-    /// A save found [`Confirm::paths`] (one file) changed on disk since the
-    /// buffer last read or wrote it (T713): overwrite, compare, or cancel.
-    SaveConflict,
-    /// Trust the open remote workspace to run its own code (T714).
-    TrustRemote,
-    /// Build and start the workspace's dev container with the
-    /// `devcontainer` CLI, then open it (T718). [`Confirm::paths`] holds the
-    /// `devcontainer.json`.
-    DevcontainerUp,
-    /// Run an Org source block in a Jupyter kernel although the workspace
-    /// is not trusted (T734c/d, `spec/jupyter`).
-    JupyterRunBlock,
-    /// Offer back a hot-exit backup of unsaved text (T629): recover, show
-    /// the diff, discard, or decide later.
-    RecoverBackup,
-    /// Drop a stash (T634); [`Confirm::paths`] holds its `stash@{N}`.
-    GitStashDrop,
-    /// Remove a linked worktree (T634); [`Confirm::paths`] holds its path.
-    GitWorktreeRemove,
-    /// Undo one hunk of the open review in the working tree (T665);
-    /// [`Confirm::paths`] holds its file.
-    GitReviewDiscard,
-    /// Undo every text hunk of the open review in the working tree (T665);
-    /// the confirmation names how many hunks and files.
-    GitReviewDiscardAll,
-    /// Undo only the selected changed lines of a review hunk in the working
-    /// tree (T665); [`Confirm::paths`] holds the file.
-    GitReviewDiscardLines,
-    /// Open a prefilled GitHub issue for the crash report in
-    /// [`Confirm::paths`] in the browser (`spec/crash-reports`).
-    ReportCrash,
-    /// Send an HTTP request that uses secret variables (`$processEnv`,
-    /// `$dotenv`, `$aadToken`) after showing it masked (T848);
-    /// [`Confirm::paths`] holds the `.http` file, when it has one.
-    HttpSendSecrets,
-    /// Send a FHIR write (create, update, delete) after showing its
-    /// operation, destination and any `If-Match` version (T807).
-    FhirWrite,
 }
 
 /// What a consent to send secret variables covers (T848): the `.http` file
@@ -2758,6 +2694,8 @@ pub struct App {
     /// When format-on-save triggered an async LSP format, the path to re-save once
     /// the formatting edits land.
     format_save_pending: Option<PathBuf>,
+    /// The file the user chose to save although Emacs holds its lock (T1013).
+    emacs_lock_ack: Option<PathBuf>,
     /// Throttle anchor for interval auto-save; `None` until the first tick.
     last_auto_save: Option<std::time::Instant>,
     /// Bumped by background answers the frame stamp cannot see otherwise
@@ -3492,6 +3430,7 @@ impl App {
             remote: remote_session::RemoteState::default(),
             last_disk_poll: None,
             format_save_pending: None,
+            emacs_lock_ack: None,
             last_auto_save: None,
             frame_requests: 0,
             word_highlight_key: None,
@@ -5183,7 +5122,7 @@ impl App {
     /// overwrite / compare / cancel question; a lost remote connection
     /// refuses the save and keeps the buffer as it is.
     fn write_active_to_disk_with(&mut self, overwrite: bool) -> bool {
-        if self.remote_save_blocked() {
+        if self.remote_save_blocked() || self.emacs_lock_asks() {
             return false;
         }
         let opts = self.save_options();
@@ -9362,6 +9301,7 @@ impl App {
             || self.jupyter_confirm_key(key)
             || self.hot_exit_confirm_key(key)
             || self.crash_confirm_key(key)
+            || self.emacs_lock_confirm_key(key)
         {
             return;
         }

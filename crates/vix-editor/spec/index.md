@@ -399,6 +399,21 @@ writing nothing when the length or modification time (whole seconds) moved;
 As never checks (it has its own overwrite question). With the flag off no
 stat is taken and saves are exactly as before.
 
+## Emacs locks (T1013)
+
+Emacs marks a file it is editing with a lock beside it, `.#name`: a symbolic
+link (or, where links are not available, a small file) naming the owner: user
+name, host name, process id and boot time. When the user saves a local file that has such a lock,
+the App asks first, naming the owner: `y` saves anyway, `n` or Esc cancels
+(`status.save_cancelled_lock`). Saying yes covers that one save; the next
+asks again. An automatic save of a locked file is skipped without a question
+and the buffer stays unsaved. Vix never creates or removes a lock. Any lock
+asks, a stale one included: telling a lock a crashed Emacs left from a live
+one would need the process table. A remote workspace's locks are not read.
+Tests: `tui/src/app/emacs_lock.rs::saving_a_file_emacs_has_locked_asks_first`,
+`tui/src/app/emacs_lock.rs::an_automatic_save_of_a_locked_file_is_skipped_quietly`,
+`tui/src/app/emacs_lock.rs::the_lock_names_its_owner`.
+
 ## A buffer's lifetime (T805)
 
 Each `Tab` carries a `Retention`: `Ordinary` (every buffer by default) or

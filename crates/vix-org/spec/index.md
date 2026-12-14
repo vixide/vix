@@ -650,6 +650,15 @@ row in the same commit.
 | Search and sparse trees | Partial | A sparse tree of `TODO`s or of a text match; no sparse tree by tag, property or regular expression. `tui/src/app/org/tests.rs::sparse_trees_fold_and_prompt` |
 | Roam | Partial | Nodes, `id:` links, backlinks, dailies, tags, aliases, refs, a graph and org-node's subtree nodes, by rescanning the files; no database, no node capture templates. `crates/vix-roam/src/lib.rs::backlinks_separate_linked_and_unlinked`, `crates/vix-roam/src/lib.rs::nodeify_adds_id_drawer`, `org::org_node_nodeify_extract_and_dead_links` |
 
+## Coexisting with Emacs (T1013)
+
+Saving an Org buffer whose file Emacs has locked (`.#name`) asks first, as
+for any file (see the editor spec's
+[Emacs locks](../../vix-editor/spec/index.md#emacs-locks-t1013)). Org
+commands that write a file other than the active buffer (the agenda's `t`,
+archiving to `<file>_archive`, capture to another file) do not yet check
+for a lock or a change made since they read it.
+
 ## Sub-specs
 
 - [org-babel](babel/index.md) — source blocks: languages, header arguments, and
