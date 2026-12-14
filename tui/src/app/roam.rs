@@ -170,7 +170,7 @@ impl App {
                 .error(t!("msg.save_failed", error = e).to_string());
             return false;
         }
-        if let Err(e) = crate::authority::current().write(path, content.as_bytes()) {
+        if let Err(e) = Self::org_write(path, content.as_bytes()) {
             self.messages
                 .error(t!("msg.save_failed", error = e).to_string());
             return false;

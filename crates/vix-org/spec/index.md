@@ -656,8 +656,13 @@ Saving an Org buffer whose file Emacs has locked (`.#name`) asks first, as
 for any file (see the editor spec's
 [Emacs locks](../../vix-editor/spec/index.md#emacs-locks-t1013)). Org
 commands that write a file other than the active buffer (the agenda's `t`,
-archiving to `<file>_archive`, capture to another file) do not yet check
-for a lock or a change made since they read it.
+archiving to `<file>_archive`, capture to a file, roam) write through
+`App::org_write`, which refuses a file Emacs has locked with
+`msg.org_write_locked`, naming the owner, and writes nothing
+(`tui/src/app/emacs_lock.rs::archiving_into_a_locked_archive_file_is_refused`,
+`tui/src/app/emacs_lock.rs::the_org_writer_refuses_a_locked_file`). They do
+not yet go through the file's open buffer when it has one, nor check that
+the file has not changed since they read it.
 
 ## Sub-specs
 
