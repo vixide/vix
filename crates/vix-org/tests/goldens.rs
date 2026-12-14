@@ -59,6 +59,11 @@ fn case_name(cmd: &Path) -> String {
 /// with the case's `.cmd` as `spec` for commands that take an argument.
 fn replay(command: &str, spec: &str, before: &str, line: usize) -> Option<String> {
     match command {
+        "new-heading" => Some(vix_org::new_heading(before, line).0),
+        "paste-subtree" => {
+            let clip = field(spec, "clip").unwrap_or_default().replace("\\n", "\n");
+            vix_org::paste_subtree(before, line, &clip).map(|(t, _)| t)
+        }
         "schedule" | "deadline" => {
             let keyword = if command == "schedule" {
                 "SCHEDULED"
@@ -110,7 +115,7 @@ fn field<'a>(spec: &'a str, key: &str) -> Option<&'a str> {
 #[test]
 fn vix_does_what_org_does_on_every_golden_case() {
     let cases = cases();
-    assert!(cases.len() >= 48, "found only {} cases", cases.len());
+    assert!(cases.len() >= 54, "found only {} cases", cases.len());
     let mut differs = Vec::new();
     let mut known_matched = Vec::new();
     for cmd in &cases {

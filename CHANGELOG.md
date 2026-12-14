@@ -6,6 +6,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Fixed: Org → Paste Subtree after the last subtree of a file no longer leaves a blank line before the paste (found by new Emacs golden cases, which now cover new headings and pasting; T1009).
 - Changed: Org → Schedule and Deadline put a new keyword at the front of an existing planning line, and Mark Done with Note puts `CLOSED:` there too rather than on a line of its own, as Org does; new Emacs golden cases cover planning, closing and sorting (T1009).
 - Changed: Org table alignment matches Org: an indented table keeps its indentation, `<l>`, `<r>` and `<c>` cookies are honoured, a column is numeric by Org's number rule (`10%`, `2.5e3`, half the cells or more), and wide characters count two columns; checked with 25 new Emacs golden cases (T1009).
 - Changed: Org headlines keep their tags aligned when the TODO keyword or priority changes, on promote and demote, and on a column view edit, as Org does; new Emacs golden cases cover TODO cycling and shifting dates (T1009).

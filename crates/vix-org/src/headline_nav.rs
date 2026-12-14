@@ -250,6 +250,13 @@ pub fn paste_subtree(text: &str, line: usize, clip: &str) -> Option<(String, usi
         }
         None => (next(line).min(lines.len()), 1),
     };
+    // The newline that ends the buffer is not a line of the last subtree:
+    // paste before it, as Org does (T1009), not after it.
+    let at = if at == lines.len() && lines.len() > 1 && lines.last() == Some(&"") {
+        at.saturating_sub(1)
+    } else {
+        at
+    };
     let delta = i64::try_from(target_level)
         .ok()?
         .checked_sub(i64::try_from(clip_level).ok()?)?;
@@ -269,5 +276,14 @@ mod tests {
         let (out, pos) = refile("* First\n* Second", 1, 0).unwrap();
         assert_eq!(out, "* First\n** Second");
         assert_eq!(pos, 1);
+    }
+
+    #[test]
+    fn pasting_after_the_last_subtree_keeps_the_final_newline_last() {
+        let (out, pos) = paste_subtree("* One\n* Two\n", 1, "*** Deep\nx\n").unwrap();
+        assert_eq!(out, "* One\n* Two\n* Deep\nx\n");
+        assert_eq!(pos, 2);
+        let (out, _) = paste_subtree("* One\n* Two", 1, "* New").unwrap();
+        assert_eq!(out, "* One\n* Two\n* New");
     }
 }

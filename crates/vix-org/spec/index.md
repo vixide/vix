@@ -673,8 +673,10 @@ The commands so far: `todo-done` (`cycle_todo_at`), `promote-subtree`,
 the `.cmd`'s `col:`, a 0-based column) and `toggle-checkbox`
 (`toggle_checkbox` then `update_statistics`), `schedule` and `deadline`
 (`plan`; the `.cmd` gives Org a `date:` and Vix a `stamp:`), `close`
-(`close_headline`, Org with `org-log-done` set to `time`) and `sort-alpha`
-(`sort_children`). Table cases live in
+(`close_headline`, Org with `org-log-done` set to `time`) `sort-alpha`
+(`sort_children`), `new-heading` (`new_heading`, the cursor at the end of the
+line) and `paste-subtree` (`paste_subtree`, the `.cmd`'s `clip:` with `\n` for
+a newline). Table cases live in
 `crates/vix-org-table/tests/golden/` and replay in
 `crates/vix-org-table/tests/goldens.rs` (align, next field, insert, kill and move rows and
 columns, hlines, transpose), the `.cmd` adding a 0-based byte `col:`; the
@@ -690,7 +692,9 @@ third found that Org aligns the tags again whenever it rewrites a headline
 (a TODO or priority change, promote, demote, a column view edit); Vix now
 does too. The fourth found that Org puts a new planning keyword, and
 `CLOSED:`, at the front of an existing planning line where Vix appended
-them or wrote a line of their own (fixed).
+them or wrote a line of their own (fixed). The fifth found that pasting after
+the last subtree put the paste after the file's final newline, leaving a
+blank line before it (fixed).
 
 ## Coexisting with Emacs (T1013)
 
