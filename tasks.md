@@ -12894,7 +12894,10 @@ the maintainer.
   `OciError::TooMuchOutput`, and 64 KiB of stderr,
   `output_and_error_text_are_capped`. The remote pickers: 4 MiB of listing
   (else `msg.remote_pick_too_long`) and 64 KiB of stderr,
-  `a_listing_over_its_cap_is_refused`. Left: git and ssh scripts.)
+  `a_listing_over_its_cap_is_refused`. git: 256 MiB of output in the
+  `vix-git` runners (`program::MAX_OUTPUT`), past which git is stopped and
+  the run is an error saying so, and 64 KiB of error text,
+  `git_output_and_error_text_are_capped`. Left: ssh scripts.)
 
 ## Run OMZ — lessons from Org Mode Zero (2026-12-11)
 

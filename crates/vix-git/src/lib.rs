@@ -859,7 +859,7 @@ fn git_spec(
 
 #[cfg(feature = "process")]
 fn git(dir: &Path, args: &[&str]) -> std::io::Result<std::process::Output> {
-    git_command(dir, args)?.output()
+    program::output(git_command(dir, args)?)
 }
 
 #[cfg(feature = "process")]
@@ -1190,7 +1190,7 @@ fn git_stdin(dir: &Path, args: &[&str], input: &str) -> Result<String, GitError>
         .take()
         .ok_or_else(|| GitError::Io(std::io::Error::other("no stdin")))?
         .write_all(input.as_bytes());
-    let out = child.wait_with_output()?;
+    let out = program::wait_capped(child)?;
     match written {
         Err(e) if e.kind() != std::io::ErrorKind::BrokenPipe => return Err(GitError::Io(e)),
         Err(e) if out.status.success() => return Err(GitError::Io(e)),
