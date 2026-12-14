@@ -668,15 +668,20 @@ end of a file).
 
 The commands so far: `todo-done` (`cycle_todo_at`), `promote-subtree`,
 `demote-subtree`, `move-subtree-up`, `move-subtree-down`, `priority-up`,
-`priority-down`, `set-tags` (the `.cmd`'s `tags:` field) and
-`toggle-checkbox` (`toggle_checkbox` then `update_statistics`). To add a case, write its
+`priority-down`, `set-tags` (the `.cmd`'s `tags:` field), `todo-cycle`
+(`cycle_todo`), `day-up` and `day-down` (`shift_timestamp_at`, the cursor at
+the `.cmd`'s `col:`, a 0-based column) and `toggle-checkbox`
+(`toggle_checkbox` then `update_statistics`). To add a case, write its
 `.before.org` and `.cmd`, run `scripts/org-goldens` with Emacs and Org at
 the pinned versions, and commit the `.after.org` it writes; a new command
 needs an arm in `record.el` and in the test's `replay`. The first run
 found that toggling a checkbox on wrote `[x]` where Org writes `[X]`
 (fixed), and that Vix starts a priority at the default where Org starts
 below the lowest (kept, in `KNOWN_DIFFS`). The second found that Set Tags
-put the tags one space after the heading where Org aligns them (fixed).
+put the tags one space after the heading where Org aligns them (fixed). The
+third found that Org aligns the tags again whenever it rewrites a headline
+(a TODO or priority change, promote, demote, a column view edit); Vix now
+does too.
 
 ## Coexisting with Emacs (T1013)
 

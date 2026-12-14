@@ -13,7 +13,7 @@
 //!
 //! All functions are pure so they can be unit-tested without a live editor.
 
-use crate::{add_or, line_at, next, sub_or};
+use crate::{add_or, line_at, next, properties_and_dates::realign_at, sub_or};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt::Write as _;
 use std::sync::LazyLock;
@@ -1296,8 +1296,8 @@ fn write_single_field(
     new_value: &str,
 ) -> Option<String> {
     match property.to_ascii_uppercase().as_str() {
-        "ITEM" => set_item_text(text, row_line, new_value),
-        "TODO" => set_item_todo(text, row_line, new_value),
+        "ITEM" => set_item_text(text, row_line, new_value).map(|t| realign_at(&t, row_line)),
+        "TODO" => set_item_todo(text, row_line, new_value).map(|t| realign_at(&t, row_line)),
         "PRIORITY" => set_item_priority(text, row_line, new_value),
         "TAGS" => crate::set_tags(text, row_line, new_value),
         name @ ("DEADLINE" | "SCHEDULED" | "CLOSED") => {
@@ -2184,7 +2184,10 @@ Child text <2030-01-01 Tue>.
         let spec = spec_of(&[("ITEM", None), ("PRIORITY", None)]);
         let doc = "* TODO [#B] Old title :work:\n";
         let edited = apply_column_edit(doc, 0, &spec, 0, "New title").expect("item edit");
-        assert_eq!(edited.trim_end(), "* TODO [#B] New title :work:");
+        assert_eq!(
+            edited.trim_end(),
+            format!("* TODO [#B] New title{}:work:", " ".repeat(50))
+        );
         let edited = apply_column_edit(&edited, 0, &spec, 1, "A").expect("priority edit");
         assert!(edited.contains("[#A]"), "{edited}");
         let edited = apply_column_edit(&edited, 0, &spec, 1, "").expect("priority clear");
@@ -2475,16 +2478,16 @@ mod cov_tests {
         let text = "* TODO [#B] Title :old:\n** Child";
         assert_eq!(
             edit(text, 0, "%ITEM", 0, "New").as_deref(),
-            Some("* TODO [#B] New :old:\n** Child")
+            Some(format!("* TODO [#B] New{}:old:\n** Child", " ".repeat(57)).as_str())
         );
         assert_eq!(
             edit(text, 0, "%TODO", 0, "DONE").as_deref(),
-            Some("* DONE [#B] Title :old:\n** Child")
+            Some(format!("* DONE [#B] Title{}:old:\n** Child", " ".repeat(55)).as_str())
         );
         // An empty keyword clears it; a keyword on a keyword-less headline adds it.
         assert_eq!(
             edit(text, 0, "%TODO", 0, "").as_deref(),
-            Some("* [#B] Title :old:\n** Child")
+            Some(format!("* [#B] Title{}:old:\n** Child", " ".repeat(60)).as_str())
         );
         assert_eq!(
             edit("* Bare", 0, "%TODO", 0, "NEXT").as_deref(),
@@ -2497,17 +2500,14 @@ mod cov_tests {
         );
         assert_eq!(
             edit(text, 0, "%PRIORITY", 0, "[#A]").as_deref(),
-            Some("* TODO [#A] Title :old:\n** Child")
+            Some(format!("* TODO [#A] Title{}:old:\n** Child", " ".repeat(55)).as_str())
         );
         assert_eq!(
             edit(text, 0, "%PRIORITY", 0, "").as_deref(),
-            Some("* TODO Title :old:\n** Child")
+            Some(format!("* TODO Title{}:old:\n** Child", " ".repeat(60)).as_str())
         );
-        assert!(
-            edit(text, 0, "%TAGS", 0, ":new:")
-                .unwrap()
-                .contains(":new:")
-        );
+        let retagged = edit(text, 0, "%TAGS", 0, ":new:").unwrap();
+        assert!(retagged.contains(":new:"), "{retagged}");
         let planned = edit("* H", 0, "%DEADLINE", 0, "2026-03-04").unwrap();
         assert!(planned.contains("DEADLINE: 2026-03-04"), "{planned}");
         let cat = edit("* H", 0, "%CATEGORY", 0, "Work").unwrap();

@@ -83,8 +83,7 @@ pub fn set_priority(text: &str, line: usize, priority: Option<char>) -> Option<S
     } else {
         ""
     };
-    let rewritten = format!("{prefix}{keyword}{gap}{new_body}");
-    *lines.get_mut(line)? = rewritten;
+    *lines.get_mut(line)? = crate::realign_tags(&format!("{prefix}{keyword}{gap}{new_body}"));
     Some(lines.join("\n"))
 }
 
