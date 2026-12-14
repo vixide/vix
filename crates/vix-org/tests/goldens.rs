@@ -63,6 +63,12 @@ fn case_name(cmd: &Path) -> String {
 /// with the case's `.cmd` as `spec` for commands that take an argument.
 fn replay(command: &str, spec: &str, before: &str, line: usize) -> Option<String> {
     match command {
+        "refile" => {
+            let target: usize = field(spec, "target")
+                .and_then(|t| t.parse().ok())
+                .expect("a target");
+            vix_org::refile(before, line, target.saturating_sub(1)).map(|(t, _)| t)
+        }
         "footnote-new" => {
             let col: usize = field(spec, "col").and_then(|c| c.parse().ok()).unwrap_or(0);
             let start: usize = before
@@ -128,7 +134,7 @@ fn field<'a>(spec: &'a str, key: &str) -> Option<&'a str> {
 #[test]
 fn vix_does_what_org_does_on_every_golden_case() {
     let cases = cases();
-    assert!(cases.len() >= 57, "found only {} cases", cases.len());
+    assert!(cases.len() >= 61, "found only {} cases", cases.len());
     let mut differs = Vec::new();
     let mut known_matched = Vec::new();
     for cmd in &cases {
