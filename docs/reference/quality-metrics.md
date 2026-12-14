@@ -46,8 +46,8 @@ with `main`, and no file over 800 lines may grow. A line marked
 | Smell | Count |
 |---|---|
 | Files over 800 lines | 113 |
-| `.unwrap()` and `.expect(` calls | 30 |
-| `allow` and `expect` attributes | 158 |
+| `.unwrap()` and `.expect(` calls | 29 |
+| `allow` and `expect` attributes | 154 |
 | `TODO` and `FIXME` without a task id | 5 |
 
 ## Crates per layer
@@ -225,7 +225,7 @@ file of the crate, property tests included.
 | `vix-org` | 7,600 | 200 | 155 | 2 | 0 |
 | `vix-org-capture` | 1,300 | 300 | 35 | 0 | 0 |
 | `vix-org-contacts` | 400 | 0 | 17 | 2 | 0 |
-| `vix-org-table` | 2,800 | 400 | 73 | 2 | 0 |
+| `vix-org-table` | 2,800 | 500 | 73 | 2 | 0 |
 | `vix-outline-panel` | 200 | 0 | 4 | 0 | 0 |
 | `vix-palette` | 1,600 | 100 | 24 | 5 | 0 |
 | `vix-pomodoro-tool` | 400 | 0 | 8 | 0 | 0 |

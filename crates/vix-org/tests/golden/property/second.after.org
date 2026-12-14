@@ -1,0 +1,5 @@
+* Task
+:PROPERTIES:
+:ID:       1
+:Effort:   2h
+:END:
