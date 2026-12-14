@@ -12969,9 +12969,11 @@ and T1015; then T1016–T1018; T1019 needs the maintainer.
   9.8.7 in `golden/PIN`, clock fixed at 2026-12-14 09:00 UTC);
   `crates/vix-org/tests/goldens.rs` replays 40 cases (repeaters,
   promote/demote, moving subtrees, priority, tags, checkboxes, TODO
-  cycling, shifting dates) with `KNOWN_DIFFS`; vix-org spec
+  cycling, shifting dates), and `crates/vix-org-table/tests/goldens.rs`
+  25 table cases with `KNOWN_DIFFS`; vix-org spec
   "Golden cases from Emacs". Found: a toggled checkbox is `[X]` in Org
-  (fixed from `[x]`), tags are aligned to column 77 in Org, and again on every headline rewrite (fixed), a priority starts below the lowest in Org (kept,
+  (fixed from `[x]`), tags are aligned to column 77 in Org, and again on every headline rewrite (fixed), table alignment now keeps indentation, honours `<l>`/`<r>`/`<c>`, uses
+  Org's number rule and display widths (fixed), a priority starts below the lowest in Org (kept,
   listed). Left: the other areas and at least 120 cases; sharing the
   harness with T996.)
 - [ ] **T1010 — TODO keyword sets and state-change logging.** Vix cycles none

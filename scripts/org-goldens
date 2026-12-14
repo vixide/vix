@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Record the Org golden cases with Emacs (T1009; not part of scripts/check).
 
-Each case under crates/vix-org/tests/golden/<area>/ is <name>.before.org and
+Each case under crates/vix-org/tests/golden/<area>/ (and
+crates/vix-org-table/tests/golden/<area>/ for tables) is <name>.before.org and
 <name>.cmd ("command: <name>" and "line: <1-based line>"); this writes
 <name>.after.org from what Org does, running record.el in
 "emacs -Q --batch" with HOME in a temporary folder, TZ=UTC and LC_ALL=C. The
-gate test crates/vix-org/tests/goldens.rs then replays each case through
-vix-org without Emacs. The Emacs and Org versions must match golden/PIN.
+gate tests crates/vix-org/tests/goldens.rs and
+crates/vix-org-table/tests/goldens.rs then replay each case without Emacs. The Emacs and Org versions must match golden/PIN.
 
 usage: scripts/org-goldens [CASE.cmd ...]   (default: every case)
 """
@@ -20,6 +21,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 GOLDEN = ROOT / "crates" / "vix-org" / "tests" / "golden"
+# Every crate whose tests replay cases; record.el and PIN live in GOLDEN.
+CASE_DIRS = [GOLDEN, ROOT / "crates" / "vix-org-table" / "tests" / "golden"]
 
 
 def pinned():
@@ -47,7 +50,7 @@ def main():
                    "(progn (require 'org) (princ (org-version)))"], home).stdout.strip()
         if got != org:
             sys.exit(f"org-goldens: golden/PIN wants Org {org}, found {got}")
-        cases = [Path(a) for a in sys.argv[1:]] or sorted(GOLDEN.glob("*/*.cmd"))
+        cases = [Path(a) for a in sys.argv[1:]] or sorted(c for d in CASE_DIRS for c in d.glob("*/*.cmd"))
         for cmd in cases:
             before = cmd.with_suffix(".before.org")
             after = cmd.with_suffix(".after.org")

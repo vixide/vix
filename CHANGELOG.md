@@ -6,6 +6,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Changed: Org table alignment matches Org: an indented table keeps its indentation, `<l>`, `<r>` and `<c>` cookies are honoured, a column is numeric by Org's number rule (`10%`, `2.5e3`, half the cells or more), and wide characters count two columns; checked with 25 new Emacs golden cases (T1009).
 - Changed: Org headlines keep their tags aligned when the TODO keyword or priority changes, on promote and demote, and on a column view edit, as Org does; new Emacs golden cases cover TODO cycling and shifting dates (T1009).
 - Changed: Org → Set Tags (and column view's TAGS) aligns the tags as Org does, ending at column 77, instead of one space after the heading; found by new Emacs golden cases, which now cover moving subtrees, tags and more checkboxes (T1009).
 - Changed: Org → Toggle Checkbox writes `[X]`, as Org does, instead of `[x]` (both read as checked). Contributors: `scripts/org-goldens` records Org golden cases with Emacs, and `crates/vix-org/tests/goldens.rs` checks Vix against them without Emacs, with a list of deliberate differences (T1009, in part).

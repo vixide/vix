@@ -8,8 +8,8 @@
 //! arithmetic beyond the [`copy_down`] increment case, `remote()` cross-table
 //! references, recalculation-on-every-keystroke (recalculation only happens
 //! when [`recalc`]/[`apply_tblfm`] is called explicitly), and Unicode
-//! grapheme-cluster-aware column widths (widths are `.chars().count()`, so
-//! combining marks and wide CJK characters are not accounted for).
+//! grapheme clusters (widths are display widths, so a CJK character counts
+//! two columns, but a combining sequence is not treated as one unit).
 //!
 //! Functions operate on the whole buffer text plus a 0-based cursor line (and,
 //! for field-level operations, a 0-based **byte offset** column into that
@@ -31,6 +31,9 @@
 #![cfg_attr(not(test), warn(clippy::string_slice))]
 
 use evalexpr::Value;
+use layout::{Align, render_at};
+
+mod layout;
 
 // ================================= Model =====================================
 
@@ -171,24 +174,13 @@ fn table_ncols(table: &Table) -> usize {
         .unwrap_or(0)
 }
 
-/// The index of the header row, when the table has one: row 0, if it is a
-/// data row immediately followed by an hline. Used only to exclude the header
-/// from the per-column numeric-alignment heuristic in [`render`].
-fn header_row_index(rows: &[Row]) -> Option<usize> {
-    if rows.len() > 1 && matches!(rows[0], Row::Data(_)) && matches!(rows[1], Row::Hline) {
-        Some(0)
-    } else {
-        None
-    }
-}
-
 /// Re-render `table` as pipe-table text: one line per row, columns padded to
-/// the widest cell in that column (counted in `char`s, not bytes — wide/combining
-/// characters are out of scope), with a one-space margin on each side.
+/// the widest cell in that column (in display columns, a CJK character being
+/// two), with a one-space margin on each side.
 ///
-/// A column is right-aligned ("numeric") when a majority of its non-empty data
-/// cells (excluding the header row, when the table has one) parse as a number;
-/// otherwise it is left-aligned.
+/// A column follows its `<l>`, `<r>` or `<c>` cookie; without one it is
+/// right-aligned when at least half its non-empty cells are numbers by Org's
+/// rule, else left-aligned (as Org 9.8.7 does; see `layout.rs`).
 #[must_use]
 pub fn render(table: &Table) -> String {
     if table.rows.is_empty() {
@@ -200,16 +192,15 @@ pub fn render(table: &Table) -> String {
     // *replaces* the table's lines with what this returns, so an empty string
     // would delete a `|-` line instead of aligning it.
     let ncols = table_ncols(table).max(1);
-    let header = header_row_index(&table.rows);
     let mut widths = vec![1usize; ncols];
     for row in &table.rows {
         if let Row::Data(cells) = row {
             for (c, cell) in cells.iter().enumerate() {
-                widths[c] = widths[c].max(cell.chars().count());
+                widths[c] = widths[c].max(layout::width(cell));
             }
         }
     }
-    let numeric = column_numeric_alignment(table, ncols, header);
+    let numeric = layout::column_alignment(table, ncols);
 
     let mut lines = Vec::with_capacity(table.rows.len());
     for row in &table.rows {
@@ -218,34 +209,8 @@ pub fn render(table: &Table) -> String {
     lines.join("\n")
 }
 
-/// Per-column numeric-alignment flags: true when a majority of that column's
-/// non-empty data cells (outside the header row) parse as a number.
-fn column_numeric_alignment(table: &Table, ncols: usize, header: Option<usize>) -> Vec<bool> {
-    let mut numeric = vec![false; ncols];
-    for (c, flag) in numeric.iter_mut().enumerate() {
-        let mut total = 0usize;
-        let mut num = 0usize;
-        for (i, row) in table.rows.iter().enumerate() {
-            if Some(i) == header {
-                continue;
-            }
-            if let Row::Data(cells) = row
-                && let Some(cell) = cells.get(c)
-                && !cell.is_empty()
-            {
-                total += 1;
-                if cell.parse::<f64>().is_ok() {
-                    num += 1;
-                }
-            }
-        }
-        *flag = total > 0 && num * 2 > total;
-    }
-    numeric
-}
-
 /// Render one row (data or hline) to a single line of text.
-fn render_row(row: &Row, widths: &[usize], numeric: &[bool]) -> String {
+fn render_row(row: &Row, widths: &[usize], numeric: &[Align]) -> String {
     match row {
         Row::Hline => {
             let mut out = String::from("|");
@@ -262,15 +227,8 @@ fn render_row(row: &Row, widths: &[usize], numeric: &[bool]) -> String {
             let mut out = String::from("|");
             for (c, w) in widths.iter().enumerate() {
                 let cell = cells.get(c).map_or("", String::as_str);
-                let pad = w.saturating_sub(cell.chars().count());
                 out.push(' ');
-                if numeric[c] {
-                    out.push_str(&" ".repeat(pad));
-                    out.push_str(cell);
-                } else {
-                    out.push_str(cell);
-                    out.push_str(&" ".repeat(pad));
-                }
+                out.push_str(&layout::pad(cell, *w, numeric[c]));
                 out.push(' ');
                 out.push('|');
             }
@@ -303,7 +261,7 @@ fn splice_lines(text: &str, first: usize, last: usize, replacement: &str) -> Str
 pub fn align(text: &str, line: usize) -> Option<String> {
     let (first, last) = table_range(text, line)?;
     let table = parse(text, first, last);
-    let rendered = render(&table);
+    let rendered = render_at(text, first, &table);
     Some(splice_lines(text, first, last, &rendered))
 }
 
@@ -414,7 +372,7 @@ pub fn next_field(text: &str, line: usize, col: usize) -> Option<(String, usize,
     };
     let target_field = if same_row_next { field_idx + 1 } else { 0 };
 
-    let rendered = render(&table);
+    let rendered = render_at(text, first, &table);
     let new_text = splice_lines(text, first, last, &rendered);
     let row_line = table_row_line(&rendered, target_row);
     let new_col = field_start_offset(row_line, target_field).unwrap_or(0);
@@ -446,7 +404,7 @@ pub fn previous_field(text: &str, line: usize, col: usize) -> Option<(String, us
                 })?
         };
 
-    let rendered = render(&table);
+    let rendered = render_at(text, first, &table);
     let new_text = splice_lines(text, first, last, &rendered);
     let row_line = table_row_line(&rendered, target_row);
     let new_col = field_start_offset(row_line, target_field).unwrap_or(0);
@@ -472,7 +430,7 @@ pub fn next_row(text: &str, line: usize, col: usize) -> Option<(String, usize, u
         table.rows.len() - 1
     };
 
-    let rendered = render(&table);
+    let rendered = render_at(text, first, &table);
     let new_text = splice_lines(text, first, last, &rendered);
     let row_line = table_row_line(&rendered, target_row);
     let new_col = field_start_offset(row_line, field_idx).unwrap_or(0);
@@ -492,7 +450,7 @@ pub fn blank_field(text: &str, line: usize, col: usize) -> Option<String> {
     {
         cell.clear();
     }
-    let rendered = render(&table);
+    let rendered = render_at(text, first, &table);
     Some(splice_lines(text, first, last, &rendered))
 }
 
@@ -510,7 +468,7 @@ pub fn insert_row(text: &str, line: usize, below: bool) -> Option<(String, usize
     table
         .rows
         .insert(insert_at, Row::Data(vec![String::new(); ncols]));
-    let rendered = render(&table);
+    let rendered = render_at(text, first, &table);
     let new_text = splice_lines(text, first, last, &rendered);
     Some((new_text, first + insert_at))
 }
@@ -528,7 +486,7 @@ pub fn kill_row(text: &str, line: usize) -> Option<String> {
         lines.drain(first..=last);
         return Some(lines.join("\n"));
     }
-    let rendered = render(&table);
+    let rendered = render_at(text, first, &table);
     Some(splice_lines(text, first, last, &rendered))
 }
 
@@ -547,7 +505,7 @@ fn move_row(text: &str, line: usize, up: bool) -> Option<(String, usize)> {
         return None;
     }
     table.rows.swap(row_idx, other);
-    let rendered = render(&table);
+    let rendered = render_at(text, first, &table);
     let new_text = splice_lines(text, first, last, &rendered);
     Some((new_text, first + other))
 }
@@ -574,7 +532,7 @@ pub fn insert_hline(text: &str, line: usize, above: bool) -> Option<String> {
     let row_idx = line - first;
     let insert_at = (if above { row_idx } else { row_idx + 1 }).min(table.rows.len());
     table.rows.insert(insert_at, Row::Hline);
-    let rendered = render(&table);
+    let rendered = render_at(text, first, &table);
     Some(splice_lines(text, first, last, &rendered))
 }
 
@@ -593,7 +551,7 @@ pub fn hline_and_move(text: &str, line: usize) -> Option<(String, usize)> {
     table
         .rows
         .insert(new_row_at, Row::Data(vec![String::new(); ncols]));
-    let rendered = render(&table);
+    let rendered = render_at(text, first, &table);
     let new_text = splice_lines(text, first, last, &rendered);
     Some((new_text, first + new_row_at))
 }
@@ -613,7 +571,7 @@ pub fn insert_column(text: &str, line: usize, col: usize) -> Option<(String, usi
             cells.insert(at, String::new());
         }
     }
-    let rendered = render(&table);
+    let rendered = render_at(text, first, &table);
     let new_text = splice_lines(text, first, last, &rendered);
     let row_line = table_row_line(&rendered, line - first);
     let new_col = field_start_offset(row_line, field_idx).unwrap_or(0);
@@ -636,7 +594,7 @@ pub fn delete_column(text: &str, line: usize, col: usize) -> Option<(String, usi
             cells.remove(field_idx);
         }
     }
-    let rendered = render(&table);
+    let rendered = render_at(text, first, &table);
     let new_text = splice_lines(text, first, last, &rendered);
     let row_line = table_row_line(&rendered, line - first);
     let landing = field_idx.min(table_ncols(&table).saturating_sub(1));
@@ -669,7 +627,7 @@ fn move_column(text: &str, line: usize, col: usize, left: bool) -> Option<(Strin
             cells.swap(field_idx, other);
         }
     }
-    let rendered = render(&table);
+    let rendered = render_at(text, first, &table);
     let new_text = splice_lines(text, first, last, &rendered);
     let row_line = table_row_line(&rendered, line - first);
     let new_col = field_start_offset(row_line, other).unwrap_or(0);
@@ -720,7 +678,7 @@ fn move_cell_vertical(
     let b = get_cell(&table, other, field_idx).unwrap_or_default();
     set_cell(&mut table, row_idx, field_idx, b);
     set_cell(&mut table, other, field_idx, a);
-    let rendered = render(&table);
+    let rendered = render_at(text, first, &table);
     let new_text = splice_lines(text, first, last, &rendered);
     let row_line = table_row_line(&rendered, other);
     let new_col = field_start_offset(row_line, field_idx).unwrap_or(0);
@@ -767,7 +725,7 @@ fn move_cell_horizontal(
         return None;
     }
     cells.swap(field_idx, other);
-    let rendered = render(&table);
+    let rendered = render_at(text, first, &table);
     let new_text = splice_lines(text, first, last, &rendered);
     let row_line = table_row_line(&rendered, row_idx);
     let new_col = field_start_offset(row_line, other).unwrap_or(0);
@@ -859,7 +817,7 @@ pub fn sort_rows(
             table.rows[slot] = Row::Data(cells);
         }
     }
-    let rendered = render(&table);
+    let rendered = render_at(text, first_line, &table);
     Some(splice_lines(text, first_line, last_line, &rendered))
 }
 
@@ -1016,7 +974,7 @@ pub fn cut_rectangle(
             }
         }
     }
-    let rendered = render(&table);
+    let rendered = render_at(text, first, &table);
     (splice_lines(text, first, last, &rendered), rect)
 }
 
@@ -1072,7 +1030,7 @@ pub fn paste_rectangle(text: &str, line: usize, col: usize, rect: &[Vec<String>]
         }
     }
 
-    let rendered = render(&table);
+    let rendered = render_at(text, first, &table);
     splice_lines(text, first, last, &rendered)
 }
 
@@ -1106,7 +1064,7 @@ pub fn transpose(text: &str, line: usize) -> Option<String> {
             )
         })
         .collect();
-    let rendered = render(&Table { rows: new_rows });
+    let rendered = render_at(text, first, &Table { rows: new_rows });
     Some(splice_lines(text, first, last, &rendered))
 }
 
@@ -1159,7 +1117,7 @@ pub fn copy_down(
             (!v.trim().is_empty()).then_some(v)
         })?;
         set_cell(&mut table, row_idx, field_idx, value);
-        let rendered = render(&table);
+        let rendered = render_at(text, first, &table);
         let new_text = splice_lines(text, first, last, &rendered);
         let row_line = table_row_line(&rendered, row_idx);
         let new_col = field_start_offset(row_line, field_idx).unwrap_or(0);
@@ -1179,7 +1137,7 @@ pub fn copy_down(
         table.rows.len() - 1
     };
     set_cell(&mut table, target_row, field_idx, new_value);
-    let rendered = render(&table);
+    let rendered = render_at(text, first, &table);
     let new_text = splice_lines(text, first, last, &rendered);
     let row_line = table_row_line(&rendered, target_row);
     let new_col = field_start_offset(row_line, field_idx).unwrap_or(0);
@@ -1501,7 +1459,7 @@ pub fn apply_tblfm(
         }
     }
 
-    let rendered = render(&table);
+    let rendered = render_at(text, table_first_line, &table);
     Some(splice_lines(
         text,
         table_first_line,
