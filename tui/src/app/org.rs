@@ -762,7 +762,7 @@ impl App {
         }
         existing.push_str(&block);
         existing.push('\n');
-        if let Err(e) = crate::authority::current().write(&archive, existing.as_bytes()) {
+        if let Err(e) = Self::org_write(&archive, existing.as_bytes()) {
             self.messages
                 .error(t!("msg.save_failed", error = e).to_string());
             return;
@@ -1674,10 +1674,8 @@ impl App {
             self.status = t!("status.org_not_headline").to_string();
             return true;
         };
-        if crate::authority::current()
-            .write(&path, new.as_bytes())
-            .is_err()
-        {
+        if let Err(e) = Self::org_write(&path, new.as_bytes()) {
+            self.messages.error(e.to_string());
             self.status = t!("status.org_agenda_error").to_string();
             return true;
         }

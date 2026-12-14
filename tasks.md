@@ -13009,9 +13009,13 @@ and T1015; then T1016–T1018; T1019 needs the maintainer.
   stale one included (no process table). `tui/src/app/emacs_lock.rs`, four
   tests; the `ConfirmKind` enum moved to `tui/src/app/confirm_kind.rs` to
   make room in `app.rs`. Editor spec "Emacs locks (T1013)", vix-org spec
-  "Coexisting with Emacs". Left: the Org writes to other files (agenda
-  `t`, archive, capture to a file, cross-file refile) through the open
-  buffer or a hash-checked authority write.) Org Mode Zero honours
+  "Coexisting with Emacs". The Org writes to other files (agenda `t`,
+  archive, capture to a file, roam) go through `App::org_write`, which
+  refuses a locked file with `msg.org_write_locked` and writes nothing,
+  `archiving_into_a_locked_archive_file_is_refused`,
+  `the_org_writer_refuses_a_locked_file`. Left: those writes through the
+  file's open buffer when it has one, a hash check against a change since
+  they read the file, and cross-file refile (T1014).) Org Mode Zero honours
   Emacs `.#name` locks and hash-checks files before every write. Acceptance:
   saving a buffer whose file has a live `.#name` lock beside it (a symlink
   or file naming the owning user, host and process id) asks first (*Save anyway* / cancel); Vix
