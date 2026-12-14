@@ -114,6 +114,11 @@ const ALLOWED: &[(&str, &str, &str)] = &[
         "`process` feature, enabled only by root `git`",
     ),
     (
+        "crates/vix-git/src/program.rs",
+        "`program::output`: the git runners' spawn, reading within 256 MiB of output and 64 KiB of error text (T1004)",
+        "`process` feature, enabled only by root `git`",
+    ),
+    (
         "crates/vix-oci/src/lib.rs",
         "container-engine CLI runner for the OC menu (argv only, no shell)",
         "`process` feature, enabled only by root `oc`",

@@ -522,7 +522,7 @@ fn state(dir: &Path) -> RebaseState {
 
 #[cfg(feature = "process")]
 fn run_with_env(dir: &Path, args: &[&str], env: &[(&str, &str)]) -> Result<(), GitError> {
-    let out = crate::git_command_env(dir, args, env)?.output()?;
+    let out = crate::program::output(crate::git_command_env(dir, args, env)?)?;
     if out.status.success() {
         Ok(())
     } else {
