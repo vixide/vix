@@ -19,6 +19,10 @@ use std::path::{Path, PathBuf};
 /// Cases where Vix differs from Org on purpose, with the reason.
 const KNOWN_DIFFS: &[(&str, &str)] = &[
     (
+        "statistics/nested-items",
+        "Org's C-c # (org-update-statistics-cookies) refreshes only the cookies; Vix's Update Statistics also refreshes each parent checkbox, as toggling a box does in both",
+    ),
+    (
         "footnote/second",
         "Org puts a new definition first in the Footnotes section, above [fn:1] and with no blank line; Vix appends it, keeping the numbers in order",
     ),
@@ -63,6 +67,13 @@ fn case_name(cmd: &Path) -> String {
 /// with the case's `.cmd` as `spec` for commands that take an argument.
 fn replay(command: &str, spec: &str, before: &str, line: usize) -> Option<String> {
     match command {
+        "set-property" => vix_org::set_property(
+            before,
+            line,
+            field(spec, "name").unwrap_or_default(),
+            field(spec, "value").unwrap_or_default(),
+        ),
+        "update-statistics" => Some(vix_org::update_statistics(before)),
         "refile" => {
             let target: usize = field(spec, "target")
                 .and_then(|t| t.parse().ok())
@@ -135,7 +146,7 @@ fn field<'a>(spec: &'a str, key: &str) -> Option<&'a str> {
 #[test]
 fn vix_does_what_org_does_on_every_golden_case() {
     let cases = cases();
-    assert!(cases.len() >= 65, "found only {} cases", cases.len());
+    assert!(cases.len() >= 76, "found only {} cases", cases.len());
     let mut differs = Vec::new();
     let mut known_matched = Vec::new();
     for cmd in &cases {

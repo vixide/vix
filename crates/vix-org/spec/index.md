@@ -702,7 +702,15 @@ blank line before it (fixed). The footnote cases matched, except that Org
 puts a second definition first in the Footnotes section; Vix keeps number
 order (kept, in `KNOWN_DIFFS`). The `archive` cases (what stays behind)
 matched; probing the archive file showed Org's `ARCHIVE_*` context and file
-header, which Vix now writes too (`archive_subtree_in`). The refile cases found that a subtree moved
+header, which Vix now writes too (`archive_subtree_in`). The batch that took
+the cases past 120 added `set-property` (the `.cmd`'s `name:` and `value:`)
+and `update-statistics` (`update_statistics`), and for tables previous
+field, next row, blank field, hline above, sorting and moving cells: sorting
+left the sorted section's widths out of step with the table, and Blank
+Field realigned the table where Org blanks in place (both fixed). Org's
+`C-c #` refreshes only cookies where Vix also refreshes parent checkboxes,
+and Org's alphabetical sort follows the platform collation where Vix's is
+case-insensitive (both kept, in `KNOWN_DIFFS`). The refile cases found that a subtree moved
 from or to the end of a file carried the final newline with it, leaving a
 blank line (fixed).
 

@@ -360,11 +360,15 @@ fn sorting_sorts_the_cursors_section_and_keeps_the_header() {
     let lines: Vec<&str> = out.lines().collect();
     assert!(lines[0].contains("name"), "{out}");
     assert!(lines[2].contains("apple") && lines[3].contains("fig") && lines[4].contains("pear"));
-    // Cursor in the header: that section is one row, so nothing moves.
+    // Cursor in the header: that section is one row, so nothing moves; the
+    // table is aligned, as Org leaves it after a sort.
     let mut app = app_with("sort-head", body, true);
     goto(&mut app, 0);
     app.accept_org_table_sort("1");
-    assert_eq!(text(&app), body);
+    assert_eq!(
+        text(&app),
+        "| name  | n |\n|-------+---|\n| pear  | 3 |\n| apple | 1 |\n| fig   | 2 |\n"
+    );
 }
 
 #[test]

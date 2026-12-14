@@ -17,6 +17,10 @@ use std::path::{Path, PathBuf};
 /// Cases where Vix differs from Org on purpose, with the reason.
 const KNOWN_DIFFS: &[(&str, &str)] = &[
     (
+        "table/sort-mixed-case",
+        "Org compares with string-collate-lessp, whose order is the platform's collation (byte order on the macOS recording, capitals first); Vix sorts case-insensitively, as its spec says",
+    ),
+    (
         "table/align-link",
         "Org measures a link by its description when links are shown descriptively; Vix shows the markup, so it aligns by the raw text",
     ),
@@ -69,6 +73,33 @@ fn replay(command: &str, before: &str, line: usize, col: usize) -> Option<String
         "table-move-column-right" => first(t::move_column_right(before, line, col)),
         "table-move-column-left" => first(t::move_column_left(before, line, col)),
         "table-transpose" => t::transpose(before, line),
+        "table-previous-field" => t::previous_field(before, line, col).map(|(s, _, _)| s),
+        "table-next-row" => t::next_row(before, line, col).map(|(s, _, _)| s),
+        "table-blank-field" => t::blank_field(before, line, col),
+        "table-insert-hline-above" => t::insert_hline(before, line, true),
+        "table-move-cell-up" => t::move_cell_up(before, line, col).map(|(s, _, _)| s),
+        "table-move-cell-down" => t::move_cell_down(before, line, col).map(|(s, _, _)| s),
+        "table-move-cell-left" => t::move_cell_left(before, line, col).map(|(s, _, _)| s),
+        "table-move-cell-right" => t::move_cell_right(before, line, col).map(|(s, _, _)| s),
+        sort if sort.starts_with("table-sort-") => {
+            let (first, last) = t::section_range(before, line)?;
+            let row = before.split('\n').nth(line)?;
+            let column = row.get(..col)?.matches('|').count().saturating_sub(1);
+            let kind = if sort == "table-sort-alpha" {
+                t::SortKind::Alphabetic
+            } else {
+                t::SortKind::Numeric
+            };
+            t::sort_rows(
+                before,
+                first,
+                last,
+                column,
+                kind,
+                sort.ends_with("-reverse"),
+                false,
+            )
+        }
         other => panic!("no replay for command {other:?}"),
     }
 }
@@ -83,7 +114,7 @@ fn field<'a>(spec: &'a str, key: &str) -> Option<&'a str> {
 #[test]
 fn vix_does_what_org_does_on_every_table_golden_case() {
     let cases = cases();
-    assert!(cases.len() >= 25, "found only {} cases", cases.len());
+    assert!(cases.len() >= 44, "found only {} cases", cases.len());
     let mut differs = Vec::new();
     let mut known_matched = Vec::new();
     for cmd in &cases {
