@@ -45,6 +45,15 @@
       ("todo-cycle" (org-todo))
       ("day-up" (org-timestamp-up-day))
       ("day-down" (org-timestamp-down-day))
+      ("refile"
+       ;; org-refile finds the target through the buffer visiting its file.
+       (setq buffer-file-name (expand-file-name "case.org" "~"))
+       (let ((pos (save-excursion
+                    (goto-char (point-min))
+                    (forward-line (1- (string-to-number (vix-golden--field spec "target"))))
+                    (point))))
+         (org-refile nil nil (list "target" buffer-file-name nil pos)))
+       (set-buffer-modified-p nil))
       ("footnote-new" (org-footnote-new))
       ("new-heading" (end-of-line) (org-insert-heading))
       ("paste-subtree"

@@ -676,7 +676,9 @@ the `.cmd`'s `col:`, a 0-based column) and `toggle-checkbox`
 (`close_headline`, Org with `org-log-done` set to `time`) `sort-alpha`
 (`sort_children`), `new-heading` (`new_heading`, the cursor at the end of the
 line) `paste-subtree` (`paste_subtree`, the `.cmd`'s `clip:` with `\n` for
-a newline) and `footnote-new` (`footnote` at the `.cmd`'s `col:`). Table cases live in
+a newline), `footnote-new` (`footnote` at the `.cmd`'s `col:`) and `refile`
+(`refile` to the `.cmd`'s 1-based `target:` line; `record.el` gives the
+buffer a file name, as `org-refile` finds its target through one). Table cases live in
 `crates/vix-org-table/tests/golden/` and replay in
 `crates/vix-org-table/tests/goldens.rs` (align, next field, insert, kill and move rows and
 columns, hlines, transpose), the `.cmd` adding a 0-based byte `col:`; the
@@ -696,7 +698,9 @@ them or wrote a line of their own (fixed). The fifth found that pasting after
 the last subtree put the paste after the file's final newline, leaving a
 blank line before it (fixed). The footnote cases matched, except that Org
 puts a second definition first in the Footnotes section; Vix keeps number
-order (kept, in `KNOWN_DIFFS`).
+order (kept, in `KNOWN_DIFFS`). The refile cases found that a subtree moved
+from or to the end of a file carried the final newline with it, leaving a
+blank line (fixed).
 
 ## Coexisting with Emacs (T1013)
 
