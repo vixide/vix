@@ -1,0 +1,6 @@
+* TODO Birthday
+DEADLINE: <2025-03-01 Sat +1y>
+:PROPERTIES:
+:LAST_REPEAT: [2026-12-14 Mon 09:00]
+:END:
+- State "DONE"       from "TODO"       [2026-12-14 Mon 09:00]

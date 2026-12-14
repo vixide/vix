@@ -407,6 +407,8 @@ coverprofile
 CPCM
 CRDT
 datetree
+datetrees
+clocktable
 Datetree
 dblock
 Dblock
@@ -1136,7 +1138,7 @@ nologrepeat
 Sched
 showall
 showeverything
-# spec/lessons/index/umukka/texist and spec/lessons/index/text-document (T1020–T1026)
+# spec/lessons/index/umukka/texist and spec/lessons/index/text-document (T1021–T1027)
 Texist
 texist
 Umukka
@@ -1146,3 +1148,5 @@ Qleany
 qleany
 unyk
 Fenwick
+OLPATH
+ITAGS

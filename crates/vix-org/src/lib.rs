@@ -39,16 +39,16 @@ pub use headline_nav::{
 
 mod todo_meta;
 pub use todo_meta::{
-    close_headline, has_checkbox, move_subtree_down, move_subtree_up, priority, priority_down,
-    priority_up, set_priority, toggle_checkbox, update_statistics,
+    close_headline, cycle_todo_at, has_checkbox, move_subtree_down, move_subtree_up, priority,
+    priority_down, priority_up, set_priority, toggle_checkbox, update_statistics,
 };
 use todo_meta::{headline_todo, split_keyword, strip_priority};
 
 mod properties_and_dates;
-use properties_and_dates::{TAGS, line_of_char};
+use properties_and_dates::{TAGS, line_of_char, realign_tags};
 pub use properties_and_dates::{
-    archive_subtree, get_tags, plan, set_property, set_tags, shift_timestamp_at, timestamp_for,
-    toggle_tag,
+    archive_subtree, archive_subtree_in, get_tags, plan, set_property, set_tags,
+    shift_timestamp_at, timestamp_for, toggle_tag,
 };
 
 mod text_refs;
@@ -219,11 +219,8 @@ fn reindent_subtree(text: &str, line: usize, deeper: bool) -> Option<String> {
     let mut out: Vec<String> = lines.iter().map(|s| (*s).to_string()).collect();
     for l in out.iter_mut().take(end).skip(start) {
         if headline_level(l).is_some() {
-            if deeper {
-                l.insert(0, '*');
-            } else {
-                l.remove(0);
-            }
+            let lead = if deeper { "**" } else { "" };
+            *l = realign_tags(&format!("{lead}{}", l.get(1..).unwrap_or_default()));
         }
     }
     Some(out.join("\n"))
@@ -248,8 +245,7 @@ pub fn cycle_todo(text: &str, line: usize) -> Option<String> {
     } else {
         format!("{TODO} {rest}")
     };
-    let rewritten = format!("{prefix}{new_rest}");
-    *lines.get_mut(line)? = rewritten;
+    *lines.get_mut(line)? = realign_tags(&format!("{prefix}{new_rest}"));
     Some(lines.join("\n"))
 }
 
@@ -386,26 +382,26 @@ mod tests {
     fn tags_get_set_and_toggle() {
         assert_eq!(get_tags(DOC, 2).as_deref(), Some("old"));
         let text = set_tags(DOC, 2, "work urgent").expect("set");
-        assert!(text.contains("* One :work:urgent:"));
+        assert!(text.contains(&format!("* One{}:work:urgent:", " ".repeat(59))));
         let text = set_tags(&text, 2, "").expect("clear");
         assert!(text.contains("\n* One\n"));
         let text = toggle_tag(DOC, 1, "ARCHIVE").expect("toggle on");
         assert!(text.contains(":old:ARCHIVE:"));
         let text = toggle_tag(&text, 1, "ARCHIVE").expect("toggle off");
-        assert!(text.contains("* One :old:"));
+        assert!(text.contains(&format!("* One{}:old:", " ".repeat(67))));
     }
 
     #[test]
     fn set_property_creates_and_updates_drawer() {
         let text = set_property("* H\nbody", 0, "ID", "42").expect("create");
-        assert_eq!(text, "* H\n:PROPERTIES:\n:ID: 42\n:END:\nbody");
+        assert_eq!(text, "* H\n:PROPERTIES:\n:ID:       42\n:END:\nbody");
         let text = set_property(&text, 0, "id", "43").expect("update");
-        assert!(text.contains(":id: 43") && !text.contains(":ID: 42"));
+        assert!(text.contains(":id:       43") && !text.contains(":ID:"));
         // A planning line stays between headline and drawer.
         let text = set_property("* H\nSCHEDULED: <2026-01-01 Thu>", 0, "K", "v").expect("plan");
         assert_eq!(
             text,
-            "* H\nSCHEDULED: <2026-01-01 Thu>\n:PROPERTIES:\n:K: v\n:END:"
+            "* H\nSCHEDULED: <2026-01-01 Thu>\n:PROPERTIES:\n:K:        v\n:END:"
         );
     }
 
@@ -444,7 +440,7 @@ mod tests {
         let text = plan("* H\nbody", 0, "SCHEDULED", "<2026-08-05 Wed>").expect("insert");
         assert_eq!(text, "* H\nSCHEDULED: <2026-08-05 Wed>\nbody");
         let text = plan(&text, 0, "DEADLINE", "<2026-08-09 Sun>").expect("append");
-        assert!(text.contains("SCHEDULED: <2026-08-05 Wed> DEADLINE: <2026-08-09 Sun>"));
+        assert!(text.contains("DEADLINE: <2026-08-09 Sun> SCHEDULED: <2026-08-05 Wed>"));
         let text = plan(&text, 0, "DEADLINE", "<2026-08-10 Mon>").expect("replace");
         assert!(text.contains("DEADLINE: <2026-08-10 Mon>"));
         assert!(!text.contains("2026-08-09"));
@@ -909,7 +905,7 @@ mod tests {
 
     #[test]
     fn toggles_checkboxes() {
-        assert_eq!(toggle_checkbox("- [ ] a", 0).unwrap(), "- [x] a");
+        assert_eq!(toggle_checkbox("- [ ] a", 0).unwrap(), "- [X] a");
         assert_eq!(toggle_checkbox("- [x] a", 0).unwrap(), "- [ ] a");
         assert_eq!(toggle_checkbox("- [-] a", 0).unwrap(), "- [ ] a");
         assert_eq!(toggle_checkbox("plain", 0), None);

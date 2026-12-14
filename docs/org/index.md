@@ -12,6 +12,9 @@ networked notes (nodes, backlinks, dailies), see [Org-Roam](../roam/index.md).
 It is a pragmatic subset, not a full Org implementation: there is no Emacs
 Lisp, no Calc, and source blocks run only in a build with the `jupyter`
 feature (see [Source blocks](#links-footnotes-source-blocks-and-archiving)).
+For what Vix does and does not do area by area against Org 9.7 in Emacs,
+with the tests that cover each area, see
+[Compared with Org](../../crates/vix-org/spec/index.md#compared-with-org).
 
 <!-- Sources: crates/vix-menu/src/lib.rs (ORG, menu "menu.org");
 crates/vix-menu/spec/index.md (Org Alt+O); crates/vix-org/spec/index.md
@@ -116,7 +119,7 @@ sorting_children_reorders_the_subtree_under_the_cursor). -->
   `A`..`C`; a headline without a cookie gets `[#0]`. The steps stop at the
   ends of the range. The `org_priority_highest`, `org_priority_lowest` and
   `org_priority_default` settings change this.
-- **Org → Toggle Checkbox** flips a list item between `- [ ]` and `- [x]`.
+- **Org → Toggle Checkbox** flips a list item between `- [ ]` and `- [X]`.
 
 ### Statistics cookies
 
@@ -473,8 +476,11 @@ for its language and writes a `#+RESULTS:` block; nothing runs on open, save
 or export. See [Jupyter](../jupyter/index.md).
 
 **Org → Archive → Archive Subtree to File** moves the subtree to the sibling
-`<file>_archive` file, as a level 1 headline with an `:ARCHIVE_TIME:`
-property (*"Archived to …"*; an unsaved buffer says *"Save the file first"*).
+`<file>_archive` file, as a level 1 headline stamped the way Emacs Org
+stamps it: when it was archived, from which file, its outline path,
+category, TODO keyword and inherited tags (*"Archived to …"*; an unsaved
+buffer says *"Save the file first"*). The archive file reads as one Emacs
+made.
 **Toggle ARCHIVE Tag** adds or removes the `:ARCHIVE:` tag.
 
 For inserting Org snippets, headlines, lists and drawers from a menu, see

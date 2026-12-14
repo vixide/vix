@@ -1,7 +1,7 @@
 # Lessons from Texist
 
 **Status:** research and advice (2026-12-14). Nothing here is implemented
-unless its row says done; the adopted lessons are tasks T1020–T1023 in
+unless its row says done; the adopted lessons are tasks T1021–T1024 in
 [`tasks.md`](../../../../../tasks.md#run-tx--lessons-from-texist-2026-12-14)
 and the strategic summary is in
 [`plan.md`](../../../../../plan.md#lessons-from-texist-assessed-2026-12-14).
@@ -57,10 +57,10 @@ own their own rendering, parsing and input
 
 | # | Lesson | Vix today | Value | Effort | Task |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Positions that follow edits: one anchor set in the buffer, moved by every insert and remove (local, undo, redo, Cowork) with affinity and a collapse-or-destroy rule | Folds are `(start_line, end_line)` pairs (`Editor`'s `folds` field in `crates/vix-editor-core/src/editor.rs`) and only Move Line adjusts them. **Probe:** with lines 2–4 folded, Enter at the top of the buffer leaves the fold on lines 2–4, so the fold's header line is hidden and its last line shows. Breakpoints (a `Vec<usize>` of lines), inlay hints, code lenses and the diagnostic, spell and word marks are plain numbers; bookmarks are path and line (`tui/src/app/bookmarks.rs::Bookmark`) | High: a fold that hides the wrong lines, or a breakpoint on the wrong line, is wrong output the user sees | Medium | T1020 |
-| 2 | Undo restores every caret, not just the primary | "The history records only the primary caret, so Undo and Redo collapse the carets into it" (`crates/vix-editor-core/spec/index.md`, Multiple carets) | Medium | Small | T1021 |
-| 3 | Typed offsets where units meet | Characters inside the editor, bytes from regex and Tree-sitter, UTF-16 for LSP, all `usize`; 58 `char_to_byte`/`byte_to_char` calls across `crates` and `tui/src` | Medium: stops a class of off-by-units bugs at the boundaries | Medium, done boundary by boundary | T1022 |
-| 4 | A replayed editing-session benchmark with p99 per action, validated against a `String` model | `crates/vix-editor-core/benches/core_ops.rs` times single operations; the T998/T999 slope probes check growth | Medium: shows whether the anchor layer (T1020) or the rope costs typing latency | Small | T1023 |
+| 1 | Positions that follow edits: one anchor set in the buffer, moved by every insert and remove (local, undo, redo, Cowork) with affinity and a collapse-or-destroy rule | Folds are `(start_line, end_line)` pairs (`Editor`'s `folds` field in `crates/vix-editor-core/src/editor.rs`) and only Move Line adjusts them. **Probe:** with lines 2–4 folded, Enter at the top of the buffer leaves the fold on lines 2–4, so the fold's header line is hidden and its last line shows. Breakpoints (a `Vec<usize>` of lines), inlay hints, code lenses and the diagnostic, spell and word marks are plain numbers; bookmarks are path and line (`tui/src/app/bookmarks.rs::Bookmark`) | High: a fold that hides the wrong lines, or a breakpoint on the wrong line, is wrong output the user sees | Medium | T1021 |
+| 2 | Undo restores every caret, not just the primary | "The history records only the primary caret, so Undo and Redo collapse the carets into it" (`crates/vix-editor-core/spec/index.md`, Multiple carets) | Medium | Small | T1022 |
+| 3 | Typed offsets where units meet | Characters inside the editor, bytes from regex and Tree-sitter, UTF-16 for LSP, all `usize`; 58 `char_to_byte`/`byte_to_char` calls across `crates` and `tui/src` | Medium: stops a class of off-by-units bugs at the boundaries | Medium, done boundary by boundary | T1023 |
+| 4 | A replayed editing-session benchmark with p99 per action, validated against a `String` model | `crates/vix-editor-core/benches/core_ops.rs` times single operations; the T998/T999 slope probes check growth | Medium: shows whether the anchor layer (T1021) or the rope costs typing latency | Small | T1024 |
 
 ### Already in Vix
 
@@ -85,10 +85,10 @@ own their own rendering, parsing and input
   a utility crate by the same author. Its `unsafe` is legal for a dependency
   under Vix's rules, but the `unsafe` batch API would put a caller contract
   on Vix's code. Ropey already holds Vix's text; the gap is the anchor layer,
-  which T1020 builds in a few hundred lines over the existing rope. Look again
+  which T1021 builds in a few hundred lines over the existing rope. Look again
   if it reaches 1.0 with other users.
 - **Several interchangeable backends.** A library serving many editors needs
-  them; one editor needs one, chosen by measurement (T1023).
+  them; one editor needs one, chosen by measurement (T1024).
 - **Switching rope for speed.** Texist's own table has Crop fastest on two
   fixtures, Texist on two and `editor-core` on one, all within about 2× of
   Ropey; nothing there justifies replacing Ropey in Vix.
@@ -99,12 +99,12 @@ own their own rendering, parsing and input
 
 - **Anchor cost on every keystroke.** Moving every anchor on every edit is
   O(anchors). Keep anchors in sorted order so an edit touches only those after
-  it, and let T1023 measure it.
+  it, and let T1024 measure it.
 - **Two sources of truth.** While a feature both keeps its own line numbers
-  and an anchor, they will disagree. T1020 moves each feature over completely,
+  and an anchor, they will disagree. T1021 moves each feature over completely,
   one at a time.
 - **Cowork and undo.** Remote edits must move anchors too, or a peer's edit
-  will shift a fold under the local user. T1020 covers `apply_remote_edits`.
+  will shift a fold under the local user. T1021 covers `apply_remote_edits`.
 
 ## An honest comparison
 

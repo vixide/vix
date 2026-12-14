@@ -7178,6 +7178,7 @@ dependencies = [
  "criterion",
  "proptest",
  "regex",
+ "unicode-width",
  "vix-civil-date",
 ]
 
@@ -7203,6 +7204,7 @@ version = "3.2.0"
 dependencies = [
  "evalexpr",
  "proptest",
+ "unicode-width",
 ]
 
 [[package]]
@@ -7481,6 +7483,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_norway",
+ "sysinfo",
  "tokio",
  "toml 1.2.3+spec-1.1.0",
  "unicode-width",

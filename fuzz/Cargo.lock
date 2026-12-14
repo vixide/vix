@@ -2907,6 +2907,7 @@ version = "3.2.0"
 dependencies = [
  "bitflags",
  "regex",
+ "unicode-width",
  "vix-civil-date",
 ]
 
@@ -2915,6 +2916,7 @@ name = "vix-org-table"
 version = "3.2.0"
 dependencies = [
  "evalexpr",
+ "unicode-width",
 ]
 
 [[package]]

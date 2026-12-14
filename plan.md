@@ -838,10 +838,10 @@ stays on its old line numbers when a line is inserted above it. Full study:
 
 | Takeaway | Where it fits | Tasks |
 | --- | --- | --- |
-| One anchor layer in the buffer; folds, breakpoints, hints, lenses, marks and open-buffer bookmarks move with edits | Wrong output the user sees; T1008 (Org edits as splices) maps through it | T1020 |
-| Undo restores every caret | Multiple carets (T622) | T1021 |
-| Typed character and byte offsets at the boundaries | LSP, regex and Tree-sitter boundaries | T1022 |
-| A replayed editing-session benchmark with p99 per action | The performance work of T998 and T999 | T1023 |
+| One anchor layer in the buffer; folds, breakpoints, hints, lenses, marks and open-buffer bookmarks move with edits | Wrong output the user sees; T1008 (Org edits as splices) maps through it | T1021 |
+| Undo restores every caret | Multiple carets (T622) | T1022 |
+| Typed character and byte offsets at the boundaries | LSP, regex and Tree-sitter boundaries | T1023 |
+| A replayed editing-session benchmark with p99 per action | The performance work of T998 and T999 | T1024 |
 
 ## Lessons from text-document (assessed 2026-12-14)
 
@@ -854,9 +854,9 @@ typed character outside the Vi keymap. Full study:
 
 | Takeaway | Where it fits | Tasks |
 | --- | --- | --- |
-| Undo a word, not a letter; hosts can seal a step | Core UX before breadth: every non-Vi user meets it | T1024 |
-| Undo and redo tested for every editing action, from the catalog | The test suite (spec/test) | T1025 |
-| A monthly beta-toolchain run | CI | T1026 |
+| Undo a word, not a letter; hosts can seal a step | Core UX before breadth: every non-Vi user meets it | T1025 |
+| Undo and redo tested for every editing action, from the catalog | The test suite (spec/test) | T1026 |
+| A monthly beta-toolchain run | CI | T1027 |
 
 Not adopted: the crate, rich-text frames and tables, DOCX/ODT/EPUB export, a
 generated architecture, and a Qt-style cursor API. Inline preedit drawn as an

@@ -24,13 +24,23 @@ const ALLOWED: &[(&str, &str, &str)] = &[
         "`git` / `jj` / `oc` features (runtime-filtered by `src/capability.rs`)",
     ),
     (
+        "tui/src/app/shell.rs",
+        "`spawn_shell_on`: the dock's command lines, tasks and the AI `cli` provider in the platform shell (`sh -c` or `cmd /C`), naming a shell that is not on PATH (T997)",
+        "`tasks` feature (without it Vix starts no shell)",
+    ),
+    (
+        "tui/src/app/pipe.rs",
+        "`run_shell_filter`: Pipe Selection Through Command and Insert Command Output (T659), the user's own command line in the platform shell, killed after 10 s, output capped (T1004)",
+        "`tasks` feature (without it the filter reports the capability missing)",
+    ),
+    (
         "tui/src/app/doc_links.rs",
         "`open`/`xdg-open` for an LSP document link to a web or mail URL (T621; argv only, no shell)",
         "`tasks` feature (without it external links report that they could not be opened)",
     ),
     (
-        "tui/src/app/remote_search.rs",
-        "`rg`/`grep` for project-wide search under a non-local authority (T715; argv only, no shell)",
+        "tui/src/app/remote_search/remote_tool.rs",
+        "`rg`/`grep` for project-wide search under a non-local authority (T715; argv only, no shell; stopped on cancel, lines cut at 64 KiB, T1003, T1004)",
         "`tasks` feature (without it the scan stays in-process)",
     ),
     (
@@ -61,6 +71,11 @@ const ALLOWED: &[(&str, &str, &str)] = &[
     (
         "crates/vix-authority/src/ssh/authority.rs",
         "`SshAuthority` (T712): every remote operation runs the system `ssh` (argv only, no local shell)",
+        "`ssh` feature (implies `process`), enabled only by root `tasks`",
+    ),
+    (
+        "crates/vix-authority/src/ssh/output.rs",
+        "reads the transport process's output within its caps (T1004): `run` spawns the connect and check probes' `ssh` command built by `authority.rs`; its tests start `sh` to check the caps",
         "`ssh` feature (implies `process`), enabled only by root `tasks`",
     ),
     (
@@ -101,6 +116,11 @@ const ALLOWED: &[(&str, &str, &str)] = &[
     (
         "crates/vix-git/src/lib.rs",
         "git process runners",
+        "`process` feature, enabled only by root `git`",
+    ),
+    (
+        "crates/vix-git/src/program.rs",
+        "`program::output`: the git runners' spawn, reading within 256 MiB of output and 64 KiB of error text (T1004)",
         "`process` feature, enabled only by root `git`",
     ),
     (
@@ -154,8 +174,8 @@ const ALLOWED: &[(&str, &str, &str)] = &[
         "`probe-git` / `probe-lsp`, enabled by `git` / `lsp`",
     ),
     (
-        "crates/vix-spellcheck/src/lib.rs",
-        "`hunspell -D` dictionary directory lookup",
+        "crates/vix-spellcheck/src/probe.rs",
+        "`hunspell -D` dictionary directory lookup (5 s, 64 KiB of stderr; T1003, T1004)",
         "`hunspell` feature",
     ),
     (

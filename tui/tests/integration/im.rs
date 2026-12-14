@@ -711,6 +711,18 @@ mod matrix {
             2,
             "helper missing, then closed"
         );
+        // T997: the first line names the helper and where Vix looks for it.
+        let missing = vix_i18n::t!("msg.im_matrix_error_helper_missing").to_string();
+        let first = app.im.inbox.get(&home()).and_then(|c| {
+            c.messages
+                .iter()
+                .find(|m| m.kind == MessageKind::System)
+                .map(|m| m.body.clone())
+        });
+        assert!(
+            first.as_deref().is_some_and(|b| b.contains(&missing)),
+            "{first:?} names the missing helper"
+        );
     }
 }
 

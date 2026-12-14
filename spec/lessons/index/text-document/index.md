@@ -1,7 +1,7 @@
 # Lessons from text-document
 
 **Status:** research and advice (2026-12-14). Nothing here is implemented
-unless its row says done; the adopted lessons are tasks T1024–T1026 in
+unless its row says done; the adopted lessons are tasks T1025–T1027 in
 [`tasks.md`](../../../../tasks.md#run-td--lessons-from-text-document-2026-12-14)
 and the strategic summary is in
 [`plan.md`](../../../../plan.md#lessons-from-text-document-assessed-2026-12-14).
@@ -50,9 +50,9 @@ Markdown, HTML, LaTeX, DOCX, ODT, EPUB, PDF). A companion crate,
 
 | # | Lesson | Vix today | Value | Effort | Task |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Coalesce typing into word-sized undo steps; seal a step on a caret move, a pause, a command, a save or focus change | **Probe:** typing `hello world` into `Editor::input` and pressing Ctrl+Z once removes only the final `d`: one undo step per character. Only the Vi keymap folds a change into one step (`squash_history_since`, `tui/src/app/modal.rs`). The history keeps 1,000 states (`History::new(1000)` in `crates/vix-editor-core/src/code.rs`), so after about 1,000 typed characters the start of the session cannot be undone | High: first-hour behavior every non-Vi user meets | Small | T1024 |
-| 2 | An undo/redo test for every action that edits the buffer, driven from the action catalog so a new action cannot skip it | Undo is property-tested at the buffer level (`crates/vix-editor-core/tests/undo_props.rs`) and many actions test it by hand; nothing checks every action | Medium | Small | T1025 |
-| 3 | A scheduled run on the beta toolchain | CI uses the pinned stable toolchain; only the fuzz workflow uses nightly | Low–medium: a compiler or lint change shows up weeks before stable | Small | T1026 |
+| 1 | Coalesce typing into word-sized undo steps; seal a step on a caret move, a pause, a command, a save or focus change | **Probe:** typing `hello world` into `Editor::input` and pressing Ctrl+Z once removes only the final `d`: one undo step per character. Only the Vi keymap folds a change into one step (`squash_history_since`, `tui/src/app/modal.rs`). The history keeps 1,000 states (`History::new(1000)` in `crates/vix-editor-core/src/code.rs`), so after about 1,000 typed characters the start of the session cannot be undone | High: first-hour behavior every non-Vi user meets | Small | T1025 |
+| 2 | An undo/redo test for every action that edits the buffer, driven from the action catalog so a new action cannot skip it | Undo is property-tested at the buffer level (`crates/vix-editor-core/tests/undo_props.rs`) and many actions test it by hand; nothing checks every action | Medium | Small | T1026 |
+| 3 | A scheduled run on the beta toolchain | CI uses the pinned stable toolchain; only the fuzz workflow uses nightly | Low–medium: a compiler or lint change shows up weeks before stable | Small | T1027 |
 
 ### Already in Vix
 
@@ -87,11 +87,11 @@ Markdown, HTML, LaTeX, DOCX, ODT, EPUB, PDF). A companion crate,
 ## Risks
 
 - **Coalescing hides a step the user wanted.** Seal on every caret move,
-  command, save and focus change, and after a pause; T1024 tests each
+  command, save and focus change, and after a pause; T1025 tests each
   boundary.
 - **Coalescing and the Vi keymap.** Vi already folds a change by
   `squash_history_since`; coalescing must not merge across a Vi change's
-  boundary. T1024 leaves the Vi path as it is.
+  boundary. T1025 leaves the Vi path as it is.
 - **Cowork.** Local undo is off while the edit log is on; coalescing changes
   nothing there.
 

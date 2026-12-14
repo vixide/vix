@@ -91,7 +91,7 @@ impl App {
         if crate::git::is_repo(&self.root) {
             return true;
         }
-        self.status = t!("status.git_not_repo").into();
+        self.report_not_a_git_repo();
         false
     }
 

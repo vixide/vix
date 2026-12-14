@@ -15,7 +15,7 @@
 mod accessibility;
 mod shell;
 #[cfg(feature = "tasks")]
-use shell::shell_command;
+use shell::{shell_command, spawn_shell_on};
 #[cfg(any(feature = "git", feature = "jj", feature = "oc"))]
 mod argv;
 #[cfg(any(feature = "git", feature = "jj", feature = "oc"))]
@@ -33,6 +33,9 @@ mod command_palette;
 #[cfg(feature = "git")]
 mod commit_cleanup;
 mod compare;
+mod confirm_kind;
+mod org_repeat;
+pub use confirm_kind::{Confirm, ConfirmKind};
 mod completion;
 mod coverage;
 #[cfg(feature = "cowork")]
@@ -48,6 +51,7 @@ mod diff_tool;
 mod dir_edit;
 mod doc_links;
 mod edit_plan;
+mod emacs_lock;
 mod event_loop;
 mod ex_substitute;
 mod fhir;
@@ -204,6 +208,7 @@ mod textobjects;
 mod trust;
 mod tutor;
 mod undo_tree;
+mod welcome;
 mod whats_new;
 mod workspace_edit;
 
@@ -954,73 +959,6 @@ pub struct PasteOp {
     pub conflict: Option<PathBuf>,
 }
 
-/// What a [`Confirm`] does when answered yes.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum ConfirmKind {
-    /// Delete [`Confirm::paths`] (explorer Delete).
-    #[default]
-    Delete,
-    /// `git add -A`, then open the commit prompt (T577).
-    StageAllAndCommit,
-    /// Open [`Confirm::paths`] (one file) although it is above `large_file_mb` (T571).
-    OpenLarge,
-    /// Open [`Confirm::paths`] (one file) in the byte editor: it is binary (T571).
-    OpenBinary,
-    /// Open [`Confirm::paths`] (one file) in the Large File Viewer. Since T830
-    /// a file past the 1 GiB ceiling opens there without asking, so Vix no
-    /// longer raises this prompt; the variant stays (and still works if raised)
-    /// so the published enum keeps its variants and order.
-    OpenLargeViewer,
-    /// Discard the unstaged changes to [`Confirm::paths`] (one root-relative
-    /// file) from the Git panel (T657).
-    GitDiscard,
-    /// Share the integrated terminal with the Cowork session's guests
-    /// (T697); the message warns that everything it shows is visible.
-    CoworkShareTerminal,
-    /// Let Cowork guests with terminal permission type in the shared
-    /// terminal (T697).
-    CoworkTerminalInput,
-    /// A save found [`Confirm::paths`] (one file) changed on disk since the
-    /// buffer last read or wrote it (T713): overwrite, compare, or cancel.
-    SaveConflict,
-    /// Trust the open remote workspace to run its own code (T714).
-    TrustRemote,
-    /// Build and start the workspace's dev container with the
-    /// `devcontainer` CLI, then open it (T718). [`Confirm::paths`] holds the
-    /// `devcontainer.json`.
-    DevcontainerUp,
-    /// Run an Org source block in a Jupyter kernel although the workspace
-    /// is not trusted (T734c/d, `spec/jupyter`).
-    JupyterRunBlock,
-    /// Offer back a hot-exit backup of unsaved text (T629): recover, show
-    /// the diff, discard, or decide later.
-    RecoverBackup,
-    /// Drop a stash (T634); [`Confirm::paths`] holds its `stash@{N}`.
-    GitStashDrop,
-    /// Remove a linked worktree (T634); [`Confirm::paths`] holds its path.
-    GitWorktreeRemove,
-    /// Undo one hunk of the open review in the working tree (T665);
-    /// [`Confirm::paths`] holds its file.
-    GitReviewDiscard,
-    /// Undo every text hunk of the open review in the working tree (T665);
-    /// the confirmation names how many hunks and files.
-    GitReviewDiscardAll,
-    /// Undo only the selected changed lines of a review hunk in the working
-    /// tree (T665); [`Confirm::paths`] holds the file.
-    GitReviewDiscardLines,
-    /// Open a prefilled GitHub issue for the crash report in
-    /// [`Confirm::paths`] in the browser (`spec/crash-reports`).
-    ReportCrash,
-    /// Send an HTTP request that uses secret variables (`$processEnv`,
-    /// `$dotenv`, `$aadToken`) after showing it masked (T848);
-    /// [`Confirm::paths`] holds the `.http` file, when it has one.
-    HttpSendSecrets,
-    /// Send a FHIR write (create, update, delete) after showing its
-    /// operation, destination and any `If-Match` version (T807).
-    FhirWrite,
-}
-
 /// What a consent to send secret variables covers (T848): the `.http` file
 /// (none for an unsaved buffer) and the request's origin.
 #[cfg(feature = "http")]
@@ -1030,16 +968,6 @@ pub(crate) struct HttpConsentKey {
     pub(crate) file: Option<PathBuf>,
     /// `scheme://host[:port]`, lower-cased.
     pub(crate) origin: String,
-}
-
-/// A yes/no confirmation (explorer delete, smart commit).
-pub struct Confirm {
-    /// Prompt text.
-    pub message: String,
-    /// Paths the confirmed action will act on.
-    pub paths: Vec<PathBuf>,
-    /// What "yes" does.
-    pub kind: ConfirmKind,
 }
 
 /// A pending "trust this workspace?" decision (T132, T627), shown once per
@@ -2757,6 +2685,8 @@ pub struct App {
     /// When format-on-save triggered an async LSP format, the path to re-save once
     /// the formatting edits land.
     format_save_pending: Option<PathBuf>,
+    /// The file the user chose to save although Emacs holds its lock (T1013).
+    emacs_lock_ack: Option<PathBuf>,
     /// Throttle anchor for interval auto-save; `None` until the first tick.
     last_auto_save: Option<std::time::Instant>,
     /// Bumped by background answers the frame stamp cannot see otherwise
@@ -3265,8 +3195,7 @@ impl App {
                 .set_relative_line_numbers(settings.gutter.relative_line_numbers);
         }
         let mut messages = Messages::default();
-        messages.advice(t!("msg.welcome").to_string());
-        messages.info(t!("msg.welcome_hint").to_string());
+        welcome::greet(&mut messages, &settings.keymap);
 
         let lsp = crate::lsp::Lsp::new(
             settings.subsystems.lsp_enabled,
@@ -3492,6 +3421,7 @@ impl App {
             remote: remote_session::RemoteState::default(),
             last_disk_poll: None,
             format_save_pending: None,
+            emacs_lock_ack: None,
             last_auto_save: None,
             frame_requests: 0,
             word_highlight_key: None,
@@ -3700,7 +3630,7 @@ impl App {
     /// build a clean, overlay-free app.
     pub fn maybe_show_welcome(&mut self) {
         if self.settings.startup.show_welcome_dialog {
-            self.welcome = Some(WelcomePanel::open(Self::welcome_lines()));
+            self.welcome = Some(WelcomePanel::open(self.welcome_lines()));
             self.settings.startup.show_welcome_dialog = false;
             self.store_settings_or_warn();
         }
@@ -5183,7 +5113,7 @@ impl App {
     /// overwrite / compare / cancel question; a lost remote connection
     /// refuses the save and keeps the buffer as it is.
     fn write_active_to_disk_with(&mut self, overwrite: bool) -> bool {
-        if self.remote_save_blocked() {
+        if self.remote_save_blocked() || self.emacs_lock_asks() {
             return false;
         }
         let opts = self.save_options();
@@ -9362,6 +9292,7 @@ impl App {
             || self.jupyter_confirm_key(key)
             || self.hot_exit_confirm_key(key)
             || self.crash_confirm_key(key)
+            || self.emacs_lock_confirm_key(key)
         {
             return;
         }
@@ -11207,7 +11138,7 @@ impl App {
             MouseEventKind::Down(MouseButton::Left) => {
                 self.focus = Focus::Messages;
                 if mouse.row >= inner_top {
-                    let idx = usize::from(mouse.row.minus(inner_top));
+                    let idx = usize::from(mouse.row.minus(inner_top)).plus(self.messages.top);
                     if idx < self.messages.items.len() {
                         self.messages.selected = idx;
                         // Clicking near the right edge hits the close "x".
@@ -12328,18 +12259,6 @@ impl App {
         if self.editor.insert_str(&glyph, area) {
             self.status = t!("status.html_inserted", name = glyph).to_string();
         }
-    }
-
-    // ----- Welcome panel --------------------------------------------------
-
-    /// Open the welcome panel with the localized welcome text.
-    fn open_welcome(&mut self) {
-        self.welcome = Some(WelcomePanel::open(Self::welcome_lines()));
-    }
-
-    /// The welcome text from the i18n catalog, split into lines.
-    fn welcome_lines() -> Vec<String> {
-        t!("welcome.body").lines().map(str::to_string).collect()
     }
 
     /// License/about information sourced from the crate metadata (`Cargo.toml`,
@@ -15116,12 +15035,12 @@ impl App {
         let (tx, rx) = std::sync::mpsc::channel();
         let reader_child = std::sync::Arc::clone(&child);
         std::thread::spawn(move || {
-            use std::io::BufRead;
-            let reader = std::io::BufReader::new(stdout);
-            for line in reader.lines().map_while(Result::ok) {
-                if tx.send(CmdMsg::Line(line)).is_err() {
-                    return; // the app dropped the receiver
-                }
+            // T1004: each line decoded lossily and cut to MAX_DOCK_LINE.
+            let sent = shell::for_each_line(stdout, shell::MAX_DOCK_LINE, |line| {
+                tx.send(CmdMsg::Line(line)).is_ok()
+            });
+            if !sent {
+                return; // the app dropped the receiver
             }
             // Pipe closed: the process is finishing. Reap it for the exit code,
             // but NEVER hold the lock across a blocking `wait()` — a cancel on the
@@ -15462,123 +15381,6 @@ fn apply_project_env(auth: &dyn crate::authority::Authority, command: &mut std::
 #[cfg(feature = "tasks")]
 fn spawn_shell(script: &str, dir: &Path, no_tty: bool) -> std::io::Result<std::process::Child> {
     spawn_shell_on(&*crate::authority::current(), script, dir, no_tty)
-}
-
-/// [`spawn_shell`] under a chosen authority: the AI `cli` provider always
-/// runs on this machine (T712), wherever the workspace is.
-#[cfg(feature = "tasks")]
-fn spawn_shell_on(
-    auth: &dyn crate::authority::Authority,
-    script: &str,
-    dir: &Path,
-    no_tty: bool,
-) -> std::io::Result<std::process::Child> {
-    let mut spec = shell_command(auth, script).current_dir(dir);
-    if no_tty {
-        spec = no_tty_prompts(spec);
-    }
-    let mut command = auth.command(&spec)?;
-    apply_project_env(auth, &mut command);
-    if no_tty {
-        detach_from_tty(&mut command);
-    }
-    command
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::null())
-        .spawn()
-}
-
-/// What [`run_shell_filter`] collected from a command that ran to completion.
-struct FilterOutput {
-    /// Whether the command exited with status 0.
-    success: bool,
-    /// Everything the command wrote to stdout.
-    stdout: Vec<u8>,
-    /// Everything the command wrote to stderr.
-    stderr: Vec<u8>,
-}
-
-/// Run `script` in the platform shell in `dir` as a filter: `input` goes to its
-/// stdin, and its stdout and stderr are collected separately. Kills the command
-/// and returns a `TimedOut` error if it runs longer than `timeout` (T659).
-#[cfg(feature = "tasks")]
-fn run_shell_filter(
-    script: &str,
-    dir: &Path,
-    input: &[u8],
-    timeout: std::time::Duration,
-) -> std::io::Result<FilterOutput> {
-    use std::io::{Read, Write};
-    // Read a child's pipe to the end on its own thread, so a full stdout or stderr pipe can
-    // never block the child while the other is waited on.
-    fn drain<R: Read + Send + 'static>(r: Option<R>) -> std::thread::JoinHandle<Vec<u8>> {
-        std::thread::spawn(move || {
-            let mut buf = Vec::new();
-            if let Some(mut r) = r {
-                let _ = r.read_to_end(&mut buf);
-            }
-            buf
-        })
-    }
-    let auth = crate::authority::current();
-    let mut command = auth.command(&no_tty_prompts(
-        shell_command(&*auth, script).current_dir(dir),
-    ))?;
-    apply_project_env(&*auth, &mut command);
-    detach_from_tty(&mut command);
-    let mut child = command
-        .stdin(std::process::Stdio::piped())
-        .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::piped())
-        .spawn()?;
-    // Write stdin on its own thread so a command that fills its stdout pipe
-    // before reading all of its input can't deadlock us.
-    let stdin = child.stdin.take();
-    let owned = input.to_vec();
-    let writer = std::thread::spawn(move || {
-        if let Some(mut w) = stdin {
-            // A command that exits without reading its input closes the pipe;
-            // that is not an error here.
-            let _ = w.write_all(&owned);
-        }
-    });
-    let stdout = drain(child.stdout.take());
-    let stderr = drain(child.stderr.take());
-    let started = std::time::Instant::now();
-    let status = loop {
-        if let Some(status) = child.try_wait()? {
-            break status;
-        }
-        if started.elapsed() >= timeout {
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err(std::io::Error::new(
-                std::io::ErrorKind::TimedOut,
-                t!("msg.pipe_timed_out", seconds = timeout.as_secs()).to_string(),
-            ));
-        }
-        std::thread::sleep(std::time::Duration::from_millis(5));
-    };
-    let _ = writer.join();
-    Ok(FilterOutput {
-        success: status.success(),
-        stdout: stdout.join().unwrap_or_default(),
-        stderr: stderr.join().unwrap_or_default(),
-    })
-}
-
-/// Without `tasks` Vix never starts a shell.
-#[cfg(not(feature = "tasks"))]
-fn run_shell_filter(
-    _script: &str,
-    _dir: &Path,
-    _input: &[u8],
-    _timeout: std::time::Duration,
-) -> std::io::Result<FilterOutput> {
-    Err(std::io::Error::other(
-        t!("msg.capability_missing", name = "tasks").to_string(),
-    ))
 }
 
 /// Without `tasks` Vix never starts a shell.
@@ -17321,9 +17123,9 @@ mod tests {
         app.org_set_tags("work urgent");
         app.org_set_property("Effort 2h");
         let text = app.editor.active_tab().unwrap().text();
-        assert!(text.contains("* One :work:urgent:"), "{text:?}");
+        assert!(text.starts_with(&format!("* One{}:work:urgent:", " ".repeat(59))));
         assert!(
-            text.contains(":PROPERTIES:\n:Effort: 2h\n:END:"),
+            text.contains(":PROPERTIES:\n:Effort:   2h\n:END:"),
             "{text:?}"
         );
         // An invalid date is refused with a status note, not applied.

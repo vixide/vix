@@ -11895,6 +11895,24 @@ What the outside-in comparison (T900) found while measuring.
 Tests that failed a full gate and passed alone; each is hunted to its cause
 (spec/test "Flaky tests"), never retried.
 
+- [x] **T1020 — The fake Prettier times out under load.** (Done: the time
+  was honest work, not a hang. The first run of a script just written costs
+  macOS a check of the new executable: 55 ms against 13 ms for the second
+  run on a quiet M4, 267 ms for the very first, measured with eight fresh
+  `#!/bin/sh` scripts; at load ~30 with many tests writing scripts at once
+  that wait reaches seconds. Nothing in `format_capped` holds a pipe open
+  (the writer drops stdin, stdout and stderr are drained on threads, every
+  pipe is close-on-exec). Real Prettier is not a new file per run, so the
+  product's 10 s `TIMEOUT` stays; the three tests that are not about the
+  deadline use `SETTLE` (60 s), and `hang_times_out` still tests it.)
+  `vix-format-tool` `prettier::tests::formats_via_stdin_and_passes_filepath`
+  failed a full gate on 2026-12-13 at load ~30 with `TimedOut` (its 10 s
+  `TIMEOUT`): the fake prettier is a two-line `sh` script (`echo`, `cat`);
+  run alone 6 times it passed in 0.04–0.06 s. Acceptance: find why a
+  10 s wait expires for a script that needs milliseconds (the spawn, the
+  stdin write and stdout read order in `format_settled`, a pipe left open,
+  `sh` start-up under load), with `scripts/flaky-hunt` under busy loops;
+  fix the cause rather than raise the timeout.
 - [x] **T934 — Terminal restart test times out under load.**
   `integration::terminals::an_exited_terminal_restarts_in_place_keeping_its_transcript`
   failed in a full gate at load ~28 with "timed out after 10s waiting for the
@@ -12566,7 +12584,7 @@ Lisp, test or text (GPL-3.0-or-later and partly GNU Emacs code). Order: T994
 and T995 first, then T997 and T1000, then T996, T998 and T999; T1001 needs
 the maintainer.
 
-- [ ] **T994 — Hints name actions, not keys.** Romacs's rule: UI text names
+- [x] **T994 — Hints name actions, not keys.** Romacs's rule: UI text names
   commands, and the key is resolved live from the active keymaps. Vix has 27
   English catalog strings that spell a modified key (`msg.yml` "AI query
   ready — F5 run · Ctrl+O optimize", `status.yml` "%{n} results · Alt+D
@@ -12584,6 +12602,50 @@ the maintainer.
   two keymaps and sees two different keys in one hint; all locales updated;
   [`crates/vix-keymap-model/spec`](crates/vix-keymap-model/spec/index.md) and
   [`spec/accessibility`](spec/accessibility/index.md) state the rule.
+  (Started: `vix_keybindings::key_for(keymap, action)` (the keymap's own
+  top-level table, then the shared bindings) and `key_label` (`C-S-p` →
+  `Ctrl+Shift+P`), with tests and doc examples; the welcome message names the
+  active keymap's palette and help keys (`msg.welcome` takes `%{palette}`
+  and `%{help}`), or the Tools menu when the keymap binds no palette key
+  (`msg.welcome_no_palette_key`, Vi), `the_welcome_names_the_active_keymaps_keys`
+  for four keymaps; it was "Ctrl P" everywhere, which is previous-line in
+  Emacs. The welcome panel code moved to `tui/src/app/welcome.rs`. The
+  explorer hint (`msg.welcome_hint`, `%{explorer}`/`%{focus}`) names the
+  keymap's keys too, and is left out in a keymap without them (Emacs, Vi),
+  `the_explorer_hint_names_the_keymaps_keys_or_is_left_out`. The guard:
+  `tui/tests/key_hints.rs` fails on an English catalog string that spells
+  a modified key (`Ctrl+X`, `Ctrl X`, `C-x`, `M-x`, `^S`), outside an
+  `ALLOWED` list with reasons and a `NOT_YET` list of the strings
+  still to convert, which fails when an entry goes stale; the pattern test
+  plants each spelling and checks ranges and placeholders pass.
+  `spec/accessibility` §5 states the rule. 27 overlay hints moved to `ALLOWED`: the DB workbench, agent
+  conversation, AI panel, structured editors, Column View, file browser,
+  Git graph and rebase, notebook, theme editor and the multi-line prompts
+  take every key while open and read these keys in their own handlers
+  (`tui/src/app/overlays.rs`), so the keymap never sees them. The terminal and shared terminal's Ctrl+]
+  and Shift+End, the hierarchy list's Alt+D and the LSP link's Ctrl+click
+  are read by their own handlers too and are in `ALLOWED`;
+  `status.org_src_editing` names the action alone ("run Edit Source Block
+  again"), without Emacs's C-c '. The welcome panel's
+  text (`welcome.body`, 15 locales) takes `%{open}`, `%{save}`,
+  `%{close}`, `%{explorer}`, `%{focus}`, `%{palette}`, `%{help}` and
+  `%{menus}`, filled by `app/welcome.rs` `body` from
+  `vix_keybindings::key_hint` (top-level key, shared key, then a chord or
+  leader sequence: `Ctrl+X Ctrl+F` in Emacs, `Space f` in Helix,
+  `SPC f f` in Spacemacs, whose palette the first message called "Space")
+  or, with no key, `vix_menu::menu_path` (`File → Save` in Vi); the Alt
+  mnemonic sentence is its own string, `welcome.mnemonics`, left out where
+  the keymap takes Alt+F (Emacs). `NOT_YET` is gone; the guard has only
+  `ALLOWED`. Tests: `hints_name_keys_chords_and_leader_sequences`,
+  `menu_path`'s doc test, `the_welcome_panel_names_the_active_keymaps_keys`
+  and `switching_keymaps_changes_the_key_the_welcome_names` (an App switched
+  from Apple to Emacs by `view.keymap:emacs` names Ctrl+X Ctrl+F where it
+  named Ctrl+O). The rule is stated in
+  [`crates/vix-keymap-model/spec`](crates/vix-keymap-model/spec/index.md),
+  `crates/vix-keybindings/spec`, `crates/vix-menu/spec` and
+  `spec/accessibility` §5. Not covered: menu items' own shortcut column
+  (`Item::leaf(…, "Ctrl O")`) is code, not catalog text; Esc, Enter and Tab
+  in hints are not checked.)
 - [x] **T995 — A merge-base ratchet on code smells.** (Done:
   `scripts/smell-ratchet` with `scripts/test-smell-ratchet`, a step of
   `scripts/check`; the counter is `list_commands --smells`, which also
@@ -12624,10 +12686,26 @@ the maintainer.
   harnesses, each with how the program is found, its missing-program key, its
   time and size bounds and its test; `tui/tests/spawn_sites.rs` fails when an
   allowlisted spawn file is in no row or a cited key is not in the catalog,
-  with a planted-table test of its parser; gaps are T1002–T1004. Left: one
-  test per family that runs with `PATH` emptied and checks the message; only
-  language servers, debug adapters, native agents and dev containers have
-  one today.) Romacs's
+  with a planted-table test of its parser; gaps are T1002–T1004.
+  `tui/tests/empty_path.rs` re-runs its test binary with `PATH` set to one
+  empty folder and checks git, jj and Prettier: it found that with no git
+  every Git action said "not a Git repository" (now `msg.git_not_installed`,
+  through `vix_git::installed`) and that a jj action ran through `sh -c`
+  and said "Command failed: No such file or directory" (now an argv and
+  `msg.jj_not_installed`). The same test opens `ssh://` and `docker://`
+  targets (`msg.remote_program_missing`) and runs a dock command line with
+  no `sh`, which said "No such file or directory" and now names `sh`
+  (`shell::spawn_shell_on`). It also opens a PDF (Poppler's hint, no
+  tab) and sends a request whose token comes from `az` (the Azure CLI's
+  hint). With `SHELL=zsh`, Terminal → New names the
+  missing shell and opens none. A Jupyter kernel whose program is not
+  installed is named too (`tui/src/app/jupyter/start.rs`; it said "cannot start
+  the kernel: No such file or directory"), checked by
+  `a_missing_kernel_program_is_reported_not_run`; language servers, debug adapters, native agents
+  and dev containers have one through their own test seams. The Matrix
+  helper's test checks its message too. Left: the keyring helpers' tests
+  check time and size, not the message a missing `secret-tool` gives
+  (Linux only; macOS and Windows start no process).) Romacs's
   `CONTRACT.md` gives every outside program the same rules: optional and
   found at run time in a stated order, a clear message naming what is missing
   and how to get it, bounded frames, errors as data, and a hang or crash
@@ -12654,7 +12732,31 @@ the maintainer.
   `perf` is present; budgets in `scripts/bench-editors-budgets.json` with the
   T886 noise rules; [`docs/performance`](docs/performance/index.md) publishes
   the table with the losses. Timing stays out of `scripts/check`.
-- [ ] **T999 — Slope probes: cost that grows with size or history fails.**
+- [~] **T999 — Slope probes: cost that grows with size or history fails.**
+  (Started: `tui/tests/slope/` with `check(name, class, n, setup)`
+  (fastest of 7 runs at N and 8N interleaved, bounds 3 constant and 24
+  linear, no result above load 10 as in T886), the planted
+  `a_planted_quadratic_probe_fails`, and two probes: typing at 10,000 and
+  80,000 lines, and edit-plus-undo after 1,000 and 8,000 edits. The second
+  found that once the 1,000-state history was full, each edit after an undo
+  built a set of the whole root-to-current path to prune one leaf (about
+  0.4 ms an edit, 86 ms per 200); a leaf on that path can only be the
+  current state, so `History::prune` now checks that (5 ms per 200).
+  spec/test "Slope probes". A third probe, the Messages dock, found that
+  each frame built a row for every message a session had collected (5 ms
+  a frame at 2,000 messages, 31 ms at 16,000); `draw_messages` now builds,
+  measures and scans for links only the rows on screen (ratio 6.0 to 1.0).
+  Found on the way: a click in the Messages dock picks the row's index as
+  if the list never scrolled, so once it has scrolled a click selects (or
+  closes) the wrong message (`App::messages_mouse`); fixed: drawing
+  records the first row shown in `Messages::top` and a click adds it
+  (`messages_pane_click_on_a_scrolled_list_picks_the_drawn_row`). Left:
+  probes for completion candidates and session length (open tabs:
+  `tabs.rs`, a key and a frame with 50 and 400 tabs, ratio 1.2); counting work where it can
+  be counted; the history's arena keeps a tombstone per pruned state, so
+  its memory grows with session length (each node is now boxed, so a
+  tombstone is 8 bytes, not 152: 100,000 edits leave 0.8 MB, not 15 MB;
+  reclaiming the slots needs ids that survive compaction).)
   Romacs runs scaling probes in its gate, and "a pause whose cost grows with
   the session's history" is a defect. Vix measured caches over a long session
   once (T830). Acceptance: a gate test runs each probe at a size N and 8N
@@ -12688,7 +12790,7 @@ the maintainer.
   stale compile-time paths, PTY tests under load, the minimum publish age,
   `kache` and C builds) into their owning specs; T894's check covers the
   paths a trap cites.
-- [ ] **T1001 — Branches do not edit shared files (maintainer decision).**
+- [~] **T1001 — Branches do not edit shared files (maintainer decision).**
   Romacs's rule: branches never edit shared counters, ledgers or baselines;
   they add fragments, and generated files are made where they are used.
   Every Vix branch edits `tasks.md` (the tick and the generated status
@@ -12700,7 +12802,21 @@ the maintainer.
   committed; (b) keep the files and add a merge driver for the status block
   and the changelog's Unreleased list; record the decision in
   [`agents/workflow.md`](agents/workflow.md) and do the chosen one as its
-  own task.
+  own task. (Measured 2026-12-12, waiting for the decision: the last 300
+  first-parent merges reach back to 2026-11-16; all 437 two-parent merges
+  since then were replayed with `git merge-tree --write-tree --name-only`
+  on their two parents. 101 conflicted (23%), and in 85 of them every
+  conflicted file was a shared one: `CHANGELOG.md` in 96 merges,
+  `docs/reference/quality-metrics.md` in 65, `tasks.md` in 14 and
+  `project-words.txt` in 14 (`docs/reference/actions.md` 3,
+  `crate-layers.md` 1). 77 of the 101 were "merge `main` into the
+  branch" merges. Only 3 of the 300 first-parent merges themselves
+  conflicted, since the branches had already merged `main`. So the cost is
+  in keeping branches current, and nearly all of it is the changelog and
+  one generated page. Besides (a) and (b), a cheaper (c): `merge=union` in
+  `.gitattributes` for `CHANGELOG.md` and `project-words.txt` (git keeps
+  both sides' added lines), and `quality-metrics.md` regenerated rather
+  than merged, which would have avoided about 80 of the 85.)
 
 - [~] **T1002 — Name a missing program everywhere (rule 3 of
   [`spec/external-programs`](spec/external-programs/index.md)).** These
@@ -12725,8 +12841,16 @@ the maintainer.
   T995 ratchet holds. A task or command line that ends with exit 127
   (POSIX shell) or 9009 (`cmd.exe`) says a program it runs is not installed
   (`msg.command_not_found_exit`, `tui/src/app/shell.rs`, with the shell
-  helpers moved out of `app.rs`). Left: the rest of the list.)
-- [ ] **T1003 — A deadline or a stop for every outside program (rule 4).**
+  helpers moved out of `app.rs`). Opening a remote workspace whose `ssh`,
+  container engine, `kubectl` or `wsl.exe` is not on `PATH` names it
+  (`msg.remote_program_missing`, `RemoteTarget::local_program`). On Unix a
+  new terminal whose local shell (`SHELL`, else `/bin/sh`) is missing says
+  so and opens no tab (`msg.terminal_shell_missing`). A language server set
+  in `lsp_servers` for a language with a built-in server is named when its
+  program is missing, once, in a trusted local workspace
+  (`msg.lsp_configured_missing`, `a_missing_configured_server_is_named`).
+  Left: the rest of the list.)
+- [~] **T1003 — A deadline or a stop for every outside program (rule 4).**
   No deadline and no stop today: the git runners, language-server and
   debug-adapter requests, ACP requests and terminals, container-engine runs
   and `devcontainer up`, the keyring helpers, `az`, Hunspell's `-D`, the
@@ -12734,13 +12858,52 @@ the maintainer.
   arrives) and ssh commands after the connection. Acceptance: each has a
   deadline suited to it, or a stop the user can reach, and a test with a
   program that never answers sees the deadline or the stop work; the spec's
-  *Time* cells updated.
-- [ ] **T1004 — Cap what Vix reads from outside programs (rule 5).** No cap
+  *Time* cells updated. (Started: `az` for `$aadToken`, 60 s,
+  `a_hanging_or_flooding_cli_is_stopped`; Hunspell's `-D`, 5 s,
+  `the_probe_is_bounded_in_time_and_size`; the AI key command and
+  `secret-tool`, 120 s, `a_hanging_or_flooding_key_command_is_stopped`;
+  the database `password_command` and keyring helpers, 120 s,
+  `a_hanging_or_flooding_helper_is_stopped`; Matrix's `secret-tool`, 120 s;
+  remote search stops its tool as soon as it is cancelled, even while the
+  tool prints nothing (`tui/src/app/remote_search/remote_tool.rs`,
+  `a_silent_tool_is_stopped_when_the_search_is_cancelled`). Left: the rest
+  of the list.)
+- [x] **T1004 — Cap what Vix reads from outside programs (rule 5).** No cap
   on what is read from git, pipe filters, Prettier, container-engine runs and
   the remote pickers, direnv and mise, `az`, Hunspell, the keyring helpers,
   `devcontainer` and ssh scripts, nor on one line in the bottom dock or in
   remote search. Acceptance: a cap on each, a test that a program printing
-  more is cut and says so, and the spec's *Size* cells updated.
+  more is cut and says so, and the spec's *Size* cells updated. (Started:
+  direnv, mise and project-env detectors, 4 MiB (`run::MAX_OUTPUT_BYTES`),
+  past which the output is drained and not used,
+  `output_past_the_cap_is_not_used`. Prettier: output up to twice the
+  input (at least 64 MiB), else `PrettierError::TooMuchOutput`, and 64 KiB
+  of error text, `output_and_error_text_are_capped`. `az`: 64 KiB, past
+  which the pipe is closed. Hunspell's `-D`: 64 KiB of stderr, in the new
+  `crates/vix-spellcheck/src/probe.rs` (out of the long `lib.rs`). The AI
+  key command and `secret-tool`, the database helpers and Matrix's
+  `secret-tool`: 64 KiB. A line in the bottom dock: 64 KiB, decoded
+  lossily (`shell::for_each_line`), which also fixed a stall: the old
+  reader stopped at the first non-UTF-8 byte and left the command blocked
+  on a full pipe, `a_command_with_non_utf8_output_still_finishes`. A line
+  of remote search output: 64 KiB, `a_huge_line_is_cut`. Pipe filters:
+  twice the input (at least 64 MiB), else `msg.pipe_too_much_output`, and
+  64 KiB of stderr, `filter_output_and_error_text_are_capped`, with
+  `run_shell_filter` moved to `tui/src/app/pipe.rs`. Container-engine runs
+  and `devcontainer up` (`vix_oci::run`): 64 MiB of output, else
+  `OciError::TooMuchOutput`, and 64 KiB of stderr,
+  `output_and_error_text_are_capped`. The remote pickers: 4 MiB of listing
+  (else `msg.remote_pick_too_long`) and 64 KiB of stderr,
+  `a_listing_over_its_cap_is_refused`. git: 256 MiB of output in the
+  `vix-git` runners (`program::MAX_OUTPUT`), past which git is stopped and
+  the run is an error saying so, and 64 KiB of error text,
+  `git_output_and_error_text_are_capped`. ssh scripts (and the container
+  authorities, which share the runner): 1 GiB of output, the largest text
+  file Vix opens, and 64 KiB of error text, in the new
+  `crates/vix-authority/src/ssh/output.rs`,
+  `script_output_and_error_text_are_capped`. The connect and
+  `check` probes (`exit 0` and the `stat` probe) read through the same
+  caps (`ssh::output::run`).)
 
 ## Run OMZ — lessons from Org Mode Zero (2026-12-11)
 
@@ -12751,7 +12914,13 @@ Zero code, test, golden file or Emacs Lisp (GPL-3.0-or-later). Order: T1007,
 T1008, T1009 and T1013 first (parallel); then T1010, T1011, T1012; then T1014
 and T1015; then T1016–T1018; T1019 needs the maintainer.
 
-- [ ] **T1007 — An honest Org parity table.** Org Mode Zero publishes, area
+- [x] **T1007 — An honest Org parity table.** (Done:
+  [`crates/vix-org/spec`](crates/vix-org/spec/index.md) "Compared with Org"
+  has one row per area, 20 in all: one No (repeaters: a `+1w` can be
+  inserted but `DONE` does not move the date) and 19 Partial, each with
+  what is missing in one line and the tests that cover it, checked by
+  T920's `spec_test_names` and `scripts/check-docs`; no area is Yes, since
+  each lacks something Org has. [`docs/org`](docs/org/index.md) links it.) Org Mode Zero publishes, area
   by area, Yes / Partial / No / Planned against Org in Emacs, with what is
   missing. Acceptance: [`crates/vix-org/spec`](crates/vix-org/spec/index.md)
   gains a "Compared with Org" section with one row per area (outline and
@@ -12779,7 +12948,7 @@ and T1015; then T1016–T1018; T1019 needs the maintainer.
   TODO cycle near the end copies no more than the edited line (count bytes
   inserted and removed, not time); the vix-org spec states the rule.
 
-- [ ] **T1009 — Emacs-generated Org goldens with a checked differences
+- [~] **T1009 — Emacs-generated Org goldens with a checked differences
   list.** Org Mode Zero runs 600 cases through Emacs 30.2 and lists each
   deliberate difference. Acceptance: an opt-in recorder (not in
   `scripts/check`; shared with Run RX's T996 so there is one harness) runs
@@ -12795,8 +12964,18 @@ and T1015; then T1016–T1018; T1019 needs the maintainer.
   new heading, checkbox and statistics cookies, priority up/down,
   schedule/deadline/timestamp insert, archive subtree, set tags, set
   property, table align and field motion (at least 120 cases); the vix-org
-  spec documents how to add a case.
-
+  spec documents how to add a case. (Started: `scripts/org-goldens`
+  records with `crates/vix-org/tests/golden/record.el` (Emacs 31.1, Org
+  9.8.7 in `golden/PIN`, clock fixed at 2026-12-14 09:00 UTC);
+  `crates/vix-org/tests/goldens.rs` replays 76 cases (properties, statistics cookies, repeaters, planning, closing, sorting, new
+  headings, pasting, refiling and archiving subtrees, footnotes,
+  promote/demote, moving subtrees, priority, tags, checkboxes, TODO
+  cycling, shifting dates), and `crates/vix-org-table/tests/goldens.rs`
+  44 table cases (120 in all) with `KNOWN_DIFFS`; vix-org spec
+  "Golden cases from Emacs". Found: a toggled checkbox is `[X]` in Org
+  (fixed from `[x]`), tags are aligned to column 77 in Org, and again on every headline rewrite (fixed), planning keywords and `CLOSED:` lead an existing planning line (fixed), a paste or refile at the end of a file left a blank line (fixed), the archive file lacked Org's `ARCHIVE_*` context and header (fixed), a table sort misaligned the table and Blank Field realigned it (fixed), table alignment now keeps indentation, honours `<l>`/`<r>`/`<c>`, uses
+  Org's number rule and display widths (fixed), a priority starts below the lowest in Org (kept,
+  listed). Left: sharing the harness with T996, and areas Vix adds later.)
 - [ ] **T1010 — TODO keyword sets and state-change logging.** Vix cycles none
   → `TODO` → `DONE` → none with a fixed list. Acceptance: keyword sets come
   from a setting (`org_todo_keywords`, Org's syntax: `TODO NEXT | DONE
@@ -12811,7 +12990,21 @@ and T1015; then T1016–T1018; T1019 needs the maintainer.
   at least 40 T1009 goldens; spec and the Emacs-chords table updated; all
   new strings in every locale.
 
-- [ ] **T1011 — Repeating tasks.** Marking a task with a `+1w`, `++1m` or
+- [~] **T1011 — Repeating tasks.** (Started: `vix_org::cycle_todo_at`
+  repeats a task marked done whose planning line has a `+`, `++` or `.+`
+  repeater in hours, days, weeks, months or years: dates move on (Emacs's
+  month and year roll-over, so Jan 31 plus a month is Mar 2 or 3), times,
+  ranges and warning cookies kept, back to `TODO`, `:LAST_REPEAT:` and a
+  state line logged; Cycle TODO and the agenda's `t` use it; five unit
+  tests and an App test; hour repeaters move the time, a range keeping
+  its length and midnight moving the date. Checked by hand against Org
+  9.8.7 in Emacs 31.1 (batch, fixed clock): the dates of every case
+  matched; the state line now takes the planning line's indentation and a
+  property is padded and indented as Org writes it (`set_property`, so Set
+  Property and column view too), `the_layout_under_an_indented_entry_is_orgs`;
+  Org drops a file's final newline there, Vix keeps it. Left: `org_log_repeat` and
+  `#+STARTUP: nologrepeat`, the keyword set's first state (T1010), and
+  the T1009 goldens.) Marking a task with a `+1w`, `++1m` or
   `.+1d` repeater done in Org shifts its `SCHEDULED`/`DEADLINE` dates,
   resets the keyword to the set's first state, sets `LAST_REPEAT` and logs
   the state change; Vix leaves it `DONE`. Acceptance: `vix-org` implements
@@ -12833,7 +13026,20 @@ and T1015; then T1016–T1018; T1019 needs the maintainer.
   spec's Agenda views section updated; the menu item's `which-key` hints list
   the span keys by action name (T994's rule).
 
-- [ ] **T1013 — Coexist with Emacs on one folder.** Org Mode Zero honours
+- [~] **T1013 — Coexist with Emacs on one folder.** (Started: saving a
+  local file with a `.#name` lock beside it asks first, naming the owner
+  (`y` save anyway, `n` cancel); a yes covers one save; an automatic save
+  is skipped quietly; Vix never creates or removes a lock; any lock asks, a
+  stale one included (no process table). `tui/src/app/emacs_lock.rs`, four
+  tests; the `ConfirmKind` enum moved to `tui/src/app/confirm_kind.rs` to
+  make room in `app.rs`. Editor spec "Emacs locks (T1013)", vix-org spec
+  "Coexisting with Emacs". The Org writes to other files (agenda `t`,
+  archive, capture to a file, roam) go through `App::org_write`, which
+  refuses a locked file with `msg.org_write_locked` and writes nothing,
+  `archiving_into_a_locked_archive_file_is_refused`,
+  `the_org_writer_refuses_a_locked_file`. Left: those writes through the
+  file's open buffer when it has one, a hash check against a change since
+  they read the file, and cross-file refile (T1014).) Org Mode Zero honours
   Emacs `.#name` locks and hash-checks files before every write. Acceptance:
   saving a buffer whose file has a live `.#name` lock beside it (a symlink
   or file naming the owning user, host and process id) asks first (*Save anyway* / cancel); Vix
@@ -12910,11 +13116,11 @@ and T1015; then T1016–T1018; T1019 needs the maintainer.
 
 Source: [`spec/lessons/index/umukka/texist`](spec/lessons/index/umukka/texist/index.md),
 a read-only study of Umukka/Texist at `ab6fa1c` (0.14.1). Ideas only; Texist
-is not adopted as a dependency (reasons in the study). Order: T1020 first
-(it fixes visible wrong output, and T1008 needs it), then T1021 and T1023,
-then T1022.
+is not adopted as a dependency (reasons in the study). Order: T1021 first
+(it fixes visible wrong output, and T1008 needs it), then T1022 and T1024,
+then T1023.
 
-- [ ] **T1020 — Positions that follow edits.** Folds (`Editor::folds`, line
+- [ ] **T1021 — Positions that follow edits.** Folds (`Editor::folds`, line
   pairs), breakpoints (`Vec<usize>`), inlay hints, code lenses, end-of-line
   virtual text, the diagnostic, spell and word marks, and bookmarks in open
   buffers are plain numbers that edits do not move; with lines 2–4 folded,
@@ -12937,14 +13143,14 @@ then T1022.
   coordinates, touching allowed, crossing rejected). T1008 maps its
   edits through this layer.
 
-- [ ] **T1021 — Undo restores every caret.** Undo and Redo now collapse
+- [ ] **T1022 — Undo restores every caret.** Undo and Redo now collapse
   extra carets into the primary (vix-editor-core spec, Multiple carets).
   Acceptance: `EditState` stores every caret and selection (serde-default
   so persisted histories still load); Undo puts back the carets as they were
   before the edit and Redo as they were after it; tests for a two- and a
   three-caret edit; the spec bullet "Undo" updated.
 
-- [ ] **T1022 — Typed offsets where units meet.** Characters, bytes (regex,
+- [ ] **T1023 — Typed offsets where units meet.** Characters, bytes (regex,
   Tree-sitter) and UTF-16/UTF-8/UTF-32 columns (LSP) are all `usize`; there
   are 58 `char_to_byte`/`byte_to_char` calls in `crates` and `tui/src`.
   Acceptance: `vix-editor-core` exports `CharOffset` and `ByteOffset`
@@ -12954,23 +13160,23 @@ then T1022.
   `CharOffset`; done crate by crate, each with its own commit; the count of
   raw conversions outside `vix-editor-core` is recorded before and after.
 
-- [ ] **T1023 — A replayed editing-session benchmark.** Acceptance: a
+- [ ] **T1024 — A replayed editing-session benchmark.** Acceptance: a
   criterion bench in `crates/vix-editor-core/benches` replays a fixed trace
   (typing, deleting, multi-caret edits, paste, undo, redo, fold, unfold,
   setting diagnostics) over a 10,000-line Unicode source file; after the
   replay the text, carets and folds are checked against a `String` model;
   it reports total time and the p99 of single actions; run before and after
-  T1020 with both figures in the spec; a budget in
+  T1021 with both figures in the spec; a budget in
   `scripts/bench-budgets.json` with the T886 noise rules.
 
 ## Run TD — lessons from text-document (2026-12-14)
 
 Source: [`spec/lessons/index/text-document`](spec/lessons/index/text-document/index.md),
 a read-only study of the `text-document` crate 1.16.2 (ferntech-eu, at
-`02e6ebe`). MPL-2.0: ideas only, copy no code. Order: T1024 first (it is
-first-hour UX), then T1025, then T1026.
+`02e6ebe`). MPL-2.0: ideas only, copy no code. Order: T1025 first (it is
+first-hour UX), then T1026, then T1027.
 
-- [ ] **T1024 — Undo a word, not a letter.** Outside the Vi keymap every
+- [ ] **T1025 — Undo a word, not a letter.** Outside the Vi keymap every
   typed character is its own undo step (probe: type `hello world`, and one Ctrl+Z
   removes only the `d`), and with the 1,000-state cap only about the last
   1,000 typed characters can be undone. Acceptance: consecutive single-caret
@@ -12985,7 +13191,7 @@ first-hour UX), then T1025, then T1026.
   extended so coalescing never changes the text any undo lands on, only the
   number of steps; the vix-editor-core spec documents the rules.
 
-- [ ] **T1025 — Undo and redo tested for every editing action.** Acceptance:
+- [ ] **T1026 — Undo and redo tested for every editing action.** Acceptance:
   a test enumerates every action id in the action catalog that can change
   the buffer, runs each on a fixture buffer (with a selection, and with two
   carets where it supports them), and checks that one Undo restores the text
@@ -12994,7 +13200,7 @@ first-hour UX), then T1025, then T1026.
   names an action that now runs; a new editing action without coverage
   fails the test.
 
-- [ ] **T1026 — A monthly beta-toolchain run.** Acceptance: a scheduled
+- [ ] **T1027 — A monthly beta-toolchain run.** Acceptance: a scheduled
   workflow (monthly, and on manual dispatch) builds and tests the workspace
   and runs clippy with `-D warnings` on the beta toolchain on Linux, macOS
   and Windows; it never blocks a merge; a failure is filed as a task; the CI
@@ -13105,7 +13311,7 @@ scratch each time they come up.
 
 Generated by `cargo run --example list_commands -p vix-tui -- --write` (T888) from the checkboxes in this file, subtasks included: `- [x]` ticked, `- [~]` partial (started, some of it done), `- [ ]` open. A test fails when this block is stale.
 
-**595 tasks: 530 ticked, 5 partial, 60 open.**
+**596 tasks: 534 ticked, 11 partial, 51 open.**
 
 | Heading | Ticked | Partial | Open | Partial and open tasks |
 |---|---:|---:|---:|---|
@@ -13140,18 +13346,18 @@ Generated by `cargo run --example list_commands -p vix-tui -- --write` (T888) fr
 | Run IJ — lessons from IntelliJ Community (2026-12-02) | 10 | 0 | 0 | — |
 | Run SEC — maintainer security rules (2026-12-02) | 2 | 0 | 0 | — |
 | Run BENCH — findings from T900 | 3 | 0 | 0 | — |
-| Run FLAKE — gate flakes (2026-12-03) | 3 | 0 | 1 | T983 |
+| Run FLAKE — gate flakes (2026-12-03) | 4 | 0 | 1 | T983 |
 | Run PARITY: partial rows of the IDE parity ledger (T905) | 5 | 0 | 0 | — |
 | Run DOCS: bugs found while writing docs (T828) | 2 | 0 | 0 | — |
 | Run DEC: maintainer decisions (2026-12-04) | 0 | 0 | 10 | T944, T945, T946, T947, T948, T949, T950, T951, T952, T953 |
 | Run PQC: post-quantum key exchange (2026-12-04) | 1 | 0 | 2 | T955, T956 |
 | Run AUDIT: the 2026-11-25 and 2026-12-03 audits | 26 | 0 | 0 | — |
 | Run AUDIT-2: the 2026-12-07 audits | 7 | 0 | 2 | T992, T993 |
-| Run RX — lessons from Romacs (2026-12-09) | 2 | 2 | 7 | T994, T996, T997 (partial), T998, T999, T1001, T1002 (partial), T1003, T1004 |
-| Run OMZ — lessons from Org Mode Zero (2026-12-11) | 0 | 0 | 13 | T1007, T1008, T1009, T1010, T1011, T1012, T1013, T1014, T1015, T1016, T1017, T1018, T1019 |
-| Run TX — lessons from Texist (2026-12-14) | 0 | 0 | 4 | T1020, T1021, T1022, T1023 |
-| Run TD — lessons from text-document (2026-12-14) | 0 | 0 | 3 | T1024, T1025, T1026 |
-| **All** | 530 | 5 | 60 | |
+| Run RX — lessons from Romacs (2026-12-09) | 4 | 5 | 2 | T996, T997 (partial), T998, T999 (partial), T1001 (partial), T1002 (partial), T1003 (partial) |
+| Run OMZ — lessons from Org Mode Zero (2026-12-11) | 1 | 3 | 9 | T1008, T1009 (partial), T1010, T1011 (partial), T1012, T1013 (partial), T1014, T1015, T1016, T1017, T1018, T1019 |
+| Run TX — lessons from Texist (2026-12-14) | 0 | 0 | 4 | T1021, T1022, T1023, T1024 |
+| Run TD — lessons from text-document (2026-12-14) | 0 | 0 | 3 | T1025, T1026, T1027 |
+| **All** | 534 | 11 | 51 | |
 
 <!-- status:end -->
 

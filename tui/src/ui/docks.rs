@@ -20,7 +20,7 @@ use ratatui::widgets::{Block, BorderType, Borders, List, ListItem, ListState, Pa
 
 use super::{draw_hscrollbar, draw_scrollbar, hslice_spans, span_line_width};
 use crate::app::{App, Focus};
-use crate::messages::Level;
+use crate::messages::{Level, Message};
 use crate::theme::{self, icon};
 
 /// Draw the test-results panel in the right dock, titled with the
@@ -212,14 +212,46 @@ pub(super) fn draw_outline_dock(app: &mut App, frame: &mut Frame, area: Rect) {
 
 /// Make the URLs in notifications clickable (T628): record the message list's
 /// area and every URL the messages carry for the end-of-frame hyperlink pass.
-fn register_message_links(app: &mut App, list_area: Rect) {
+fn register_message_links(app: &mut App, list_area: Rect, urls: Vec<String>) {
     if !app.terminal_caps.hyperlinks {
         return;
     }
-    let urls = super::hyperlink::urls_in(app.messages.items.iter().map(|m| m.text.as_str()));
     if !urls.is_empty() {
         app.layout.hyperlink_regions.push((list_area, urls));
     }
+}
+
+/// One message as the dock shows it: its level's symbol, its text and the
+/// close "x".
+fn message_row(m: &Message) -> Vec<Span<'static>> {
+    let (sym, sym_style) = match m.level {
+        Level::Info | Level::Advice => (icon::INFO, Style::default()),
+        Level::Warn => (icon::BELL, Style::default()),
+        Level::Error => (icon::CLOSE, Style::default()),
+    };
+    vec![
+        Span::styled(format!("{sym} "), sym_style),
+        Span::raw(m.text.clone()),
+        Span::styled(format!("  {}", icon::CLOSE), theme::dim()),
+    ]
+}
+
+/// The rows `(start, len)` a list of `total` messages shows in `height` rows
+/// with `selected` in view: the first rows until the selection would fall off
+/// the bottom, then the rows ending at it (as `ListState` scrolls).
+fn message_window(selected: usize, total: usize, height: usize) -> (usize, usize) {
+    let start = selected.plus(1).minus(height).min(total.minus(1));
+    (start, height.min(total.minus(start)))
+}
+
+/// The rows for `len` messages from `start`.
+fn message_rows(items: &[Message], start: usize, len: usize) -> Vec<Vec<Span<'static>>> {
+    items
+        .iter()
+        .skip(start)
+        .take(len)
+        .map(message_row)
+        .collect()
 }
 
 /// Draw the messages panel in the right dock. The right dock keeps only its top
@@ -253,28 +285,21 @@ pub(super) fn draw_messages(app: &mut App, frame: &mut Frame, area: Rect) {
         return;
     }
 
-    let rows: Vec<Vec<Span<'static>>> = app
-        .messages
-        .items
-        .iter()
-        .map(|m| {
-            let (sym, sym_style) = match m.level {
-                Level::Info | Level::Advice => (icon::INFO, Style::default()),
-                Level::Warn => (icon::BELL, Style::default()),
-                Level::Error => (icon::CLOSE, Style::default()),
-            };
-            vec![
-                Span::styled(format!("{sym} "), sym_style),
-                Span::raw(m.text.clone()),
-                Span::styled(format!("  {}", icon::CLOSE), theme::dim()),
-            ]
-        })
-        .collect();
+    // T999: only the rows that can be on screen are built (and measured for
+    // the horizontal scrollbar), so a frame costs the same however many
+    // messages a long session has collected; it built and cloned every one.
     let total = app.messages.items.len();
+    let selected = app.messages.selected;
+    let window = |height: usize| message_window(selected, total, height);
+    let rows_of = |(start, len)| message_rows(&app.messages.items, start, len);
     let allow_bars = app.settings.viewport.show_scrollbar && inner.width > 1 && inner.height > 1;
     let vbar = allow_bars && total > usize::from(inner.height);
     let text_w = usize::from(inner.width.minus(u16::from(vbar)));
-    let content_w = rows.iter().map(|s| span_line_width(s)).max().unwrap_or(0);
+    let content_w = rows_of(window(usize::from(inner.height)))
+        .iter()
+        .map(|s| span_line_width(s))
+        .max()
+        .unwrap_or(0);
     let hbar = allow_bars && content_w > text_w;
     let body_h = inner.height.minus(u16::from(hbar));
     let hmax = content_w.minus(text_w);
@@ -282,6 +307,9 @@ pub(super) fn draw_messages(app: &mut App, frame: &mut Frame, area: Rect) {
     app.messages_hscroll = app.messages_hscroll.min(hmax);
     let off = app.messages_hscroll;
 
+    let (start, len) = window(usize::from(body_h));
+    app.messages.top = start;
+    let rows = rows_of((start, len));
     let items: Vec<ListItem> = rows
         .iter()
         .map(|s| ListItem::new(Line::from(hslice_spans(s, off, text_w))))
@@ -293,9 +321,11 @@ pub(super) fn draw_messages(app: &mut App, frame: &mut Frame, area: Rect) {
     };
     let list = List::new(items).highlight_style(theme::selected());
     let mut state = ListState::default();
-    state.select(Some(app.messages.selected));
+    state.select(Some(selected.minus(start)));
     frame.render_stateful_widget(list, list_area, &mut state);
-    register_message_links(app, list_area);
+    let shown = app.messages.items.iter().skip(start).take(len);
+    let urls = super::hyperlink::urls_in(shown.map(|m| m.text.as_str()));
+    register_message_links(app, list_area, urls);
     // Mirrored layouts right-align each message, so the close "x" lands on the
     // dock's right edge where `messages_mouse` hits it (T564).
     if super::layout_mirrored(app) {

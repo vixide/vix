@@ -13,7 +13,7 @@
 //!
 //! All functions are pure so they can be unit-tested without a live editor.
 
-use crate::{add_or, line_at, next, sub_or};
+use crate::{add_or, line_at, next, properties_and_dates::realign_at, sub_or};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt::Write as _;
 use std::sync::LazyLock;
@@ -355,7 +355,7 @@ fn property_value(lines: &[&str], h: usize, key: &str) -> String {
 
 /// The nearest headline above `h` with a smaller level (its outline parent),
 /// or `None` at top level.
-fn parent_headline(lines: &[&str], h: usize) -> Option<usize> {
+pub(crate) fn parent_headline(lines: &[&str], h: usize) -> Option<usize> {
     let level = crate::headline_level(line_at(lines, h))?;
     (0..h)
         .rev()
@@ -413,12 +413,12 @@ fn parse_headline_parts(line: &str) -> (String, String, String) {
 
 /// The `ITEM` column value: the headline title with stars, TODO keyword,
 /// priority cookie and tags stripped.
-fn item_text(lines: &[&str], h: usize) -> String {
+pub(crate) fn item_text(lines: &[&str], h: usize) -> String {
     parse_headline_parts(line_at(lines, h)).2
 }
 
 /// The `TODO` column value: the leading keyword (`""` if none).
-fn item_keyword(line: &str) -> String {
+pub(crate) fn item_keyword(line: &str) -> String {
     parse_headline_parts(line).0
 }
 
@@ -428,7 +428,7 @@ fn item_priority(lines: &[&str], h: usize) -> String {
 }
 
 /// A headline's own trailing `:tag:tag:` group, colon-wrapped (`""` if none).
-fn item_tags(lines: &[&str], h: usize) -> String {
+pub(crate) fn item_tags(lines: &[&str], h: usize) -> String {
     match crate::properties_and_dates::TAGS.captures(line_at(lines, h)) {
         Some(c) => format!(":{}:", c[1].trim_matches(':').replace("::", ":")),
         None => String::new(),
@@ -502,7 +502,7 @@ fn category_from_filename(file_name: Option<&str>) -> String {
 
 /// `CATEGORY`: inherited from the entry's own drawer, then its ancestors, then
 /// a file-level `#+CATEGORY:` keyword, then the filename without extension.
-fn category_value(lines: &[&str], h: usize, file_name: Option<&str>) -> String {
+pub(crate) fn category_value(lines: &[&str], h: usize, file_name: Option<&str>) -> String {
     let mut cur = Some(h);
     while let Some(c) = cur {
         if let Some(v) = property_value_opt(lines, c, "CATEGORY") {
@@ -1296,8 +1296,8 @@ fn write_single_field(
     new_value: &str,
 ) -> Option<String> {
     match property.to_ascii_uppercase().as_str() {
-        "ITEM" => set_item_text(text, row_line, new_value),
-        "TODO" => set_item_todo(text, row_line, new_value),
+        "ITEM" => set_item_text(text, row_line, new_value).map(|t| realign_at(&t, row_line)),
+        "TODO" => set_item_todo(text, row_line, new_value).map(|t| realign_at(&t, row_line)),
         "PRIORITY" => set_item_priority(text, row_line, new_value),
         "TAGS" => crate::set_tags(text, row_line, new_value),
         name @ ("DEADLINE" | "SCHEDULED" | "CLOSED") => {
@@ -1930,7 +1930,7 @@ mod tests {
                 .nth(intermediate_1_line + 2)
                 .unwrap()
                 .trim(),
-            ":EFFORT: 1h 0min"
+            ":EFFORT:   1h 0min"
         );
     }
 
@@ -1967,18 +1967,18 @@ mod tests {
 ";
         let spec = spec_of(&[("ITEM", None), ("EFFORT", Some(":mean"))]);
         let edited = apply_column_edit(doc, 4, &spec, 1, "4h").expect("edit applies");
-        assert!(edited.contains(":EFFORT: 4h"), "child's own value updated");
+        assert!(edited.contains(":EFFORT:   4h"), "child's own value");
         let parent_line = edited.lines().position(|l| l.trim() == "* Parent").unwrap();
         assert_eq!(
             edited.lines().nth(parent_line + 2).unwrap().trim(),
-            ":EFFORT: 4h 0min",
+            ":EFFORT:   4h 0min",
             "ancestor rollup recomputed"
         );
 
         let tags_spec = spec_of(&[("ITEM", None), ("TAGS", None)]);
         let edited =
             apply_column_edit("* Plain\n", 0, &tags_spec, 1, "work urgent").expect("tags edit");
-        assert_eq!(edited.trim_end(), "* Plain :work:urgent:");
+        assert!(edited.starts_with(&format!("* Plain{}:work:urgent:", " ".repeat(57))));
 
         let todo_spec = spec_of(&[("ITEM", None), ("TODO", None)]);
         let edited = apply_column_edit("* Task\n", 0, &todo_spec, 1, "WAITING").expect("todo edit");
@@ -2184,7 +2184,10 @@ Child text <2030-01-01 Tue>.
         let spec = spec_of(&[("ITEM", None), ("PRIORITY", None)]);
         let doc = "* TODO [#B] Old title :work:\n";
         let edited = apply_column_edit(doc, 0, &spec, 0, "New title").expect("item edit");
-        assert_eq!(edited.trim_end(), "* TODO [#B] New title :work:");
+        assert_eq!(
+            edited.trim_end(),
+            format!("* TODO [#B] New title{}:work:", " ".repeat(50))
+        );
         let edited = apply_column_edit(&edited, 0, &spec, 1, "A").expect("priority edit");
         assert!(edited.contains("[#A]"), "{edited}");
         let edited = apply_column_edit(&edited, 0, &spec, 1, "").expect("priority clear");
@@ -2475,16 +2478,16 @@ mod cov_tests {
         let text = "* TODO [#B] Title :old:\n** Child";
         assert_eq!(
             edit(text, 0, "%ITEM", 0, "New").as_deref(),
-            Some("* TODO [#B] New :old:\n** Child")
+            Some(format!("* TODO [#B] New{}:old:\n** Child", " ".repeat(57)).as_str())
         );
         assert_eq!(
             edit(text, 0, "%TODO", 0, "DONE").as_deref(),
-            Some("* DONE [#B] Title :old:\n** Child")
+            Some(format!("* DONE [#B] Title{}:old:\n** Child", " ".repeat(55)).as_str())
         );
         // An empty keyword clears it; a keyword on a keyword-less headline adds it.
         assert_eq!(
             edit(text, 0, "%TODO", 0, "").as_deref(),
-            Some("* [#B] Title :old:\n** Child")
+            Some(format!("* [#B] Title{}:old:\n** Child", " ".repeat(60)).as_str())
         );
         assert_eq!(
             edit("* Bare", 0, "%TODO", 0, "NEXT").as_deref(),
@@ -2497,23 +2500,20 @@ mod cov_tests {
         );
         assert_eq!(
             edit(text, 0, "%PRIORITY", 0, "[#A]").as_deref(),
-            Some("* TODO [#A] Title :old:\n** Child")
+            Some(format!("* TODO [#A] Title{}:old:\n** Child", " ".repeat(55)).as_str())
         );
         assert_eq!(
             edit(text, 0, "%PRIORITY", 0, "").as_deref(),
-            Some("* TODO Title :old:\n** Child")
+            Some(format!("* TODO Title{}:old:\n** Child", " ".repeat(60)).as_str())
         );
-        assert!(
-            edit(text, 0, "%TAGS", 0, ":new:")
-                .unwrap()
-                .contains(":new:")
-        );
+        let retagged = edit(text, 0, "%TAGS", 0, ":new:").unwrap();
+        assert!(retagged.contains(":new:"), "{retagged}");
         let planned = edit("* H", 0, "%DEADLINE", 0, "2026-03-04").unwrap();
         assert!(planned.contains("DEADLINE: 2026-03-04"), "{planned}");
         let cat = edit("* H", 0, "%CATEGORY", 0, "Work").unwrap();
         assert!(cat.contains(":CATEGORY: Work"), "{cat}");
         let custom = edit("* H", 0, "%Owner", 0, "ana").unwrap();
-        assert!(custom.contains(":Owner: ana"), "{custom}");
+        assert!(custom.contains(":Owner:    ana"), "{custom}");
         // Read-only columns, bad indexes and non-headlines refuse to edit.
         for ro in ["%ALLTAGS", "%FILE", "%TIMESTAMP", "%CLOCKSUM", "%BLOCKED"] {
             assert_eq!(edit(text, 0, ro, 0, "x"), None, "{ro}");
@@ -2527,7 +2527,7 @@ mod cov_tests {
     fn editing_a_child_updates_the_summaries_of_its_parents() {
         let text = "* P\n** a\n:PROPERTIES:\n:Cost: 1\n:END:\n** b\n:PROPERTIES:\n:Cost: 2\n:END:";
         let out = edit(text, 5, "%ITEM %Cost{+}", 1, "10").unwrap();
-        assert!(out.contains(":Cost: 11"), "{out}");
+        assert!(out.contains(":Cost:     11"), "{out}");
     }
 
     #[test]

@@ -20,6 +20,8 @@
 mod agent_boot;
 #[cfg(feature = "ssh")]
 mod authority;
+#[cfg(feature = "ssh")]
+mod output;
 pub mod quote;
 #[cfg(feature = "ssh")]
 mod stat;

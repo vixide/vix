@@ -83,8 +83,7 @@ pub fn set_priority(text: &str, line: usize, priority: Option<char>) -> Option<S
     } else {
         ""
     };
-    let rewritten = format!("{prefix}{keyword}{gap}{new_body}");
-    *lines.get_mut(line)? = rewritten;
+    *lines.get_mut(line)? = crate::realign_tags(&format!("{prefix}{keyword}{gap}{new_body}"));
     Some(lines.join("\n"))
 }
 
@@ -164,8 +163,9 @@ pub fn priority_down(
 /// Org's `org-todo` with logging does (`C-u C-c C-t`):
 ///
 /// * force the keyword to `DONE`,
-/// * insert (or refresh) a `CLOSED: [now]` planning line just under the
-///   headline, and
+/// * put `CLOSED: [now]` at the front of the planning line just under the
+///   headline (refreshing an old one), or on a new planning line when there
+///   is none, as Org 9.8.7 does (T1009), and
 /// * when `note` is non-empty, log it into the headline's `:LOGBOOK:` drawer as
 ///   `- Note taken on [now] \\` followed by the note body indented two spaces
 ///   (creating the drawer if the headline has none, else prepending as the
@@ -179,17 +179,41 @@ pub fn close_headline(text: &str, line: usize, now: &str, note: &str) -> Option<
     let marked = set_headline_keyword(lines.get(line)?, DONE);
     *lines.get_mut(line)? = marked;
 
-    // The CLOSED planning line sits immediately under the headline; refresh an
-    // existing one rather than stacking duplicates.
+    // CLOSED leads the planning line immediately under the headline; an old
+    // CLOSED there is replaced rather than stacked.
     let closed = format!("CLOSED: [{now}]");
     let closed_idx = next(line);
-    if lines
+    match lines
         .get(closed_idx)
-        .is_some_and(|l| l.trim_start().starts_with("CLOSED:"))
+        .filter(|l| crate::properties_and_dates::is_planning(l))
     {
-        *lines.get_mut(closed_idx)? = closed;
-    } else {
-        lines.insert(closed_idx, closed);
+        Some(planning) => {
+            let rest = planning.trim_start();
+            let indent: String = planning.chars().take_while(|c| c.is_whitespace()).collect();
+            // Drop an old `CLOSED: [...]` stamp; the rest of the line stays.
+            let others = match rest.find("CLOSED:") {
+                Some(i) => {
+                    let close = rest.get(i..).and_then(|t| t.find(']'));
+                    let end = close.map_or(rest.len(), |j| {
+                        add_or(add_or(i, j, usize::MAX), 1, usize::MAX)
+                    });
+                    format!(
+                        "{}{}",
+                        rest.get(..i).unwrap_or_default(),
+                        rest.get(end..).unwrap_or_default()
+                    )
+                }
+                None => rest.to_string(),
+            };
+            let others = others.trim();
+            let joined = if others.is_empty() {
+                closed
+            } else {
+                format!("{closed} {others}")
+            };
+            *lines.get_mut(closed_idx)? = format!("{indent}{joined}");
+        }
+        None => lines.insert(closed_idx, closed),
     }
 
     if !note.is_empty() {
@@ -233,7 +257,7 @@ pub fn has_checkbox(line: &str) -> bool {
     CHECKBOX.is_match(line)
 }
 
-/// Toggle a list checkbox on the line at `line`: `[ ]` ⇄ `[x]` (treating `[-]`
+/// Toggle a list checkbox on the line at `line`: `[ ]` ⇄ `[X]` (treating `[-]`
 /// and `[X]` as checked). `None` if the line has no checkbox.
 #[must_use]
 pub fn toggle_checkbox(text: &str, line: usize) -> Option<String> {
@@ -241,7 +265,8 @@ pub fn toggle_checkbox(text: &str, line: usize) -> Option<String> {
     let target = lines.get(line)?;
     let caps = CHECKBOX.captures(target)?;
     let mark = caps.get(2)?.as_str();
-    let new_mark = if mark == " " { "x" } else { " " };
+    // `[X]`, as Org writes it (checked against Org 9.8.7, T1009).
+    let new_mark = if mark == " " { "X" } else { " " };
     let lead_end = caps.get(1)?.end();
     let rest = target.get(add_or(lead_end, 3, usize::MAX)..)?; // skip "[m]"
     let toggled = format!(
@@ -572,6 +597,10 @@ pub fn move_subtree_up(text: &str, line: usize) -> Option<(String, usize)> {
     out.extend_from_slice(lines.get(end..)?);
     Some((out.join("\n"), prev))
 }
+
+#[path = "repeat.rs"]
+mod repeat;
+pub use repeat::cycle_todo_at;
 
 #[cfg(test)]
 mod tests {

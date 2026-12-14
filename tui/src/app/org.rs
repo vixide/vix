@@ -63,7 +63,7 @@ impl App {
             "org.promote" => self.org_rewrite_line(crate::org::promote),
             "org.demote" => self.org_rewrite_line(crate::org::demote),
             "org.cycle_todo" => {
-                self.org_rewrite_line(crate::org::cycle_todo);
+                self.org_rewrite_line(Self::cycle_todo_now);
                 self.org_refresh_statistics();
             }
             "org.priority.up" => self.org_priority(true),
@@ -731,47 +731,6 @@ impl App {
             }
         }
         self.status = t!("status.org_no_link_target").to_string();
-    }
-
-    /// Move the subtree at the cursor into the sibling `<file>_archive` file
-    /// (Org's default archive location), stamped with `:ARCHIVE_TIME:`.
-    fn org_archive_subtree(&mut self) {
-        let Some(tab) = self.editor.active_tab_mut() else {
-            self.status = t!("status.org_archive_unsaved").to_string();
-            return;
-        };
-        let Some(path) = tab.path.clone() else {
-            self.status = t!("status.org_archive_unsaved").to_string();
-            return;
-        };
-        let now = Self::org_timestamp();
-        let line = tab.editor.cursor_line();
-        let text = tab.editor.get_content();
-        let Some((rest, block)) = crate::org::archive_subtree(&text, line, &now) else {
-            self.status = t!("status.org_not_headline").to_string();
-            return;
-        };
-        let mut archive = path.into_os_string();
-        archive.push("_archive");
-        let archive = PathBuf::from(archive);
-        let mut existing = crate::authority::current()
-            .read_to_string(&archive)
-            .unwrap_or_default();
-        if !existing.is_empty() && !existing.ends_with('\n') {
-            existing.push('\n');
-        }
-        existing.push_str(&block);
-        existing.push('\n');
-        if let Err(e) = crate::authority::current().write(&archive, existing.as_bytes()) {
-            self.messages
-                .error(t!("msg.save_failed", error = e).to_string());
-            return;
-        }
-        let target = line.min(rest.split('\n').count().minus(1));
-        tab.editor.set_content(&rest);
-        tab.editor.set_cursor_line(target);
-        tab.dirty = true;
-        self.status = t!("status.org_archived", path = archive.display()).to_string();
     }
 
     /// Open the Set Tags… prompt seeded with the governing headline's tags.
@@ -1456,7 +1415,7 @@ impl App {
     }
 
     /// The current local time as an Org timestamp (`YYYY-MM-DD Day HH:MM`).
-    fn org_timestamp() -> String {
+    pub(super) fn org_timestamp() -> String {
         jiff::ZonedDateTime::now()
             .strftime("%Y-%m-%d %a %H:%M")
             .to_string()
@@ -1670,14 +1629,12 @@ impl App {
             self.status = t!("status.org_agenda_error").to_string();
             return true;
         };
-        let Some(new) = crate::org::cycle_todo(&content, src_line) else {
+        let Some(new) = Self::cycle_todo_now(&content, src_line) else {
             self.status = t!("status.org_not_headline").to_string();
             return true;
         };
-        if crate::authority::current()
-            .write(&path, new.as_bytes())
-            .is_err()
-        {
+        if let Err(e) = Self::org_write(&path, new.as_bytes()) {
+            self.messages.error(e.to_string());
             self.status = t!("status.org_agenda_error").to_string();
             return true;
         }
@@ -1910,6 +1867,8 @@ impl App {
         }
     }
 }
+
+mod archive;
 
 #[cfg(test)]
 mod tests;
