@@ -12,6 +12,9 @@ networked notes (nodes, backlinks, dailies), see [Org-Roam](../roam/index.md).
 It is a pragmatic subset, not a full Org implementation: there is no Emacs
 Lisp, no Calc, and source blocks run only in a build with the `jupyter`
 feature (see [Source blocks](#links-footnotes-source-blocks-and-archiving)).
+For what Vix does and does not do area by area against Org 9.7 in Emacs,
+with the tests that cover each area, see
+[Compared with Org](../../crates/vix-org/spec/index.md#compared-with-org).
 
 <!-- Sources: crates/vix-menu/src/lib.rs (ORG, menu "menu.org");
 crates/vix-menu/spec/index.md (Org Alt+O); crates/vix-org/spec/index.md

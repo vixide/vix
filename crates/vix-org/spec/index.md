@@ -619,6 +619,37 @@ Org *content* insertion (snippets, inline markers, blocks) lives under
   English abbreviations `Mon`..`Sun` as a whole word; any other word after a
   date is prose, so shifting the date leaves it alone.
 
+## Compared with Org
+
+How Vix's Org support stands against Org 9.7 in Emacs, area by area (T1007):
+**Yes** where Vix does what Org does, **Partial** where it does part of it
+(what is missing follows), **No** where it does not. Each Yes and Partial
+row names the tests that cover it. A change to what Vix supports changes its
+row in the same commit.
+
+| Area | Vix | What is missing, and the tests |
+| ---- | --- | ------------------------------ |
+| Outline and folding | Partial | Headlines and drawers fold, Tab per subtree and Shift+Tab for the buffer; a subtree has two states (folded, shown), not Org's three (folded, children, subtree). `org::tab_folds_an_org_headline_without_a_language_server`, `org::org_tab_folds_drawer_under_cursor`, `tui/src/app/org/tests.rs::tab_folds_drawers_and_shift_tab_cycles_globally` |
+| Cycling and narrowing | Partial | Heading navigation (parent, previous, next, same level); no narrowing to a subtree (`C-x n s`). `tui/src/app/org/tests.rs::new_heading_navigation_and_missing_targets` |
+| TODO keywords and logging | Partial | One fixed cycle (none, `TODO`, `DONE`); no `#+TODO:` sequences or `org-todo-keywords`; Mark Done with Note writes `CLOSED:` and a `:LOGBOOK:` note, but no per-keyword state logging (`!`, `@`). `org::emacs_org_ctrl_c_chords_cycle_todo_and_close_with_note`, `tui/src/app/org/tests.rs::closing_with_a_note_needs_a_headline` |
+| Repeaters | No | A repeater can be inserted (`<… +1w>`), but marking a repeating task `DONE` does not move its date. |
+| Priorities and tags | Partial | Priority up and down within the configured range; Set Tags on a headline; no tag inheritance, no `#+TAGS:` list or fast tag selection. `tui/src/app/org/tests.rs::promote_demote_cycle_and_priority_rewrite_the_headline`, `tui/src/app/org/tests.rs::archive_tag_tags_and_properties` |
+| Lists and checkboxes | Partial | Checkboxes toggle and update their parents and `[/]`/`[%]` cookies; no list commands (new item, renumbering, bullet cycling). `org::org_checkbox_toggle_updates_parents_and_cookies`, `org::org_ctrl_c_ctrl_c_toggles_checkbox` |
+| Tables and formulas | Partial | Align, field motion, structure edits, sorting, rectangles and `#+TBLFM:` column and field formulas; no Calc or Lisp formulas, no unit conversions. `org::org_table_modifier_chords_edit_and_move_within_the_table`, `crates/vix-org-table/tests/coverage_r3.rs::formulas_aggregates_and_formats`, `crates/vix-org-table/tests/coverage_r3.rs::recalc_realigns_and_applies_adjacent_tblfm` |
+| Timestamps and dates | Partial | Active and inactive timestamps, `SCHEDULED:`/`DEADLINE:` by date, a date shifted a day at a time; no time of day or ranges in the prompts, no shifting by hour, month or year. `tui/src/app/org/tests.rs::planning_and_timestamps` |
+| Agenda | Partial | The day/week agenda, the global TODO list, tag match, search and stuck projects, with `t` changing a task in its file; no custom agenda commands, no agenda column view. `org::org_agenda_views_list_todos_matches_searches_and_stuck_projects`, `org::org_agenda_t_cycles_task_in_its_source_file`, `org::agenda_file_list_add_remove_clear_and_lock_report_their_state` |
+| Capture | Partial | Templates with prompts, into a file, a headline, a date tree or an `id:`, clocked or not; no `%(sexp)` expansions (no Lisp). `org::org_capture_field_prompts_preview_the_template_in_progress`, `tui/src/app/org/tests.rs::captures_file_into_files_headlines_datetrees_and_ids`, `tui/src/app/org/tests.rs::clocked_captures_get_a_clock_line` |
+| Refile | Partial | Within the buffer, to any headline outside the subtree; not to another file (T1014). `tui/src/app/org/tests.rs::refile_chooser_lists_targets_and_moves_the_subtree` |
+| Archive | Partial | To the sibling `<file>_archive` with `:ARCHIVE_TIME:`, and the `ARCHIVE` tag; no `#+ARCHIVE:` location, no archive sibling. `org::org_archive_subtree_moves_it_to_the_archive_file`, `tui/src/app/org/tests.rs::archiving_moves_a_subtree_to_the_sibling_archive_file` |
+| Links and IDs | Partial | Store, insert, follow and move between links; `file:`, `id:`, internal headline and web links; no custom link types or abbreviations. `org::org_store_and_follow_links`, `tui/src/app/org/tests.rs::following_file_and_id_links_opens_the_target` |
+| Properties and drawers | Partial | Set Property, `:PROPERTIES:` drawers, drawer folding; properties are not inherited. `tui/src/app/org/tests.rs::archive_tag_tags_and_properties`, `org::org_tab_folds_drawer_under_cursor` |
+| Clocking | Partial | Clock in and out at the cursor, a per-headline time report; no `clocktable` block, no idle detection. `tui/src/app/org/tests.rs::clocking_in_and_out_and_the_time_report`, `org::org_capture_inserts_todo_and_time_report_tabulates` |
+| Column view | Partial | The interactive overlay, `COLUMNS` specs, summary types, write-back and the `columnview` dynamic block ([Column view](#column-view)); none in the agenda. `tui/src/app/org_table/tests.rs::column_view_opens_handles_keys_and_closes` |
+| Babel | Partial | Edit a block in its own tab; evaluation in a Jupyter kernel (the opt-in `jupyter` build) with Org's `#+RESULTS:` forms; no other languages' backends, no tangling, no noweb. `org::org_edit_src_round_trips_a_block_body`, `jupyter::org_results_insert_replace_append_and_silent`, `jupyter::org_eval_never_refuses_and_query_always_asks` |
+| Export | Partial | Markdown, HTML, LaTeX and iCalendar into a new tab ([Export mapping](#export-mapping-pragmatic)); no `#+OPTIONS:`, no ODT or PDF, no publishing. `tui/src/app/org/tests.rs::exports_open_a_new_tab_with_the_converted_text`, `org::org_menu_edits_headlines_and_exports` |
+| Search and sparse trees | Partial | A sparse tree of `TODO`s or of a text match; no sparse tree by tag, property or regular expression. `tui/src/app/org/tests.rs::sparse_trees_fold_and_prompt` |
+| Roam | Partial | Nodes, `id:` links, backlinks, dailies, tags, aliases, refs, a graph and org-node's subtree nodes, by rescanning the files; no database, no node capture templates. `crates/vix-roam/src/lib.rs::backlinks_separate_linked_and_unlinked`, `crates/vix-roam/src/lib.rs::nodeify_adds_id_drawer`, `org::org_node_nodeify_extract_and_dead_links` |
+
 ## Sub-specs
 
 - [org-babel](babel/index.md) — source blocks: languages, header arguments, and
