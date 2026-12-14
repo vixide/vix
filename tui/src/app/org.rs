@@ -733,47 +733,6 @@ impl App {
         self.status = t!("status.org_no_link_target").to_string();
     }
 
-    /// Move the subtree at the cursor into the sibling `<file>_archive` file
-    /// (Org's default archive location), stamped with `:ARCHIVE_TIME:`.
-    fn org_archive_subtree(&mut self) {
-        let Some(tab) = self.editor.active_tab_mut() else {
-            self.status = t!("status.org_archive_unsaved").to_string();
-            return;
-        };
-        let Some(path) = tab.path.clone() else {
-            self.status = t!("status.org_archive_unsaved").to_string();
-            return;
-        };
-        let now = Self::org_timestamp();
-        let line = tab.editor.cursor_line();
-        let text = tab.editor.get_content();
-        let Some((rest, block)) = crate::org::archive_subtree(&text, line, &now) else {
-            self.status = t!("status.org_not_headline").to_string();
-            return;
-        };
-        let mut archive = path.into_os_string();
-        archive.push("_archive");
-        let archive = PathBuf::from(archive);
-        let mut existing = crate::authority::current()
-            .read_to_string(&archive)
-            .unwrap_or_default();
-        if !existing.is_empty() && !existing.ends_with('\n') {
-            existing.push('\n');
-        }
-        existing.push_str(&block);
-        existing.push('\n');
-        if let Err(e) = Self::org_write(&archive, existing.as_bytes()) {
-            self.messages
-                .error(t!("msg.save_failed", error = e).to_string());
-            return;
-        }
-        let target = line.min(rest.split('\n').count().minus(1));
-        tab.editor.set_content(&rest);
-        tab.editor.set_cursor_line(target);
-        tab.dirty = true;
-        self.status = t!("status.org_archived", path = archive.display()).to_string();
-    }
-
     /// Open the Set Tags… prompt seeded with the governing headline's tags.
     fn org_set_tags_prompt(&mut self) {
         let Some(tab) = self.editor.active_tab() else {
@@ -1908,6 +1867,8 @@ impl App {
         }
     }
 }
+
+mod archive;
 
 #[cfg(test)]
 mod tests;

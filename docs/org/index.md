@@ -476,8 +476,11 @@ for its language and writes a `#+RESULTS:` block; nothing runs on open, save
 or export. See [Jupyter](../jupyter/index.md).
 
 **Org → Archive → Archive Subtree to File** moves the subtree to the sibling
-`<file>_archive` file, as a level 1 headline with an `:ARCHIVE_TIME:`
-property (*"Archived to …"*; an unsaved buffer says *"Save the file first"*).
+`<file>_archive` file, as a level 1 headline stamped the way Emacs Org
+stamps it: when it was archived, from which file, its outline path,
+category, TODO keyword and inherited tags (*"Archived to …"*; an unsaved
+buffer says *"Save the file first"*). The archive file reads as one Emacs
+made.
 **Toggle ARCHIVE Tag** adds or removes the `:ARCHIVE:` tag.
 
 For inserting Org snippets, headlines, lists and drawers from a menu, see

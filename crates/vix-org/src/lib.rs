@@ -47,8 +47,8 @@ use todo_meta::{headline_todo, split_keyword, strip_priority};
 mod properties_and_dates;
 use properties_and_dates::{TAGS, line_of_char, realign_tags};
 pub use properties_and_dates::{
-    archive_subtree, get_tags, plan, set_property, set_tags, shift_timestamp_at, timestamp_for,
-    toggle_tag,
+    archive_subtree, archive_subtree_in, get_tags, plan, set_property, set_tags,
+    shift_timestamp_at, timestamp_for, toggle_tag,
 };
 
 mod text_refs;

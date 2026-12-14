@@ -69,6 +69,7 @@ fn replay(command: &str, spec: &str, before: &str, line: usize) -> Option<String
                 .expect("a target");
             vix_org::refile(before, line, target.saturating_sub(1)).map(|(t, _)| t)
         }
+        "archive" => vix_org::archive_subtree(before, line, NOW).map(|(rest, _)| rest),
         "footnote-new" => {
             let col: usize = field(spec, "col").and_then(|c| c.parse().ok()).unwrap_or(0);
             let start: usize = before
@@ -134,7 +135,7 @@ fn field<'a>(spec: &'a str, key: &str) -> Option<&'a str> {
 #[test]
 fn vix_does_what_org_does_on_every_golden_case() {
     let cases = cases();
-    assert!(cases.len() >= 61, "found only {} cases", cases.len());
+    assert!(cases.len() >= 65, "found only {} cases", cases.len());
     let mut differs = Vec::new();
     let mut known_matched = Vec::new();
     for cmd in &cases {

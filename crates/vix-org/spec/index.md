@@ -93,7 +93,7 @@ The **Org** menu (`Alt+O`):
 | Editing → Insert Block → * | `org.block.*` | Insert an empty `#+begin_<kind>`/`#+end_<kind>` block: src, example, quote, center, verse, comment. |
 | Editing → Edit Source Block | `org.edit_src` | Org `C-c '`: with the cursor in a `#+begin_src` block, open its body in a dedicated tab; the same action there writes the edited body back into the block (re-validating the fence line) and closes the tab. Switching to a file-backed tab first abandons the pending edit. |
 | Editing → Footnote New/Jump | `org.footnote` | Org `C-c C-x f`, all three behaviors: on a `[fn:x]` reference jump to its definition; on a definition line jump back to the first reference; elsewhere insert the next numbered reference and append its definition under a `* Footnotes` headline (created when missing). |
-| Archive → Archive Subtree to File | `org.archive.subtree` | Move the subtree into the sibling `<file>_archive` file (created/appended), promoted to level 1 and stamped with an `:ARCHIVE_TIME:` property. Needs a saved file. |
+| Archive → Archive Subtree to File | `org.archive.subtree` | Move the subtree into the sibling `<file>_archive` file (created/appended), promoted to level 1 and stamped as Org 9.8.7 stamps it (`ARCHIVE_TIME`, `ARCHIVE_FILE` with `~` for the home folder, `ARCHIVE_OLPATH`, `ARCHIVE_CATEGORY`, `ARCHIVE_TODO`, `ARCHIVE_ITAGS`, each left out when empty; `archive_subtree_in`). A new archive file starts with Org's header, and entries are separated by a blank line. Needs a saved file. |
 | Archive → Toggle ARCHIVE Tag | `org.archive.tag` | Add/remove the `:ARCHIVE:` tag on the governing headline. |
 | Hyperlinks → Store Link to Here | `org.link.store` | Remember a `[[file:rel::line][rel:line]]` link to the cursor; it seeds the next Insert Link… prompt. |
 | Hyperlinks → Insert Link… | `org.link.insert` | Prompt for target then description, insert `[[target][description]]` (bare `[[target]]` when the description is empty). |
@@ -640,7 +640,7 @@ row in the same commit.
 | Agenda | Partial | The day/week agenda, the global TODO list, tag match, search and stuck projects, with `t` changing a task in its file; no custom agenda commands, no agenda column view. `org::org_agenda_views_list_todos_matches_searches_and_stuck_projects`, `org::org_agenda_t_cycles_task_in_its_source_file`, `org::agenda_file_list_add_remove_clear_and_lock_report_their_state` |
 | Capture | Partial | Templates with prompts, into a file, a headline, a date tree or an `id:`, clocked or not; no `%(sexp)` expansions (no Lisp). `org::org_capture_field_prompts_preview_the_template_in_progress`, `tui/src/app/org/tests.rs::captures_file_into_files_headlines_datetrees_and_ids`, `tui/src/app/org/tests.rs::clocked_captures_get_a_clock_line` |
 | Refile | Partial | Within the buffer, to any headline outside the subtree; not to another file (T1014). `tui/src/app/org/tests.rs::refile_chooser_lists_targets_and_moves_the_subtree` |
-| Archive | Partial | To the sibling `<file>_archive` with `:ARCHIVE_TIME:`, and the `ARCHIVE` tag; no `#+ARCHIVE:` location, no archive sibling. `org::org_archive_subtree_moves_it_to_the_archive_file`, `tui/src/app/org/tests.rs::archiving_moves_a_subtree_to_the_sibling_archive_file` |
+| Archive | Partial | To the sibling `<file>_archive` with Org's `ARCHIVE_*` context and file header, and the `ARCHIVE` tag; no `#+ARCHIVE:` location, no archive sibling. `org::org_archive_subtree_moves_it_to_the_archive_file`, `tui/src/app/org/tests.rs::archiving_moves_a_subtree_to_the_sibling_archive_file` |
 | Links and IDs | Partial | Store, insert, follow and move between links; `file:`, `id:`, internal headline and web links; no custom link types or abbreviations. `org::org_store_and_follow_links`, `tui/src/app/org/tests.rs::following_file_and_id_links_opens_the_target` |
 | Properties and drawers | Partial | Set Property, `:PROPERTIES:` drawers, drawer folding; properties are not inherited. `tui/src/app/org/tests.rs::archive_tag_tags_and_properties`, `org::org_tab_folds_drawer_under_cursor` |
 | Clocking | Partial | Clock in and out at the cursor, a per-headline time report; no `clocktable` block, no idle detection. `tui/src/app/org/tests.rs::clocking_in_and_out_and_the_time_report`, `org::org_capture_inserts_todo_and_time_report_tabulates` |
@@ -676,7 +676,9 @@ the `.cmd`'s `col:`, a 0-based column) and `toggle-checkbox`
 (`close_headline`, Org with `org-log-done` set to `time`) `sort-alpha`
 (`sort_children`), `new-heading` (`new_heading`, the cursor at the end of the
 line) `paste-subtree` (`paste_subtree`, the `.cmd`'s `clip:` with `\n` for
-a newline), `footnote-new` (`footnote` at the `.cmd`'s `col:`) and `refile`
+a newline), `footnote-new` (`footnote` at the `.cmd`'s `col:`), `archive` (what stays
+behind; `record.el` keeps Org's archive file in the temporary `HOME`) and
+`refile`
 (`refile` to the `.cmd`'s 1-based `target:` line; `record.el` gives the
 buffer a file name, as `org-refile` finds its target through one). Table cases live in
 `crates/vix-org-table/tests/golden/` and replay in
@@ -698,7 +700,9 @@ them or wrote a line of their own (fixed). The fifth found that pasting after
 the last subtree put the paste after the file's final newline, leaving a
 blank line before it (fixed). The footnote cases matched, except that Org
 puts a second definition first in the Footnotes section; Vix keeps number
-order (kept, in `KNOWN_DIFFS`). The refile cases found that a subtree moved
+order (kept, in `KNOWN_DIFFS`). The `archive` cases (what stays behind)
+matched; probing the archive file showed Org's `ARCHIVE_*` context and file
+header, which Vix now writes too (`archive_subtree_in`). The refile cases found that a subtree moved
 from or to the end of a file carried the final newline with it, leaving a
 blank line (fixed).
 

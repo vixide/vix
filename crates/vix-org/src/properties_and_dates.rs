@@ -202,6 +202,10 @@ pub fn archive_subtree(text: &str, line: usize, time: &str) -> Option<(String, S
     Some((rest.join("\n"), block))
 }
 
+#[path = "archive.rs"]
+mod archive;
+pub use archive::archive_subtree_in;
+
 // ----- Dates & scheduling ----------------------------------------------------
 
 /// Parse `YYYY-MM-DD` into `(year, month, day)`.
