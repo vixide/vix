@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""Record the Org golden cases with Emacs (T1009; not part of scripts/check).
+
+Each case under crates/vix-org/tests/golden/<area>/ is <name>.before.org and
+<name>.cmd ("command: <name>" and "line: <1-based line>"); this writes
+<name>.after.org from what Org does, running record.el in
+"emacs -Q --batch" with HOME in a temporary folder, TZ=UTC and LC_ALL=C. The
+gate test crates/vix-org/tests/goldens.rs then replays each case through
+vix-org without Emacs. The Emacs and Org versions must match golden/PIN.
+
+usage: scripts/org-goldens [CASE.cmd ...]   (default: every case)
+"""
+
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+GOLDEN = ROOT / "crates" / "vix-org" / "tests" / "golden"
+
+
+def pinned():
+    """The (emacs, org) versions golden/PIN names."""
+    pin = {}
+    for line in (GOLDEN / "PIN").read_text().splitlines():
+        if line and not line.startswith("#"):
+            key, _, value = line.partition(" ")
+            pin[key] = value.strip()
+    return pin["emacs"], pin["org"]
+
+
+def run(args, home):
+    env = {"HOME": home, "TZ": "UTC", "LC_ALL": "C", "PATH": os.environ.get("PATH", "")}
+    return subprocess.run(args, env=env, capture_output=True, text=True, timeout=120)
+
+
+def main():
+    emacs, org = pinned()
+    with tempfile.TemporaryDirectory() as home:
+        got = run(["emacs", "--version"], home).stdout.splitlines()[0]
+        if not got.endswith(" " + emacs):
+            sys.exit(f"org-goldens: golden/PIN wants Emacs {emacs}, found: {got}")
+        got = run(["emacs", "-Q", "--batch", "--eval",
+                   "(progn (require 'org) (princ (org-version)))"], home).stdout.strip()
+        if got != org:
+            sys.exit(f"org-goldens: golden/PIN wants Org {org}, found {got}")
+        cases = [Path(a) for a in sys.argv[1:]] or sorted(GOLDEN.glob("*/*.cmd"))
+        for cmd in cases:
+            before = cmd.with_suffix(".before.org")
+            after = cmd.with_suffix(".after.org")
+            done = run(["emacs", "-Q", "--batch", "-l", str(GOLDEN / "record.el"),
+                        str(before), str(cmd), str(after)], home)
+            if done.returncode != 0:
+                sys.exit(f"org-goldens: {cmd}: {done.stderr.strip()}")
+        print(f"org-goldens: recorded {len(cases)} case(s) with Emacs {emacs}, Org {org}")
+
+
+if __name__ == "__main__":
+    main()

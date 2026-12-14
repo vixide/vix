@@ -1,0 +1,3 @@
+* TODO Water the plants
+SCHEDULED: <2026-12-10 Thu +1w>
+body text

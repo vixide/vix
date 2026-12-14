@@ -272,7 +272,7 @@ fn org_checkbox_toggle_updates_parents_and_cookies() {
     app.run_action("org.toggle_checkbox");
     let t = app.editor.active_tab().unwrap().text();
     assert!(t.contains("- [-] call people"), "parent partial: {t:?}");
-    assert!(t.contains("  - [x] Peter"), "child checked: {t:?}");
+    assert!(t.contains("  - [X] Peter"), "child checked: {t:?}");
 
     // Toggle "Sarah" (line 3): parent and the top-level item become fully checked.
     goto(&mut app, 3);
@@ -527,7 +527,7 @@ fn org_ctrl_c_ctrl_c_toggles_checkbox() {
             .active_tab()
             .unwrap()
             .text()
-            .starts_with("- [x] a"),
+            .starts_with("- [X] a"),
         "C-c C-c on a checkbox line marks it done"
     );
     fs::remove_dir_all(&dir).ok();

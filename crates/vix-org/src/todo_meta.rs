@@ -233,7 +233,7 @@ pub fn has_checkbox(line: &str) -> bool {
     CHECKBOX.is_match(line)
 }
 
-/// Toggle a list checkbox on the line at `line`: `[ ]` ⇄ `[x]` (treating `[-]`
+/// Toggle a list checkbox on the line at `line`: `[ ]` ⇄ `[X]` (treating `[-]`
 /// and `[X]` as checked). `None` if the line has no checkbox.
 #[must_use]
 pub fn toggle_checkbox(text: &str, line: usize) -> Option<String> {
@@ -241,7 +241,8 @@ pub fn toggle_checkbox(text: &str, line: usize) -> Option<String> {
     let target = lines.get(line)?;
     let caps = CHECKBOX.captures(target)?;
     let mark = caps.get(2)?.as_str();
-    let new_mark = if mark == " " { "x" } else { " " };
+    // `[X]`, as Org writes it (checked against Org 9.8.7, T1009).
+    let new_mark = if mark == " " { "X" } else { " " };
     let lead_end = caps.get(1)?.end();
     let rest = target.get(add_or(lead_end, 3, usize::MAX)..)?; // skip "[m]"
     let toggled = format!(

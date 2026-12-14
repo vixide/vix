@@ -909,7 +909,7 @@ mod tests {
 
     #[test]
     fn toggles_checkboxes() {
-        assert_eq!(toggle_checkbox("- [ ] a", 0).unwrap(), "- [x] a");
+        assert_eq!(toggle_checkbox("- [ ] a", 0).unwrap(), "- [X] a");
         assert_eq!(toggle_checkbox("- [x] a", 0).unwrap(), "- [ ] a");
         assert_eq!(toggle_checkbox("- [-] a", 0).unwrap(), "- [ ] a");
         assert_eq!(toggle_checkbox("plain", 0), None);
