@@ -14,7 +14,7 @@ use super::{DONE, TODO, headline_level, next, owned_at, set_headline_keyword, sp
 /// then no timestamp repeats.
 static REPEATING: LazyLock<Option<Regex>> = LazyLock::new(|| {
     Regex::new(
-        r"<(\d{4}-\d{2}-\d{2})(?: [A-Za-z]{2,3})?((?: \d{1,2}:\d{2}(?:-\d{1,2}:\d{2})?)?) (\+\+|\.\+|\+)(\d+)([dwmy])((?: -{1,2}\d+[hdwmy])?)>",
+        r"<(\d{4}-\d{2}-\d{2})(?: [A-Za-z]{2,3})?((?: \d{1,2}:\d{2}(?:-\d{1,2}:\d{2})?)?) (\+\+|\.\+|\+)(\d+)([hdwmy])((?: -{1,2}\d+[hdwmy])?)>",
     )
     .ok()
 });
@@ -68,6 +68,55 @@ fn repeat_date(days: i64, kind: &str, n: i64, unit: &str, today: i64) -> Option<
     }
 }
 
+/// Minutes since midnight for `HH:MM`.
+fn minutes_of(hhmm: &str) -> Option<i64> {
+    let (h, m) = hhmm.trim().split_once(':')?;
+    let (h, m): (i64, i64) = (h.parse().ok()?, m.parse().ok()?);
+    ((0..24).contains(&h) && (0..60).contains(&m)).then(|| h.checked_mul(60)?.checked_add(m))?
+}
+
+/// `HH:MM` for minutes since midnight.
+fn hhmm(minutes: i64) -> String {
+    format!(
+        "{:02}:{:02}",
+        minutes.div_euclid(60),
+        minutes.rem_euclid(60)
+    )
+}
+
+/// An hour repeater (T1011): the timestamp dated `days` at `time` (` HH:MM`
+/// or ` HH:MM-HH:MM`) moved by `n` hours as `kind` says, `now` being
+/// minutes since the epoch: `+` once, `++` until after now, `.+` from
+/// now. A range keeps its length; passing midnight moves the date. `None`
+/// for a timestamp without a time.
+fn repeat_hours(days: i64, time: &str, kind: &str, n: i64, now: i64) -> Option<(i64, String)> {
+    let (start, end) = match time.trim().split_once('-') {
+        Some((s, e)) => (minutes_of(s)?, Some(minutes_of(e)?)),
+        None => (minutes_of(time)?, None),
+    };
+    let step = n.checked_mul(60)?;
+    let at = days.checked_mul(1440)?.checked_add(start)?;
+    let moved = match kind {
+        "+" => at.checked_add(step)?,
+        ".+" => now.checked_add(step)?,
+        _ => {
+            let behind = now.checked_sub(at)?.max(0);
+            let steps = behind.checked_div(step.max(1))?.checked_add(1)?;
+            at.checked_add(step.checked_mul(steps)?)?
+        }
+    };
+    let (new_days, minute) = (moved.div_euclid(1440), moved.rem_euclid(1440));
+    let time = match end {
+        Some(e) => format!(
+            " {}-{}",
+            hhmm(minute),
+            hhmm(minute.checked_add(e.checked_sub(start)?)?)
+        ),
+        None => format!(" {}", hhmm(minute)),
+    };
+    Some((new_days, time))
+}
+
 /// [`crate::cycle_todo`], and when that marks a task done whose planning
 /// line has a repeating timestamp, Org's repeat instead (T1011): each
 /// repeating `SCHEDULED:`/`DEADLINE:` date moves on by its repeater (its
@@ -102,18 +151,27 @@ pub fn cycle_todo_at(text: &str, line: usize, now: &str) -> Option<String> {
     }
     let (y, m, d) = crate::properties_and_dates::parse_ymd(now.get(..10)?)?;
     let today = vix_civil_date::days_from_civil(y, m, d)?;
+    let now_minutes = today
+        .checked_mul(1440)?
+        .checked_add(now.get(15..20).and_then(minutes_of).unwrap_or(0))?;
     let mut failed = false;
     let moved = repeating.replace_all(plan_line, |c: &regex::Captures<'_>| {
         let stamp = (|| {
             let (y, m, d) = crate::properties_and_dates::parse_ymd(c.get(1)?.as_str())?;
             let old = vix_civil_date::days_from_civil(y, m, d)?;
             let n: i64 = c.get(4)?.as_str().parse().ok()?;
-            let new = repeat_date(old, c.get(3)?.as_str(), n, c.get(5)?.as_str(), today)?;
+            let (kind, unit) = (c.get(3)?.as_str(), c.get(5)?.as_str());
+            let time = c.get(2).map_or("", |t| t.as_str());
+            let (new, time) = if unit == "h" {
+                repeat_hours(old, time, kind, n, now_minutes)?
+            } else {
+                (repeat_date(old, kind, n, unit, today)?, time.to_string())
+            };
             let (ny, nm, nd) = vix_civil_date::civil_from_days(new)?;
             Some(format!(
                 "<{ny:04}-{nm:02}-{nd:02} {}{} {}{}{}{}>",
                 crate::properties_and_dates::weekday_name(new),
-                c.get(2).map_or("", |t| t.as_str()),
+                time,
                 c.get(3)?.as_str(),
                 n,
                 c.get(5)?.as_str(),
@@ -216,6 +274,45 @@ mod tests {
                 "* TODO t\nSCHEDULED: <2026-12-10 Thu 09:30 +1w> DEADLINE: <2026-12-11 Fri 10:00-11:00 +1w -2d>"
             ),
             "SCHEDULED: <2026-12-17 Thu 09:30 +1w> DEADLINE: <2026-12-18 Fri 10:00-11:00 +1w -2d>"
+        );
+    }
+
+    /// T1011: an hour repeater moves the time (and the date past midnight):
+    /// `+` once, `++` until after now (09:00), `.+` from now; a range keeps
+    /// its length; without a time there is nothing to move, so the task is
+    /// just done.
+    #[test]
+    fn hour_repeaters_move_the_time_and_the_date_past_midnight() {
+        let p = |stamp: &str| {
+            planning_of(&format!("* TODO t\nSCHEDULED: {stamp}")).replace("SCHEDULED: ", "")
+        };
+        assert_eq!(
+            p("<2026-12-14 Mon 08:00 +2h>"),
+            "<2026-12-14 Mon 10:00 +2h>"
+        );
+        assert_eq!(
+            p("<2026-12-14 Mon 23:00 +2h>"),
+            "<2026-12-15 Tue 01:00 +2h>"
+        );
+        assert_eq!(
+            p("<2026-12-14 Mon 06:00 ++2h>"),
+            "<2026-12-14 Mon 10:00 ++2h>"
+        );
+        assert_eq!(
+            p("<2026-12-13 Sun 06:00 ++4h>"),
+            "<2026-12-14 Mon 10:00 ++4h>"
+        );
+        assert_eq!(
+            p("<2026-12-10 Thu 06:00 .+3h>"),
+            "<2026-12-14 Mon 12:00 .+3h>"
+        );
+        assert_eq!(
+            p("<2026-12-14 Mon 10:00-11:30 +1h>"),
+            "<2026-12-14 Mon 11:00-12:30 +1h>"
+        );
+        assert_eq!(
+            repeat("* TODO t\nSCHEDULED: <2026-12-14 Mon +2h>"),
+            "* DONE t\nSCHEDULED: <2026-12-14 Mon +2h>"
         );
     }
 

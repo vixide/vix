@@ -12982,11 +12982,12 @@ and T1015; then T1016–T1018; T1019 needs the maintainer.
 
 - [~] **T1011 — Repeating tasks.** (Started: `vix_org::cycle_todo_at`
   repeats a task marked done whose planning line has a `+`, `++` or `.+`
-  repeater in days, weeks, months or years: dates move on (Emacs's
+  repeater in hours, days, weeks, months or years: dates move on (Emacs's
   month and year roll-over, so Jan 31 plus a month is Mar 2 or 3), times,
   ranges and warning cookies kept, back to `TODO`, `:LAST_REPEAT:` and a
   state line logged; Cycle TODO and the agenda's `t` use it; five unit
-  tests and an App test. Left: hour repeaters, `org_log_repeat` and
+  tests and an App test; hour repeaters move the time, a range keeping
+  its length and midnight moving the date. Left: `org_log_repeat` and
   `#+STARTUP: nologrepeat`, the keyword set's first state (T1010), and
   the T1009 goldens.) Marking a task with a `+1w`, `++1m` or
   `.+1d` repeater done in Org shifts its `SCHEDULED`/`DEADLINE` dates,
