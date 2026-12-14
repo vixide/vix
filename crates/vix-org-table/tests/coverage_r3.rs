@@ -289,6 +289,10 @@ fn formula_targets_out_of_range_are_ignored_and_malformed_lines_rejected() {
         "writes to a missing row/column zero are dropped"
     );
     assert_eq!(d[0][2], "2", "a column formula grows the short row");
+    // A target far past any table is dropped, not grown to (the fuzzer's
+    // out-of-memory case).
+    let out = tbl("| 1 |", "$1092894793=$1*$1");
+    assert_eq!(data(&out, 1)[0], vec!["1".to_string()]);
     let out = tbl("| 1 |\n|---|\n| 2 |", "$2=$1");
     assert_eq!(data(&out, 3)[1], vec!["-".to_string()]);
     assert!(parse_tblfm("not a formula line").is_none());

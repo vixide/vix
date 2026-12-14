@@ -32,10 +32,20 @@ fuzz_target!(|data: &[u8]| {
                     vix_org::headline_level(split[line])
                 );
             }
-            // Demoting keeps the subtree's boundaries, so promoting undoes it.
+            // Demoting keeps the subtree's boundaries, so promoting undoes it:
+            // every line's level comes back and text that is not a headline is
+            // untouched. (Headlines can differ in their tags' alignment, which
+            // both realign, as Org does.)
             if let Some(d) = vix_org::demote(s, line) {
                 assert_eq!(d.split('\n').count(), split.len());
-                assert_eq!(vix_org::promote(&d, line).as_deref(), Some(s));
+                let back = vix_org::promote(&d, line).expect("a demoted subtree promotes");
+                for (a, b) in split.iter().zip(back.split('\n')) {
+                    let level = vix_org::headline_level(a);
+                    assert_eq!(level, vix_org::headline_level(b));
+                    if level.is_none() {
+                        assert_eq!(*a, b);
+                    }
+                }
             }
             // Cycling a TODO state rewrites that one line only.
             if let Some(c) = vix_org::cycle_todo(s, line) {
