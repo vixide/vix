@@ -75,7 +75,7 @@ const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "crates/vix-authority/src/ssh/output.rs",
-        "reads the transport process's output within its caps (T1004) and starts nothing itself; its tests start `sh` to check the caps",
+        "reads the transport process's output within its caps (T1004): `run` spawns the connect and check probes' `ssh` command built by `authority.rs`; its tests start `sh` to check the caps",
         "`ssh` feature (implies `process`), enabled only by root `tasks`",
     ),
     (

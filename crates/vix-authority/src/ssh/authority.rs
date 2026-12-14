@@ -292,9 +292,9 @@ impl SshTransport {
         cmd.arg(envelope(b"exit 0\n"));
         let out = if interactive {
             cmd.stdin(Stdio::inherit()).stderr(Stdio::inherit());
-            cmd.output()?
+            super::output::run(&mut cmd)?
         } else {
-            cmd.stdin(Stdio::null()).output()?
+            super::output::run(cmd.stdin(Stdio::null()).stderr(Stdio::piped()))?
         };
         finish(self, &out).map(|_| ())
     }
@@ -410,9 +410,9 @@ impl ShellAuthority<SshTransport> {
         cmd.arg(envelope(super::stat::PROBE.as_bytes()));
         let out = if interactive {
             cmd.stdin(Stdio::inherit()).stderr(Stdio::inherit());
-            cmd.output()?
+            super::output::run(&mut cmd)?
         } else {
-            cmd.stdin(Stdio::null()).output()?
+            super::output::run(cmd.stdin(Stdio::null()).stderr(Stdio::piped()))?
         };
         let reply = finish(&self.transport, &out)?;
         self.finish_connect(&reply)
