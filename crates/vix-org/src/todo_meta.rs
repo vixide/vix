@@ -11,9 +11,7 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
-use super::{
-    DONE, TODO, add_or, headline_level, line_at, next, set_headline_keyword, sub_or, subtree_range,
-};
+use super::{add_or, headline_level, line_at, next, sub_or, subtree_range};
 
 /// Line `i` of an owned-line buffer, or the empty line past the end (callers
 /// iterate indices that exist, so the empty line is never observed).
@@ -27,17 +25,7 @@ fn owned_at(lines: &[String], i: usize) -> &str {
 /// (including the trailing space, or `""` if there is none) and the
 /// remaining body.
 pub(crate) fn split_keyword(rest: &str) -> (&str, &str) {
-    if let Some(body) = rest.strip_prefix(&format!("{TODO} ")) {
-        (rest.get(..=TODO.len()).unwrap_or_default(), body)
-    } else if rest == TODO {
-        (rest, "")
-    } else if let Some(body) = rest.strip_prefix(&format!("{DONE} ")) {
-        (rest.get(..=DONE.len()).unwrap_or_default(), body)
-    } else if rest == DONE {
-        (rest, "")
-    } else {
-        ("", rest)
-    }
+    keywords::split_spaced(&keywords::todo_sets(""), rest)
 }
 
 /// Strip a leading priority cookie `[#X]` (and the single space after it, if
@@ -69,7 +57,7 @@ pub fn set_priority(text: &str, line: usize, priority: Option<char>) -> Option<S
     let headline = lines.get(line)?;
     let stars = headline_level(headline)?;
     let (prefix, rest) = headline.split_at_checked(next(stars))?;
-    let (keyword, body) = split_keyword(rest);
+    let (keyword, body) = keywords::split_spaced(&keywords::todo_sets(text), rest);
     let bare = strip_priority(body).map_or(body, |(_, after)| after);
     let new_body = match priority {
         Some(p) if bare.is_empty() => format!("[#{p}]"),
@@ -115,9 +103,12 @@ fn step_priority(
 ) -> Option<String> {
     let lines: Vec<&str> = text.split('\n').collect();
     let headline = *lines.get(line)?;
-    headline_level(headline)?;
+    let rest = headline.get(next(headline_level(headline)?)..)?;
+    // The cookie follows the keyword, which the file's sets name (T1010).
+    let body = keywords::split_spaced(&keywords::todo_sets(text), rest).1;
+    let current = strip_priority(body).map(|(p, _)| p);
     let order = priority_range(highest, lowest);
-    let next = match priority(headline).and_then(|c| order.iter().position(|&x| x == c)) {
+    let next = match current.and_then(|c| order.iter().position(|&x| x == c)) {
         None => default,
         Some(idx) => {
             let new_idx = if up {
@@ -176,7 +167,10 @@ pub fn priority_down(
 pub fn close_headline(text: &str, line: usize, now: &str, note: &str) -> Option<String> {
     let mut lines: Vec<String> = text.split('\n').map(str::to_string).collect();
     let level = headline_level(lines.get(line)?)?;
-    let marked = set_headline_keyword(lines.get(line)?, DONE);
+    let sets = keywords::todo_sets(text);
+    let head = lines.get(line)?;
+    let done = keywords::first_done(&sets, keywords::keyword_of(&sets, head))?;
+    let marked = crate::realign_tags(&keywords::set_keyword(&sets, head, done));
     *lines.get_mut(line)? = marked;
 
     // CLOSED leads the planning line immediately under the headline; an old
@@ -329,22 +323,10 @@ fn set_checkbox_mark(line: &str, mark: char) -> String {
     )
 }
 
-/// The TODO state of a headline: `Some(true)` if it carries the DONE keyword,
-/// `Some(false)` for TODO, `None` if it has no TODO keyword (or isn't a headline).
-pub(crate) fn headline_todo(line: &str) -> Option<bool> {
-    let stars = headline_level(line)?;
-    let kw = line
-        .get(stars..)
-        .unwrap_or_default()
-        .split_whitespace()
-        .next()?;
-    if kw == DONE {
-        Some(true)
-    } else if kw == TODO {
-        Some(false)
-    } else {
-        None
-    }
+/// The TODO state of a headline by the keyword sets `sets` (T1010):
+/// `Some(true)` done, `Some(false)` not done, `None` without a keyword.
+pub(crate) fn headline_todo(sets: &[keywords::TodoSet], line: &str) -> Option<bool> {
+    keywords::todo_state(sets, line)
 }
 
 /// Parse a `:COOKIE_DATA:` property from a headline's drawer lines into
@@ -389,7 +371,7 @@ fn cookie_data(drawer: &[String]) -> Option<(bool, bool)> {
 pub fn update_statistics(text: &str) -> String {
     let mut lines: Vec<String> = text.split('\n').map(str::to_string).collect();
     update_checkboxes(&mut lines);
-    update_headline_cookies(&mut lines);
+    update_headline_cookies(&mut lines, &keywords::todo_sets(text));
     lines.join("\n")
 }
 
@@ -477,7 +459,7 @@ fn update_checkboxes(lines: &mut [String]) {
 }
 
 /// Update statistics cookies that live in headlines (second pass).
-fn update_headline_cookies(lines: &mut [String]) {
+fn update_headline_cookies(lines: &mut [String], sets: &[keywords::TodoSet]) {
     let levels: Vec<Option<usize>> = lines.iter().map(|l| headline_level(l)).collect();
     let level_at = |j: usize| levels.get(j).copied().flatten();
     let mut tail = lines;
@@ -510,7 +492,7 @@ fn update_headline_cookies(lines: &mut [String]) {
                     } else {
                         direct
                     };
-                    if counted && let Some(is_done) = headline_todo(line) {
+                    if counted && let Some(is_done) = headline_todo(sets, line) {
                         t = next(t);
                         if is_done {
                             d = next(d);

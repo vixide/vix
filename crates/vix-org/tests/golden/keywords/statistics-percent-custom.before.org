@@ -1,0 +1,4 @@
+#+TODO: TODO NEXT | DONE CANCELLED
+* Project [%]
+** NEXT a
+** CANCELLED b

@@ -6,6 +6,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Changed: a file's `#+TODO:` keywords now also drive priority changes, Mark Done (the set's first done state), statistics cookies (every done state counts), the agenda's TODO lists, stuck projects and the TODO sparse tree, as in Emacs Org (T1010, in part).
 - Added: Org files can declare their own TODO keywords with `#+TODO:`, `#+SEQ_TODO:` and `#+TYP_TODO:` lines (`TODO NEXT | DONE CANCELLED`); Cycle TODO and repeating tasks follow them as Emacs Org does, checked with 17 new Emacs golden cases (T1010, in part).
 - Fixed: sorting an Org table keeps the whole table aligned (the sorted rows lost the header's widths), and Blank Field clears the field in place as Org does instead of realigning the table; the Emacs golden cases now number 120 (T1009).
 - Changed: Org → Archive Subtree writes the archive file as Emacs Org does: Org's header on a new file, a blank line between entries, and each entry stamped with `ARCHIVE_FILE`, `ARCHIVE_OLPATH`, `ARCHIVE_CATEGORY`, `ARCHIVE_TODO` and `ARCHIVE_ITAGS` beside `ARCHIVE_TIME`; checked against Org 9.8.7 (T1009).
