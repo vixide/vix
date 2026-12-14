@@ -1150,3 +1150,9 @@ unyk
 Fenwick
 OLPATH
 ITAGS
+# spec/lessons/kuana-editor (T1036–T1041)
+Kuana
+kuana
+KUANA
+berkayakin
+minisign

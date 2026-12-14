@@ -884,6 +884,29 @@ selection, a right-click menu on the selection, virtual scrolling for
 | Resize and sort columns from the header | Mouse parity with the keys of T1030 | T1034 |
 | Large CSV, JSON, data frames and result sets as grids | New surfaces: the maintainer decides | T1035 |
 
+## Lessons from Kuana (assessed 2026-12-14)
+
+[Kuana](https://github.com/berkayakin/kuana-editor) is a two-month-old GPUI
+IDE in Rust (0.4.2, MIT or Apache-2.0) with much of Vix's breadth: language
+servers, a debugger, Git, databases, remote development, agents. Its most
+useful lesson is small: lines end where language servers, Git and
+Tree-sitter end them. Vix's rope also ends lines at form feeds, Unicode
+separators and NEL, so positions after one are a line off. Full study:
+[`spec/lessons/kuana-editor`](spec/lessons/kuana-editor/index.md).
+
+| Takeaway | Where it fits | Tasks |
+| --- | --- | --- |
+| One line-break rule, shared with LSP, Git and Tree-sitter | Wrong positions today | T1036 |
+| The real binaries play a script: demos and a release smoke on three systems | Release quality (the 2.0.0 gaps) and the demos | T1037 |
+| Terminal shell integration | The terminal | T1038 |
+| Restored tabs read on first view, if measured to matter | Startup with big sessions | T1039 |
+| Claude Code and Gemini CLI in the terminal talk to Vix | AI agents: the maintainer decides | T1040 |
+| A "Known limitations" list in the README | The first minute on the site | T1041 |
+
+Not adopted: a GPU-only front end, Zed's extension format through wasmtime
+(an idea for later), a self-updater, built-in linters for one ecosystem, and
+the visual effects.
+
 ## Sequencing & dependencies
 
 - Phase 0 first, in full — it is cheap (~days) and everything else leans on

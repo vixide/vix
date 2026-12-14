@@ -13342,6 +13342,80 @@ same in the TUI and the GUIs.
   and a spec section, and record the others as declined in the
   `vix-data-grid` spec.
 
+## Run KU — lessons from Kuana (2026-12-14)
+
+Source: [`spec/lessons/kuana-editor`](spec/lessons/kuana-editor/index.md), a
+read-only study of berkayakin/kuana-editor at `c65d7f4` (0.4.2). Ideas only.
+Order: T1036 first (wrong positions today), then T1041 (small), then T1037
+and T1039, then T1038; T1040 needs the maintainer.
+
+- [ ] **T1036 — Lines end where language servers, Git and Tree-sitter end
+  them.** The rope uses Ropey's default `unicode_lines`, so a form feed,
+  VT, NEL, U+2028, U+2029 and a lone CR also end a line; for `a<FF>b\nc\n`
+  `Code` has 4 lines and its line 1 is `b` (probe in the study), while a
+  language server's line 1 is `c`, and `lsp_pos_to_char` maps server lines
+  through the rope's. Acceptance: a failing test first (a diagnostic on the
+  line after a form feed lands on that line); Ropey is built with
+  `default-features = false` and the features that make lines end at LF,
+  CRLF and lone CR as the LSP spec counts them (`cr_lines`, `simd`), and
+  the spec states the rule and that a lone CR is a line end for Vix and the
+  server but not for Tree-sitter or Git (a mismatch tested and documented,
+  not hidden); form feed, VT, NEL, U+2028 and U+2029 are text, shown with
+  their control picture or as the renderer shows other control characters;
+  tests cover the gutter numbers, go to line, LSP positions both ways,
+  Tree-sitter highlighting after each character, Git hunk lines and
+  workspace search results; `newline_lines_around` and the other code that
+  works around the extra breaks is simplified; the vix-editor-core spec gains
+  the rule under "Positions and edits" (T1021) or its own section.
+
+- [ ] **T1037 — A scripted session the real binaries play.** Acceptance: the
+  TUI and each GUI accept `--script <file>` (or an environment variable)
+  that plays lines of `keys`, `type`, `action <id>`, `wait-for <screen
+  text>` (with a timeout, never a fixed sleep), `screenshot <name>` and
+  `quit`, failing with the line number on a timeout or a panic; a
+  `scripts/smoke.script` covers open, type, save, close, reopen from recent
+  files, go to file, find, the palette, a split, the terminal and quit, and
+  checks the saved file's bytes; a CI workflow runs it against the release
+  TUI and each GUI on Linux (under Xvfb for GUIs), macOS and Windows on
+  every tag and weekly, uploading screenshots and logs; the spec in
+  [`spec/test`](spec/test/index.md) describes it; one VHS demo is
+  reproduced from a script to show it can replace a tape.
+
+- [ ] **T1038 — Terminal shell integration.** Acceptance: `vix-terminal`
+  reads OSC 133 prompt, command and exit marks; a mark beside each prompt
+  shows whether its command succeeded, failed or still runs; actions jump to
+  the previous and next command, select a command's output, and copy the
+  last command's output; zsh, bash and fish integration is injected for the
+  session through the shell's own startup options or environment, never by
+  editing the user's dotfiles, and is off with a setting; tests feed
+  recorded OSC 133 byte streams; the spec and the keymaps are updated.
+
+- [ ] **T1039 — Restored tabs read on first view (measure first).**
+  Acceptance: a test restores a session of 50 files totalling 50 MB and
+  records time to first screen and memory; if restoring costs more than
+  100 ms or 20 MB over opening one file, tabs other than the active one are
+  restored as placeholders that read their file when first shown (keeping
+  their cursor, scroll, folds and bookmarks), with no change to hot-exit
+  backups; otherwise close the task with the figures; the vix-session spec
+  records the result.
+
+- [ ] **T1040 — Claude Code and Gemini CLI in Vix's terminal (maintainer
+  decision).** Kuana serves Claude Code's `/ide` connection and Gemini
+  CLI's IDE companion, so the CLI sees the selection and opens its proposed
+  edits as diffs in the editor. Acceptance: present the maintainer a
+  one-page sketch (the lock file and local WebSocket each CLI expects, what
+  Vix would expose: open files, selection, diagnostics, open-diff and
+  accept/reject; how it sits beside `vix-acp` and `vix-mcp-server`; local
+  only, a random token, project trust respected); if approved, build it with
+  tests against recorded sessions and a spec in `spec/ai-agents`;
+  otherwise record the decision there.
+
+- [ ] **T1041 — A "Known limitations" list in the README.** Acceptance: the
+  README gains a short section listing what users most often expect that
+  Vix does not do yet, each with a link to its task or ledger row (the IDE
+  parity ledger, the Org parity table of T1007); a test fails when a listed
+  item links to a task that is ticked; the release checklist reviews it.
+
 ## Ideas backlog (unscoped)
 
 Bigger or more speculative than the tasks above — not yet sized, not yet
@@ -13447,7 +13521,7 @@ scratch each time they come up.
 
 Generated by `cargo run --example list_commands -p vix-tui -- --write` (T888) from the checkboxes in this file, subtasks included: `- [x]` ticked, `- [~]` partial (started, some of it done), `- [ ]` open. A test fails when this block is stale.
 
-**604 tasks: 534 ticked, 12 partial, 58 open.**
+**610 tasks: 534 ticked, 12 partial, 64 open.**
 
 | Heading | Ticked | Partial | Open | Partial and open tasks |
 |---|---:|---:|---:|---|
@@ -13494,7 +13568,8 @@ Generated by `cargo run --example list_commands -p vix-tui -- --write` (T888) fr
 | Run TX — lessons from Texist (2026-12-14) | 0 | 0 | 4 | T1021, T1022, T1023, T1024 |
 | Run TD — lessons from text-document (2026-12-14) | 0 | 0 | 3 | T1025, T1026, T1027 |
 | Run GRID — vix-data-grid (2026-12-14) | 0 | 0 | 8 | T1028, T1029, T1030, T1031, T1032, T1033, T1034, T1035 |
-| **All** | 534 | 12 | 58 | |
+| Run KU — lessons from Kuana (2026-12-14) | 0 | 0 | 6 | T1036, T1037, T1038, T1039, T1040, T1041 |
+| **All** | 534 | 12 | 64 | |
 
 <!-- status:end -->
 
