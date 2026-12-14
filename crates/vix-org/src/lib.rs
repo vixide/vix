@@ -398,14 +398,14 @@ mod tests {
     #[test]
     fn set_property_creates_and_updates_drawer() {
         let text = set_property("* H\nbody", 0, "ID", "42").expect("create");
-        assert_eq!(text, "* H\n:PROPERTIES:\n:ID: 42\n:END:\nbody");
+        assert_eq!(text, "* H\n:PROPERTIES:\n:ID:       42\n:END:\nbody");
         let text = set_property(&text, 0, "id", "43").expect("update");
-        assert!(text.contains(":id: 43") && !text.contains(":ID: 42"));
+        assert!(text.contains(":id:       43") && !text.contains(":ID:"));
         // A planning line stays between headline and drawer.
         let text = set_property("* H\nSCHEDULED: <2026-01-01 Thu>", 0, "K", "v").expect("plan");
         assert_eq!(
             text,
-            "* H\nSCHEDULED: <2026-01-01 Thu>\n:PROPERTIES:\n:K: v\n:END:"
+            "* H\nSCHEDULED: <2026-01-01 Thu>\n:PROPERTIES:\n:K:        v\n:END:"
         );
     }
 

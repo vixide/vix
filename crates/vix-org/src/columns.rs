@@ -1930,7 +1930,7 @@ mod tests {
                 .nth(intermediate_1_line + 2)
                 .unwrap()
                 .trim(),
-            ":EFFORT: 1h 0min"
+            ":EFFORT:   1h 0min"
         );
     }
 
@@ -1967,11 +1967,11 @@ mod tests {
 ";
         let spec = spec_of(&[("ITEM", None), ("EFFORT", Some(":mean"))]);
         let edited = apply_column_edit(doc, 4, &spec, 1, "4h").expect("edit applies");
-        assert!(edited.contains(":EFFORT: 4h"), "child's own value updated");
+        assert!(edited.contains(":EFFORT:   4h"), "child's own value");
         let parent_line = edited.lines().position(|l| l.trim() == "* Parent").unwrap();
         assert_eq!(
             edited.lines().nth(parent_line + 2).unwrap().trim(),
-            ":EFFORT: 4h 0min",
+            ":EFFORT:   4h 0min",
             "ancestor rollup recomputed"
         );
 
@@ -2513,7 +2513,7 @@ mod cov_tests {
         let cat = edit("* H", 0, "%CATEGORY", 0, "Work").unwrap();
         assert!(cat.contains(":CATEGORY: Work"), "{cat}");
         let custom = edit("* H", 0, "%Owner", 0, "ana").unwrap();
-        assert!(custom.contains(":Owner: ana"), "{custom}");
+        assert!(custom.contains(":Owner:    ana"), "{custom}");
         // Read-only columns, bad indexes and non-headlines refuse to edit.
         for ro in ["%ALLTAGS", "%FILE", "%TIMESTAMP", "%CLOCKSUM", "%BLOCKED"] {
             assert_eq!(edit(text, 0, ro, 0, "x"), None, "{ro}");
@@ -2527,7 +2527,7 @@ mod cov_tests {
     fn editing_a_child_updates_the_summaries_of_its_parents() {
         let text = "* P\n** a\n:PROPERTIES:\n:Cost: 1\n:END:\n** b\n:PROPERTIES:\n:Cost: 2\n:END:";
         let out = edit(text, 5, "%ITEM %Cost{+}", 1, "10").unwrap();
-        assert!(out.contains(":Cost: 11"), "{out}");
+        assert!(out.contains(":Cost:     11"), "{out}");
     }
 
     #[test]

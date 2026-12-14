@@ -106,7 +106,7 @@ The **Org** menu (`Alt+O`):
 | Toggle Checkbox | `org.toggle_checkbox` | Toggle a list item's `[ ]` ⇄ `[x]`. |
 | Update Statistics | `org.update_statistics` | Recompute every checkbox parent state and `[/]`/`[%]` cookie in the buffer. |
 | Tags & Properties → Set Tags… | `org.set_tags` | Prompt (seeded with the current tags) and replace the governing headline's trailing `:tag:tag:` group; empty input clears them. |
-| Tags & Properties → Set Property… | `org.set_property` | Prompt for `NAME VALUE`; create or update the `:NAME:` line in the headline's `:PROPERTIES:` drawer (created after any planning line when missing). |
+| Tags & Properties → Set Property… | `org.set_property` | Prompt for `NAME VALUE`; create or update the `:NAME:` line in the headline's `:PROPERTIES:` drawer (created after any planning line when missing), written as Org writes it: at the drawer's (or planning line's) indentation, the name padded to 10 (`:NAME:     VALUE`). |
 | Tags & Properties → Column View → Turn On | `org.column_view` | Org `C-c C-x C-c`: open the interactive, write-through Column View overlay on the outline at the cursor (see [Column view](#column-view) below). |
 | Tags & Properties → Column View → Quick Column Export | `org.column_view_export` | The old one-shot behavior: tabulate every headline (ITEM indented by level, TODO, PRIORITY, TAGS) as a static Org table in a new tab. |
 | Tags & Properties → Column View → Dynamic Block → Insert… | `org.columns.insert_dblock` | Prompt for a `:id` scope, then insert a fresh `#+BEGIN: columnview ... #+END:` block at the cursor. |

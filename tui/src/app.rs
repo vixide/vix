@@ -17125,7 +17125,7 @@ mod tests {
         let text = app.editor.active_tab().unwrap().text();
         assert!(text.contains("* One :work:urgent:"), "{text:?}");
         assert!(
-            text.contains(":PROPERTIES:\n:Effort: 2h\n:END:"),
+            text.contains(":PROPERTIES:\n:Effort:   2h\n:END:"),
             "{text:?}"
         );
         // An invalid date is refused with a status note, not applied.

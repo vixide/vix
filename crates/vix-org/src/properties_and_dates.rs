@@ -93,7 +93,18 @@ pub fn set_property(text: &str, line: usize, name: &str, value: &str) -> Option<
         at = next(at);
     }
     let mut out: Vec<String> = lines.iter().map(|s| (*s).to_string()).collect();
-    let entry = format!(":{name}: {value}");
+    // As Org writes it (checked against Org 9.8.7): at the drawer's (or the
+    // planning line's) indentation, the name padded to 10 (`%-10s %s`).
+    let near = if at > next(h) {
+        line_at(&lines, next(h))
+    } else {
+        line_at(&lines, at)
+    };
+    let indent: String = near
+        .chars()
+        .take_while(|c| *c == ' ' || *c == '\t')
+        .collect();
+    let entry = format!("{indent}{:<10} {value}", format!(":{name}:"));
     let needle = format!(":{}:", name.to_ascii_lowercase());
     if at < lines.len()
         && line_at(&lines, at)
@@ -114,7 +125,11 @@ pub fn set_property(text: &str, line: usize, name: &str, value: &str) -> Option<
     } else {
         out.splice(
             at..at,
-            [":PROPERTIES:".to_string(), entry, ":END:".to_string()],
+            [
+                format!("{indent}:PROPERTIES:"),
+                entry,
+                format!("{indent}:END:"),
+            ],
         );
     }
     Some(out.join("\n"))
