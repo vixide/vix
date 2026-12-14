@@ -6,6 +6,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Changed: Org → Archive Subtree writes the archive file as Emacs Org does: Org's header on a new file, a blank line between entries, and each entry stamped with `ARCHIVE_FILE`, `ARCHIVE_OLPATH`, `ARCHIVE_CATEGORY`, `ARCHIVE_TODO` and `ARCHIVE_ITAGS` beside `ARCHIVE_TIME`; checked against Org 9.8.7 (T1009).
 - Fixed: Org → Refile no longer leaves a blank line when the subtree moves from or to the end of a file (found by new Emacs golden cases for refiling; T1009).
 - Fixed: Org → Paste Subtree after the last subtree of a file no longer leaves a blank line before the paste (found by new Emacs golden cases, which now cover new headings and pasting; T1009).
 - Changed: Org → Schedule and Deadline put a new keyword at the front of an existing planning line, and Mark Done with Note puts `CLOSED:` there too rather than on a line of its own, as Org does; new Emacs golden cases cover planning, closing and sorting (T1009).

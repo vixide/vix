@@ -355,7 +355,7 @@ fn property_value(lines: &[&str], h: usize, key: &str) -> String {
 
 /// The nearest headline above `h` with a smaller level (its outline parent),
 /// or `None` at top level.
-fn parent_headline(lines: &[&str], h: usize) -> Option<usize> {
+pub(crate) fn parent_headline(lines: &[&str], h: usize) -> Option<usize> {
     let level = crate::headline_level(line_at(lines, h))?;
     (0..h)
         .rev()
@@ -413,12 +413,12 @@ fn parse_headline_parts(line: &str) -> (String, String, String) {
 
 /// The `ITEM` column value: the headline title with stars, TODO keyword,
 /// priority cookie and tags stripped.
-fn item_text(lines: &[&str], h: usize) -> String {
+pub(crate) fn item_text(lines: &[&str], h: usize) -> String {
     parse_headline_parts(line_at(lines, h)).2
 }
 
 /// The `TODO` column value: the leading keyword (`""` if none).
-fn item_keyword(line: &str) -> String {
+pub(crate) fn item_keyword(line: &str) -> String {
     parse_headline_parts(line).0
 }
 
@@ -428,7 +428,7 @@ fn item_priority(lines: &[&str], h: usize) -> String {
 }
 
 /// A headline's own trailing `:tag:tag:` group, colon-wrapped (`""` if none).
-fn item_tags(lines: &[&str], h: usize) -> String {
+pub(crate) fn item_tags(lines: &[&str], h: usize) -> String {
     match crate::properties_and_dates::TAGS.captures(line_at(lines, h)) {
         Some(c) => format!(":{}:", c[1].trim_matches(':').replace("::", ":")),
         None => String::new(),
@@ -502,7 +502,7 @@ fn category_from_filename(file_name: Option<&str>) -> String {
 
 /// `CATEGORY`: inherited from the entry's own drawer, then its ancestors, then
 /// a file-level `#+CATEGORY:` keyword, then the filename without extension.
-fn category_value(lines: &[&str], h: usize, file_name: Option<&str>) -> String {
+pub(crate) fn category_value(lines: &[&str], h: usize, file_name: Option<&str>) -> String {
     let mut cur = Some(h);
     while let Some(c) = cur {
         if let Some(v) = property_value_opt(lines, c, "CATEGORY") {

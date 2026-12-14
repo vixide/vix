@@ -26,6 +26,9 @@
        (line (string-to-number (or (vix-golden--field spec "line") "1"))))
   (setq command-line-args-left nil)
   (with-temp-buffer
+    ;; Anything Org writes beside the case (an archive file) goes in the
+    ;; temporary HOME, never in the checkout.
+    (setq default-directory (file-name-as-directory (expand-file-name "~")))
     (insert-file-contents before)
     (org-mode)
     (goto-char (point-min))
@@ -53,6 +56,11 @@
                     (forward-line (1- (string-to-number (vix-golden--field spec "target"))))
                     (point))))
          (org-refile nil nil (list "target" buffer-file-name nil pos)))
+       (set-buffer-modified-p nil))
+      ("archive"
+       ;; Only what stays behind is compared; the archive file is Org's own.
+       (setq buffer-file-name (expand-file-name "case.org" "~"))
+       (org-archive-subtree)
        (set-buffer-modified-p nil))
       ("footnote-new" (org-footnote-new))
       ("new-heading" (end-of-line) (org-insert-heading))
