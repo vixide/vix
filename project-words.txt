@@ -1136,3 +1136,13 @@ nologrepeat
 Sched
 showall
 showeverything
+# spec/lessons/index/umukka/texist and spec/lessons/index/text-document (T1020–T1026)
+Texist
+texist
+Umukka
+umukka
+ferntech
+Qleany
+qleany
+unyk
+Fenwick
