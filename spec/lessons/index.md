@@ -16,3 +16,5 @@ For feature-by-feature comparisons of one Vix area with one product, see
 | [IntelliJ Community](https://github.com/JetBrains/intellij-community) (the IntelliJ Platform; ideas only, no code) | 2026-12-02 | [intellij](intellij/index.md) | Run IJ, T920–T929 |
 | [Romacs](https://github.com/romacs-org/romacs) (GNU Emacs rebuilt as a Lisp machine in Rust; ideas only, no code) | 2026-12-09 | [romacs](romacs/index.md) | Run RX, T994–T1001 |
 | [Org Mode Zero](https://github.com/ezjones/org-mode-zero) (Org mode without Emacs, a GPUI desktop editor; ideas only, no code) | 2026-12-11 | [org-mode-zero](org-mode-zero/index.md) | Run OMZ, T1007–T1019 ([plan](org-mode-zero/plan.md), [tasks](org-mode-zero/tasks.md)) |
+| [Texist](https://github.com/Umukka/Texist) (a Rust library of ropes, anchors and edit history for editors) | 2026-12-14 | [index/umukka/texist](index/umukka/texist/index.md) | Run TX, T1020–T1023 |
+| [text-document](https://crates.io/crates/text-document) (a Qt-style rich-text document model crate) | 2026-12-14 | [index/text-document](index/text-document/index.md) | Run TD, T1024–T1026 |

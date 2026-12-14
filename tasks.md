@@ -12906,6 +12906,100 @@ and T1015; then T1016–T1018; T1019 needs the maintainer.
   and spec; otherwise record the decision in
   [`crates/vix-org/spec`](crates/vix-org/spec/index.md).
 
+## Run TX — lessons from Texist (2026-12-14)
+
+Source: [`spec/lessons/index/umukka/texist`](spec/lessons/index/umukka/texist/index.md),
+a read-only study of Umukka/Texist at `ab6fa1c` (0.14.1). Ideas only; Texist
+is not adopted as a dependency (reasons in the study). Order: T1020 first
+(it fixes visible wrong output, and T1008 needs it), then T1021 and T1023,
+then T1022.
+
+- [ ] **T1020 — Positions that follow edits.** Folds (`Editor::folds`, line
+  pairs), breakpoints (`Vec<usize>`), inlay hints, code lenses, end-of-line
+  virtual text, the diagnostic, spell and word marks, and bookmarks in open
+  buffers are plain numbers that edits do not move; with lines 2–4 folded,
+  Enter at the top leaves the fold on lines 2–4, hiding its header line and
+  showing its last line (probe in the study). Acceptance: `vix-editor-core`
+  keeps one anchor set in `Code`, moved by every `insert` and `remove`
+  (typing, multi-caret, undo, redo, `apply_remote_edits`), each anchor with
+  an affinity (`Before`/`After`) and a deletion rule (`Collapse`/
+  `Destroy`), and kept sorted so an edit touches only anchors after it;
+  folds, breakpoints, inlay hints, code lenses, virtual text and marks are
+  stored as anchors (a range is two anchors) and each feature moves over
+  completely, with no second copy of its numbers; App bookmarks follow their
+  line while the file is open and are written back as lines on save and
+  session save; a failing test first reproduces the fold case above, then
+  one test per feature; a proptest checks every anchor against a naive model
+  over random Unicode edits; the vix-editor-core spec gains a "Positions and
+  edits" section with Texist-style tables: insertion at an anchor by
+  affinity, deletion over and at the edges of an anchor, the line rules
+  (empty buffer, final newline, CRLF) and batch rules (all ranges in pre-edit
+  coordinates, touching allowed, crossing rejected). T1008 maps its
+  edits through this layer.
+
+- [ ] **T1021 — Undo restores every caret.** Undo and Redo now collapse
+  extra carets into the primary (vix-editor-core spec, Multiple carets).
+  Acceptance: `EditState` stores every caret and selection (serde-default
+  so persisted histories still load); Undo puts back the carets as they were
+  before the edit and Redo as they were after it; tests for a two- and a
+  three-caret edit; the spec bullet "Undo" updated.
+
+- [ ] **T1022 — Typed offsets where units meet.** Characters, bytes (regex,
+  Tree-sitter) and UTF-16/UTF-8/UTF-32 columns (LSP) are all `usize`; there
+  are 58 `char_to_byte`/`byte_to_char` calls in `crates` and `tui/src`.
+  Acceptance: `vix-editor-core` exports `CharOffset` and `ByteOffset`
+  newtypes (no arithmetic between them; conversion only through `Code`);
+  the public functions that take or return a byte range (`select_matches_in_selection`'s
+  finder, Tree-sitter ranges) use them; `vix-lsp-core::position` takes a
+  `CharOffset`; done crate by crate, each with its own commit; the count of
+  raw conversions outside `vix-editor-core` is recorded before and after.
+
+- [ ] **T1023 — A replayed editing-session benchmark.** Acceptance: a
+  criterion bench in `crates/vix-editor-core/benches` replays a fixed trace
+  (typing, deleting, multi-caret edits, paste, undo, redo, fold, unfold,
+  setting diagnostics) over a 10,000-line Unicode source file; after the
+  replay the text, carets and folds are checked against a `String` model;
+  it reports total time and the p99 of single actions; run before and after
+  T1020 with both figures in the spec; a budget in
+  `scripts/bench-budgets.json` with the T886 noise rules.
+
+## Run TD — lessons from text-document (2026-12-14)
+
+Source: [`spec/lessons/index/text-document`](spec/lessons/index/text-document/index.md),
+a read-only study of the `text-document` crate 1.16.2 (ferntech-eu, at
+`02e6ebe`). MPL-2.0: ideas only, copy no code. Order: T1024 first (it is
+first-hour UX), then T1025, then T1026.
+
+- [ ] **T1024 — Undo a word, not a letter.** Outside the Vi keymap every
+  typed character is its own undo step (probe: type `hello world`, and one Ctrl+Z
+  removes only the `d`), and with the 1,000-state cap only about the last
+  1,000 typed characters can be undone. Acceptance: consecutive single-caret
+  and multi-caret insertions of word characters at the advancing caret join
+  one undo step; the step is sealed by a space or newline after a word, a
+  caret move or click, a deletion after insertion (and the reverse), any
+  action other than typing, a save, a focus or tab change, and a pause of
+  1 s (a setting, `editor.undo_pause_ms`); `Code` gains a public
+  `seal_undo_step` for hosts (the App calls it on save and focus change);
+  the Vi keymap's `squash_history_since` behaves as before; Backspace runs
+  coalesce the same way; tests for each sealing rule, and `undo_props.rs`
+  extended so coalescing never changes the text any undo lands on, only the
+  number of steps; the vix-editor-core spec documents the rules.
+
+- [ ] **T1025 — Undo and redo tested for every editing action.** Acceptance:
+  a test enumerates every action id in the action catalog that can change
+  the buffer, runs each on a fixture buffer (with a selection, and with two
+  carets where it supports them), and checks that one Undo restores the text
+  exactly and one Redo reproduces the edited text; an action that cannot
+  run on the fixture is listed with a reason, and the list fails when it
+  names an action that now runs; a new editing action without coverage
+  fails the test.
+
+- [ ] **T1026 — A monthly beta-toolchain run.** Acceptance: a scheduled
+  workflow (monthly, and on manual dispatch) builds and tests the workspace
+  and runs clippy with `-D warnings` on the beta toolchain on Linux, macOS
+  and Windows; it never blocks a merge; a failure is filed as a task; the CI
+  spec lists it.
+
 ## Ideas backlog (unscoped)
 
 Bigger or more speculative than the tasks above — not yet sized, not yet
@@ -13011,7 +13105,7 @@ scratch each time they come up.
 
 Generated by `cargo run --example list_commands -p vix-tui -- --write` (T888) from the checkboxes in this file, subtasks included: `- [x]` ticked, `- [~]` partial (started, some of it done), `- [ ]` open. A test fails when this block is stale.
 
-**588 tasks: 530 ticked, 5 partial, 53 open.**
+**595 tasks: 530 ticked, 5 partial, 60 open.**
 
 | Heading | Ticked | Partial | Open | Partial and open tasks |
 |---|---:|---:|---:|---|
@@ -13055,7 +13149,9 @@ Generated by `cargo run --example list_commands -p vix-tui -- --write` (T888) fr
 | Run AUDIT-2: the 2026-12-07 audits | 7 | 0 | 2 | T992, T993 |
 | Run RX — lessons from Romacs (2026-12-09) | 2 | 2 | 7 | T994, T996, T997 (partial), T998, T999, T1001, T1002 (partial), T1003, T1004 |
 | Run OMZ — lessons from Org Mode Zero (2026-12-11) | 0 | 0 | 13 | T1007, T1008, T1009, T1010, T1011, T1012, T1013, T1014, T1015, T1016, T1017, T1018, T1019 |
-| **All** | 530 | 5 | 53 | |
+| Run TX — lessons from Texist (2026-12-14) | 0 | 0 | 4 | T1020, T1021, T1022, T1023 |
+| Run TD — lessons from text-document (2026-12-14) | 0 | 0 | 3 | T1024, T1025, T1026 |
+| **All** | 530 | 5 | 60 | |
 
 <!-- status:end -->
 
