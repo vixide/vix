@@ -573,6 +573,10 @@ pub fn move_subtree_up(text: &str, line: usize) -> Option<(String, usize)> {
     Some((out.join("\n"), prev))
 }
 
+#[path = "repeat.rs"]
+mod repeat;
+pub use repeat::cycle_todo_at;
+
 #[cfg(test)]
 mod tests {
     use super::*;

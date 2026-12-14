@@ -39,8 +39,8 @@ pub use headline_nav::{
 
 mod todo_meta;
 pub use todo_meta::{
-    close_headline, has_checkbox, move_subtree_down, move_subtree_up, priority, priority_down,
-    priority_up, set_priority, toggle_checkbox, update_statistics,
+    close_headline, cycle_todo_at, has_checkbox, move_subtree_down, move_subtree_up, priority,
+    priority_down, priority_up, set_priority, toggle_checkbox, update_statistics,
 };
 use todo_meta::{headline_todo, split_keyword, strip_priority};
 
