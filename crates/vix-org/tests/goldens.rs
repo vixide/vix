@@ -59,6 +59,17 @@ fn case_name(cmd: &Path) -> String {
 /// with the case's `.cmd` as `spec` for commands that take an argument.
 fn replay(command: &str, spec: &str, before: &str, line: usize) -> Option<String> {
     match command {
+        "todo-cycle" => vix_org::cycle_todo(before, line),
+        "day-up" | "day-down" => {
+            let col: usize = field(spec, "col").and_then(|c| c.parse().ok()).unwrap_or(0);
+            let start: usize = before
+                .split('\n')
+                .take(line)
+                .map(|l| l.chars().count() + 1)
+                .sum();
+            let delta = if command == "day-up" { 1 } else { -1 };
+            vix_org::shift_timestamp_at(before, start + col, delta).map(|(t, _)| t)
+        }
         "move-subtree-up" => vix_org::move_subtree_up(before, line).map(|(t, _)| t),
         "move-subtree-down" => vix_org::move_subtree_down(before, line).map(|(t, _)| t),
         "set-tags" => vix_org::set_tags(before, line, field(spec, "tags").unwrap_or_default()),
@@ -84,7 +95,7 @@ fn field<'a>(spec: &'a str, key: &str) -> Option<&'a str> {
 #[test]
 fn vix_does_what_org_does_on_every_golden_case() {
     let cases = cases();
-    assert!(cases.len() >= 28, "found only {} cases", cases.len());
+    assert!(cases.len() >= 40, "found only {} cases", cases.len());
     let mut differs = Vec::new();
     let mut known_matched = Vec::new();
     for cmd in &cases {

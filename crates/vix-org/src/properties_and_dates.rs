@@ -73,6 +73,31 @@ fn align_tags(head: &str, tags: &str) -> String {
     format!("{head}{}{tags}", " ".repeat(pad))
 }
 
+/// `headline` with its tags (if any) aligned again, as Org does whenever it
+/// rewrites a headline: a TODO change, a priority change, promote and demote
+/// (checked against Org 9.8.7, T1009).
+pub(crate) fn realign_tags(headline: &str) -> String {
+    match TAGS.captures(headline).and_then(|c| c.get(1)) {
+        Some(tags) => align_tags(TAGS.replace(headline, "").trim_end(), tags.as_str()),
+        None => headline.to_string(),
+    }
+}
+
+/// `text` with the tags of the headline at `line` aligned again.
+pub(crate) fn realign_at(text: &str, line: usize) -> String {
+    text.split('\n')
+        .enumerate()
+        .map(|(i, l)| {
+            if i == line {
+                realign_tags(l)
+            } else {
+                l.to_string()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 /// Add `tag` to the governing headline, or remove it when already present
 /// (case-sensitive), like Org `C-c C-x a` for the ARCHIVE tag.
 #[must_use]

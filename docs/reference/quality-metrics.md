@@ -24,7 +24,7 @@ Every other number (crates, tests, keys, allowlist entries) is exact.
 | Workspace crates (`tui/` and `crates/`) | 150 |
 | Desktop GUI crates (`gui/`) | 7 |
 | Lines of Rust in `src/` | 401,000 |
-| Lines of Rust in `tests/` | 80,000 |
+| Lines of Rust in `tests/` | 81,000 |
 | Lines of Rust elsewhere (`benches/`, `examples/`, `build.rs`) | 7,000 |
 | Test functions (`#[test]`, `#[tokio::test]`) | 8,104 |
 | Property tests (`#[test]` in `proptest!`) | 137 in 62 blocks |

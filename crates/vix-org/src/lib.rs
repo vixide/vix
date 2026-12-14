@@ -45,7 +45,7 @@ pub use todo_meta::{
 use todo_meta::{headline_todo, split_keyword, strip_priority};
 
 mod properties_and_dates;
-use properties_and_dates::{TAGS, line_of_char};
+use properties_and_dates::{TAGS, line_of_char, realign_tags};
 pub use properties_and_dates::{
     archive_subtree, get_tags, plan, set_property, set_tags, shift_timestamp_at, timestamp_for,
     toggle_tag,
@@ -219,11 +219,8 @@ fn reindent_subtree(text: &str, line: usize, deeper: bool) -> Option<String> {
     let mut out: Vec<String> = lines.iter().map(|s| (*s).to_string()).collect();
     for l in out.iter_mut().take(end).skip(start) {
         if headline_level(l).is_some() {
-            if deeper {
-                l.insert(0, '*');
-            } else {
-                l.remove(0);
-            }
+            let lead = if deeper { "**" } else { "" };
+            *l = realign_tags(&format!("{lead}{}", l.get(1..).unwrap_or_default()));
         }
     }
     Some(out.join("\n"))
@@ -248,8 +245,7 @@ pub fn cycle_todo(text: &str, line: usize) -> Option<String> {
     } else {
         format!("{TODO} {rest}")
     };
-    let rewritten = format!("{prefix}{new_rest}");
-    *lines.get_mut(line)? = rewritten;
+    *lines.get_mut(line)? = realign_tags(&format!("{prefix}{new_rest}"));
     Some(lines.join("\n"))
 }
 

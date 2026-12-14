@@ -30,6 +30,7 @@
     (org-mode)
     (goto-char (point-min))
     (forward-line (1- line))
+    (forward-char (string-to-number (or (vix-golden--field spec "col") "0")))
     (pcase command
       ("todo-done"
        (org-todo 'done)
@@ -41,6 +42,9 @@
       ("priority-up" (org-priority-up))
       ("priority-down" (org-priority-down))
       ("toggle-checkbox" (org-toggle-checkbox))
+      ("todo-cycle" (org-todo))
+      ("day-up" (org-timestamp-up-day))
+      ("day-down" (org-timestamp-down-day))
       ("move-subtree-up" (org-move-subtree-up))
       ("move-subtree-down" (org-move-subtree-down))
       ("set-tags" (org-set-tags (vix-golden--field spec "tags")))
