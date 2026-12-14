@@ -1,0 +1,2 @@
+#+TYP_TODO: Fred Sara | DONE
+* Fred Task

@@ -226,27 +226,11 @@ fn reindent_subtree(text: &str, line: usize, deeper: bool) -> Option<String> {
     Some(out.join("\n"))
 }
 
-/// Cycle the TODO state of the headline at `line`: none → `TODO` → `DONE` → none.
-/// `None` if `line` is not a headline.
+/// Cycle the TODO state of the headline at `line` within its keyword set (the
+/// file's `#+TODO:` lines, else `TODO | DONE`), as Org does. `None` off a headline.
 #[must_use]
 pub fn cycle_todo(text: &str, line: usize) -> Option<String> {
-    let mut lines: Vec<String> = text.split('\n').map(str::to_string).collect();
-    let target = lines.get(line)?;
-    let stars = headline_level(target)?;
-    let (prefix, rest) = target.split_at_checked(next(stars))?; // include the space
-    let new_rest = if let Some(after) = rest.strip_prefix(&format!("{TODO} ")) {
-        format!("{DONE} {after}")
-    } else if rest == TODO {
-        DONE.to_string()
-    } else if let Some(after) = rest.strip_prefix(&format!("{DONE} ")) {
-        after.to_string()
-    } else if rest == DONE {
-        String::new()
-    } else {
-        format!("{TODO} {rest}")
-    };
-    *lines.get_mut(line)? = realign_tags(&format!("{prefix}{new_rest}"));
-    Some(lines.join("\n"))
+    todo_meta::cycle_in_sets(text, line)
 }
 
 /// Rewrite `headline` so its TODO keyword is `keyword` (e.g. `DONE`), replacing

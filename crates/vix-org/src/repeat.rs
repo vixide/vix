@@ -5,7 +5,8 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
-use super::{DONE, TODO, headline_level, next, owned_at, set_headline_keyword, split_keyword};
+use super::keywords::{find, is_done, keyword_of, todo_sets};
+use super::{headline_level, next, owned_at};
 
 /// An active timestamp with a repeater: date, optional weekday, optional time
 /// or time range, the repeater (`+`, `++` or `.+`, a count and a unit),
@@ -130,11 +131,24 @@ pub fn cycle_todo_at(text: &str, line: usize, now: &str) -> Option<String> {
     let cycled = crate::cycle_todo(text, line)?;
     let lines: Vec<&str> = cycled.split('\n').collect();
     let head = *lines.get(line)?;
-    let (_, rest) = head.split_at_checked(next(headline_level(head)?))?;
-    let (keyword, _) = split_keyword(rest);
-    if keyword.trim() != DONE {
+    // Keywords come from the file's sets (T1010): any done state repeats,
+    // a sequence goes back to its first state and a type set to the state
+    // the task had, as Org 9.8.7 does.
+    let sets = todo_sets(text);
+    let was = text
+        .split('\n')
+        .nth(line)
+        .and_then(|l| keyword_of(&sets, l))
+        .unwrap_or_default();
+    let Some(done) = keyword_of(&sets, head).filter(|k| is_done(&sets, k)) else {
         return Some(cycled);
-    }
+    };
+    let set = find(&sets, done).and_then(|(s, _)| sets.get(s))?;
+    let back = if set.typed && !was.is_empty() {
+        was
+    } else {
+        set.states.first()?.as_str()
+    };
     let planning = next(line);
     let Some(plan_line) = lines
         .get(planning)
@@ -188,7 +202,10 @@ pub fn cycle_todo_at(text: &str, line: usize, now: &str) -> Option<String> {
     }
     let mut out: Vec<String> = lines.iter().map(|l| (*l).to_string()).collect();
     *out.get_mut(planning)? = moved.into_owned();
-    *out.get_mut(line)? = set_headline_keyword(head, TODO);
+    let stars = headline_level(head)?;
+    let title = head.get(next(stars)..)?.strip_prefix(done)?.trim_start();
+    let reset = format!("{}{back} {title}", head.get(..next(stars))?);
+    *out.get_mut(line)? = crate::realign_tags(reset.trim_end());
     let repeated = crate::set_property(&out.join("\n"), line, "LAST_REPEAT", &format!("[{now}]"))?;
     let mut lines: Vec<String> = repeated.split('\n').map(str::to_string).collect();
     // The state line goes after the planning line and the property drawer.
@@ -208,7 +225,8 @@ pub fn cycle_todo_at(text: &str, line: usize, now: &str) -> Option<String> {
         .collect();
     let state = format!(
         "{indent}- State {:<12} from {:<12} [{now}]",
-        "\"DONE\"", "\"TODO\""
+        format!("\"{done}\""),
+        format!("\"{was}\"")
     );
     lines.insert(at.min(lines.len()), state);
     Some(lines.join("\n"))
