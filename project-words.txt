@@ -407,6 +407,8 @@ coverprofile
 CPCM
 CRDT
 datetree
+datetrees
+clocktable
 Datetree
 dblock
 Dblock
