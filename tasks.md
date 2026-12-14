@@ -13119,6 +13119,230 @@ and T1015; then T1016–T1018; T1019 needs the maintainer.
   and spec; otherwise record the decision in
   [`crates/vix-org/spec`](crates/vix-org/spec/index.md).
 
+## Run TX — lessons from Texist (2026-12-14)
+
+Source: [`spec/lessons/index/umukka/texist`](spec/lessons/index/umukka/texist/index.md),
+a read-only study of Umukka/Texist at `ab6fa1c` (0.14.1). Ideas only; Texist
+is not adopted as a dependency (reasons in the study). Order: T1021 first
+(it fixes visible wrong output, and T1008 needs it), then T1022 and T1024,
+then T1023.
+
+- [ ] **T1021 — Positions that follow edits.** Folds (`Editor::folds`, line
+  pairs), breakpoints (`Vec<usize>`), inlay hints, code lenses, end-of-line
+  virtual text, the diagnostic, spell and word marks, and bookmarks in open
+  buffers are plain numbers that edits do not move; with lines 2–4 folded,
+  Enter at the top leaves the fold on lines 2–4, hiding its header line and
+  showing its last line (probe in the study). Acceptance: `vix-editor-core`
+  keeps one anchor set in `Code`, moved by every `insert` and `remove`
+  (typing, multi-caret, undo, redo, `apply_remote_edits`), each anchor with
+  an affinity (`Before`/`After`) and a deletion rule (`Collapse`/
+  `Destroy`), and kept sorted so an edit touches only anchors after it;
+  folds, breakpoints, inlay hints, code lenses, virtual text and marks are
+  stored as anchors (a range is two anchors) and each feature moves over
+  completely, with no second copy of its numbers; App bookmarks follow their
+  line while the file is open and are written back as lines on save and
+  session save; a failing test first reproduces the fold case above, then
+  one test per feature; a proptest checks every anchor against a naive model
+  over random Unicode edits; the vix-editor-core spec gains a "Positions and
+  edits" section with Texist-style tables: insertion at an anchor by
+  affinity, deletion over and at the edges of an anchor, the line rules
+  (empty buffer, final newline, CRLF) and batch rules (all ranges in pre-edit
+  coordinates, touching allowed, crossing rejected). T1008 maps its
+  edits through this layer.
+
+- [ ] **T1022 — Undo restores every caret.** Undo and Redo now collapse
+  extra carets into the primary (vix-editor-core spec, Multiple carets).
+  Acceptance: `EditState` stores every caret and selection (serde-default
+  so persisted histories still load); Undo puts back the carets as they were
+  before the edit and Redo as they were after it; tests for a two- and a
+  three-caret edit; the spec bullet "Undo" updated.
+
+- [ ] **T1023 — Typed offsets where units meet.** Characters, bytes (regex,
+  Tree-sitter) and UTF-16/UTF-8/UTF-32 columns (LSP) are all `usize`; there
+  are 58 `char_to_byte`/`byte_to_char` calls in `crates` and `tui/src`.
+  Acceptance: `vix-editor-core` exports `CharOffset` and `ByteOffset`
+  newtypes (no arithmetic between them; conversion only through `Code`);
+  the public functions that take or return a byte range (`select_matches_in_selection`'s
+  finder, Tree-sitter ranges) use them; `vix-lsp-core::position` takes a
+  `CharOffset`; done crate by crate, each with its own commit; the count of
+  raw conversions outside `vix-editor-core` is recorded before and after.
+
+- [ ] **T1024 — A replayed editing-session benchmark.** Acceptance: a
+  criterion bench in `crates/vix-editor-core/benches` replays a fixed trace
+  (typing, deleting, multi-caret edits, paste, undo, redo, fold, unfold,
+  setting diagnostics) over a 10,000-line Unicode source file; after the
+  replay the text, carets and folds are checked against a `String` model;
+  it reports total time and the p99 of single actions; run before and after
+  T1021 with both figures in the spec; a budget in
+  `scripts/bench-budgets.json` with the T886 noise rules.
+
+## Run TD — lessons from text-document (2026-12-14)
+
+Source: [`spec/lessons/index/text-document`](spec/lessons/index/text-document/index.md),
+a read-only study of the `text-document` crate 1.16.2 (ferntech-eu, at
+`02e6ebe`). MPL-2.0: ideas only, copy no code. Order: T1025 first (it is
+first-hour UX), then T1026, then T1027.
+
+- [ ] **T1025 — Undo a word, not a letter.** Outside the Vi keymap every
+  typed character is its own undo step (probe: type `hello world`, and one Ctrl+Z
+  removes only the `d`), and with the 1,000-state cap only about the last
+  1,000 typed characters can be undone. Acceptance: consecutive single-caret
+  and multi-caret insertions of word characters at the advancing caret join
+  one undo step; the step is sealed by a space or newline after a word, a
+  caret move or click, a deletion after insertion (and the reverse), any
+  action other than typing, a save, a focus or tab change, and a pause of
+  1 s (a setting, `editor.undo_pause_ms`); `Code` gains a public
+  `seal_undo_step` for hosts (the App calls it on save and focus change);
+  the Vi keymap's `squash_history_since` behaves as before; Backspace runs
+  coalesce the same way; tests for each sealing rule, and `undo_props.rs`
+  extended so coalescing never changes the text any undo lands on, only the
+  number of steps; the vix-editor-core spec documents the rules.
+
+- [ ] **T1026 — Undo and redo tested for every editing action.** Acceptance:
+  a test enumerates every action id in the action catalog that can change
+  the buffer, runs each on a fixture buffer (with a selection, and with two
+  carets where it supports them), and checks that one Undo restores the text
+  exactly and one Redo reproduces the edited text; an action that cannot
+  run on the fixture is listed with a reason, and the list fails when it
+  names an action that now runs; a new editing action without coverage
+  fails the test.
+
+- [ ] **T1027 — A monthly beta-toolchain run.** Acceptance: a scheduled
+  workflow (monthly, and on manual dispatch) builds and tests the workspace
+  and runs clippy with `-D warnings` on the beta toolchain on Linux, macOS
+  and Windows; it never blocks a merge; a failure is filed as a task; the CI
+  spec lists it.
+
+## Run GRID — vix-data-grid (2026-12-14)
+
+The maintainer asked for an assessment of Vix's grids, then for a shared
+`vix-data-grid` crate with a selection checkbox column (select-all in the
+header), click-and-drag row selection with Shift and Ctrl clicks, a
+right-click menu acting on the selection, virtual scrolling for 10,000+ rows,
+and resizable, sortable columns.
+
+Today Vix has three row-and-column surfaces drawn by the TUI (the GUIs draw
+the TUI's cells): the Table Editor (`vix-edit-table`, drawn by
+`tui/src/ui/edit_surfaces.rs`), Org Column View (`vix-column-view`, same
+file) and the database results grid (`vix-db::results::Grid`, drawn by
+`tui/src/ui/db.rs`). Org tables are edited as text and are not a grid view.
+Each grid has its own copy of column widths, horizontal scrolling and row
+drawing; all three measure cells by character count; all three rescan every
+row on every frame to size columns; none handles the mouse (only
+keyboard); the one right-click menu (`App::open_context_menu`, fixed
+`CONTEXT_ITEMS`) serves the text editor only. They also disagree: `s`/`S`
+sort in the Table Editor but `s` cycles the sort in the results grid; `/`
+filters only in the results grid; find exists only in the Table Editor; the
+width cap is 24 in two grids and 40 in Column View; Column View forgets its
+horizontal scroll every frame.
+
+Order: T1028 first (a bug, independent), then T1029 (the crate and virtual
+scrolling), then T1030 and T1031 in parallel, then T1032, T1033 and T1034;
+T1035 needs the maintainer. Every task adds to the `vix-data-grid` spec,
+keeps all user-facing text in `t!` with the locale files, and works the
+same in the TUI and the GUIs.
+
+- [ ] **T1028 — Measure grid cells by display width.** All three grids
+  measure and cut cells by character count (`fit` and `column_widths` in
+  `tui/src/ui/edit_surfaces.rs`, `ColumnView::column_width`, the width
+  scan in `draw_db_results`), so a cell with CJK text or emoji, two
+  terminal cells per character, is drawn wider than its column and pushes
+  every column after it out of line. Acceptance: a failing render test per
+  grid first (a column of `日本語` beside an ASCII column); widths, padding
+  and cutting use `unicode-width` (already a workspace dependency) and never
+  split a wide character or a grapheme cluster; a cut cell ends in `…`;
+  tests with CJK, emoji, a combining mark and a zero-width joiner sequence.
+
+- [ ] **T1029 — The `vix-data-grid` crate, with virtual scrolling.**
+  Acceptance: a new crate `crates/vix-data-grid` (with its spec, in the
+  crate map) owns column widths, the horizontal and vertical scroll offsets
+  (remembered, so Column View stops recomputing its offset every frame), the
+  visible-column and visible-row calculation, and drawing of the header,
+  cells, selection, sort marker and edit buffer, over a small trait each
+  grid implements (row count, column count, header, cell, editable or not);
+  the Table Editor, Column View and results grid use it and the three
+  private copies in `edit_surfaces.rs` and `db.rs` are deleted. **Virtual
+  scrolling:** only the visible rows are read and built; column widths come
+  from the header and a bounded sample (the first and the visible rows),
+  widen as wider cells scroll into view and never shrink while scrolling,
+  and are cached on a revision the grid bumps when a cell changes; a test
+  counts row reads across idle frames and over a scroll (as
+  `code::full_text_scans` does for the editor); the scrollbar shows the
+  position in the whole row count; a criterion bench opens, scrolls and
+  pages a 100,000-row, 20-column CSV with p99 frame time within a budget in
+  `scripts/bench-budgets.json` (T886 noise rules), and a 10,000-row case is
+  in the gate; existing render tests still pass.
+
+- [ ] **T1030 — The same keys in every grid.** Acceptance: one key table in
+  the `vix-data-grid` spec used by all three grids for moving, paging,
+  first/last row and column, sort, `/` filter, find next and previous,
+  widening and narrowing a column, and copying a cell or the selected rows;
+  sorting shares one comparison (numbers as numbers, then text, empty last)
+  and one rule (`s` cycles ascending, descending, off on the current
+  column); a key a grid cannot honor (editing a read-only result set) says
+  so in the status line instead of doing nothing; the keybinding reference
+  and cheat sheets are regenerated; a test drives each key in each grid.
+
+- [ ] **T1031 — Row selection with a checkbox column.** Acceptance: the
+  grid keeps a set of selected rows, by a stable row id (so a sort or a
+  filter keeps the selection, and a filtered-out row stays selected but is
+  counted apart), separate from the cell cursor; an optional first column
+  draws `[ ]`/`[x]` per row (`☐`/`☑` where the font has them, chosen as
+  the other check glyphs are) and a header checkbox that is empty, checked,
+  or partial (`[-]`) when some visible rows are selected; clicking or
+  pressing Space on a row's box toggles it; clicking the header box or
+  `Ctrl+A` selects every visible (filtered) row, and again clears them;
+  the status line shows "N of M selected"; the column is on in the results
+  grid and the Table Editor and off in Column View (a setting can turn it
+  on); unit tests for the selection set across sort, filter, insert and
+  delete; render tests for the three header states.
+
+- [ ] **T1032 — Select rows with the mouse.** Acceptance: a click on a row
+  selects just that row and moves the cursor there; a drag selects the
+  rows from where it started to where the pointer is, scrolling one row per
+  tick when held past the top or bottom edge (as the editor does, T581);
+  Shift+click extends the selection from the anchor row; Ctrl+click (Cmd+click
+  on macOS in the GUIs) adds or removes one row; Shift+↑/↓ and
+  Shift+Page Up/Down extend it from the keyboard, so every mouse action has a
+  key; terminals that do not report Ctrl or Shift with a click are listed in
+  the spec, with the keys to use there; the App routes mouse events to the
+  open grid (none of the three handles the mouse today); tests with synthetic
+  mouse events in the TUI and in one GUI.
+
+- [ ] **T1033 — A right-click menu on the selection.** The only context menu
+  is the editor's (`App::open_context_menu`, a fixed `CONTEXT_ITEMS` list).
+  Acceptance: the context menu takes its items from the surface it opened
+  on; a right-click on a selected row keeps the selection, and on an
+  unselected row selects only that row first; the grid's items act on every
+  selected row: Copy (as TSV), Copy as CSV, Copy as JSON, Copy as SQL
+  `INSERT` (results grid), Delete Rows (Table Editor; staged deletes in the
+  results grid, T774–T786), Duplicate Rows (Table Editor), Export Selected
+  Rows, and Select All / Clear Selection; an item that cannot apply is shown
+  disabled with its reason; the menu opens from the keyboard with the Menu
+  key and Shift+F10 at the cursor row; every item is also an action id with a
+  `run_action` arm, so keymaps and the palette reach it; one undo step per
+  item in the Table Editor; tests per item and for both open paths.
+
+- [ ] **T1034 — Resize and sort columns with the mouse.** Acceptance:
+  dragging the border to the right of a header cell resizes that column (a
+  minimum of 3 cells, no maximum); double-clicking the border fits the
+  column to its widest cell over the T1029 sample; clicking a header cycles
+  its sort as `s` does, with the ▲/▼ marker; Shift+click on a second
+  header adds it as a secondary sort key, numbered in the header; the
+  keyboard has the same (T1030 widen, narrow, fit, sort); widths set by hand
+  survive a reload of the same file or query in the session (`vix-session`),
+  and in Column View they are the existing `width_overrides`; tests for
+  resize limits, fit, single and multi-key sort, and persistence.
+
+- [ ] **T1035 — More grid views (maintainer decision).** Candidates, each
+  reusing T1029: open a CSV or TSV too large to load as a whole (through
+  `vix-large-file`) as a read-only grid; show a JSON array of objects, or a
+  Jupyter data frame output, as a grid; let a result set from the database
+  open in the Table Editor. Acceptance: present the maintainer one paragraph
+  per candidate with its cost; build only those approved, each with tests
+  and a spec section, and record the others as declined in the
+  `vix-data-grid` spec.
+
 ## Ideas backlog (unscoped)
 
 Bigger or more speculative than the tasks above — not yet sized, not yet
@@ -13224,7 +13448,7 @@ scratch each time they come up.
 
 Generated by `cargo run --example list_commands -p vix-tui -- --write` (T888) from the checkboxes in this file, subtasks included: `- [x]` ticked, `- [~]` partial (started, some of it done), `- [ ]` open. A test fails when this block is stale.
 
-**589 tasks: 534 ticked, 12 partial, 43 open.**
+**604 tasks: 534 ticked, 12 partial, 58 open.**
 
 | Heading | Ticked | Partial | Open | Partial and open tasks |
 |---|---:|---:|---:|---|
@@ -13268,7 +13492,10 @@ Generated by `cargo run --example list_commands -p vix-tui -- --write` (T888) fr
 | Run AUDIT-2: the 2026-12-07 audits | 7 | 0 | 2 | T992, T993 |
 | Run RX — lessons from Romacs (2026-12-09) | 4 | 5 | 2 | T996, T997 (partial), T998, T999 (partial), T1001 (partial), T1002 (partial), T1003 (partial) |
 | Run OMZ — lessons from Org Mode Zero (2026-12-11) | 1 | 4 | 8 | T1008, T1009 (partial), T1010 (partial), T1011 (partial), T1012, T1013 (partial), T1014, T1015, T1016, T1017, T1018, T1019 |
-| **All** | 534 | 12 | 43 | |
+| Run TX — lessons from Texist (2026-12-14) | 0 | 0 | 4 | T1021, T1022, T1023, T1024 |
+| Run TD — lessons from text-document (2026-12-14) | 0 | 0 | 3 | T1025, T1026, T1027 |
+| Run GRID — vix-data-grid (2026-12-14) | 0 | 0 | 8 | T1028, T1029, T1030, T1031, T1032, T1033, T1034, T1035 |
+| **All** | 534 | 12 | 58 | |
 
 <!-- status:end -->
 

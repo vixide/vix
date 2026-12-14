@@ -826,6 +826,64 @@ Not adopted, with reasons in the study: a GPU-only front end, embedded Typst,
 DOCX and EPUB export, motion as a feature, a system-wide hotkey, bundled
 themes, and its parody branding. GPL-3.0-or-later: ideas only.
 
+## Lessons from Texist (assessed 2026-12-14)
+
+[Texist](https://github.com/Umukka/Texist) is a four-week-old Rust library
+(0.14.1, one author) of ropes, anchors and edit history for editors. It is not
+adopted as a dependency: young, breaking every minor version, and Ropey
+already holds Vix's text. Its lesson is a rule: anything that points into the
+text moves with the edit, by a written table. Vix breaks it today: a fold
+stays on its old line numbers when a line is inserted above it. Full study:
+[`spec/lessons/index/umukka/texist`](spec/lessons/index/umukka/texist/index.md).
+
+| Takeaway | Where it fits | Tasks |
+| --- | --- | --- |
+| One anchor layer in the buffer; folds, breakpoints, hints, lenses, marks and open-buffer bookmarks move with edits | Wrong output the user sees; T1008 (Org edits as splices) maps through it | T1021 |
+| Undo restores every caret | Multiple carets (T622) | T1022 |
+| Typed character and byte offsets at the boundaries | LSP, regex and Tree-sitter boundaries | T1023 |
+| A replayed editing-session benchmark with p99 per action | The performance work of T998 and T999 | T1024 |
+
+## Lessons from text-document (assessed 2026-12-14)
+
+[`text-document`](https://crates.io/crates/text-document) (1.16.2, MPL-2.0)
+is a Qt-style rich-text model over Ropey. Vix does not need its model, but
+its undo is shaped for people: typing joins into word-sized steps, and
+input-method composition is never recorded. Vix records one undo step per
+typed character outside the Vi keymap. Full study:
+[`spec/lessons/index/text-document`](spec/lessons/index/text-document/index.md).
+
+| Takeaway | Where it fits | Tasks |
+| --- | --- | --- |
+| Undo a word, not a letter; hosts can seal a step | Core UX before breadth: every non-Vi user meets it | T1025 |
+| Undo and redo tested for every editing action, from the catalog | The test suite (spec/test) | T1026 |
+| A monthly beta-toolchain run | CI | T1027 |
+
+Not adopted: the crate, rich-text frames and tables, DOCX/ODT/EPUB export, a
+generated architecture, and a Qt-style cursor API. Inline preedit drawn as an
+unrecorded layer is recorded as an idea for the GUIs.
+
+## vix-data-grid (assessed 2026-12-14)
+
+Vix has three grid views: the Table Editor for CSV and TSV, Org Column View,
+and the database results grid. Org tables are edited as text. Each draws
+itself with its own copy of the same layout code; they disagree on keys
+(sort, filter, find), width caps and scrolling; all three measure cells by
+character count, so CJK and emoji break column alignment; all three rescan
+every row on every frame; none handles the mouse. The maintainer asked for
+one `vix-data-grid` crate with a selection checkbox column, mouse row
+selection, a right-click menu on the selection, virtual scrolling for
+10,000+ rows, and resizable, sortable columns.
+
+| Takeaway | Where it fits | Tasks |
+| --- | --- | --- |
+| Cells measured by display width | Worldwide editing (Run X): a bug today | T1028 |
+| One `vix-data-grid` crate; only visible rows read; widths cached | The Table Editor, Column View and the database workbench | T1029 |
+| The same keys in every grid | First-hour UX: one set of habits | T1030 |
+| Checkbox column with select-all; mouse selection with drag, Shift and Ctrl | New: every mouse action also has a key | T1031, T1032 |
+| Right-click menu acting on the selection, from the surface that opened it | Generalizes the editor-only context menu | T1033 |
+| Resize and sort columns from the header | Mouse parity with the keys of T1030 | T1034 |
+| Large CSV, JSON, data frames and result sets as grids | New surfaces: the maintainer decides | T1035 |
+
 ## Sequencing & dependencies
 
 - Phase 0 first, in full — it is cheap (~days) and everything else leans on
