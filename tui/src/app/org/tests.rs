@@ -188,7 +188,7 @@ fn checkboxes_update_their_parents_and_ctrl_c_ctrl_c_picks_the_right_job() {
     let mut app = scratch("* Task [0/2]\n- [ ] one\n- [ ] two\n");
     goto(&mut app, 1);
     app.org_action("org.toggle_checkbox");
-    assert!(text(&app).contains("- [x] one"), "{}", text(&app));
+    assert!(text(&app).contains("- [X] one"), "{}", text(&app));
     assert!(text(&app).contains("[1/2]"), "{}", text(&app));
     // C-c C-c on a checkbox line toggles it back.
     app.org_action("org.ctrl_c_ctrl_c");

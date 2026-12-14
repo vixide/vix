@@ -1,0 +1,6 @@
+* TODO Report
+DEADLINE: <2026-12-18 Fri 10:00-11:00 +1w -2d>
+:PROPERTIES:
+:LAST_REPEAT: [2026-12-14 Mon 09:00]
+:END:
+- State "DONE"       from "TODO"       [2026-12-14 Mon 09:00]

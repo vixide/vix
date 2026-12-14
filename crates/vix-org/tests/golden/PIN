@@ -1,0 +1,5 @@
+# The Emacs and Org that recorded every *.after.org here (T1009), and the
+# fixed clock record.el gives them; re-record with scripts/org-goldens.
+emacs 31.1
+org 9.8.7
+now 2026-12-14 09:00 UTC

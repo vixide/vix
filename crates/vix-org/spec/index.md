@@ -103,7 +103,7 @@ The **Org** menu (`Alt+O`):
 | Priority Up | `org.priority.up` | Move the headline's `[#X]` priority cookie one step toward `org_priority_highest` (setting no cookie yet → `org_priority_default`; clamped at `org_priority_highest`, no wraparound). |
 | Priority Down | `org.priority.down` | Same, toward `org_priority_lowest`. |
 | Mark Done with Note… | `org.close_note` | Prompt for a closing note (multiline; Alt+Enter = newline), then mark the headline `DONE`, stamp `CLOSED: [now]` under it, and log the note into its `:LOGBOOK:` drawer. |
-| Toggle Checkbox | `org.toggle_checkbox` | Toggle a list item's `[ ]` ⇄ `[x]`. |
+| Toggle Checkbox | `org.toggle_checkbox` | Toggle a list item's `[ ]` ⇄ `[X]` (`[x]` is read as checked too). |
 | Update Statistics | `org.update_statistics` | Recompute every checkbox parent state and `[/]`/`[%]` cookie in the buffer. |
 | Tags & Properties → Set Tags… | `org.set_tags` | Prompt (seeded with the current tags) and replace the governing headline's trailing `:tag:tag:` group; empty input clears them. |
 | Tags & Properties → Set Property… | `org.set_property` | Prompt for `NAME VALUE`; create or update the `:NAME:` line in the headline's `:PROPERTIES:` drawer (created after any planning line when missing), written as Org writes it: at the drawer's (or planning line's) indentation, the name padded to 10 (`:NAME:     VALUE`). |
@@ -649,6 +649,32 @@ row in the same commit.
 | Export | Partial | Markdown, HTML, LaTeX and iCalendar into a new tab ([Export mapping](#export-mapping-pragmatic)); no `#+OPTIONS:`, no ODT or PDF, no publishing. `tui/src/app/org/tests.rs::exports_open_a_new_tab_with_the_converted_text`, `org::org_menu_edits_headlines_and_exports` |
 | Search and sparse trees | Partial | A sparse tree of `TODO`s or of a text match; no sparse tree by tag, property or regular expression. `tui/src/app/org/tests.rs::sparse_trees_fold_and_prompt` |
 | Roam | Partial | Nodes, `id:` links, backlinks, dailies, tags, aliases, refs, a graph and org-node's subtree nodes, by rescanning the files; no database, no node capture templates. `crates/vix-roam/src/lib.rs::backlinks_separate_linked_and_unlinked`, `crates/vix-roam/src/lib.rs::nodeify_adds_id_drawer`, `org::org_node_nodeify_extract_and_dead_links` |
+
+## Golden cases from Emacs (T1009)
+
+Behavior Vix shares with Org is checked against Org itself. Each case in
+`crates/vix-org/tests/golden/<area>/` is `<name>.before.org`, `<name>.cmd`
+(`command: <name>` and `line: <1-based line>`) and `<name>.after.org`,
+which `scripts/org-goldens` (opt-in, not in `scripts/check`) records by
+running `record.el` in `emacs -Q --batch` with `HOME` in a temporary
+folder, `TZ=UTC`, `LC_ALL=C` and the clock fixed at 2026-12-14 09:00 UTC;
+`golden/PIN` names the Emacs and Org versions (31.1 and 9.8.7), and the
+script refuses others. The gate test `crates/vix-org/tests/goldens.rs`
+replays every case through `vix-org` without Emacs and fails when Vix
+differs, unless the case is in its `KNOWN_DIFFS` list with the reason; an
+entry that names no case, or whose case now matches, fails too. A file's
+final newline is not compared (Org drops it when it writes a note at the
+end of a file).
+
+The commands so far: `todo-done` (`cycle_todo_at`), `promote-subtree`,
+`demote-subtree`, `priority-up`, `priority-down` and `toggle-checkbox`
+(`toggle_checkbox` then `update_statistics`). To add a case, write its
+`.before.org` and `.cmd`, run `scripts/org-goldens` with Emacs and Org at
+the pinned versions, and commit the `.after.org` it writes; a new command
+needs an arm in `record.el` and in the test's `replay`. The first run
+found that toggling a checkbox on wrote `[x]` where Org writes `[X]`
+(fixed), and that Vix starts a priority at the default where Org starts
+below the lowest (kept, in `KNOWN_DIFFS`).
 
 ## Coexisting with Emacs (T1013)
 

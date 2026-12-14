@@ -1,0 +1,6 @@
+* TODO Pay rent
+DEADLINE: <2024-03-02 Sat +1m>
+:PROPERTIES:
+:LAST_REPEAT: [2026-12-14 Mon 09:00]
+:END:
+- State "DONE"       from "TODO"       [2026-12-14 Mon 09:00]

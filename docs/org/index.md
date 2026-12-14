@@ -119,7 +119,7 @@ sorting_children_reorders_the_subtree_under_the_cursor). -->
   `A`..`C`; a headline without a cookie gets `[#0]`. The steps stop at the
   ends of the range. The `org_priority_highest`, `org_priority_lowest` and
   `org_priority_default` settings change this.
-- **Org → Toggle Checkbox** flips a list item between `- [ ]` and `- [x]`.
+- **Org → Toggle Checkbox** flips a list item between `- [ ]` and `- [X]`.
 
 ### Statistics cookies
 

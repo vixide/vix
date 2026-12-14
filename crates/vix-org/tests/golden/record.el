@@ -1,0 +1,45 @@
+;;; record.el --- write one Org golden case's .after.org (T1009) -*- lexical-binding: t -*-
+;;
+;; Run by scripts/org-goldens as
+;;   emacs -Q --batch -l record.el BEFORE.org CASE.cmd AFTER.org
+;; with HOME in a temporary folder, TZ=UTC and LC_ALL=C. The clock is fixed
+;; at 2026-12-14 09:00 UTC so dates in the output do not depend on the day
+;; of the recording. Written for Vix; no Org Mode Zero or Org code.
+
+(require 'org)
+(advice-add 'current-time :override
+            (lambda () (encode-time (list 0 0 9 14 12 2026 nil nil t))))
+(advice-add 'format-time-string :around
+            (lambda (orig fmt &optional time zone)
+              (funcall orig fmt (or time (current-time)) zone)))
+
+(defun vix-golden--field (spec key)
+  "The value of KEY in the case SPEC (`key: value' lines)."
+  (when (string-match (format "^%s: *\\(.+\\)$" key) spec)
+    (match-string 1 spec)))
+
+(let* ((before (nth 0 command-line-args-left))
+       (cmd (nth 1 command-line-args-left))
+       (after (nth 2 command-line-args-left))
+       (spec (with-temp-buffer (insert-file-contents cmd) (buffer-string)))
+       (command (vix-golden--field spec "command"))
+       (line (string-to-number (or (vix-golden--field spec "line") "1"))))
+  (setq command-line-args-left nil)
+  (with-temp-buffer
+    (insert-file-contents before)
+    (org-mode)
+    (goto-char (point-min))
+    (forward-line (1- line))
+    (pcase command
+      ("todo-done"
+       (org-todo 'done)
+       ;; The state note is added from post-command-hook, which batch
+       ;; Emacs never runs.
+       (when (memq 'org-add-log-note post-command-hook) (org-add-log-note)))
+      ("promote-subtree" (org-promote-subtree))
+      ("demote-subtree" (org-demote-subtree))
+      ("priority-up" (org-priority-up))
+      ("priority-down" (org-priority-down))
+      ("toggle-checkbox" (org-toggle-checkbox))
+      (_ (error "Unknown command %s" command)))
+    (write-region (point-min) (point-max) after nil 'silent)))
