@@ -214,6 +214,10 @@ backward dependency resolution is out of scope). Any reference or evaluation
 error for a formula writes a literal `#ERROR` into its target field(s)
 instead of panicking or being skipped — `apply_tblfm`/`recalc` only return
 `None` when there is no table, or no `#+TBLFM:` line, to operate on at all.
+A formula writing past a row's last field grows the row, up to column 1024;
+a target column past that (or column zero, or a row the table lacks) is
+dropped, so `$1092894793=1` cannot ask for a billion cells (`cargo fuzz run
+org_table` ran out of memory on it).
 
 ```
 | 1 | 2 |   |

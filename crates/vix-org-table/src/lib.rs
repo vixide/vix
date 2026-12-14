@@ -1341,7 +1341,7 @@ fn write_result(
     let Some(&idx) = data_rows.get(row0) else {
         return;
     };
-    let Some(col0) = col.checked_sub(1) else {
+    let Some(col0) = layout::formula_column(col) else {
         return;
     };
     let Some(Row::Data(cells)) = table.rows.get_mut(idx) else {

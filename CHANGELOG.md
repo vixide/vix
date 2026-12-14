@@ -6,6 +6,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Fixed: an Org table formula aimed at a huge column (`#+TBLFM: $1092894793=1`) no longer exhausts memory; targets past column 1024 are dropped. Found by `cargo fuzz run org_table`, which also had its Org promote/demote check updated for tag realignment.
 - Changed: a file's `#+TODO:` keywords now also drive priority changes, Mark Done (the set's first done state), statistics cookies (every done state counts), the agenda's TODO lists, stuck projects and the TODO sparse tree, as in Emacs Org (T1010, in part).
 - Added: Org files can declare their own TODO keywords with `#+TODO:`, `#+SEQ_TODO:` and `#+TYP_TODO:` lines (`TODO NEXT | DONE CANCELLED`); Cycle TODO and repeating tasks follow them as Emacs Org does, checked with 17 new Emacs golden cases (T1010, in part).
 - Fixed: sorting an Org table keeps the whole table aligned (the sorted rows lost the header's widths), and Blank Field clears the field in place as Org does instead of realigning the table; the Emacs golden cases now number 120 (T1009).
