@@ -150,7 +150,7 @@ pub fn archive_subtree(text: &str, line: usize, time: &str) -> Option<(String, S
 // ----- Dates & scheduling ----------------------------------------------------
 
 /// Parse `YYYY-MM-DD` into `(year, month, day)`.
-fn parse_ymd(s: &str) -> Option<(i64, i64, i64)> {
+pub(crate) fn parse_ymd(s: &str) -> Option<(i64, i64, i64)> {
     let bytes = s.as_bytes();
     if s.len() != 10 || bytes.get(4) != Some(&b'-') || bytes.get(7) != Some(&b'-') {
         return None;
@@ -172,7 +172,7 @@ fn civil_from_days(z: i64) -> Option<(i64, i64, i64)> {
 
 /// Weekday abbreviation for a day count since 1970-01-01 (a Thursday, hence the
 /// table starting at `Thu`); `rem_euclid` keeps pre-1970 dates correct.
-fn weekday_name(days: i64) -> &'static str {
+pub(crate) fn weekday_name(days: i64) -> &'static str {
     match days.rem_euclid(7) {
         0 => "Thu",
         1 => "Fri",

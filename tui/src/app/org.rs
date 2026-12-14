@@ -63,7 +63,7 @@ impl App {
             "org.promote" => self.org_rewrite_line(crate::org::promote),
             "org.demote" => self.org_rewrite_line(crate::org::demote),
             "org.cycle_todo" => {
-                self.org_rewrite_line(crate::org::cycle_todo);
+                self.org_rewrite_line(Self::cycle_todo_now);
                 self.org_refresh_statistics();
             }
             "org.priority.up" => self.org_priority(true),
@@ -1456,7 +1456,7 @@ impl App {
     }
 
     /// The current local time as an Org timestamp (`YYYY-MM-DD Day HH:MM`).
-    fn org_timestamp() -> String {
+    pub(super) fn org_timestamp() -> String {
         jiff::ZonedDateTime::now()
             .strftime("%Y-%m-%d %a %H:%M")
             .to_string()
@@ -1670,7 +1670,7 @@ impl App {
             self.status = t!("status.org_agenda_error").to_string();
             return true;
         };
-        let Some(new) = crate::org::cycle_todo(&content, src_line) else {
+        let Some(new) = Self::cycle_todo_now(&content, src_line) else {
             self.status = t!("status.org_not_headline").to_string();
             return true;
         };

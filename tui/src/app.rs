@@ -34,7 +34,8 @@ mod command_palette;
 mod commit_cleanup;
 mod compare;
 mod confirm_kind;
-pub use confirm_kind::ConfirmKind;
+mod org_repeat;
+pub use confirm_kind::{Confirm, ConfirmKind};
 mod completion;
 mod coverage;
 #[cfg(feature = "cowork")]
@@ -967,16 +968,6 @@ pub(crate) struct HttpConsentKey {
     pub(crate) file: Option<PathBuf>,
     /// `scheme://host[:port]`, lower-cased.
     pub(crate) origin: String,
-}
-
-/// A yes/no confirmation (explorer delete, smart commit).
-pub struct Confirm {
-    /// Prompt text.
-    pub message: String,
-    /// Paths the confirmed action will act on.
-    pub paths: Vec<PathBuf>,
-    /// What "yes" does.
-    pub kind: ConfirmKind,
 }
 
 /// A pending "trust this workspace?" decision (T132, T627), shown once per
