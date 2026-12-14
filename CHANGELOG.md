@@ -6,6 +6,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Added: Org hour repeaters (`<2026-12-14 Mon 08:00 +2h>`, `++`, `.+`) move a done task's time on, past midnight into the next day, keeping a time range's length (T1011, in part).
 - Added: marking a repeating Org task done (`<2026-12-10 Thu +1w>`, `++1m`, `.+1d`) moves its scheduled and deadline dates on and sets it back to `TODO`, recording `:LAST_REPEAT:` and the state change, as Org does; it stayed `DONE` (T1011, in part).
 - Added: Org commands that write another file (archiving, the agenda's `t`, capture to a file, roam) refuse a file Emacs has locked, say who holds the lock, and write nothing (T1013, in part).
 - Added: saving a file that Emacs has locked (a `.#name` lock beside it) asks first and names who holds the lock; `y` saves anyway, `n` cancels. Auto-save skips such a file quietly, and Vix never creates or removes a lock (T1013, in part).
