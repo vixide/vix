@@ -13,6 +13,16 @@ pub(crate) const MAX_OUTPUT: u64 = vix_fileops::HARD_MAX_TEXT_BYTES;
 /// The most of a script's error text kept; the rest is read and dropped.
 pub(crate) const MAX_STDERR: u64 = 64 << 10;
 
+/// [`std::process::Command::output`] within [`MAX_OUTPUT`] and
+/// [`MAX_STDERR`]: stdout is piped here; stdin and stderr are the caller's
+/// (inherited for an interactive connect, so `ssh` can prompt).
+///
+/// # Errors
+/// The spawn's error, or [`wait_capped`]'s.
+pub(crate) fn run(cmd: &mut std::process::Command) -> io::Result<Output> {
+    wait_capped(cmd.stdout(std::process::Stdio::piped()).spawn()?)
+}
+
 /// [`Child::wait_with_output`] within [`MAX_OUTPUT`] and [`MAX_STDERR`].
 ///
 /// # Errors
