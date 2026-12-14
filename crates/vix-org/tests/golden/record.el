@@ -45,6 +45,11 @@
       ("todo-cycle" (org-todo))
       ("day-up" (org-timestamp-up-day))
       ("day-down" (org-timestamp-down-day))
+      ("new-heading" (end-of-line) (org-insert-heading))
+      ("paste-subtree"
+       (end-of-line)
+       (org-paste-subtree nil (replace-regexp-in-string
+                               "\\\\n" "\n" (vix-golden--field spec "clip"))))
       ("schedule" (org-schedule nil (vix-golden--field spec "date")))
       ("deadline" (org-deadline nil (vix-golden--field spec "date")))
       ("close" (let ((org-log-done 'time)) (org-todo 'done)))
