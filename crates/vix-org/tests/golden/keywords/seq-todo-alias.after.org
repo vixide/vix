@@ -1,0 +1,2 @@
+#+SEQ_TODO: OPEN | CLOSED
+* CLOSED Task

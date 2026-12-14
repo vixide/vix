@@ -598,6 +598,10 @@ pub fn move_subtree_up(text: &str, line: usize) -> Option<(String, usize)> {
     Some((out.join("\n"), prev))
 }
 
+#[path = "keywords.rs"]
+pub(crate) mod keywords;
+pub(crate) use keywords::cycle_todo as cycle_in_sets;
+
 #[path = "repeat.rs"]
 mod repeat;
 pub use repeat::cycle_todo_at;

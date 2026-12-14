@@ -1,0 +1,4 @@
+#+TODO: TODO | DONE
+#+TODO: BUG | FIXED
+* BUG Crash
+DEADLINE: <2026-12-10 Thu +1d>
