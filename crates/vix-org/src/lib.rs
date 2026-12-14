@@ -440,7 +440,7 @@ mod tests {
         let text = plan("* H\nbody", 0, "SCHEDULED", "<2026-08-05 Wed>").expect("insert");
         assert_eq!(text, "* H\nSCHEDULED: <2026-08-05 Wed>\nbody");
         let text = plan(&text, 0, "DEADLINE", "<2026-08-09 Sun>").expect("append");
-        assert!(text.contains("SCHEDULED: <2026-08-05 Wed> DEADLINE: <2026-08-09 Sun>"));
+        assert!(text.contains("DEADLINE: <2026-08-09 Sun> SCHEDULED: <2026-08-05 Wed>"));
         let text = plan(&text, 0, "DEADLINE", "<2026-08-10 Mon>").expect("replace");
         assert!(text.contains("DEADLINE: <2026-08-10 Mon>"));
         assert!(!text.contains("2026-08-09"));

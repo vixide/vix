@@ -102,7 +102,7 @@ The **Org** menu (`Alt+O`):
 | Cycle TODO | `org.cycle_todo` | Cycle the headline keyword: none → `TODO` → `DONE` → none. A task whose planning line has a repeater (`<… +1w>`, `++1m`, `.+1d`) does not stay `DONE`: its dates move on, it goes back to `TODO`, and `:LAST_REPEAT:` and a state line record it, as in Org (T1011). The agenda's `t` does the same. |
 | Priority Up | `org.priority.up` | Move the headline's `[#X]` priority cookie one step toward `org_priority_highest` (setting no cookie yet → `org_priority_default`; clamped at `org_priority_highest`, no wraparound). |
 | Priority Down | `org.priority.down` | Same, toward `org_priority_lowest`. |
-| Mark Done with Note… | `org.close_note` | Prompt for a closing note (multiline; Alt+Enter = newline), then mark the headline `DONE`, stamp `CLOSED: [now]` under it, and log the note into its `:LOGBOOK:` drawer. |
+| Mark Done with Note… | `org.close_note` | Prompt for a closing note (multiline; Alt+Enter = newline), then mark the headline `DONE`, stamp `CLOSED: [now]` at the front of its planning line (or on a new one), and log the note into its `:LOGBOOK:` drawer. |
 | Toggle Checkbox | `org.toggle_checkbox` | Toggle a list item's `[ ]` ⇄ `[X]` (`[x]` is read as checked too). |
 | Update Statistics | `org.update_statistics` | Recompute every checkbox parent state and `[/]`/`[%]` cookie in the buffer. |
 | Tags & Properties → Set Tags… | `org.set_tags` | Prompt (seeded with the current tags) and replace the governing headline's trailing `:tag:tag:` group, aligned as Org aligns it (ending at display column 77, Org's default `org-tags-column`, or one space after a longer heading); empty input clears them. |
@@ -113,7 +113,7 @@ The **Org** menu (`Alt+O`):
 | Tags & Properties → Column View → Dynamic Block → Update at Point | `org.columns.update_dblock` | Recompute the `columnview` dblock the cursor is on (`C-c C-x C-u`). |
 | Tags & Properties → Column View → Dynamic Block → Update All | `org.columns.update_all_dblocks` | Recompute every `columnview` dblock in the buffer. |
 | Dates & Scheduling → Insert Timestamp | `org.timestamp` / `org.timestamp_inactive` | Insert `<today Dow>` (active) or `[today Dow]` (inactive) at the cursor. |
-| Dates & Scheduling → Schedule Item… / Deadline… | `org.schedule` / `org.deadline` | Prompt for a `YYYY-MM-DD` date (seeded with today) and set the headline's `SCHEDULED:`/`DEADLINE:` entry — replacing it on an existing planning line, appending there, or inserting a planning line after the headline. |
+| Dates & Scheduling → Schedule Item… / Deadline… | `org.schedule` / `org.deadline` | Prompt for a `YYYY-MM-DD` date (seeded with today) and set the headline's `SCHEDULED:`/`DEADLINE:` entry — replacing it on an existing planning line, putting it at the front of that line (as Org does), or inserting a planning line after the headline. |
 | Dates & Scheduling → Date 1 Day Later/Earlier | `org.date_up` / `org.date_down` | Shift the date under the cursor by ±1 day, rewriting its weekday. |
 | Clock In | `org.clock_in` | Insert an open `CLOCK: [now]` entry at the cursor (local time). |
 | Clock Out | `org.clock_out` | Close the most recent open `CLOCK:` entry with the end time and `=> H:MM` duration. |
@@ -671,7 +671,10 @@ The commands so far: `todo-done` (`cycle_todo_at`), `promote-subtree`,
 `priority-down`, `set-tags` (the `.cmd`'s `tags:` field), `todo-cycle`
 (`cycle_todo`), `day-up` and `day-down` (`shift_timestamp_at`, the cursor at
 the `.cmd`'s `col:`, a 0-based column) and `toggle-checkbox`
-(`toggle_checkbox` then `update_statistics`). Table cases live in
+(`toggle_checkbox` then `update_statistics`), `schedule` and `deadline`
+(`plan`; the `.cmd` gives Org a `date:` and Vix a `stamp:`), `close`
+(`close_headline`, Org with `org-log-done` set to `time`) and `sort-alpha`
+(`sort_children`). Table cases live in
 `crates/vix-org-table/tests/golden/` and replay in
 `crates/vix-org-table/tests/goldens.rs` (align, next field, insert, kill and move rows and
 columns, hlines, transpose), the `.cmd` adding a 0-based byte `col:`; the
@@ -685,7 +688,9 @@ below the lowest (kept, in `KNOWN_DIFFS`). The second found that Set Tags
 put the tags one space after the heading where Org aligns them (fixed). The
 third found that Org aligns the tags again whenever it rewrites a headline
 (a TODO or priority change, promote, demote, a column view edit); Vix now
-does too.
+does too. The fourth found that Org puts a new planning keyword, and
+`CLOSED:`, at the front of an existing planning line where Vix appended
+them or wrote a line of their own (fixed).
 
 ## Coexisting with Emacs (T1013)
 

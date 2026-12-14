@@ -327,8 +327,9 @@ pub fn shift_timestamp_at(text: &str, cursor: usize, delta_days: i64) -> Option<
 
 /// Set the `SCHEDULED:`/`DEADLINE:` (`keyword`) entry of the headline governing
 /// `line` to `stamp` (a full `<…>` timestamp): replace it on an existing
-/// planning line, append it there, or insert a new planning line after the
-/// headline (Org `C-c C-s` / `C-c C-d`).
+/// planning line, put it at the front of that line (where Org 9.8.7 puts it,
+/// T1009), or insert a new planning line after the headline (Org `C-c C-s` /
+/// `C-c C-d`).
 #[must_use]
 pub fn plan(text: &str, line: usize, keyword: &str, stamp: &str) -> Option<String> {
     let lines: Vec<&str> = text.split('\n').collect();
@@ -342,7 +343,9 @@ pub fn plan(text: &str, line: usize, keyword: &str, stamp: &str) -> Option<Strin
             re.replace(planning, format!("{keyword}: {stamp}").as_str())
                 .into_owned()
         } else {
-            format!("{} {keyword}: {stamp}", planning.trim_end())
+            let rest = planning.trim_start();
+            let indent: String = planning.chars().take_while(|c| c.is_whitespace()).collect();
+            format!("{indent}{keyword}: {stamp} {}", rest.trim_end())
         };
     } else {
         out.insert(pl, format!("{keyword}: {stamp}"));
