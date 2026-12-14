@@ -53,9 +53,24 @@ pub fn set_tags(text: &str, line: usize, tags: &str) -> Option<String> {
     *out.get_mut(h)? = if list.is_empty() {
         head
     } else {
-        format!("{head} :{}:", list.join(":"))
+        align_tags(&head, &format!(":{}:", list.join(":")))
     };
     Some(out.join("\n"))
+}
+
+/// Org's default `org-tags-column`: tags end at this display column.
+const TAGS_COLUMN: usize = 77;
+
+/// `head` with `tags` placed as Org places them (checked against Org 9.8.7,
+/// T1009): right-aligned to end at [`TAGS_COLUMN`], or one space after a
+/// heading too long for that. Widths are display widths, as Emacs counts.
+fn align_tags(head: &str, tags: &str) -> String {
+    use unicode_width::UnicodeWidthStr;
+    let pad = TAGS_COLUMN
+        .saturating_sub(head.width())
+        .saturating_sub(tags.width())
+        .max(1);
+    format!("{head}{}{tags}", " ".repeat(pad))
 }
 
 /// Add `tag` to the governing headline, or remove it when already present
@@ -308,4 +323,25 @@ pub fn plan(text: &str, line: usize, keyword: &str, stamp: &str) -> Option<Strin
         out.insert(pl, format!("{keyword}: {stamp}"));
     }
     Some(out.join("\n"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// T1009: tags end at column 77, as Org places them, counting display
+    /// width; a heading too long for that keeps one space before them.
+    #[test]
+    fn tags_are_aligned_as_org_aligns_them() {
+        assert_eq!(
+            align_tags("* Task", ":a:"),
+            format!("* Task{}:a:", " ".repeat(68))
+        );
+        assert_eq!(
+            align_tags("* 日本", ":a:"),
+            format!("* 日本{}:a:", " ".repeat(68))
+        );
+        let long = format!("* {}", "w".repeat(80));
+        assert_eq!(set_tags(&long, 0, "t"), Some(format!("{long} :t:")));
+    }
 }

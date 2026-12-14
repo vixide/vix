@@ -386,13 +386,13 @@ mod tests {
     fn tags_get_set_and_toggle() {
         assert_eq!(get_tags(DOC, 2).as_deref(), Some("old"));
         let text = set_tags(DOC, 2, "work urgent").expect("set");
-        assert!(text.contains("* One :work:urgent:"));
+        assert!(text.contains(&format!("* One{}:work:urgent:", " ".repeat(59))));
         let text = set_tags(&text, 2, "").expect("clear");
         assert!(text.contains("\n* One\n"));
         let text = toggle_tag(DOC, 1, "ARCHIVE").expect("toggle on");
         assert!(text.contains(":old:ARCHIVE:"));
         let text = toggle_tag(&text, 1, "ARCHIVE").expect("toggle off");
-        assert!(text.contains("* One :old:"));
+        assert!(text.contains(&format!("* One{}:old:", " ".repeat(67))));
     }
 
     #[test]

@@ -8,6 +8,7 @@ repository.workspace = true
 description = "Basic Org-mode operations: headline structure editing and lightweight export."
 
 [dependencies]
+unicode-width = { workspace = true }
 bitflags = { workspace = true }
 regex = { workspace = true }
 vix-civil-date = { workspace = true }

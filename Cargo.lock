@@ -7178,6 +7178,7 @@ dependencies = [
  "criterion",
  "proptest",
  "regex",
+ "unicode-width",
  "vix-civil-date",
 ]
 

@@ -1978,7 +1978,7 @@ mod tests {
         let tags_spec = spec_of(&[("ITEM", None), ("TAGS", None)]);
         let edited =
             apply_column_edit("* Plain\n", 0, &tags_spec, 1, "work urgent").expect("tags edit");
-        assert_eq!(edited.trim_end(), "* Plain :work:urgent:");
+        assert!(edited.starts_with(&format!("* Plain{}:work:urgent:", " ".repeat(57))));
 
         let todo_spec = spec_of(&[("ITEM", None), ("TODO", None)]);
         let edited = apply_column_edit("* Task\n", 0, &todo_spec, 1, "WAITING").expect("todo edit");

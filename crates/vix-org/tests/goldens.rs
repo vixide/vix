@@ -55,9 +55,13 @@ fn case_name(cmd: &Path) -> String {
     format!("{}/{}", area.to_string_lossy(), name.to_string_lossy())
 }
 
-/// What vix-org makes of `before` for `command` at the 0-based `line`.
-fn replay(command: &str, before: &str, line: usize) -> Option<String> {
+/// What vix-org makes of `before` for `command` at the 0-based `line`,
+/// with the case's `.cmd` as `spec` for commands that take an argument.
+fn replay(command: &str, spec: &str, before: &str, line: usize) -> Option<String> {
     match command {
+        "move-subtree-up" => vix_org::move_subtree_up(before, line).map(|(t, _)| t),
+        "move-subtree-down" => vix_org::move_subtree_down(before, line).map(|(t, _)| t),
+        "set-tags" => vix_org::set_tags(before, line, field(spec, "tags").unwrap_or_default()),
         "todo-done" => vix_org::cycle_todo_at(before, line, NOW),
         "promote-subtree" => vix_org::promote(before, line),
         "demote-subtree" => vix_org::demote(before, line),
@@ -80,7 +84,7 @@ fn field<'a>(spec: &'a str, key: &str) -> Option<&'a str> {
 #[test]
 fn vix_does_what_org_does_on_every_golden_case() {
     let cases = cases();
-    assert!(cases.len() >= 19, "found only {} cases", cases.len());
+    assert!(cases.len() >= 28, "found only {} cases", cases.len());
     let mut differs = Vec::new();
     let mut known_matched = Vec::new();
     for cmd in &cases {
@@ -92,7 +96,7 @@ fn vix_does_what_org_does_on_every_golden_case() {
         let line: usize = field(&spec, "line")
             .and_then(|l| l.parse().ok())
             .expect("a line");
-        let got = replay(command, &before, line.saturating_sub(1)).unwrap_or(before);
+        let got = replay(command, &spec, &before, line.saturating_sub(1)).unwrap_or(before);
         let same = got.trim_end_matches('\n') == after.trim_end_matches('\n');
         let known = KNOWN_DIFFS.iter().any(|(k, _)| *k == name);
         match (same, known) {
