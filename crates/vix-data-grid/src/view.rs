@@ -5,13 +5,14 @@ use std::borrow::Cow;
 use std::ops::Range;
 
 use crate::{
-    Buffer, ColumnWidth, Cursor, CursorRow, GridSource, HeaderCheck, Highlight, Look, Rect,
-    SAMPLE_ROWS, SORT_ASCENDING, SORT_DESCENDING, Selection, SortMark, Style, add_or,
+    Buffer, CheckGlyphs, ColumnWidth, Cursor, CursorRow, GridSource, HeaderCheck, Highlight, Look,
+    Rect, SAMPLE_ROWS, SORT_ASCENDING, SORT_DESCENDING, Selection, SortMark, Style, add_or,
     display_width, fit, sub_or,
 };
 
 /// Where a click on the checkbox column landed (T1031).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum CheckHit {
     /// The header's box: select or clear every visible row.
     Header,
@@ -47,9 +48,23 @@ pub struct View {
     adjust: Vec<i32>,
     /// Where the last frame drew the checkbox column, header line included.
     check_area: Option<Rect>,
+    /// How the checkbox column draws its boxes.
+    glyphs: CheckGlyphs,
 }
 
 impl View {
+    /// Choose how the checkbox column draws its boxes (T1031): brackets,
+    /// the default, or one-column ballot boxes for a font that has them.
+    pub fn set_check_glyphs(&mut self, glyphs: CheckGlyphs) {
+        self.glyphs = glyphs;
+    }
+
+    /// How the checkbox column draws its boxes.
+    #[must_use]
+    pub fn check_glyphs(&self) -> CheckGlyphs {
+        self.glyphs
+    }
+
     /// A view at the top-left corner with nothing measured yet.
     #[must_use]
     pub fn new() -> Self {
@@ -357,7 +372,7 @@ impl View {
         buf: &mut Buffer,
     ) -> Rect {
         self.check_area = None;
-        let width = look.checks.width();
+        let width = self.glyphs.width();
         let Ok(span) = u16::try_from(add_or(width, 1, usize::MAX)) else {
             return area;
         };
@@ -375,7 +390,7 @@ impl View {
         buf.set_stringn(
             area.x,
             area.y,
-            look.checks.glyph(header),
+            self.glyphs.glyph(header),
             width,
             look.header,
         );
@@ -386,7 +401,7 @@ impl View {
             } else {
                 HeaderCheck::Empty
             };
-            buf.set_stringn(area.x, y, look.checks.glyph(state), width, look.base);
+            buf.set_stringn(area.x, y, self.glyphs.glyph(state), width, look.base);
         }
         self.check_area = Some(Rect {
             width: span,

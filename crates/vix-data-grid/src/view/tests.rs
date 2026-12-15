@@ -186,11 +186,9 @@ fn the_checkbox_column_draws_the_three_header_states() {
     // One-column ballot boxes where the host's font has them.
     let area = Rect::new(0, 0, 30, 4);
     let mut buf = Buffer::empty(area);
-    let ballot = Look {
-        checks: crate::CheckGlyphs::Ballot,
-        ..look()
-    };
-    view.render(&source, &ballot, area, &mut buf);
+    view.set_check_glyphs(crate::CheckGlyphs::Ballot);
+    assert_eq!(view.check_glyphs(), crate::CheckGlyphs::Ballot);
+    view.render(&source, &look(), area, &mut buf);
     assert_eq!(buf[(0, 0)].symbol(), "\u{2611}");
     assert_eq!(buf[(2, 0)].symbol(), "h");
 }

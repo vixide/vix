@@ -170,8 +170,8 @@ a rebuild drops ids past the last row.
 When `GridSource::checkboxes` is true the first column is a checkbox: each
 row draws `[ ]` or `[x]`, and the header draws the state of the shown
 rows, `HeaderCheck::Empty` `[ ]`, `Checked` `[x]` when every shown row is
-selected, or `Partial` `[-]` when some are. `Look::checks` picks the
-glyphs: `CheckGlyphs::Brackets` (the default) or `CheckGlyphs::Ballot`
+selected, or `Partial` `[-]` when some are. `View::set_check_glyphs` picks
+the glyphs: `CheckGlyphs::Brackets` (the default) or `CheckGlyphs::Ballot`
 (`☐`, `☑`, `⊟`) for a font that has them. `View::check_hit(x, y)` names
 what the last frame drew at a point (`CheckHit::Header` or
 `CheckHit::Row(n)`), so a click on a row's box toggles it and a click on
@@ -274,6 +274,12 @@ Untested: the scrollbar's position in a grid's frame is drawn by the shared
 `draw_scrollbar` and not asserted per grid.
 
 ## Traps
+
+- `vix-data-grid` is published (3.2.0): its public API grows only
+  additively. New `GridSource` methods get default bodies, new public
+  structs and enums are `#[non_exhaustive]`, and `Look` (all fields
+  public) gets no new fields; per-view choices such as the check glyphs are
+  `View` methods instead.
 
 - `vix_edit_table::Grid` has inherent `row_count` and `cell` that count the
   header as row 0; its `GridSource` methods of the same names do not. Call

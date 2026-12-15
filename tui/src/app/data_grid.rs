@@ -58,13 +58,13 @@ impl App {
             match view.check_hit(x, y) {
                 Some(CheckHit::Row(n)) => view.toggle_row(n),
                 Some(CheckHit::Header) => view.toggle_all_rows(),
-                None => return false,
+                _ => return false,
             }
         } else if let Some(grid) = self.edit.edit_table_mut() {
             match grid.check_hit(x, y) {
                 Some(CheckHit::Row(n)) => grid.toggle_row(n),
                 Some(CheckHit::Header) => grid.toggle_all_rows(),
-                None => return false,
+                _ => return false,
             }
         } else {
             return self.db_checkbox_mouse(x, y);
@@ -82,7 +82,7 @@ impl App {
         match b.grid_view().check_hit(x, y) {
             Some(CheckHit::Row(n)) => b.toggle_result_row(n),
             Some(CheckHit::Header) => b.toggle_all_result_rows(),
-            None => return false,
+            _ => return false,
         }
         true
     }

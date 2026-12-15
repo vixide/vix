@@ -11,6 +11,7 @@ pub type RowId = u64;
 
 /// What the header's checkbox shows for the visible rows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum HeaderCheck {
     /// No visible row is selected.
     Empty,

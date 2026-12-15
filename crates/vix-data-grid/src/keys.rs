@@ -57,6 +57,7 @@ pub enum GridCommand {
 /// One key of the table: a key code and the modifiers it needs. A
 /// character key matches with or without Shift (the character says it).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Binding {
     /// The key.
     pub code: KeyCode,
@@ -128,6 +129,7 @@ impl Binding {
 
 /// One row of the key table.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct GridKey {
     /// The command.
     pub command: GridCommand,

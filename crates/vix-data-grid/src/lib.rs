@@ -149,6 +149,7 @@ pub struct SortMark {
 
 /// How the checkbox column draws its boxes (T1031).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub enum CheckGlyphs {
     /// `[ ]`, `[x]` and `[-]`, which every font has: how Vix draws its other
     /// checkboxes (Git staging, the schema compare).
@@ -193,8 +194,6 @@ pub struct Look {
     pub selected: Style,
     /// What the cursor highlights.
     pub highlight: Highlight,
-    /// How the checkbox column draws its boxes.
-    pub checks: CheckGlyphs,
 }
 
 /// The rows and columns a grid shows: the small trait each grid implements.

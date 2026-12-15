@@ -17,7 +17,6 @@ pub(in crate::ui) fn look(highlight: Highlight, header: Style) -> Look {
         header,
         selected: theme::selected(),
         highlight,
-        ..Look::default()
     }
 }
 
