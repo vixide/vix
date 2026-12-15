@@ -466,6 +466,8 @@ impl App {
     }
 }
 
+mod backlinks;
+mod follow;
 mod health;
 
 #[cfg(test)]

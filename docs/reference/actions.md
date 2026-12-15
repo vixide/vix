@@ -526,7 +526,9 @@ A handful of ids are dynamically suffixed (`view.theme:Dark`, `script:my_script`
 | `node.rename_by_title` | Rename File by Title | Menu |
 | `node.reset` | Rebuild Cache | Menu |
 | `none` | None | Catalog |
+| `notes.backlinks` | Note Backlinks | Menu |
 | `notes.health_check` | Notes Health Check | Menu |
+| `notes.link_mention` | Link This Mention | Menu |
 | `oc.build` | Build Image… | Menu |
 | `oc.compose_down` | Down | Menu |
 | `oc.compose_logs` | Logs | Menu |
@@ -1069,4 +1071,4 @@ A handful of ids are dynamically suffixed (`view.theme:Dark`, `script:my_script`
 | `workspace.open` | Open Workspace from File… | Menu |
 | `workspace.save` | Save Workspace into File… | Menu |
 
-**1062 actions.**
+**1064 actions.**

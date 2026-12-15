@@ -233,8 +233,8 @@ fn following_a_missing_link_names_the_note_to_create() {
     assert_eq!(new_note_path(&notes, &from, &at(text, "Projects")), None);
     assert_eq!(new_note_path(&notes, &from, &at(text, "pic")), None);
     assert_eq!(new_note_path(&notes, &from, &at(text, "../../")), None);
-    assert_eq!(new_note_text(&at(text, "New")), "# New Idea\n");
-    assert_eq!(new_note_text(&at(text, "deep/")), "# Thing\n");
+    assert_eq!(new_note_text(&p("New Idea.md")), "# New Idea\n");
+    assert_eq!(new_note_text(&p("deep/Thing.md")), "# Thing\n");
     // A cursor on the closing bracket is in the link, one past it is not.
     let t = "[[A]] x";
     assert!(link_at(t, 4).is_some());

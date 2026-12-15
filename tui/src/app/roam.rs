@@ -116,6 +116,8 @@ impl App {
             "node.reset" => self.node_reset(),
             "roam.link_complete" => self.open_node_link_completion(),
             "notes.health_check" => self.notes_health_check(),
+            "notes.backlinks" => self.notes_backlinks(),
+            "notes.link_mention" => self.notes_link_mention(),
             _ => return false,
         }
         true

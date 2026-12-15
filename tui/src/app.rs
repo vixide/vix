@@ -326,6 +326,8 @@ pub enum PromptKind {
     SaveAs,
     /// Rename the active file (input seeded with its current name).
     Rename,
+    /// Create the Markdown note a followed link names (seeded with its path, T1043).
+    NoteCreate,
     /// Run a shell command, streaming its output to the bottom dock.
     RunCommand,
     /// Cowork (T695): the address to host a session on.
@@ -13578,50 +13580,6 @@ impl App {
         self.show_lsp_rows(ps, rows);
     }
 
-    /// Go to the definition of the symbol under the cursor: ask the language server when one
-    /// handles the file, otherwise fall back to a keyword-based text search of the indexed
-    /// workspace. One hit jumps straight there; several open a static result list.
-    fn goto_definition(&mut self) {
-        if let Some(path) = self.active_path()
-            && self.lsp.handles(&path)
-        {
-            let (line, character) = self.cursor_lsp_position(&path);
-            self.lsp.request_definition(&path, line, character);
-            return;
-        }
-        let Some(symbol) = self.symbol_under_cursor() else {
-            self.messages.warn(t!("msg.no_symbol"));
-            return;
-        };
-        self.build_file_index();
-        let hits = self.find_definitions(&symbol);
-        match hits.as_slice() {
-            [] => self
-                .messages
-                .warn(t!("msg.no_definition", symbol = symbol).to_string()),
-            [first] => {
-                let (path, line, col) = (first.path.clone(), first.line, first.col);
-                self.with_jump(|s| {
-                    if s.open_target(&path) {
-                        let area = s.editor_view();
-                        s.editor.goto(line, Some(col), area);
-                    }
-                    s.focus = Focus::Editor;
-                });
-                self.status = t!("status.definition_of", symbol = symbol).to_string();
-            }
-            _ => {
-                let n = hits.len();
-                let mut ps = WorkspaceSearch::new(false);
-                ps.query.clone_from(&symbol);
-                ps.flags.insert(WorkspaceFlags::STATIC_RESULTS);
-                ps.hits = hits;
-                ps.status = t!("status.definitions_n", n = n, symbol = symbol).to_string();
-                self.workspace_search = Some(ps);
-            }
-        }
-    }
-
     /// Every comment tag in the project's indexed files (which honor
     /// `.gitignore`), capped at 2,000. Paths in the items are relative to the
     /// project root.
@@ -14413,6 +14371,7 @@ impl App {
                 self.accept_bookmark_prompt(prompt.kind, &prompt.input);
             }
             PromptKind::Rename => self.rename_file(&prompt.input),
+            PromptKind::NoteCreate => self.create_note(&prompt.input),
             PromptKind::RunCommand => self.run_command(&prompt.input),
             PromptKind::CoworkHost
             | PromptKind::CoworkJoin

@@ -369,12 +369,11 @@ pub fn new_note_path(notes: &Notes, from: &Path, link: &Link) -> Option<PathBuf>
     (!rel.is_empty()).then(|| notes.abs(&rel))
 }
 
-/// The text of a note created by following `link`: a level-one heading
-/// naming it.
+/// The text of a note created at `path` by following a link to it: a
+/// level-one heading naming it (its file stem).
 #[must_use]
-pub fn new_note_text(link: &Link) -> String {
-    let name = split_ext(file_name(link.path.trim())).0.trim();
-    format!("# {name}\n")
+pub fn new_note_text(path: &Path) -> String {
+    format!("# {}\n", stem(path).trim())
 }
 
 /// The byte ranges in `line` where `name` stands as a word, without regard
