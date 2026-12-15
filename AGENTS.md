@@ -251,7 +251,9 @@ guideline's sense.
    semver ran only on the changed crates and their dependents, which is the
    local default; CI runs the whole workspace with `--scope all`) before every
    commit you intend to land — not a hand-picked subset: `cargo doc`, the generated-reference diff and
-   `scripts/check-docs` catch what clippy and the tests don't.
+   `scripts/check-docs` catch what clippy and the tests don't. While iterating, the
+   narrowest check for each kind of change is in the table
+   [where to start and the closest check](agents/workflow.md#where-to-start-and-the-closest-check).
 7. Note user-visible changes in [`CHANGELOG.md`](CHANGELOG.md).
    Before **each** commit, run `scripts/identifier-scan` (and
    `scripts/identifier-scan --staged`): a public repository holds no private
@@ -270,7 +272,9 @@ here; only this entry-point file is uppercase, because agent tooling looks for
 that name (see [`spec/agents-directory-name-is-lowercase/index.md`](spec/agents-directory-name-is-lowercase/index.md)).
 
 - [`agents/conventions.md`](agents/conventions.md) — coding style and patterns.
-- [`agents/workflow.md`](agents/workflow.md) — the spec-driven workflow in detail.
+- [`agents/workflow.md`](agents/workflow.md) — the spec-driven workflow in detail,
+  with [where to start and the closest check](agents/workflow.md#where-to-start-and-the-closest-check)
+  for each kind of change.
 - [`agents/skills.md`](agents/skills.md) — the index of agent skills and their size budget.
 - [`agents/share/crate-map.md`](agents/share/crate-map.md) — every module and file.
 - [`agents/share/glossary.md`](agents/share/glossary.md) — shared terms.

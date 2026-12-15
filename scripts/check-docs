@@ -54,6 +54,16 @@ development — so they are checked like code. This script fails on:
    lines, blank ones aside, and each trap names the task (`T123`) or the
    commit that found it, so it can be checked and retired. A self-test runs
    first.
+11. **The closest-check table (T1047).** The table under "Where to start and
+   the closest check" in `agents/workflow.md` names, per kind of change, the
+   narrowest check that covers it. Every command in its "Closest check"
+   column must exist: a `scripts/` file is there and executable (or exists,
+   when run with `sh` or `python3`); a cargo command names a workspace
+   package with `-p`, and any `--test` target, `--example` and test-module
+   filter (`--test main x::`, `--lib integration::x`) that package has. A
+   `<placeholder>` stands for any value; any other command fails, so the
+   table cannot name a check nobody can run. A self-test with wrong entries
+   runs first.
 9. **Spelling.** CSpell (`cspell.json`, words in `project-words.txt`) finds no
    unknown word in any markdown file. A genuine term goes in
    `project-words.txt`; don't reword around it. When CSpell isn't installed the
@@ -749,6 +759,219 @@ def self_test_traps():
     return out
 
 
+# The contributor guide's table of the closest check per kind of change
+# (T1047, agents/workflow.md "Where to start and the closest check").
+CLOSEST_CHECK_PAGE = "agents/workflow.md"
+CLOSEST_CHECK_HEADING = "## Where to start and the closest check"
+CLOSEST_CHECK_COLUMN = "Closest check"
+CODE_SPAN = re.compile(r"`([^`]+)`")
+
+
+def closest_check_rows(text):
+    """The "Closest check" cells of the table under the heading, or None
+    when the section or its column is missing."""
+    lines = text.splitlines()
+    try:
+        start = lines.index(CLOSEST_CHECK_HEADING)
+    except ValueError:
+        return None
+    rows = []
+    column = None
+    for line in lines[start + 1:]:
+        if line.startswith("## "):
+            break
+        if not line.startswith("|"):
+            if column is not None:
+                break  # the first table under the heading has ended
+            continue
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if column is None:
+            if CLOSEST_CHECK_COLUMN not in cells:
+                return None
+            column = cells.index(CLOSEST_CHECK_COLUMN)
+            continue
+        if set("".join(cells)) <= set("-: "):
+            continue
+        rows.append((cells[0], cells[column] if column < len(cells) else ""))
+    return rows if column is not None else None
+
+
+def package_dirs():
+    """Workspace package name -> its directory: `crates/*` and `tui`."""
+    out = {}
+    manifests = [os.path.join(ROOT, "tui", "Cargo.toml")]
+    manifests += [os.path.join(ROOT, "crates", c, "Cargo.toml") for c in workspace_crates()]
+    for m in manifests:
+        found = re.search(r'^name\s*=\s*"([^"]+)"', open(m, encoding="utf-8").read(), re.M)
+        if found:
+            out[found.group(1)] = os.path.dirname(m)
+    return out
+
+
+def test_targets(pkg_dir, read):
+    """The integration-test target names of a package: its `[[test]]`
+    entries, or with none and tests auto-discovered, its `tests/*.rs`."""
+    manifest = read(os.path.join(pkg_dir, "Cargo.toml")) or ""
+    names = set(re.findall(r'^\[\[test\]\]\s*\nname\s*=\s*"([^"]+)"', manifest, re.M))
+    if not re.search(r"^autotests\s*=\s*false", manifest, re.M):
+        tests = os.path.join(pkg_dir, "tests")
+        if os.path.isdir(tests):
+            names |= {f[:-3] for f in os.listdir(tests) if f.endswith(".rs")}
+    return names
+
+
+def command_problems(command, packages, read, is_script):
+    """What is wrong with one command named in the table (empty when it exists).
+
+    `packages` maps package names to directories; `read(path)` returns a
+    file's text or None; `is_script(rel)` says whether a repo-relative path is
+    an executable file. A `<placeholder>` stands for any value."""
+    words = command.split()
+    if not words:
+        return ["an empty command"]
+    head = words[0]
+    if head in ("sh", "python3") and len(words) > 1 and words[1].startswith("scripts/"):
+        # Run through its interpreter, so it need not be executable.
+        found = read(os.path.join(ROOT, words[1])) is not None
+        return [] if found else [f"{words[1]}: no such script"]
+    if head.startswith("scripts/"):
+        return [] if is_script(head) else [f"{head}: no such executable script"]
+    if head != "cargo":
+        return [f"{head}: not a scripts/ command or cargo, so it cannot be checked"]
+    if len(words) < 2 or words[1] not in ("test", "clippy", "run", "build", "check", "doc", "bench"):
+        return [f"cargo {' '.join(words[1:2])}: not a cargo subcommand the table may name"]
+    flags = words[2:]
+    if "--" in flags:
+        flags = flags[: flags.index("--")]
+    value = {}
+    positional = []
+    i = 0
+    while i < len(flags):
+        word = flags[i]
+        if word in ("-p", "--package", "--test", "--example", "--bench", "--features") and i + 1 < len(flags):
+            value[word.lstrip("-")] = flags[i + 1]
+            i += 2
+            continue
+        if not word.startswith("-"):
+            positional.append(word)
+        elif word == "--lib":
+            value["lib"] = ""
+        i += 1
+    package = value.get("p", value.get("package"))
+    if package is None:
+        return ["cargo command without -p: name the package"]
+    if "<" in package:
+        return []
+    if package not in packages:
+        return [f"-p {package}: not a workspace package"]
+    pkg_dir = packages[package]
+    bad = []
+    test = value.get("test")
+    if test is not None and "<" not in test:
+        if test not in test_targets(pkg_dir, read):
+            bad.append(f"--test {test}: {package} has no such test target")
+    example = value.get("example")
+    if example is not None and "<" not in example:
+        if read(os.path.join(pkg_dir, "examples", example + ".rs")) is None:
+            bad.append(f"--example {example}: {package} has no examples/{example}.rs")
+    module = positional[0] if positional else None
+    if module and "<" not in module:
+        # A test-module filter: `--test main x::` is a `mod x;` of
+        # tests/main.rs; `--lib integration::x` is tests/integration/x.rs.
+        if test is not None:
+            source = read(os.path.join(pkg_dir, "tests", test + ".rs")) or ""
+            name = module.split("::")[0]
+            if not re.search(rf"^\s*mod\s+{re.escape(name)}\s*;", source, re.M):
+                bad.append(f"{module}: tests/{test}.rs has no mod {name}")
+        elif "lib" in value and module.startswith("integration::"):
+            name = module.split("::")[1]
+            if read(os.path.join(pkg_dir, "tests", "integration", name + ".rs")) is None:
+                bad.append(f"{module}: {package} has no tests/integration/{name}.rs")
+    return bad
+
+
+def closest_check_problems(text, packages, read, is_script):
+    """Every problem with the closest-check table in one page's `text`."""
+    rows = closest_check_rows(text)
+    if rows is None:
+        return [f"no table with a '{CLOSEST_CHECK_COLUMN}' column under '{CLOSEST_CHECK_HEADING}'"]
+    if not rows:
+        return ["the closest-check table has no rows"]
+    bad = []
+    for kind, cell in rows:
+        commands = CODE_SPAN.findall(cell)
+        if not commands:
+            bad.append(f"{kind}: names no command")
+        for command in commands:
+            bad.extend(f"{kind}: {msg}" for msg in command_problems(command, packages, read, is_script))
+    return bad
+
+
+def is_executable_script(rel):
+    """Whether a repo-relative path is an executable file."""
+    path = os.path.join(ROOT, rel)
+    return os.path.isfile(path) and os.access(path, os.X_OK)
+
+
+def check_closest_checks():
+    """Every command in the contributor guide's closest-check table exists."""
+    text = read_file(os.path.join(ROOT, CLOSEST_CHECK_PAGE))
+    if text is None:
+        return [f"{CLOSEST_CHECK_PAGE} is missing"]
+    return closest_check_problems(text, package_dirs(), read_file, is_executable_script)
+
+
+def self_test_closest_checks():
+    """The closest-check check on a planted table: each wrong entry must fail."""
+    files = {
+        "/w/tui/Cargo.toml": 'autotests = false\n[[test]]\nname = "main"\npath = "tests/main.rs"\n',
+        "/w/tui/tests/main.rs": "mod i18n_keys;\n",
+        "/w/tui/tests/integration/menu.rs": "",
+        "/w/tui/examples/list_commands.rs": "",
+        os.path.join(ROOT, "scripts/plain-sh"): "",
+    }
+    packages = {"vix-tui": "/w/tui"}
+    scripts = {"scripts/check-docs"}
+
+    def table(cell):
+        return (
+            f"{CLOSEST_CHECK_HEADING}\n\n| Kind of change | Where to start | {CLOSEST_CHECK_COLUMN} |\n"
+            f"| --- | --- | --- |\n| A kind | here | {cell} |\n"
+        )
+
+    tick = "`"
+    good = ", ".join(
+        tick + c + tick
+        for c in (
+            "scripts/check-docs",
+            "sh scripts/plain-sh",
+            "cargo test -p <crate>",
+            "cargo test -p vix-tui --test main i18n_keys::",
+            "cargo test -p vix-tui --lib integration::menu",
+            "cargo run -q --example list_commands -p vix-tui -- --write",
+        )
+    )
+    cases = [
+        (table(good), 0),
+        (table(tick + "scripts/no-such-check" + tick), 1),
+        (table(tick + "cargo test -p vix-nothing" + tick), 1),
+        (table(tick + "cargo test -p vix-tui --test gone" + tick), 1),
+        (table(tick + "cargo test -p vix-tui --test main gone::" + tick), 1),
+        (table(tick + "cargo test -p vix-tui --lib integration::gone" + tick), 1),
+        (table(tick + "cargo run --example gone -p vix-tui" + tick), 1),
+        (table(tick + "make lint" + tick), 1),
+        (table(tick + "sh scripts/no-such-test" + tick), 1),
+        (table("run the tests"), 1),
+        ("## Some other heading\n", 1),
+    ]
+    out = []
+    for text, want in cases:
+        got = closest_check_problems(text, packages, files.get, scripts.__contains__)
+        if len(got) != want:
+            out.append(f"expected {want} problem(s), got {got!r}")
+    return out
+
+
 def check_conflict_markers():
     """Every tracked text file free of merge-conflict markers.
 
@@ -908,6 +1131,21 @@ def main():
             print(f"  {msg}")
     else:
         print("OK: no merge-conflict markers")
+
+    closest_self_test = self_test_closest_checks()
+    bad_closest = check_closest_checks()
+    if closest_self_test:
+        failures += 1
+        print("FAIL: the closest-check table check failed its self-test")
+        for msg in closest_self_test:
+            print(f"  {msg}")
+    elif bad_closest:
+        failures += 1
+        print(f"FAIL: {len(bad_closest)} problem(s) in {CLOSEST_CHECK_PAGE}, '{CLOSEST_CHECK_HEADING[3:]}'")
+        for msg in bad_closest:
+            print(f"  {msg}")
+    else:
+        print(f"OK: every command in the closest-check table of {CLOSEST_CHECK_PAGE} exists")
 
     status, lines = check_spelling()
     if status == "skip":
