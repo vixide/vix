@@ -126,8 +126,22 @@ fn repeat_hours(days: i64, time: &str, kind: &str, n: i64, now: i64) -> Option<(
 /// (`- State "DONE" from "TODO" [now]`) is logged under the entry, as
 /// Org's default `org-log-repeat` does. `now` is an Org timestamp body,
 /// `YYYY-MM-DD Dow HH:MM`. `None` if `line` is not a headline.
+///
+/// A change that does not repeat is logged as the file's keyword markers
+/// and `#+STARTUP: logdone` ask (T1010; see `logging.rs`).
 #[must_use]
 pub fn cycle_todo_at(text: &str, line: usize, now: &str) -> Option<String> {
+    let cycled = crate::cycle_todo(text, line)?;
+    let repeated = repeat_if_due(text, line, now)?;
+    if repeated == cycled {
+        return Some(super::logging::log_change(text, &cycled, line, now));
+    }
+    Some(repeated)
+}
+
+/// [`cycle_todo_at`]'s repeat: the repeated text, or the cycled text as it
+/// is when the change does not repeat.
+fn repeat_if_due(text: &str, line: usize, now: &str) -> Option<String> {
     let cycled = crate::cycle_todo(text, line)?;
     let lines: Vec<&str> = cycled.split('\n').collect();
     let head = *lines.get(line)?;

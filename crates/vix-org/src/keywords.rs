@@ -18,6 +18,11 @@ pub(crate) struct TodoSet {
     pub(crate) states: Vec<String>,
     /// How many of `states` are not done.
     pub(crate) open: usize,
+    /// Per state: whether entering it logs a state line (a `!` or `@` before
+    /// any `/` in its `(…)` marker; `@` is logged without its note for now).
+    pub(crate) enter_log: Vec<bool>,
+    /// Per state: whether leaving it logs one (a `!` or `@` after the `/`).
+    pub(crate) leave_log: Vec<bool>,
     /// A `#+TYP_TODO` set (people or kinds, not steps): a repeated task
     /// goes back to the state it had, not to the set's first one.
     pub(crate) typed: bool,
@@ -27,15 +32,21 @@ impl TodoSet {
     /// Parse the words of one keyword line, after its `#+…:` key.
     fn parse(words: &str, typed: bool) -> Option<Self> {
         let mut states = Vec::new();
+        let (mut enter_log, mut leave_log) = (Vec::new(), Vec::new());
         let mut open = None;
         for word in words.split_whitespace() {
             if word == "|" {
                 open.get_or_insert(states.len());
                 continue;
             }
-            let name = word.split('(').next().unwrap_or_default();
+            let (name, marker) = word.split_once('(').unwrap_or((word, ""));
             if !name.is_empty() {
+                let marker = marker.trim_end_matches(')');
+                let (enter, leave) = marker.split_once('/').unwrap_or((marker, ""));
+                let logs = |m: &str| m.contains(['!', '@']);
                 states.push(name.to_string());
+                enter_log.push(logs(enter));
+                leave_log.push(logs(leave));
             }
         }
         if states.is_empty() {
@@ -45,6 +56,8 @@ impl TodoSet {
         Some(Self {
             states,
             open,
+            enter_log,
+            leave_log,
             typed,
         })
     }
@@ -83,6 +96,48 @@ fn sets_from<'a>(lines: impl Iterator<Item = &'a str>) -> Vec<TodoSet> {
     } else {
         sets
     }
+}
+
+/// Whether changing from `from` to `to` logs a state line: `to` is a
+/// keyword entered with `!`/`@`, or `from` one left with `/!`/`/@`; a change
+/// to no keyword is never logged (as Org 9.8.7).
+pub(crate) fn logs_change(sets: &[TodoSet], from: Option<&str>, to: Option<&str>) -> bool {
+    let flag = |word: Option<&str>, enter: bool| {
+        word.and_then(|w| find(sets, w)).is_some_and(|(s, i)| {
+            sets.get(s)
+                .and_then(|set| {
+                    if enter {
+                        set.enter_log.get(i)
+                    } else {
+                        set.leave_log.get(i)
+                    }
+                })
+                .copied()
+                .unwrap_or(false)
+        })
+    };
+    to.is_some() && (flag(to, true) || flag(from, false))
+}
+
+/// Whether `text` turns on `org-log-done` with `#+STARTUP: logdone` (a later
+/// `nologdone` turns it off again).
+pub(crate) fn startup_logdone(text: &str) -> bool {
+    let mut on = false;
+    for line in text.lines() {
+        let t = line.trim_start();
+        if t.get(..10)
+            .is_some_and(|k| k.eq_ignore_ascii_case("#+STARTUP:"))
+        {
+            for word in t.get(10..).unwrap_or_default().split_whitespace() {
+                match word {
+                    "logdone" => on = true,
+                    "nologdone" => on = false,
+                    _ => {}
+                }
+            }
+        }
+    }
+    on
 }
 
 /// Where `word` is among `sets`: `(set, index)`, the first match winning.
