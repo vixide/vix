@@ -13528,13 +13528,15 @@ and T1044, then T1045 and T1043; T1047 any time.
   `tui/src/app/multi_edit_revert.rs` checks every file first and reverts
   nothing if any changed, naming them.
 
-- [ ] **T1047 — "Where to start and the closest check" in the contributor
+- [x] **T1047 — "Where to start and the closest check" in the contributor
   guide.** Acceptance: `agents/workflow.md` gains a table mapping kinds of
   change (a crate's logic, an action and its menu, i18n text, a GUI, docs,
   CI) to where to start and the narrowest check that covers it (`cargo test
   -p`, `scripts/check-docs`, the i18n check, …), with the full gate still
   required before landing; `AGENTS.md` links it; `scripts/check-docs` checks
-  every command named in it exists.
+  every command named in it exists. (Done: the nine-row table in
+  `agents/workflow.md`, linked from `AGENTS.md`; `scripts/check-docs` check 11
+  with a self-test; `spec/test` and `CHANGELOG.md` updated.)
 
 ## Ideas backlog (unscoped)
 
