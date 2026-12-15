@@ -65,3 +65,21 @@ pub fn copied(command: GridCommand, rows: usize) -> String {
         t!("status.grid_copied_rows", count = rows).to_string()
     }
 }
+
+/// What deleting rows from the context menu did (T1033).
+#[must_use]
+pub fn rows_deleted(count: usize) -> String {
+    t!("status.grid_rows_deleted", count = count).to_string()
+}
+
+/// What duplicating rows from the context menu did (T1033).
+#[must_use]
+pub fn rows_duplicated(count: usize) -> String {
+    t!("status.grid_rows_duplicated", count = count).to_string()
+}
+
+/// Why a grid with one sort key refuses a second (the results grid, T1034).
+#[must_use]
+pub fn one_sort_key() -> String {
+    t!("status.grid_one_sort_key").to_string()
+}

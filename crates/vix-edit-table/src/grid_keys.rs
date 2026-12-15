@@ -13,18 +13,24 @@ impl Grid {
     pub(crate) fn grid_command(&mut self, command: GridCommand, page: usize) {
         let at = (self.row, self.col);
         let size = (self.row_count(), self.col_count());
+        if command.is_extend() {
+            if let Some((row, _)) = vix_data_grid::moved(command, at, size, page) {
+                // Rows here count the header as 0; the selection's do not.
+                match (self.row.checked_sub(1), row.checked_sub(1)) {
+                    (Some(from), Some(to)) => vix_data_grid::extend_by_key(self, from, to),
+                    _ => self.row = row,
+                }
+            }
+            return;
+        }
         if let Some((row, col)) = vix_data_grid::moved(command, at, size, page) {
             (self.row, self.col) = (row, col);
             return;
         }
         match command {
-            GridCommand::Sort => {
-                let keep = self.cursor_id();
-                self.sort = vix_data_grid::cycle_sort(self.sort, self.col);
-                // Saving writes the order shown, so a sort is an unsaved change.
-                self.changed();
-                self.reorder(keep);
-            }
+            GridCommand::Sort => self.sort_column(self.col, false),
+            GridCommand::AddSort => self.sort_column(self.col, true),
+            GridCommand::FitColumn => self.view.fit_width(self.col),
             GridCommand::Filter => {
                 self.mode = Mode::Filter;
                 self.filter.clear();
@@ -50,6 +56,21 @@ impl Grid {
             GridCommand::ToggleAll => self.toggle_all(),
             _ => {}
         }
+    }
+
+    /// Cycle the sort on column `col`, or with `add` add it as a further
+    /// key (T1034), the cursor staying on its row.
+    pub(crate) fn sort_column(&mut self, col: usize, add: bool) {
+        let keep = self.cursor_id();
+        self.col = col.min(crate::last_index(self.col_count()));
+        self.sorts = if add {
+            vix_data_grid::add_sort_key(&self.sorts, self.col)
+        } else {
+            vix_data_grid::cycle_sort_keys(&self.sorts, self.col)
+        };
+        // Saving writes the order shown, so a sort is an unsaved change.
+        self.changed();
+        self.reorder(keep);
     }
 
     /// A key while the filter is typed: each keystroke filters the rows
@@ -102,8 +123,20 @@ impl Grid {
     /// Copy the selected rows (hidden ones too), in the order shown with no
     /// filter, as tab-separated text; with none selected, the cursor's row.
     fn copy_rows(&mut self) {
+        let rows = self.picked_rows();
+        let count = rows.len();
+        self.copied =
+            Some(vix_data_grid::tsv(rows.into_iter().map(|r| {
+                r.iter().map(|c| Cow::Borrowed(c.as_str())).collect()
+            })));
+        self.status = Some(vix_data_grid::copied(GridCommand::CopyRows, count));
+    }
+
+    /// The selected rows (hidden ones too), in the order shown with no
+    /// filter; with none selected, the cursor's row.
+    pub(crate) fn picked_rows(&self) -> Vec<&Vec<String>> {
         let selection = self.view.selection();
-        let rows: Vec<&Vec<String>> = if selection.is_empty() {
+        if selection.is_empty() {
             self.stored(self.row)
                 .and_then(|s| self.rows.get(s))
                 .into_iter()
@@ -111,15 +144,13 @@ impl Grid {
         } else {
             let data = self.rows.get(1..).unwrap_or_default();
             let mut order: Vec<usize> = (0..data.len()).collect();
-            if let Some(sort) = self.sort {
-                vix_data_grid::sort_rows(&mut order, sort, |r, c| {
-                    Cow::Borrowed(
-                        data.get(r)
-                            .and_then(|row| row.get(c))
-                            .map_or("", String::as_str),
-                    )
-                });
-            }
+            vix_data_grid::sort_rows_by(&mut order, &self.sorts, |r, c| {
+                Cow::Borrowed(
+                    data.get(r)
+                        .and_then(|row| row.get(c))
+                        .map_or("", String::as_str),
+                )
+            });
             order
                 .into_iter()
                 .filter(|&n| {
@@ -131,13 +162,7 @@ impl Grid {
                 })
                 .filter_map(|n| data.get(n))
                 .collect()
-        };
-        let count = rows.len();
-        self.copied =
-            Some(vix_data_grid::tsv(rows.into_iter().map(|r| {
-                r.iter().map(|c| Cow::Borrowed(c.as_str())).collect()
-            })));
-        self.status = Some(vix_data_grid::copied(GridCommand::CopyRows, count));
+        }
     }
 
     /// Select every shown row, or clear them when all are selected.
@@ -153,7 +178,7 @@ impl Grid {
     }
 
     /// The ids of the shown data rows, in order.
-    fn visible_ids(&self) -> Vec<RowId> {
+    pub(crate) fn visible_ids(&self) -> Vec<RowId> {
         (0..self.order.len())
             .filter_map(|n| self.shown_id(n))
             .collect()

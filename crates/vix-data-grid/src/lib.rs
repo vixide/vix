@@ -32,8 +32,11 @@
     )
 )]
 
+mod control;
+mod export;
 mod keys;
 mod notes;
+mod pointer;
 mod rows;
 mod selection;
 mod text;
@@ -47,18 +50,26 @@ vix_i18n::surface!();
 
 use std::borrow::Cow;
 
+pub use control::{
+    ACTIONS, ActionOutcome, GridAction, GridControl, MENU, Surface, extend_by_key, refusal, run,
+    select,
+};
+pub use export::{csv, json};
 pub use keys::{Binding, GridCommand, GridKey, KEYS, command, moved};
-pub use notes::{Refusal, copied, not_found, refused, selected};
+pub use notes::{
+    Refusal, copied, not_found, one_sort_key, refused, rows_deleted, rows_duplicated, selected,
+};
+pub use pointer::{DOUBLE_CLICK, Pointer, PointerOutcome};
 pub use ratatui_core::buffer::Buffer;
 pub use ratatui_core::layout::Rect;
 pub use ratatui_core::style::Style;
 pub use rows::{
-    compare_cells, cycle_sort, find, last_index, position_of, row_matches, sort_rows, tsv,
-    visible_rows,
+    add_sort_key, compare_cells, cycle_sort, cycle_sort_keys, find, last_index, position_of,
+    row_matches, sort_rows, sort_rows_by, tsv, visible_rows, visible_rows_by,
 };
 pub use selection::{HeaderCheck, RowId, Selection, SelectionCount};
 pub use text::{ELLIPSIS, display_width, fit};
-pub use view::{CheckHit, View};
+pub use view::{CheckHit, Gesture, HeaderHit, MIN_HAND_WIDTH, View};
 
 /// How many leading rows are read, once per revision, to size the columns.
 pub const SAMPLE_ROWS: usize = 64;
@@ -225,6 +236,11 @@ pub trait GridSource {
     /// The sorted column, marked in the header.
     fn sort(&self) -> Option<SortMark> {
         None
+    }
+    /// Every sort key, first deciding first (T1034); with more than one,
+    /// each header's marker is numbered. By default the one [`Self::sort`].
+    fn sort_keys(&self) -> Vec<SortMark> {
+        self.sort().into_iter().collect()
     }
     /// How wide column `col` is drawn.
     fn column_width(&self, _col: usize) -> ColumnWidth {

@@ -52,6 +52,34 @@ pub enum GridCommand {
     ToggleRow,
     /// Select every visible row, or clear them when all are selected (T1031).
     ToggleAll,
+    /// Move one row up, extending the selection from its anchor row (T1032).
+    ExtendUp,
+    /// Move one row down, extending the selection from its anchor row (T1032).
+    ExtendDown,
+    /// Move a page up, extending the selection from its anchor row (T1032).
+    ExtendPageUp,
+    /// Move a page down, extending the selection from its anchor row (T1032).
+    ExtendPageDown,
+    /// Add the cursor's column as the next sort key, or cycle it (T1034).
+    AddSort,
+    /// Fit the cursor's column to its widest cell (T1034).
+    FitColumn,
+    /// Open the grid's context menu at the cursor's row (T1033).
+    ContextMenu,
+}
+
+impl GridCommand {
+    /// Whether this is a Shift move that extends the row selection (T1032).
+    #[must_use]
+    pub fn is_extend(self) -> bool {
+        matches!(
+            self,
+            GridCommand::ExtendUp
+                | GridCommand::ExtendDown
+                | GridCommand::ExtendPageUp
+                | GridCommand::ExtendPageDown
+        )
+    }
 }
 
 /// One key of the table: a key code and the modifiers it needs. A
@@ -87,6 +115,14 @@ impl Binding {
         }
     }
 
+    /// A key held with Shift.
+    const fn shift(code: KeyCode) -> Self {
+        Binding {
+            code,
+            modifiers: KeyModifiers::SHIFT,
+        }
+    }
+
     /// Whether `key` is this binding.
     #[must_use]
     pub fn matches(&self, key: &KeyEvent) -> bool {
@@ -117,10 +153,14 @@ impl Binding {
             KeyCode::PageDown => "PageDown".to_string(),
             KeyCode::Home => "Home".to_string(),
             KeyCode::End => "End".to_string(),
+            KeyCode::F(n) => format!("F{n}"),
+            KeyCode::Menu => "Menu".to_string(),
             other => format!("{other:?}"),
         };
         if self.modifiers.contains(KeyModifiers::CONTROL) {
             format!("C-{name}")
+        } else if self.modifiers.contains(KeyModifiers::SHIFT) {
+            format!("S-{name}")
         } else {
             name
         }
@@ -242,6 +282,41 @@ pub const KEYS: &[GridKey] = &[
         keys: &[Binding::ctrl(KeyCode::Char('a'))],
         label: "ui.grid_key_toggle_all",
     },
+    GridKey {
+        command: GridCommand::ExtendUp,
+        keys: &[Binding::shift(KeyCode::Up)],
+        label: "ui.grid_key_extend_up",
+    },
+    GridKey {
+        command: GridCommand::ExtendDown,
+        keys: &[Binding::shift(KeyCode::Down)],
+        label: "ui.grid_key_extend_down",
+    },
+    GridKey {
+        command: GridCommand::ExtendPageUp,
+        keys: &[Binding::shift(KeyCode::PageUp)],
+        label: "ui.grid_key_extend_page_up",
+    },
+    GridKey {
+        command: GridCommand::ExtendPageDown,
+        keys: &[Binding::shift(KeyCode::PageDown)],
+        label: "ui.grid_key_extend_page_down",
+    },
+    GridKey {
+        command: GridCommand::AddSort,
+        keys: &[Binding::char('S')],
+        label: "ui.grid_key_add_sort",
+    },
+    GridKey {
+        command: GridCommand::FitColumn,
+        keys: &[Binding::char('=')],
+        label: "ui.grid_key_fit_column",
+    },
+    GridKey {
+        command: GridCommand::ContextMenu,
+        keys: &[Binding::key(KeyCode::Menu), Binding::shift(KeyCode::F(10))],
+        label: "ui.grid_key_context_menu",
+    },
 ];
 
 /// The command `key` is in the shared table, if any.
@@ -266,12 +341,16 @@ pub fn moved(
     let last_col = sub_or(cols, 1, 0);
     let page = page.max(1);
     let to = match command {
-        GridCommand::Up => (sub_or(row, 1, 0), col),
-        GridCommand::Down => (add_or(row, 1, last_row).min(last_row), col),
+        GridCommand::Up | GridCommand::ExtendUp => (sub_or(row, 1, 0), col),
+        GridCommand::Down | GridCommand::ExtendDown => {
+            (add_or(row, 1, last_row).min(last_row), col)
+        }
         GridCommand::Left => (row, sub_or(col, 1, 0)),
         GridCommand::Right => (row, add_or(col, 1, last_col).min(last_col)),
-        GridCommand::PageUp => (sub_or(row, page, 0), col),
-        GridCommand::PageDown => (add_or(row, page, last_row).min(last_row), col),
+        GridCommand::PageUp | GridCommand::ExtendPageUp => (sub_or(row, page, 0), col),
+        GridCommand::PageDown | GridCommand::ExtendPageDown => {
+            (add_or(row, page, last_row).min(last_row), col)
+        }
         GridCommand::FirstRow => (0, col),
         GridCommand::LastRow => (last_row, col),
         GridCommand::FirstColumn => (row, 0),
@@ -307,6 +386,33 @@ mod tests {
         assert_eq!(command(&ctrl_home), Some(GridCommand::FirstRow));
         assert_eq!(Binding::ctrl(KeyCode::Char('a')).token(), "C-a");
         assert_eq!(Binding::char(' ').token(), "Space");
+        assert_eq!(Binding::shift(KeyCode::F(10)).token(), "S-F10");
+        assert_eq!(Binding::key(KeyCode::Menu).token(), "Menu");
+        let shift_up = KeyEvent::new(KeyCode::Up, KeyModifiers::SHIFT);
+        assert_eq!(command(&shift_up), Some(GridCommand::ExtendUp), "not Up");
+        let upper_s = KeyEvent::new(KeyCode::Char('S'), KeyModifiers::SHIFT);
+        assert_eq!(command(&upper_s), Some(GridCommand::AddSort));
+    }
+
+    /// The extending moves are the moves (T1032); `is_extend` names them.
+    #[test]
+    fn extending_moves_move_like_their_plain_keys() {
+        let size = (5, 3);
+        assert_eq!(
+            moved(GridCommand::ExtendDown, (4, 0), size, 2),
+            Some((4, 0))
+        );
+        assert_eq!(moved(GridCommand::ExtendUp, (2, 1), size, 2), Some((1, 1)));
+        assert_eq!(
+            moved(GridCommand::ExtendPageDown, (1, 1), size, 2),
+            Some((3, 1))
+        );
+        assert_eq!(
+            moved(GridCommand::ExtendPageUp, (1, 1), size, 9),
+            Some((0, 1))
+        );
+        assert!(GridCommand::ExtendUp.is_extend());
+        assert!(!GridCommand::Up.is_extend());
     }
 
     #[test]

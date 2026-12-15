@@ -48,6 +48,13 @@ syncs the visible scroll window, and acts on the returned outcome.
   `selection_count`, `toggle_row`, `toggle_all_rows` and `check_hit` serve
   the host's status line and clicks; `take_copy` and `take_status` hand it
   a copy's text and a status-line note.
+- The mouse and the context menu (`control.rs`, T1032 to T1034): `Grid`
+  implements `vix_data_grid::GridControl`, so a click, a drag, Shift and
+  Ctrl clicks select rows, a header click sorts (Shift+click or `S` adds a
+  further key; the table keeps a list of keys and saves rows in the order
+  shown), and a header border resizes. `delete_picked_rows` and
+  `duplicate_picked_rows` act on the selected rows (or the cursor's row),
+  each as one undo step, for the menu's Delete Rows and Duplicate Rows.
 - `Outcome` — what the host does after a key: `Consumed` (nothing further),
   `Close` (Esc/`q` in normal mode), or `Save` (Ctrl+S — the host persists
   the buffer).
@@ -56,7 +63,9 @@ syncs the visible scroll window, and acts on the returned outcome.
 
 - `crates/vix-edit-table/src/tests.rs::every_shared_key_works_in_the_table_editor` (T1030),
   `crates/vix-edit-table/src/tests.rs::the_selection_follows_its_rows_through_sort_filter_insert_and_delete`
-  (T1031), `crates/vix-edit-table/tests/r4.rs::sort_cycles_ascending_descending_off_and_keeps_the_header`,
+  (T1031), `crates/vix-edit-table/src/tests.rs::delete_and_duplicate_act_on_the_selection_as_one_undo_step_each`,
+  `crates/vix-edit-table/src/tests.rs::header_clicks_sort_by_several_keys_numbered_in_the_header` (T1033, T1034),
+  `crates/vix-edit-table/tests/r4.rs::sort_cycles_ascending_descending_off_and_keeps_the_header`,
   `crates/vix-edit-table/tests/r4.rs::the_filter_is_case_insensitive_and_n_wraps`.
 
 ## Roadmap

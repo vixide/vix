@@ -318,4 +318,58 @@ mod tests {
         assert_eq!(cell_count(-5.0), 1);
         assert_eq!(cell_count(80.7), 80);
     }
+
+    /// The grid row and column where `needle` is first drawn.
+    fn cell_of(model: &Model, needle: &str) -> (f32, f32) {
+        let lines = model.grid_lines();
+        let (y, x) = lines
+            .iter()
+            .enumerate()
+            .find_map(|(y, l)| l.find(needle).map(|i| (y, l[..i].chars().count())))
+            .unwrap_or_else(|| panic!("{needle} not drawn: {lines:#?}"));
+        let m = model.metrics();
+        #[expect(clippy::cast_precision_loss, reason = "small grid indexes")]
+        let at = ((x as f32 + 0.5) * m.cell_w, (y as f32 + 0.5) * m.cell_h);
+        at
+    }
+
+    /// Whether some grid row shows `needle`.
+    fn shows(model: &Model, needle: &str) -> bool {
+        model.grid_lines().iter().any(|l| l.contains(needle))
+    }
+
+    /// The grid's mouse (T1032, T1033) through the GUI's own pointer path:
+    /// pixels become cells and reach the open Table Editor.
+    #[test]
+    fn grid_rows_select_with_clicks_shift_clicks_and_open_the_menu() {
+        let dir = std::env::temp_dir().join(format!("vix-bui-grid-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("scratch dir");
+        let file = dir.join("people.csv");
+        std::fs::write(&file, "name,n\nada,1\nbob,2\ncyd,3\n").expect("file");
+        let mut app = App::new(dir.clone(), vix::settings::Settings::default())
+            .with_session_path(dir.join("session.toml"));
+        app.open_initial(&file);
+        app.run_action("tools.edit_table");
+        let mut model = Model::new(app, true, Fonts::embedded());
+        model.render();
+        let (x, y) = cell_of(&model, "ada");
+        model.mouse_down(x, y, MouseButton::Left, KeyModifiers::NONE);
+        model.mouse_up(x, y, MouseButton::Left, KeyModifiers::NONE);
+        model.render();
+        assert!(shows(&model, "[x] ada"), "{:#?}", model.grid_lines());
+        let (x, y) = cell_of(&model, "cyd");
+        model.mouse_down(x, y, MouseButton::Left, KeyModifiers::SHIFT);
+        model.mouse_up(x, y, MouseButton::Left, KeyModifiers::SHIFT);
+        model.render();
+        assert!(shows(&model, "[x] bob") && shows(&model, "[x] cyd"));
+        model.mouse_down(x, y, MouseButton::Right, KeyModifiers::NONE);
+        model.render();
+        let copy = vix_i18n::t!("menu.item.grid.copy_csv").to_string();
+        assert!(
+            shows(&model, &copy),
+            "the grid's menu: {:#?}",
+            model.grid_lines()
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

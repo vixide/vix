@@ -230,7 +230,14 @@ TUI), fitted to Vix's persistent sqlx session (`db::session`):
   (or the cursor's row) as TSV. A checkbox column selects rows by their
   place in the result (T1031): `Space` or a click on a box toggles a row,
   `Ctrl+A` or a click on the header box every shown row; the pane title
-  shows "N of M selected", and a new result clears the selection. `v`
+  shows "N of M selected", and a new result clears the selection. The
+  mouse selects rows (click, drag, Shift and Ctrl clicks; T1032), a header
+  click sorts and a header border resizes (T1034; one sort key only, a
+  second says so), and a right click, `Menu` or `Shift+F10` opens the grid
+  menu (T1033) with Copy as SQL INSERT (in the connection's dialect, empty
+  cells `NULL`) and Delete Rows, which stages deletes for `W` and is
+  refused on a read-only result (`results/control.rs`). A hand width is
+  kept for the same query in the session. `v`
   opens a full-content cell viewer with a JSON pretty-print toggle (`p`), and
   `e` exports the filtered+sorted view as CSV, TSV, JSON, NDJSON, Markdown,
   or SQL `INSERT`s to a file or the clipboard (module `db::export`). The

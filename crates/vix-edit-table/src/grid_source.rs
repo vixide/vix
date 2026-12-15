@@ -87,7 +87,11 @@ impl GridSource for Grid {
     }
 
     fn sort(&self) -> Option<SortMark> {
-        self.sort
+        self.sorts.first().copied()
+    }
+
+    fn sort_keys(&self) -> Vec<SortMark> {
+        self.sorts.clone()
     }
 
     /// The Table Editor always draws the checkbox column (T1031).

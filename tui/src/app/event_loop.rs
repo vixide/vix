@@ -111,6 +111,8 @@ impl App {
         // Problems matched in task output, inline on the active buffer (T632).
         self.refresh_task_problem_texts();
         self.poll_editor_drag();
+        self.poll_grid_drag();
+        self.sync_grid_widths();
         self.poll_ai_replace();
         self.poll_acp();
         #[cfg(feature = "ai-agents")]
@@ -210,6 +212,7 @@ impl App {
             || self.db_connect_running()
             || self.db_reconnect_running()
             || self.editor_drag_active()
+            || self.grid_drag_active()
             || self.im_connected()
             || self.jupyter_busy()
             || self.large_file_busy()

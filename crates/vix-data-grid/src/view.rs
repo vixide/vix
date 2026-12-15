@@ -6,9 +6,13 @@ use std::ops::Range;
 
 use crate::{
     Buffer, CheckGlyphs, ColumnWidth, Cursor, CursorRow, GridSource, HeaderCheck, Highlight, Look,
-    Rect, SAMPLE_ROWS, SORT_ASCENDING, SORT_DESCENDING, Selection, SortMark, Style, add_or,
+    Rect, RowId, SAMPLE_ROWS, SORT_ASCENDING, SORT_DESCENDING, Selection, SortMark, Style, add_or,
     display_width, fit, sub_or,
 };
+
+mod hits;
+
+pub use hits::{Gesture, HeaderHit, MIN_HAND_WIDTH};
 
 /// Where a click on the checkbox column landed (T1031).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -50,6 +54,13 @@ pub struct View {
     check_area: Option<Rect>,
     /// How the checkbox column draws its boxes.
     glyphs: CheckGlyphs,
+    /// Widths set by hand (a border dragged or a fit, T1034): held to at
+    /// least [`MIN_HAND_WIDTH`], with no maximum, in place of the band.
+    hand: Vec<Option<usize>>,
+    /// Where the selection extends from (Shift+click, Shift+arrows, T1032).
+    anchor: Option<RowId>,
+    /// The last frame's geometry, for the pointer (T1032, T1034).
+    geometry: hits::Geometry,
 }
 
 impl View {
@@ -125,9 +136,20 @@ impl View {
     }
 
     /// Widen column `col` by `by` columns (narrow it when negative); the
-    /// result is still held to the column's band (GRID-F2). An adjustment
+    /// result is still held to the column's band (GRID-F2), or, for a width
+    /// set by hand (T1034), to at least [`MIN_HAND_WIDTH`]. An adjustment
     /// past `i32`'s range stays where it was.
     pub fn adjust_width(&mut self, col: usize, by: i32) {
+        if let Some(Some(w)) = self.hand.get(col).copied() {
+            let magnitude = usize::try_from(by.unsigned_abs()).unwrap_or(usize::MAX);
+            let next = if by >= 0 {
+                add_or(w, magnitude, w)
+            } else {
+                sub_or(w, magnitude, MIN_HAND_WIDTH)
+            };
+            self.set_width(col, next);
+            return;
+        }
         if self.adjust.len() <= col {
             self.adjust.resize(add_or(col, 1, col), 0);
         }
@@ -217,6 +239,9 @@ impl View {
     /// The drawn width of column `col` from its rule and the widest cell or
     /// header seen (GRID-F2).
     fn width_of(&self, col: usize, rule: ColumnWidth, header: usize) -> usize {
+        if let Some(Some(w)) = self.hand.get(col) {
+            return (*w).max(MIN_HAND_WIDTH);
+        }
         let rule = ColumnWidth {
             delta: rule
                 .delta
@@ -311,6 +336,7 @@ impl View {
         }
         let end = add_or(self.row_scroll, body, usize::MAX).min(rows);
         self.visible_rows = self.row_scroll..end.max(self.row_scroll);
+        let frame = area;
         let area = self.checks(source, look, area, buf);
         // Each visible cell is read once, for measuring and for drawing.
         let cells: Vec<Vec<Cow<'_, str>>> = self
@@ -323,9 +349,9 @@ impl View {
                 self.widen(c, display_width(text));
             }
         }
-        let sort = source.sort();
+        let keys = source.sort_keys();
         let headers: Vec<String> = (0..cols)
-            .map(|c| header_text(&source.header(c), c, sort))
+            .map(|c| header_text(&source.header(c), c, &keys))
             .collect();
         self.widths = headers
             .iter()
@@ -338,6 +364,13 @@ impl View {
         }
         self.col_scroll = self.col_scroll.min(sub_or(cols, 1, 0));
         self.visible_cols = self.fit_cols(avail, cols);
+        self.geometry = hits::Geometry::new(
+            frame,
+            area,
+            &self.visible_cols,
+            &self.widths,
+            headers.iter().map(|h| display_width(h)).collect(),
+        );
         if area.height == 0 || area.width == 0 {
             return;
         }
@@ -415,18 +448,21 @@ impl View {
     }
 }
 
-/// The header text of column `col`, with the sort marker in front.
-fn header_text(name: &str, col: usize, sort: Option<SortMark>) -> String {
-    match sort {
-        Some(SortMark {
-            col: c,
-            ascending: true,
-        }) if c == col => format!("{SORT_ASCENDING}{name}"),
-        Some(SortMark {
-            col: c,
-            ascending: false,
-        }) if c == col => format!("{SORT_DESCENDING}{name}"),
-        _ => name.to_string(),
+/// The header text of column `col`, with the sort marker in front; with
+/// several sort keys the marker is numbered by the key's place (T1034).
+fn header_text(name: &str, col: usize, keys: &[SortMark]) -> String {
+    let Some((at, key)) = keys.iter().enumerate().find(|(_, k)| k.col == col) else {
+        return name.to_string();
+    };
+    let marker = if key.ascending {
+        SORT_ASCENDING
+    } else {
+        SORT_DESCENDING
+    };
+    if keys.len() > 1 {
+        format!("{marker}{}{name}", add_or(at, 1, at))
+    } else {
+        format!("{marker}{name}")
     }
 }
 

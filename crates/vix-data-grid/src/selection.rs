@@ -81,6 +81,16 @@ impl Selection {
         }
     }
 
+    /// Select row `id` (T1032).
+    pub fn insert(&mut self, id: RowId) {
+        self.ids.insert(id);
+    }
+
+    /// Select exactly `ids`, clearing every other row (T1032).
+    pub fn replace(&mut self, ids: impl IntoIterator<Item = RowId>) {
+        self.ids = ids.into_iter().collect();
+    }
+
     /// Clear every selected row.
     pub fn clear(&mut self) {
         self.ids.clear();

@@ -104,6 +104,100 @@ pub fn sort_rows<'a>(
     }
 }
 
+/// The rule a plain header click follows (T1034): `cycle_sort` on `col`
+/// when it is the only key, otherwise `col` alone, ascending. Used by `s`
+/// as well, so one key and one click do the same.
+#[must_use]
+pub fn cycle_sort_keys(keys: &[SortMark], col: usize) -> Vec<SortMark> {
+    let only = match keys {
+        [one] => Some(*one),
+        _ => None,
+    };
+    cycle_sort(only, col).into_iter().collect()
+}
+
+/// The rule a Shift+click on a header (or `S`) follows (T1034): a column
+/// not yet sorted is added as the next key, ascending; a key already there
+/// turns descending, then is removed. The other keys keep their places.
+#[must_use]
+pub fn add_sort_key(keys: &[SortMark], col: usize) -> Vec<SortMark> {
+    let mut out: Vec<SortMark> = keys.to_vec();
+    match out.iter().position(|k| k.col == col) {
+        Some(at) => {
+            if out.get(at).is_some_and(|k| k.ascending) {
+                if let Some(k) = out.get_mut(at) {
+                    k.ascending = false;
+                }
+            } else {
+                out.remove(at);
+            }
+        }
+        None => out.push(SortMark {
+            col,
+            ascending: true,
+        }),
+    }
+    out
+}
+
+/// Sort `rows` by several keys, the first deciding first (T1034); each key
+/// compares as [`sort_rows`] does, empty cells last in either direction.
+/// Stable; with no keys the order is left alone.
+pub fn sort_rows_by<'a>(
+    rows: &mut [usize],
+    keys: &[SortMark],
+    cell: impl Fn(usize, usize) -> Cow<'a, str>,
+) {
+    if keys.is_empty() {
+        return;
+    }
+    // Each key cell is read once, not once per comparison.
+    let mut keyed: Vec<(usize, Vec<Cow<'a, str>>)> = rows
+        .iter()
+        .map(|&r| (r, keys.iter().map(|k| cell(r, k.col)).collect()))
+        .collect();
+    keyed.sort_by(|(_, a), (_, b)| {
+        for (k, (x, y)) in keys.iter().zip(a.iter().zip(b.iter())) {
+            let ord = key_order(x, y, k.ascending);
+            if ord != Ordering::Equal {
+                return ord;
+            }
+        }
+        Ordering::Equal
+    });
+    for (slot, (r, _)) in rows.iter_mut().zip(keyed) {
+        *slot = r;
+    }
+}
+
+/// One key's order of two cells: empty last, otherwise `compare_cells`,
+/// reversed when descending.
+fn key_order(a: &str, b: &str, ascending: bool) -> Ordering {
+    let (ea, eb) = (a.trim().is_empty(), b.trim().is_empty());
+    if ea || eb {
+        return ea.cmp(&eb);
+    }
+    let ord = compare_cells(a, b);
+    if ascending { ord } else { ord.reverse() }
+}
+
+/// [`visible_rows`] with several sort keys (T1034).
+#[must_use]
+pub fn visible_rows_by<'a>(
+    count: usize,
+    cols: usize,
+    filter: &str,
+    keys: &[SortMark],
+    cell: impl Fn(usize, usize) -> Cow<'a, str>,
+) -> Vec<usize> {
+    let needle = filter.to_lowercase();
+    let mut out: Vec<usize> = (0..count)
+        .filter(|&r| row_matches((0..cols).map(|c| cell(r, c)), &needle))
+        .collect();
+    sort_rows_by(&mut out, keys, cell);
+    out
+}
+
 /// Whether some cell of a row contains `needle`, which is already lower
 /// case; an empty needle matches every row.
 #[must_use]
@@ -290,6 +384,38 @@ mod tests {
         ];
         assert_eq!(tsv(rows), "a\tb\n1\t");
         assert_eq!(tsv(Vec::<Vec<Cow<'_, str>>>::new()), "");
+    }
+
+    #[test]
+    fn several_keys_sort_in_order_and_shift_adds_cycles_and_removes() {
+        let rows = [["b", "2"], ["a", "2"], ["c", "1"], ["a", "1"]];
+        let read = |r: usize, c: usize| Cow::Borrowed(rows[r][c]);
+        let asc = |col| SortMark {
+            col,
+            ascending: true,
+        };
+        let keys = add_sort_key(&[asc(1)], 0);
+        assert_eq!(keys, vec![asc(1), asc(0)]);
+        assert_eq!(visible_rows_by(4, 2, "", &keys, read), vec![3, 2, 1, 0]);
+        let keys = add_sort_key(&keys, 0);
+        assert!(!keys[1].ascending, "again turns the second key descending");
+        assert_eq!(visible_rows_by(4, 2, "", &keys, read), vec![2, 3, 0, 1]);
+        assert_eq!(add_sort_key(&keys, 0), vec![asc(1)], "then removes it");
+        assert_eq!(visible_rows_by(4, 2, "", &[], read), vec![0, 1, 2, 3]);
+        // A plain click: one key cycles, several restart on the clicked one.
+        assert_eq!(cycle_sort_keys(&[asc(1), asc(0)], 0), vec![asc(0)]);
+        assert_eq!(cycle_sort_keys(&[asc(0)], 0).len(), 1);
+        assert!(!cycle_sort_keys(&[asc(0)], 0)[0].ascending);
+        assert_eq!(
+            cycle_sort_keys(
+                &[SortMark {
+                    col: 0,
+                    ascending: false
+                }],
+                0
+            ),
+            Vec::<SortMark>::new()
+        );
     }
 
     #[test]

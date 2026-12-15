@@ -21,6 +21,7 @@ use std::borrow::Cow;
 
 use vix_data_grid::SortMark;
 
+mod control;
 mod keys;
 
 /// `a - b`, or the declared `fallback` when it would go below zero. The

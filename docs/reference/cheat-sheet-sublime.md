@@ -132,5 +132,12 @@ The Table Editor, Org Column View and the database results grid share these keys
 | `Y` | Copy the selected rows (or this row) as tab-separated text |
 | `Space` | Select or clear the row |
 | `C-a` | Select every shown row, or clear them |
+| `S-Up` | Move up one row, extending the selection |
+| `S-Down` | Move down one row, extending the selection |
+| `S-PageUp` | Move up a page, extending the selection |
+| `S-PageDown` | Move down a page, extending the selection |
+| `S` | Add the column as a further sort key, or cycle it |
+| `=` | Fit the column to its widest cell |
+| `Menu`, `S-F10` | Open the menu for the selected rows |
 
 **37 commands, 39 keys.**
