@@ -72,12 +72,14 @@ buffers (`PlanMode`), as it had before the plan type existed:
 | --- | --- | --- | --- |
 | Replace in Files, Structural Replace in Workspace, editable search results | `tui/src/app/replace_guard.rs::ReplaceReview::edit_plan` | whole text | read-only tab refused; dirty tab changed in its buffer only; otherwise written in the file's encoding and a clean tab refreshed; each change recorded for Revert Last Multi-File Edit ([`spec/find-and-replace`](../../../spec/find-and-replace/index.md), [`vix-workspace-search`](../../vix-workspace-search/spec/index.md)) |
 | Language-server workspace edits (rename, code action, `workspace/applyEdit`, AT-6) | `tui/src/app/workspace_edit.rs::App::lsp_edit_plan` | ranges | open tab changed in its buffer and left unsaved; closed file rewritten; each change recorded for Revert Last Multi-File Edit ([`vix-lsp`](../../vix-lsp/spec/index.md) "Workspace edits") |
+| Renaming or moving Markdown notes (T1044): File → Rename, an explorer move, an Edit Directory rename | `tui/src/app/note_links.rs::App::apply_link_update` | renames (File → Rename only), then whole text per linking note | as Replace in Files; the renames an explorer move or Edit Directory already made are recorded ahead of the edits (`App::apply_plan_after`) so one revert undoes the move and the links ([`vix-roam`](../../vix-roam/spec/index.md#markdown-links), [`vix-fileops`](../../vix-fileops/spec/index.md#links-follow-moved-notes-t1044)) |
 | A coding agent's `fs/write_text_file` | `tui/src/app/ai.rs::App::agent_edit_plan` | whole text | only the agent's target tab, as one edit, after the user accepts the hunks of its review; never the disk ([`vix-acp`](../../vix-acp/spec/index.md)) |
 
 Creates, renames and deletes are part of the type and of `apply`, and the
 App's target performs them through the authority (and records them for a
-revert); no source builds them yet (language-server resource operations in
-`documentChanges` are not parsed).
+revert). The first source to build renames is File → Rename of a note whose
+links are updated (T1044); creates and deletes have no source yet
+(language-server resource operations in `documentChanges` are not parsed).
 
 ## Reverting the last change (T1046)
 
@@ -139,3 +141,8 @@ that still fails (an I/O error) is named and kept.
   reverted, then reverted once the file is back; a change over the cap not
   recorded and reported; creates, renames (one overwriting a file) and
   deletes reverted; a rename whose old path is taken refused.
+- Note renames and moves (T1044), `tui/src/app/note_links/tests.rs`: File →
+  Rename applies the rename and the link edits as one plan and one revert
+  restores the name and the links; an explorer move to another folder and an
+  Edit Directory rename record their renames ahead of the edits, reverted
+  together.

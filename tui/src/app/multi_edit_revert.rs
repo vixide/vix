@@ -429,6 +429,8 @@ impl App {
                 if let Some(tab) = idx.and_then(|i| self.editor.tabs.get_mut(i)) {
                     tab.path = Some(from.clone());
                 }
+                // Tabs on files inside a renamed folder follow it back.
+                self.relocate_buffers(to, from);
             }
             Step::Deleted { path, before } => {
                 if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
