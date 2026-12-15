@@ -16,6 +16,7 @@ builds (see the `exclude` entry in the repo-root `Cargo.toml`).
 | `api.http` | An httpbin.org request for Tools -> Send HTTP Request. |
 | `org/roam/` | Three linked Org-roam nodes (`project-overview.org` is the entry point) for backlinks and the node graph. |
 | `org/dailies/2026-09-13.org` | A daily note linking back into the roam nodes above. |
+| `org/tasks.org` | A task list with its own `#+TODO:` keywords, a repeating task, statistics cookies and a table with a formula, written as Emacs Org writes it. |
 | `db/demo.sqlite` | A seeded SQLite database for the DB Workbench; regenerate it from `db/seed.sql` with `db/regenerate.sh`. |
 | `tasks.toml` | Named tasks (`build`, `test`, `run`, `report`) for Tools -> Tasks... |
 
@@ -41,7 +42,9 @@ copy; change an app and its `smoke.toml` together.
    `getting-started.org` and `meeting-2026-09-01.org`.
 2. Work through the checklist in `getting-started.org` -- it points back at
    every file in this table.
-3. Run the `test` task from Tools -> Tasks... to see `rust-app`'s existing
+3. Open `org/tasks.org`: cycle a headline's keyword (Org -> Cycle TODO),
+   mark "Water the plants" done and watch it repeat, and tick a checkbox.
+4. Run the `test` task from Tools -> Tasks... to see `rust-app`'s existing
    test pass, then fix the FIXME comment in `rust-app/src/main.rs` and
    re-run it.
 
