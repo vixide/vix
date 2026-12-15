@@ -173,15 +173,7 @@ pub(super) fn draw_replace_confirm(app: &App, frame: &mut Frame, area: Rect) {
         height,
     };
     frame.render_widget(Clear, rect);
-    let title = format!(
-        " {} {} ",
-        icon::SEARCH,
-        t!(
-            "ui.replace_confirm_title",
-            replaced = rc.replaced,
-            files = rc.plan.len()
-        )
-    );
+    let title = format!(" {} {} ", icon::SEARCH, app.replace_confirm_title(rc));
     let block = Block::default()
         .style(theme::base())
         .borders(Borders::ALL)
@@ -219,10 +211,7 @@ pub(super) fn draw_replace_confirm(app: &App, frame: &mut Frame, area: Rect) {
         ));
         frame.render_widget(Paragraph::new(warning), chunk(&chunks, 1));
     }
-    let hint = Line::from(Span::styled(
-        t!("ui.replace_confirm_hint").to_string(),
-        theme::dim(),
-    ));
+    let hint = Line::from(Span::styled(app.replace_confirm_hint(), theme::dim()));
     frame.render_widget(Paragraph::new(hint), chunk(&chunks, 2));
 }
 

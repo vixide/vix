@@ -174,6 +174,7 @@ mod lsp_status;
 mod modal;
 mod multi_cursor;
 mod multi_edit_revert;
+mod note_links;
 #[cfg(feature = "oc")]
 mod oc;
 #[cfg(not(feature = "oc"))]
@@ -325,6 +326,8 @@ pub enum PromptKind {
     SaveAs,
     /// Rename the active file (input seeded with its current name).
     Rename,
+    /// Create the Markdown note a followed link names (seeded with its path, T1043).
+    NoteCreate,
     /// Run a shell command, streaming its output to the bottom dock.
     RunCommand,
     /// Cowork (T695): the address to host a session on.
@@ -2667,6 +2670,8 @@ pub struct App {
     pub(crate) pending_preview: Option<workspace_edit::PendingPreview>,
     /// The last multi-file change, for `lsp.revert_workspace_edit` (T1046).
     pub(crate) multi_edit: multi_edit_revert::RevertState,
+    /// Moves the explorer made in the paste under way, for T1044's links.
+    moved_notes: Vec<(PathBuf, PathBuf)>,
     /// Code lenses per file (T726): server and local lenses, refresh
     /// debounce and pending resolves. See `app/code_lens.rs`.
     pub(crate) code_lenses: code_lens::LensMap,
@@ -3421,6 +3426,7 @@ impl App {
             code_actions: None,
             pending_preview: None,
             multi_edit: multi_edit_revert::RevertState::default(),
+            moved_notes: Vec::new(),
             code_lenses: code_lens::LensMap::new(),
             doc_extras: doc_links::DocExtrasMap::new(),
             pomodoro: None,
@@ -8866,6 +8872,7 @@ impl App {
                 self.explorer.clear_marks();
                 self.explorer.rebuild();
                 self.status = t!("status.paste_complete").into();
+                self.offer_moved_notes();
                 return;
             };
             let same_dir = src.parent() == Some(op.target.as_path());
@@ -8926,6 +8933,7 @@ impl App {
                         .canonicalize(dest)
                         .unwrap_or_else(|_| dest.to_path_buf());
                     self.relocate_buffers(&src_canon, &dest_canon);
+                    self.note_moved(&src_canon, &dest_canon);
                     self.announce_file_ops(&[(
                         FileOp::Rename,
                         vec![FileOpItem::renamed(src, dest, is_dir)],
@@ -8986,6 +8994,7 @@ impl App {
             KeyCode::Char('c') | KeyCode::Esc => {
                 self.paste = None;
                 self.status = t!("status.paste_cancelled").into();
+                self.offer_moved_notes();
             }
             _ => {}
         }
@@ -13571,50 +13580,6 @@ impl App {
         self.show_lsp_rows(ps, rows);
     }
 
-    /// Go to the definition of the symbol under the cursor: ask the language server when one
-    /// handles the file, otherwise fall back to a keyword-based text search of the indexed
-    /// workspace. One hit jumps straight there; several open a static result list.
-    fn goto_definition(&mut self) {
-        if let Some(path) = self.active_path()
-            && self.lsp.handles(&path)
-        {
-            let (line, character) = self.cursor_lsp_position(&path);
-            self.lsp.request_definition(&path, line, character);
-            return;
-        }
-        let Some(symbol) = self.symbol_under_cursor() else {
-            self.messages.warn(t!("msg.no_symbol"));
-            return;
-        };
-        self.build_file_index();
-        let hits = self.find_definitions(&symbol);
-        match hits.as_slice() {
-            [] => self
-                .messages
-                .warn(t!("msg.no_definition", symbol = symbol).to_string()),
-            [first] => {
-                let (path, line, col) = (first.path.clone(), first.line, first.col);
-                self.with_jump(|s| {
-                    if s.open_target(&path) {
-                        let area = s.editor_view();
-                        s.editor.goto(line, Some(col), area);
-                    }
-                    s.focus = Focus::Editor;
-                });
-                self.status = t!("status.definition_of", symbol = symbol).to_string();
-            }
-            _ => {
-                let n = hits.len();
-                let mut ps = WorkspaceSearch::new(false);
-                ps.query.clone_from(&symbol);
-                ps.flags.insert(WorkspaceFlags::STATIC_RESULTS);
-                ps.hits = hits;
-                ps.status = t!("status.definitions_n", n = n, symbol = symbol).to_string();
-                self.workspace_search = Some(ps);
-            }
-        }
-    }
-
     /// Every comment tag in the project's indexed files (which honor
     /// `.gitignore`), capped at 2,000. Paths in the items are relative to the
     /// project root.
@@ -13844,6 +13809,10 @@ impl App {
         let Some(review) = self.replace_review.take() else {
             return;
         };
+        if matches!(review.origin, ReviewOrigin::Links(_)) {
+            self.apply_link_update(&rc, &review);
+            return;
+        }
         let applied = self.apply_reviewed(&rc.plan, &review);
         if self.workspace_search.is_some() {
             // The rescan stays off this thread where the plan did (T972).
@@ -13885,7 +13854,7 @@ impl App {
             KeyCode::Char('y' | 'Y' | '!') | KeyCode::Enter => self.apply_replace_confirm(),
             KeyCode::Char('n' | 'N') | KeyCode::Esc => {
                 self.replace_confirm = None;
-                self.replace_review = None;
+                self.decline_review(key.code == KeyCode::Esc);
             }
             KeyCode::Up => {
                 if let Some(rc) = self.replace_confirm.as_mut() {
@@ -14402,6 +14371,7 @@ impl App {
                 self.accept_bookmark_prompt(prompt.kind, &prompt.input);
             }
             PromptKind::Rename => self.rename_file(&prompt.input),
+            PromptKind::NoteCreate => self.create_note(&prompt.input),
             PromptKind::RunCommand => self.run_command(&prompt.input),
             PromptKind::CoworkHost
             | PromptKind::CoworkJoin
@@ -14736,97 +14706,6 @@ impl App {
         self.bottom_dock
             .push(format!("[{count} matches in {files} files]"));
         self.status = t!("status.matches_in_files", count = count, files = files).to_string();
-    }
-
-    /// Open the rename prompt for the active file, seeded with its current name.
-    fn open_rename_prompt(&mut self) {
-        let Some(cur) = self.editor.active_tab().and_then(|t| t.path.clone()) else {
-            self.status = t!("status.rename_no_file").to_string();
-            return;
-        };
-        let name = cur
-            .file_name()
-            .map_or_default(|s| s.to_string_lossy().into_owned());
-        self.prompt =
-            Some(Prompt::new(PromptKind::Rename, t!("prompt.rename").to_string()).with_input(name));
-    }
-
-    /// Rename the active file on disk to `input`. A bare name stays in the same
-    /// directory; a value containing `/` is resolved against the workspace root.
-    /// Updates the active tab's path and refreshes the explorer and git state.
-    fn rename_file(&mut self, input: &str) {
-        let raw = input.trim();
-        if raw.is_empty() {
-            return;
-        }
-        let Some(cur) = self.editor.active_tab().and_then(|t| t.path.clone()) else {
-            self.status = t!("status.rename_no_file").to_string();
-            return;
-        };
-        let new_path = if raw.contains('/') {
-            self.resolve(raw)
-        } else {
-            cur.parent()
-                .map_or_else(|| PathBuf::from(raw), |d| d.join(raw))
-        };
-        if new_path == cur {
-            return;
-        }
-        let auth = crate::authority::current();
-        if auth.exists(&new_path) {
-            self.status = t!("status.rename_exists", name = new_path.display()).to_string();
-            return;
-        }
-        // T623: servers may want to rewrite imports first; the rename itself
-        // happens once they answer (or `RENAME_WAIT` runs out).
-        let groups = [(
-            FileOp::Rename,
-            vec![FileOpItem::renamed(&cur, &new_path, cur.is_dir())],
-        )];
-        if self.ask_servers_before(&groups) {
-            self.hold_file_op(lsp_file_ops::FileOpCont::Rename {
-                old: cur,
-                new: new_path,
-            });
-            return;
-        }
-        self.finish_rename(&cur, &new_path);
-    }
-
-    /// Perform the on-disk rename of `cur` to `new_path`, repoint the tab that
-    /// has it open, and tell language servers (T623: `didRenameFiles`).
-    fn finish_rename(&mut self, cur: &Path, new_path: &Path) {
-        let auth = crate::authority::current();
-        match auth.rename(cur, new_path) {
-            Ok(()) => {
-                if let Some(t) = self
-                    .editor
-                    .tabs
-                    .iter_mut()
-                    .find(|t| t.path.as_deref() == Some(cur))
-                {
-                    t.path = Some(new_path.to_path_buf());
-                }
-                self.lsp.did_close(cur);
-                self.lsp_synced.remove(cur);
-                self.announce_file_ops(&[(
-                    FileOp::Rename,
-                    vec![FileOpItem::renamed(cur, new_path, new_path.is_dir())],
-                )]);
-                self.status = t!("status.renamed", path = new_path.display()).to_string();
-                self.explorer.rebuild();
-                self.request_git_refresh();
-            }
-            Err(e) => self.messages.error(
-                t!(
-                    "msg.rename_failed",
-                    old = cur.display(),
-                    new = new_path.display(),
-                    error = e
-                )
-                .to_string(),
-            ),
-        }
     }
 
     /// Run `cmd` in the workspace root. See [`App::run_command_in`], which

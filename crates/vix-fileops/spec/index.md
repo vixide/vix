@@ -133,6 +133,42 @@ Focus: Use Ctrl+E to switch focus between the file explorer and editor.
 
 Navigation: Use the arrow keys to move up and down the file tree.
 
+## Links follow moved notes (T1044)
+
+When a Markdown note, or a folder holding notes, is renamed with **File →
+Rename**, moved with the explorer's cut and paste, or renamed in **Edit
+Directory**, Vix looks for links that would break: wiki links (`[[Name]]`,
+with a heading, block reference or label, and embeds) and relative Markdown
+links (`[text]` then `(path.md)`) across the project, the moved notes' own relative
+links included, as `vix_roam::markdown_links` finds and rewrites them
+([vix-roam](../../vix-roam/spec/index.md#markdown-links)). Links in code
+spans and fenced code are left alone. Save As is not a move and offers
+nothing.
+
+When some need rewriting, the Replace in Files preview opens, titled "Update
+N links in M files?", one row per note. The project is walked with the file
+index's rules; an unsaved tab's text is used for its note, and notes over
+2 MB that are not open are skipped.
+
+- **File → Rename** asks before renaming: `y`/Enter renames and updates the
+  links as one edit plan whose first operation is the rename; `n` renames
+  without updating; Escape cancels the rename. If the new name is taken by
+  then, nothing happens; if the rename itself fails, the link edits are
+  taken back at once.
+- **Explorer moves and Edit Directory** keep their own conflict prompts,
+  trash and swap handling, so the moves are made first and the preview
+  follows (after the whole paste, or after the listing is applied): `y`
+  updates the links, `n`/Escape leaves them. The renames the flow made
+  (Edit Directory's temporary names included) are recorded ahead of the
+  edits.
+
+Either way the change is recorded for **Revert Last Multi-File Edit**
+([vix-edit-plan](../../vix-edit-plan/spec/index.md#reverting-the-last-change-t1046)),
+which undoes the link edits and puts the notes back where they were, tabs on
+files in a moved folder following. Edit Directory's creates and deletes are
+not part of it. Code: `tui/src/app/note_links.rs`; tests
+`tui/src/app/note_links/tests.rs`.
+
 ## Opening Files
 
 Enter opens the selected file and focuses the editor.

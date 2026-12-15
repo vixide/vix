@@ -13496,15 +13496,16 @@ and T1044, then T1045 and T1043; T1047 any time.
   folder and recorded in `docs/performance`.
   Done: `markdown` in `defaults::BUILTINS` (markdown-oxide, then `marksman server`; `md`, `markdown`) with install hints for both, `Rig::serving` and a scripted-server test of `[[` completion, definition on a wiki link and references as backlinks, vix-lsp spec and CHANGELOG; the `scripts/bench-compare` start-up measurement is pending (neither server installed here), noted in `docs/performance`.
 
-- [ ] **T1043 — Markdown notes: what the server lacks.** After T1042, list
+- [x] **T1043 — Markdown notes: what the server lacks.** After T1042, list
   what markdown-oxide and Marksman do not do among: unlinked mentions with
   "link this mention", following a link to a missing note creates it (in a
   writable project, after a prompt), `[[Note#^block-id]]` links. Acceptance:
   that list in the vix-roam spec; each missing item built by reusing
   `vix-roam`'s backlink compiler over `.md` files, with tests on a fixture
   folder; items the server covers are recorded as covered, not rebuilt.
+  Done: the list in the vix-roam spec ("What the server lacks", from the servers' documentation, to verify against an installed server); `Scan::linked`/`unlinked`/`names` and `mention_at` in `vix_roam::markdown_links::notes`; `notes.backlinks` and `notes.link_mention` (`tui/src/app/note_links/backlinks.rs`), Go to Definition's Markdown follow with create-on-follow (`PromptKind::NoteCreate`, `tui/src/app/note_links/follow.rs`, `goto_definition` moved there from app.rs); block links recorded as covered by markdown-oxide; fixture-folder tests.
 
-- [ ] **T1044 — Renaming or moving a note rewrites the links to it.**
+- [x] **T1044 — Renaming or moving a note rewrites the links to it.**
   `vix-fileops` renames files and moves open buffers along, but wiki links
   and relative Markdown links to the file are left broken. Acceptance: a
   rename or move of a `.md` file (Explorer, batch rename, Save As is out)
@@ -13514,12 +13515,14 @@ and T1044, then T1045 and T1043; T1047 any time.
   operations), shown in the same preview as Replace in Files; tests cover
   aliases, case-insensitive file systems, links inside code spans and fences
   (left alone) and a target in another folder.
+  Done: `vix_roam::markdown_links` (links, Notes::resolve, Relink, apply_edits); `tui/src/app/note_links.rs` offers the update in the Replace in Files preview after File → Rename (the rename is the plan's first op), explorer moves and Edit Directory renames (their renames recorded ahead of the edits via `App::apply_plan_after`), so one revert undoes both; specs vix-roam, vix-fileops, vix-edit-plan.
 
-- [ ] **T1045 — A notes health check.** Acceptance: one action lists broken
+- [x] **T1045 — A notes health check.** Acceptance: one action lists broken
   wiki and relative links, orphan notes (no links in or out) and duplicate
   titles in the project's Markdown files, in a results list where Enter opens
   the source; it reuses the scan of T1043 or the server's diagnostics; tests
   on a fixture folder; the action is in the palette and a menu.
+  Done: `vix_roam::markdown_links::notes` (`Scan`, `Scan::issues`: broken links, missing headings/blocks, orphans, duplicate titles; the scan T1043's backlinks reuse), `notes.health_check` in `tui/src/app/note_links/health.rs` (static results list, Enter opens the source), **Tools → Notes** submenu (`crates/vix-menu/src/notes.rs`), labels in every locale, fixture-folder tests in both; specs vix-roam, vix-menu, spec/tools.
 
 - [x] **T1046 — Revert the last multi-file change of any kind, after a
   restart too.** Revert Last Multi-File Edit covers language-server
