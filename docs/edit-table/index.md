@@ -38,6 +38,16 @@ and is pinned while you scroll.
 saves it (the normal Save / Save As flow applies). **Esc** or **q** closes the
 editor. A `*` in the title marks unsaved edits.
 
+## Large tables and wide characters
+
+The grid reads only the rows on screen, so a table of 100,000 rows scrolls
+as fast as a small one; a column widens when a wider cell scrolls into view
+and does not narrow again while you scroll. Cells are measured in terminal
+columns: Chinese, Japanese and Korean text and most emoji take two columns,
+so the columns after them stay aligned, and a cell too wide for its column
+ends in `…`. The Org Column View and the database results grid share this
+grid; see the [data grid specification](../../crates/vix-data-grid/spec/index.md).
+
 See also the [Edit Outline](../edit-outline/index.md) prose outliner and the
 specification at `crates/vix-editor/spec/edit-table/index.md`.
 

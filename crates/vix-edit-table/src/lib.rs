@@ -32,6 +32,9 @@ use std::cmp::Ordering;
 use vix_input::{KeyCode, KeyEvent, KeyModifiers};
 
 use vix_convert_tabular::{parse_csv, parse_tsv, write_csv, write_tsv};
+use vix_data_grid::View;
+
+mod grid_source;
 
 /// The row and column of the cell at row-major index `idx` in a grid `cols` wide.
 fn cell_at(idx: usize, cols: usize) -> Option<(usize, usize)> {
@@ -103,10 +106,13 @@ pub struct Grid {
     row: usize,
     /// Selected column index, `0..cols`.
     col: usize,
-    /// First visible row (vertical scroll), synced by [`Grid::ensure_row_visible`].
-    row_scroll: usize,
-    /// First visible column (horizontal scroll), synced by the host renderer.
-    col_scroll: usize,
+    /// What the grid shows: the remembered scroll offsets and column widths
+    /// (`vix-data-grid`, T1029). Its data rows are this grid's rows after the
+    /// header.
+    view: View,
+    /// Bumped on every change to a cell, row or column, so the view measures
+    /// the columns again.
+    revision: u64,
     /// Whether the grid has unsaved changes.
     dirty: bool,
     /// Current interaction mode.
@@ -141,8 +147,8 @@ impl Grid {
             tsv,
             row: 0,
             col: 0,
-            row_scroll: 0,
-            col_scroll: 0,
+            view: View::new(),
+            revision: 0,
             dirty: false,
             mode: Mode::Normal,
             edit_buf: String::new(),
@@ -186,16 +192,22 @@ impl Grid {
         self.col
     }
 
-    /// The first visible row (vertical scroll offset).
+    /// The first visible row (vertical scroll offset), counted with the
+    /// header as row 0, so the body starts at row 1 or later.
     #[must_use]
     pub fn row_scroll(&self) -> usize {
-        self.row_scroll
+        let count = self.row_count();
+        if count <= 1 {
+            count
+        } else {
+            add_or(self.view.row_scroll(), 1, usize::MAX)
+        }
     }
 
     /// The first visible column (horizontal scroll offset).
     #[must_use]
     pub fn col_scroll(&self) -> usize {
-        self.col_scroll
+        self.view.col_scroll()
     }
 
     /// Whether the grid has unsaved edits.
@@ -247,33 +259,17 @@ impl Grid {
     /// window of `height` rows. Row 0 is a pinned header rendered separately, so
     /// the body always starts at row 1 or later. Called before drawing.
     pub fn ensure_row_visible(&mut self, height: usize) {
-        let height = height.max(1);
-        let count = self.row_count();
-        if count <= 1 {
-            self.row_scroll = count;
-            return;
-        }
-        if self.row >= 1 {
-            if self.row < self.row_scroll {
-                self.row_scroll = self.row;
-            } else if self.row >= add_or(self.row_scroll, height, usize::MAX) {
-                // The row just fits at the bottom of the window.
-                self.row_scroll = sub_or(add_or(self.row, 1, usize::MAX), height, 0);
-            }
-        }
-        // The body starts at row 1 and never scrolls past the last full window.
-        let max_scroll = sub_or(count, height, 0).max(1);
-        self.row_scroll = match self.row_scroll {
-            at if at < 1 => 1,
-            at if at > max_scroll => max_scroll,
-            at => at,
-        };
+        let data_rows = sub_or(self.row_count(), 1, 0);
+        // On the header the body keeps its place, held to the last full window.
+        let cursor = self.row.checked_sub(1).unwrap_or(self.view.row_scroll());
+        self.view.follow_row(cursor, height, data_rows);
     }
 
-    /// Set the horizontal scroll so the selected column is visible. The renderer
-    /// computes `first_visible` from the variable column widths and the viewport.
+    /// Set the horizontal scroll, never past the selected column. Drawing
+    /// moves it again when the selected column does not fit.
     pub fn set_col_scroll(&mut self, first_visible: usize) {
-        self.col_scroll = first_visible.min(self.col.min(last_index(self.col_count())));
+        self.view
+            .set_col_scroll(first_visible.min(self.col.min(last_index(self.col_count()))));
     }
 
     /// Interpret a key event, mutating the grid, and report what the host should
@@ -435,7 +431,7 @@ impl Grid {
             .and_then(|r| r.get_mut(self.col))
         {
             *cell = text;
-            self.dirty = true;
+            self.changed();
         }
     }
 
@@ -451,7 +447,7 @@ impl Grid {
             .and_then(|r| r.get_mut(self.col))
         {
             cell.clear();
-            self.dirty = true;
+            self.changed();
         }
     }
 
@@ -464,7 +460,7 @@ impl Grid {
         let at = at.min(self.row_count());
         self.rows.insert(at, vec![String::new(); cols]);
         self.row = at;
-        self.dirty = true;
+        self.changed();
     }
 
     /// Delete the current row, keeping at least one row, as one undo step.
@@ -475,7 +471,7 @@ impl Grid {
         self.push_undo();
         self.rows.remove(self.row);
         self.row = self.row.min(last_index(self.row_count()));
-        self.dirty = true;
+        self.changed();
     }
 
     /// Insert an empty column at index `at` (clamped), as one undo step.
@@ -486,7 +482,7 @@ impl Grid {
             row.insert(at.min(row.len()), String::new());
         }
         self.col = at;
-        self.dirty = true;
+        self.changed();
     }
 
     /// Delete the current column, keeping at least one column, as one undo step.
@@ -502,7 +498,7 @@ impl Grid {
             }
         }
         self.col = self.col.min(last_index(self.col_count()));
-        self.dirty = true;
+        self.changed();
     }
 
     // ----- sort -------------------------------------------------------------
@@ -524,7 +520,7 @@ impl Grid {
             if ascending { ord } else { ord.reverse() }
         });
         self.rows.insert(0, header);
-        self.dirty = true;
+        self.changed();
     }
 
     // ----- find -------------------------------------------------------------
@@ -589,7 +585,7 @@ impl Grid {
         self.rows = snap.rows;
         self.row = snap.row.min(last_index(self.row_count()));
         self.col = snap.col.min(last_index(self.col_count()));
-        self.dirty = true;
+        self.changed();
         prior
     }
 

@@ -1697,6 +1697,7 @@ code; nothing is read from disk or the network.
 | `vix-org` | `crates/vix-org/benches/org.rs` | Fold ranges, headline list, checkbox/cookie statistics, a TODO cycle, HTML export |
 | `vix-greedy-wrap` | `crates/vix-greedy-wrap/benches/wrap.rs` | `wrap_line` on short and long paragraphs and on one over-long word |
 | `vix-review` | `crates/vix-review/benches/review.rs` | Parsing a multi-file `git diff`, and its inline and side-by-side layouts |
+| `vix-edit-table` | `crates/vix-edit-table/benches/grid.rs` | The Table Editor over the shared grid view (T1029): opening a 100,000-row, 20-column CSV with its first frame, and a frame idle, after a row down and after a page down |
 
 ```sh
 cargo bench -p vix-org                     # one crate's benches

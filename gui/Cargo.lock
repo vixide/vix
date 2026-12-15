@@ -12310,6 +12310,7 @@ version = "3.2.0"
 name = "vix-column-view"
 version = "3.2.0"
 dependencies = [
+ "vix-data-grid",
  "vix-input",
  "vix-org",
 ]
@@ -12450,6 +12451,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "vix-data-grid"
+version = "3.2.0"
+dependencies = [
+ "ratatui-core",
+ "unicode-segmentation",
+ "unicode-width",
+]
+
+[[package]]
 name = "vix-db"
 version = "3.2.0"
 dependencies = [
@@ -12464,6 +12474,7 @@ dependencies = [
  "sqlx",
  "tokio",
  "vix-clipboard",
+ "vix-data-grid",
  "vix-fileops",
  "vix-i18n",
  "vix-input",
@@ -12526,6 +12537,7 @@ version = "3.2.0"
 dependencies = [
  "vix-capped-stack",
  "vix-convert-tabular",
+ "vix-data-grid",
  "vix-input",
 ]
 
@@ -13349,6 +13361,7 @@ dependencies = [
  "vix-convert-tabular",
  "vix-coverage",
  "vix-dap",
+ "vix-data-grid",
  "vix-db",
  "vix-diff-view",
  "vix-doctor",

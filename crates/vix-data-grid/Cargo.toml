@@ -1,0 +1,16 @@
+[package]
+name = "vix-data-grid"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "One row-and-column grid view for Vix's tables: display-width cell fitting, remembered scroll offsets, sampled column widths and virtual scrolling, drawn over a small trait each grid implements."
+
+[dependencies]
+ratatui-core = { workspace = true }
+unicode-segmentation = { workspace = true }
+unicode-width = { workspace = true }
+
+[lints]
+workspace = true
