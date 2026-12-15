@@ -173,6 +173,7 @@ mod lsp_file_ops;
 mod lsp_status;
 mod modal;
 mod multi_cursor;
+mod multi_edit_revert;
 #[cfg(feature = "oc")]
 mod oc;
 #[cfg(not(feature = "oc"))]
@@ -2664,9 +2665,8 @@ pub struct App {
     /// A previewed code action's edit, waiting behind its diff tab to be
     /// applied or cancelled (T819).
     pub(crate) pending_preview: Option<workspace_edit::PendingPreview>,
-    /// The files the last multi-file edit changed, with their state before
-    /// it, for `lsp.revert_workspace_edit` (T819).
-    last_workspace_edit: Option<Vec<workspace_edit::Changed>>,
+    /// The last multi-file change, for `lsp.revert_workspace_edit` (T1046).
+    pub(crate) multi_edit: multi_edit_revert::RevertState,
     /// Code lenses per file (T726): server and local lenses, refresh
     /// debounce and pending resolves. See `app/code_lens.rs`.
     pub(crate) code_lenses: code_lens::LensMap,
@@ -3420,7 +3420,7 @@ impl App {
             regex_tester: None,
             code_actions: None,
             pending_preview: None,
-            last_workspace_edit: None,
+            multi_edit: multi_edit_revert::RevertState::default(),
             code_lenses: code_lens::LensMap::new(),
             doc_extras: doc_links::DocExtrasMap::new(),
             pomodoro: None,

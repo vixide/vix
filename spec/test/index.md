@@ -23,7 +23,7 @@ no sleeps, no screen scraping.
 | **Fuzz** | `fuzz/fuzz_targets/` | Parsers and text transforms against input nobody thought of | `cargo +nightly fuzz run <target>` |
 | **Mutation** | `.github/workflows/mutants.yml`, `.cargo/mutants.toml` | Whether the tests notice a change: `cargo mutants` rewrites an operator or a return value and expects some test to fail. Weekly in CI, advisory | `cargo mutants -p <crate>` |
 | **Benchmark** | `tui/benches/`, `crates/<crate>/benches/` | The per-keystroke and per-frame paths, so latency regressions are visible | `cargo bench` |
-| **Documentation** | `scripts/check-docs` | Links resolve, every crate owns a spec, the crate map is complete, `README.md` twins match, no tracked file keeps a merge-conflict marker (outside markdown code fences and the `conflict` fuzz target's seeds in `fuzz/corpus/conflict/`), every agent skill is indexed in `agents/skills.md` with its description within budget (T927), CSpell finds no unknown word in the markdown | `scripts/check` |
+| **Documentation** | `scripts/check-docs` | Links resolve, every crate owns a spec, the crate map is complete, `README.md` twins match, no tracked file keeps a merge-conflict marker (outside markdown code fences and the `conflict` fuzz target's seeds in `fuzz/corpus/conflict/`), every agent skill is indexed in `agents/skills.md` with its description within budget (T927), every command in the guide's closest-check table exists (T1047), CSpell finds no unknown word in the markdown | `scripts/check` |
 
 `scripts/check` runs the gate the way CI does: fmt, build, clippy at pedantic
 with `-D warnings`, the test suite, `cargo doc` with `-D warnings`, and the
@@ -743,6 +743,20 @@ stopped catching any of them fails the gate. The owner check before a new
 crate, module or responsibility is a step of the
 [workflow](../../agents/workflow.md) rather than a check: a search proves
 nothing a script can read.
+
+### The closest check per kind of change (T1047)
+
+The contributor guide's table "[Where to start and the closest
+check](../../agents/workflow.md#where-to-start-and-the-closest-check)" names,
+for each kind of change, where to start and the narrowest check that covers
+it while iterating; the full `scripts/check` gate still runs before landing.
+`scripts/check-docs` keeps the table honest: every command in its "Closest
+check" column must exist (a `scripts/` file present and executable, or run
+through `sh` or `python3`; a cargo command whose `-p` package, `--test`
+target, `--example` and test-module filter all exist), and a command of any
+other kind fails. A self-test on a planted table with a missing script, an
+unknown package, test target, test module and example, a command that is not
+a script or cargo, and a cell with no command runs first.
 
 ### Project-specific lints (T833)
 

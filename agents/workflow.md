@@ -79,6 +79,28 @@ the full pass line. Run all of it right before
    itself, hooks or not. See
    [`spec/private-identifiers`](../spec/private-identifiers/index.md).
 
+## Where to start and the closest check
+
+While you work, run the narrowest check that covers what you changed (T1047);
+it answers in seconds or minutes where the gate takes much longer. **It is
+not the landing gate:** the whole `scripts/check` gate still runs before
+every commit you intend to land (step 7 of the loop above). `scripts/check-docs`
+checks that every command in the last column exists: each `scripts/` file is
+there and executable (or run with `sh` or `python3`), each `-p` names a workspace package, each `--test`,
+`--example` and test-module filter names one that package has.
+
+| Kind of change | Where to start | Closest check |
+| --- | --- | --- |
+| A crate's logic | `crates/<crate>/spec/index.md`, then its `src/`; `scripts/notes <paths>` prints the traps | `cargo test -p <crate>`, `cargo clippy -p <crate> --all-targets -- -D warnings` |
+| The App shell (`tui/src/`) | `spec/index.md` and the topic spec in the map below; new App code goes in a module under `tui/src/app/` | `cargo test -p vix-tui --lib <module>`, `cargo clippy -p vix-tui --all-targets -- -D warnings`, `scripts/smell-ratchet` |
+| An action and its menu | `crates/vix-menu/spec/index.md`, `crates/vix-action-catalog/spec/index.md`, then the one `run_action` arm | `cargo test -p vix-tui --test main action_catalog::`, `cargo test -p vix-tui --lib integration::menu`, `cargo test -p vix-tui --lib integration::palette`, `cargo run -q --example list_commands -p vix-tui -- --write` (then read the diff under docs/reference) |
+| A key binding, keymap or setting | `crates/vix-keymap-model/spec/index.md` | `cargo test -p vix-tui --lib integration::keybindings`, `cargo test -p vix-tui --test main keymaps_reference::`, `cargo run -q --example list_commands -p vix-tui -- --write` |
+| User-facing text (i18n) | the right `crates/vix-i18n/locales/*.yml` file, rendered with `t!` | `cargo test -p vix-tui --test main i18n_keys::`, `cargo test -p vix-tui --test main menu_bar_locale::` |
+| A desktop GUI | `gui/spec/index.md`, then `gui/<front end>/` | `scripts/check-gui` |
+| Docs, specs and agent guides | the page itself; `docs/SUMMARY.md` for the book | `scripts/check-docs`, `scripts/identifier-scan` |
+| CI and the forge workflows | `spec/ci/index.md`, then `scripts/ci` | `scripts/test-ci`, `scripts/ci list` |
+| The gate itself | `spec/local-ci/index.md`, then `scripts/check` | `sh scripts/test-check-groups`, `scripts/check --tier fast` |
+
 ## Landing a change
 
 - **One branch per change**, off `main`; merge with `git merge --no-ff` so
