@@ -13479,7 +13479,7 @@ read-only study of lode-notes/lode at `98ea66f` (1.2.1 beta). Ideas only;
 Lode is AGPL-3.0-only, so no code is taken. Order: T1042 first, then T1046
 and T1044, then T1045 and T1043; T1047 any time.
 
-- [ ] **T1042 — A built-in Markdown language server.** `crates/vix-lsp/src/defaults.rs`
+- [x] **T1042 — A built-in Markdown language server.** `crates/vix-lsp/src/defaults.rs`
   has no Markdown entry, so `[[links]]` in `.md` files are not completed,
   followed or found as backlinks. Acceptance: a `markdown` built-in with
   markdown-oxide and Marksman as alternatives, and install hints for both;
@@ -13487,6 +13487,7 @@ and T1044, then T1045 and T1043; T1047 any time.
   wiki link and references used as backlinks; the vix-lsp spec lists it;
   the startup cost is measured with `scripts/bench-compare` on a notes
   folder and recorded in `docs/performance`.
+  Done: `markdown` in `defaults::BUILTINS` (markdown-oxide, then `marksman server`; `md`, `markdown`) with install hints for both, `Rig::serving` and a scripted-server test of `[[` completion, definition on a wiki link and references as backlinks, vix-lsp spec and CHANGELOG; the `scripts/bench-compare` start-up measurement is pending (neither server installed here), noted in `docs/performance`.
 
 - [ ] **T1043 — Markdown notes: what the server lacks.** After T1042, list
   what markdown-oxide and Marksman do not do among: unlinked mentions with

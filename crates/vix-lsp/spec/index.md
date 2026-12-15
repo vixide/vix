@@ -28,8 +28,9 @@ local workspace, the **built-in servers** below for languages your
 `basedpyright-langserver --stdio` and `pylsp` (`py`, `pyi`),
 `typescript-language-server --stdio` (`ts`, `tsx`, `js`, `jsx`, `mjs`, `cjs`),
 `clangd` (C and C++), `zls` (`zig`), `lua-language-server` (`lua`),
-`bash-language-server start` (`sh`, `bash`), `taplo lsp stdio` (`toml`) and
-`yaml-language-server --stdio` (`yaml`, `yml`). `defaults::available` adds
+`bash-language-server start` (`sh`, `bash`), `taplo lsp stdio` (`toml`),
+`yaml-language-server --stdio` (`yaml`, `yml`) and the first of
+`markdown-oxide` and `marksman server` (`md`, `markdown`). `defaults::available` adds
 one per language whose extensions no `lsp_servers` entry handles, using its
 first candidate on `PATH`, so your own entries always win.
 
@@ -41,6 +42,22 @@ installed, otherwise the first installed alternative does; a program that is
 not one of that language's alternatives is ignored (`Builtin::choose`,
 `Builtin::resolve_preferring`, `defaults::program_for_preferring`, which the
 trust prompt uses to name the server).
+
+**Markdown (T1042).** The `markdown` built-in serves notes: markdown-oxide
+(written for Obsidian-style vaults) is preferred, Marksman is its
+alternative (`lsp_preferred`: `markdown = "marksman"`). Either completes
+wiki links after `[[` (`[` is a trigger character the server declares, so
+typing it asks with `triggerKind` 2), goes to the note a `[[Note]]` or
+Markdown link names (`textDocument/definition`), and answers
+`textDocument/references` on a note's title or a link to it with the notes
+that link there: **Find References is the backlinks view for Markdown
+notes** (the References list), as Vix has no other Markdown backlink pane
+(Org roam's backlinks are `vix-roam`'s). Documents are sent with
+`languageId` `markdown`. Test (a scripted server, none started):
+`rig_requests_tests::the_markdown_builtin_completes_follows_and_finds_backlinks_of_wiki_links`,
+`defaults::tests::markdown_has_two_alternatives`. The server's start-up cost
+on a notes folder is still to be measured with `scripts/bench-compare`
+([performance](../../../docs/performance/index.md#language-server-opt-in-not-measured-here)).
 
 `defaults::ADDITIONS` are servers that run *beside* a language's main server,
 only in a project that uses them: `ruff server` beside the Python server when
@@ -58,8 +75,10 @@ which also lets your own `lsp_servers` run a second server for one language.
 Every program the built-ins and additions name has an install command
 (`defaults::install_hint`: `rustup component add rust-analyzer`,
 `go install golang.org/x/tools/gopls@latest`, `npm install -g pyright`,
-`pip install ruff`, …; `clangd`, `zls` and `lua-language-server` use
-Homebrew, or `winget`/`scoop` on Windows). When a language's lookup finds
+`pip install ruff`, `cargo install --locked --git
+https://github.com/Feel-ix-343/markdown-oxide.git markdown-oxide`, …;
+`clangd`, `zls`, `lua-language-server` and `marksman` use Homebrew, or
+`winget`/`scoop` on Windows). When a language's lookup finds
 none of its alternatives installed (the preferred one, else the first, is
 suggested), or the project uses an addition that is not installed, Messages
 gets one warning per lookup with that command (`msg.lsp_builtin_missing`),
