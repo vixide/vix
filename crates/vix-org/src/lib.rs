@@ -54,8 +54,8 @@ pub use properties_and_dates::{
 
 mod text_refs;
 pub use text_refs::{
-    column_view, footnote, id_location, link_at, link_pos, occur_folds, replace_src_body,
-    src_block_at, todo_tree_folds,
+    ProseCount, column_view, file_word_goal, footnote, heading_word_goal, id_location, link_at,
+    link_pos, occur_folds, prose_count, replace_src_body, src_block_at, todo_tree_folds,
 };
 
 mod agenda;
