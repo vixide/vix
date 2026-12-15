@@ -3,7 +3,7 @@
 //! whole row count.
 
 use ratatui::prelude::*;
-use vix_data_grid::{Highlight, Look};
+use vix_data_grid::{Highlight, Look, SelectionCount};
 
 use crate::geo::Geo;
 use crate::theme;
@@ -18,6 +18,72 @@ pub(in crate::ui) fn look(highlight: Highlight, header: Style) -> Look {
         selected: theme::selected(),
         highlight,
     }
+}
+
+/// " N of M selected" (T1031) with its leading gap, or nothing.
+fn selection_note(count: SelectionCount) -> String {
+    let note = vix_data_grid::selected(count);
+    if note.is_empty() {
+        note
+    } else {
+        format!("{note}  ")
+    }
+}
+
+/// The table editor's status line: position, how many rows are selected,
+/// then the filter being typed, the edit notice, or the key hint.
+pub(in crate::ui) fn table_status_line(grid: &crate::edit_table::Grid) -> Line<'static> {
+    let info = if grid.is_finding() {
+        format!("/{}", grid.find_buffer())
+    } else if grid.is_editing() {
+        t!("ui.edit_table_editing").to_string()
+    } else {
+        t!("ui.edit_table_hint").to_string()
+    };
+    let pos = format!(
+        " r{}/{} c{}/{}  {}",
+        grid.row().plus(1),
+        grid.row_count(),
+        grid.col().plus(1),
+        grid.col_count(),
+        selection_note(grid.selection_count()),
+    );
+    Line::from(vec![
+        Span::styled(pos, theme::dim()),
+        Span::styled(info, theme::dim()),
+    ])
+}
+
+/// Column View's status line: field position, how many rows are selected,
+/// then the filter being typed, an edit notice, or the key hint.
+pub(in crate::ui) fn column_view_status_line(
+    view: &crate::column_view::ColumnView,
+) -> Line<'static> {
+    let info = if view.is_filtering() {
+        format!("/{}", view.filter())
+    } else if view.is_editing() {
+        t!("ui.column_view_editing").to_string()
+    } else if view.is_editing_allowed() {
+        format!(
+            "{}: {}",
+            t!("ui.column_view_editing_allowed"),
+            view.edit_buffer()
+        )
+    } else {
+        t!("ui.column_view_hint").to_string()
+    };
+    let pos = format!(
+        " r{}/{} c{}/{}  {}",
+        view.row().plus(1),
+        view.row_count(),
+        view.col().plus(1),
+        view.col_count(),
+        selection_note(view.selection_count()),
+    );
+    Line::from(vec![
+        Span::styled(pos, theme::dim()),
+        Span::styled(info, theme::dim()),
+    ])
 }
 
 /// Draw a grid of `rows` data rows into `area` (its header on the first

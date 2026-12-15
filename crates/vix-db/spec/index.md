@@ -221,8 +221,16 @@ TUI), fitted to Vix's persistent sqlx session (`db::session`):
 - **Table preview** — `p` on a tree table/view runs `SELECT * … LIMIT 200`
   with engine-correct identifier quoting.
 - **Tree search** — `/` filters the schema tree live, ignoring collapse state.
-- **Results grid** — `←`/`→` select a column, `s` cycles a numeric-aware sort
-  (▲/▼ in the header), `y`/`Y` yank the cell/row (TSV) to the clipboard, `v`
+- **Results grid** — the shared grid keys of
+  [`vix-data-grid`](../../vix-data-grid/spec/index.md) (T1030): arrows and
+  `h`/`j`/`k`/`l` move, `g`/`G` the first and last row, `Home`/`End` the first
+  and last column, `s` cycles the shared sort (numbers as numbers, then
+  text, empty last; ▲/▼ in the header), `/` filters, `n`/`N` find, `<`/`>`
+  narrow and widen a column, `y` copies the cell and `Y` the selected rows
+  (or the cursor's row) as TSV. A checkbox column selects rows by their
+  place in the result (T1031): `Space` or a click on a box toggles a row,
+  `Ctrl+A` or a click on the header box every shown row; the pane title
+  shows "N of M selected", and a new result clears the selection. `v`
   opens a full-content cell viewer with a JSON pretty-print toggle (`p`), and
   `e` exports the filtered+sorted view as CSV, TSV, JSON, NDJSON, Markdown,
   or SQL `INSERT`s to a file or the clipboard (module `db::export`). The

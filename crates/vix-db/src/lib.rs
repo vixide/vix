@@ -911,7 +911,7 @@ impl Browser {
             KeyCode::Char('s' | 'S') => self.open_save_name(),
             KeyCode::Char('l' | 'L') => self.open_log(),
             KeyCode::Char('e' | 'E') => self.generate_erd(),
-            KeyCode::Char('a' | 'A') => self.open_ask(),
+            KeyCode::Char('a' | 'A') if self.focus != Pane::Results => self.open_ask(),
             KeyCode::Char('o' | 'O') => self.optimize_current(),
             KeyCode::Char('f' | 'F') => self.fix_error(),
             KeyCode::Char('k' | 'K') => self.explain_query(),

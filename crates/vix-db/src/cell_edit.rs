@@ -144,7 +144,7 @@ impl Browser {
         match self.run_catalog(&sql) {
             Ok((headers, rows)) => {
                 self.message = Some(t!("msg.db_rows", count = rows.len()).to_string());
-                self.grid.set(headers, rows);
+                self.set_results(headers, rows);
                 self.grid_source = Some((sql, Some((schema.clone(), table.clone()))));
                 self.last_table = Some(table.clone());
                 self.focus = Pane::Results;
@@ -272,7 +272,7 @@ impl Browser {
         match self.run_catalog(&sql) {
             Ok((headers, rows)) => {
                 self.message = Some(t!("msg.db_rows", count = rows.len()).to_string());
-                self.grid.set(headers, rows);
+                self.set_results(headers, rows);
                 self.grid_source = Some((sql, None));
                 self.last_table = Some(parent);
                 self.set_uneditable();
@@ -611,7 +611,7 @@ impl Browser {
             None => catalog::preview_sql(kind, schema, table),
         };
         if let Ok((headers, rows)) = self.run_catalog(&sql) {
-            self.grid.set(headers, rows);
+            self.set_results(headers, rows);
             self.grid_source = Some((sql, Some((schema.to_string(), table.to_string()))));
             self.set_editable(schema, table, kind);
         }
@@ -632,7 +632,7 @@ impl Browser {
         match self.run_catalog(&sql) {
             Ok((headers, rows)) => {
                 self.message = Some(t!("msg.db_rows", count = rows.len()).to_string());
-                self.grid.set(headers, rows);
+                self.set_results(headers, rows);
                 self.grid_source = Some((sql, None));
                 self.focus = Pane::Results;
                 self.set_uneditable();
@@ -700,7 +700,7 @@ impl Browser {
             })
             .collect();
         self.message = Some(t!("msg.db_rows", count = rows.len()).to_string());
-        self.grid.set(headers, rows);
+        self.set_results(headers, rows);
         self.focus = Pane::Results;
         self.set_uneditable();
     }

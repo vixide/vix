@@ -3,7 +3,9 @@
 
 use std::borrow::Cow;
 
-use vix_data_grid::{Buffer, ColumnWidth, Cursor, CursorRow, GridSource, Look, Rect, View};
+use vix_data_grid::{
+    Buffer, ColumnWidth, Cursor, CursorRow, GridSource, Look, Rect, RowId, SortMark, View,
+};
 
 use crate::ColumnView;
 
@@ -35,7 +37,7 @@ impl ColumnView {
 /// per `COLUMNS` entry, headed by its title or property.
 impl GridSource for ColumnView {
     fn row_count(&self) -> usize {
-        self.rows.len()
+        self.grid.order.len()
     }
 
     fn col_count(&self) -> usize {
@@ -72,6 +74,24 @@ impl GridSource for ColumnView {
 
     fn edit_buffer(&self) -> Option<&str> {
         self.is_editing().then_some(self.edit_buf.as_str())
+    }
+
+    fn sort(&self) -> Option<SortMark> {
+        self.grid.sort
+    }
+
+    fn checkboxes(&self) -> bool {
+        self.grid.checkboxes
+    }
+
+    /// A row's id is its place in the outline's table, which a sort or a
+    /// filter never changes.
+    fn row_id(&self, row: usize) -> RowId {
+        self.grid
+            .order
+            .get(row)
+            .and_then(|r| RowId::try_from(*r).ok())
+            .unwrap_or(RowId::MAX)
     }
 
     /// The declared width (`%25ITEM`) or a measured one, held to 3..=40, plus

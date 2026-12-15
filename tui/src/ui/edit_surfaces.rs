@@ -29,28 +29,6 @@ use vix_data_grid::Highlight;
 
 pub(super) mod data_grid;
 
-/// The bottom status/hint line: position, plus the find query, edit notice, or hint.
-fn table_status_line(grid: &crate::edit_table::Grid) -> Line<'static> {
-    let info = if grid.is_finding() {
-        format!("/{}", grid.find_buffer())
-    } else if grid.is_editing() {
-        t!("ui.edit_table_editing").to_string()
-    } else {
-        t!("ui.edit_table_hint").to_string()
-    };
-    let pos = format!(
-        " r{}/{} c{}/{}  ",
-        grid.row().plus(1),
-        grid.row_count(),
-        grid.col().plus(1),
-        grid.col_count(),
-    );
-    Line::from(vec![
-        Span::styled(pos, theme::dim()),
-        Span::styled(info, theme::dim()),
-    ])
-}
-
 /// Render the table editor overlay: pinned header, scrolling body with the
 /// selected cell highlighted, and a status/hint line.
 pub(super) fn draw_edit_table(app: &mut App, frame: &mut Frame, area: Rect) {
@@ -90,36 +68,10 @@ pub(super) fn draw_edit_table(app: &mut App, frame: &mut Frame, area: Rect) {
         grid.draw(&look, rect, buf);
         grid.view().row_scroll()
     });
-    frame.render_widget(Paragraph::new(table_status_line(grid)), chunk(&chunks, 2));
+    let status = data_grid::table_status_line(grid);
+    frame.render_widget(Paragraph::new(status), chunk(&chunks, 2));
 
     app.layout.edit_table = chunk(&chunks, 1);
-}
-
-/// The bottom status/hint line: field position, plus the allowed-value edit
-/// notice, the raw-value edit notice, or the key hint.
-fn column_view_status_line(view: &crate::column_view::ColumnView) -> Line<'static> {
-    let info = if view.is_editing() {
-        t!("ui.column_view_editing").to_string()
-    } else if view.is_editing_allowed() {
-        format!(
-            "{}: {}",
-            t!("ui.column_view_editing_allowed"),
-            view.edit_buffer()
-        )
-    } else {
-        t!("ui.column_view_hint").to_string()
-    };
-    let pos = format!(
-        " r{}/{} c{}/{}  ",
-        view.row().plus(1),
-        view.row_count(),
-        view.col().plus(1),
-        view.col_count(),
-    );
-    Line::from(vec![
-        Span::styled(pos, theme::dim()),
-        Span::styled(info, theme::dim()),
-    ])
 }
 
 /// Render the interactive Column View overlay: a pinned header row, a
@@ -155,10 +107,8 @@ pub(super) fn draw_column_view(app: &mut App, frame: &mut Frame, area: Rect) {
         view.draw(&look, rect, buf);
         view.view().row_scroll()
     });
-    frame.render_widget(
-        Paragraph::new(column_view_status_line(view)),
-        chunk(&chunks, 2),
-    );
+    let status = data_grid::column_view_status_line(view);
+    frame.render_widget(Paragraph::new(status), chunk(&chunks, 2));
 
     app.layout.column_view = chunk(&chunks, 1);
 }

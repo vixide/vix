@@ -1,5 +1,5 @@
 //! Criterion benchmarks for the Table Editor over the shared grid view
-//! (`vix-data-grid`, T1029): open a 100,000-row, 20-column CSV and draw its
+//! (`vix-data-grid`, T1029): open a 1,000,000-row, 20-column CSV and draw its
 //! first frame, then draw a frame after one row down, after one page down, and
 //! with nothing changed. With virtual scrolling a frame reads only the rows on
 //! screen, so the scroll, page and idle frames do not grow with the row count.
@@ -19,7 +19,7 @@ use vix_edit_table::Grid;
 use vix_input::{KeyCode, KeyEvent, KeyModifiers};
 
 /// Rows of the large table.
-const ROWS: usize = 100_000;
+const ROWS: usize = 1_000_000;
 /// Columns of the large table.
 const COLS: usize = 20;
 /// The terminal the frames are drawn into.
