@@ -214,7 +214,7 @@ tui/tests/integration/org.rs (org_capture_inserts_todo_and_time_report_tabulates
 
 | Item | Shows |
 | --- | --- |
-| **Weekly/Daily Agenda** | `DEADLINE:` and `SCHEDULED:` items grouped by date, plus unscheduled `TODO`s. |
+| **Weekly/Daily Agenda** | A week from today, laid out as Emacs Org's agenda: deadlines warn up to 14 days ahead (or their own `-3d` cookie), overdue deadlines and past scheduled items stay on today, repeating tasks show on every day they fall on. In the agenda, **d**, **w** and **m** show a day, a week or the month, **f** and **b** move forward and back, and **.** returns to today. |
 | **Global TODO List** | Every `TODO` headline that is not `DONE`. |
 | **Match Tags/Property…** | Headlines whose tags match a query such as `work-boss`: `+tag` requires, `-tag` excludes, a bare `tag` requires (case-insensitive). |
 | **Search…** | Headlines whose entry contains **all** the keywords you type. |

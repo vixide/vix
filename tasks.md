@@ -13033,9 +13033,11 @@ and T1015; then T1016–T1018; T1019 needs the maintainer.
   Org 9.8.7's `org-agenda-list` does with no time grid: deadline warnings
   and cookies, overdue and past-scheduled carry-over, repeaters, ranges,
   done items as Org's defaults show them, timed-then-urgency order and
-  aligned tags; 28 goldens under `agenda/`, all matching. Left: the App
-  view with `d`/`w`/`m`, `f`/`b` and `.`, and the `org_deadline_warning_days`
-  setting.) Acceptance: the agenda
+  aligned tags; 29 goldens under `agenda/`, all matching. Org →
+  Agenda shows it for a week from today, with `d`/`w`/`m`, `f`/`b` and `.`
+  in the agenda buffer (`tui/src/app/org/agenda_span.rs`) and `t` on its
+  lines. Left: the `org_deadline_warning_days` setting and the which-key
+  hints for the span keys.) Acceptance: the agenda
   shows a deadline from `org_deadline_warning_days` (default 14) before it,
   or from its own `-Nd` cookie, with "In N d." / "N d. ago"; a past
   `SCHEDULED` item stays on today with "Sched. Nx:" until done; repeaters

@@ -507,7 +507,7 @@ pub fn clock_out(text: &str, now: &str) -> Option<String> {
 
 #[path = "agenda_view.rs"]
 mod agenda_view;
-pub use agenda_view::agenda_view;
+pub use agenda_view::{agenda_view, agenda_view_mapped};
 
 #[cfg(test)]
 mod tests {

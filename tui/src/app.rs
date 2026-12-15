@@ -791,9 +791,9 @@ USING GIN ((
 /// carrying any query so `t` can rebuild the *same* view after a task changes.
 #[derive(Clone)]
 enum AgendaKind {
-    /// Weekly/daily agenda (`org.agenda`): dated planning lines + unscheduled
-    /// TODOs.
-    Weekly,
+    /// The agenda (`org.agenda`) as Org lays it out: `days` days from `start`
+    /// (year, month, day); `d`/`w`/`m`, `f`/`b` and `.` change them (T1012).
+    Weekly { start: (i64, i64, i64), days: usize },
     /// Global TODO list (`org.agenda.todo`).
     Todo,
     /// Stuck projects (`org.agenda.stuck`).

@@ -375,6 +375,7 @@ vix-modal = { workspace = true }
 # A curated set of Nerd Font glyphs and the character-picker grid state.
 vix-nerd-font-picker = { workspace = true }
 # Basic Org-mode operations: headline structure editing and lightweight export.
+vix-civil-date = { workspace = true }
 vix-org = { workspace = true }
 # Org-capture: template-driven capture with placeholders and targets.
 vix-org-capture = { workspace = true }

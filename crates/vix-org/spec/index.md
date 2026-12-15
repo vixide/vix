@@ -267,7 +267,7 @@ buffer:
 
 | Item | Action | Org key | Builder | Shows |
 | ---- | ------ | ------- | ------- | ----- |
-| Weekly/Daily Agenda | `org.agenda` | `a` | `org::agenda_items` | `DEADLINE:`/`SCHEDULED:` items grouped by date, plus unscheduled `TODO`s. |
+| Weekly/Daily Agenda | `org.agenda` | `a` | `agenda_view_mapped` (`tui/src/app/org/agenda_span.rs::the_span_keys_change_the_agenda`) | A week from today laid out as Org's agenda (see "Agenda dates as Org computes them"); in the agenda buffer `d`, `w` and `m` show a day, a week or the month, `f`/`b` move a span forward or back (a month by months), and `.` returns to today. Unscheduled TODOs are in the Global TODO List, as in Org. |
 | Global TODO List | `org.agenda.todo` | `t` | `org::todo_list` | Every not-`DONE` `TODO` headline. |
 | Match Tags/Property… | `org.agenda.match` | `m` | `org::tags_match` | Headlines whose trailing `:tags:` satisfy a query (`+tag`, `-tag`, bare `tag`; case-insensitive — a pragmatic subset of Org's match syntax). |
 | Search… | `org.agenda.search` | `s` | `org::search` | Headlines whose entry body contains **all** the given keywords. |
@@ -302,8 +302,11 @@ defaults have it. A day's lines are timed first, by time (`12:30......`,
 it on today; a scheduled item's 99 + days since + priority; priority 2000
 for `[#A]`, 1000 for `[#B]` or none, 0 for `[#C]`), deadlines before
 scheduled before timestamps when equal. A title's own timestamps are not
-shown in its text. The menu's agenda still uses `agenda_items` /
-`render_agenda`; showing `agenda_view` with span keys is next.
+shown in its text. A span is a month ("Month-agenda") when it starts on a
+1st and covers that month (a numeric 31-day span from a 1st reads the same,
+where Org says "31 days-agenda"). `agenda_view_mapped` also gives each
+line's `(file, headline line)`, which the App's agenda uses for `t`;
+`tui/src/app/org/agenda_span.rs` holds the span keys.
 
 Marking a task `DONE` with a note (`C-u C-c C-t`) uses `org::close_headline`,
 which forces the keyword to `DONE`, inserts (or refreshes) a `CLOSED: [now]`

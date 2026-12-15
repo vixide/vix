@@ -26,9 +26,9 @@ rendering (`ratatui`), and calls into the feature crates. The desktop GUIs in
 The build-time picture is a layered dependency graph. A crate's *layer* is the
 longest chain of workspace dependencies below it: layer 0 crates depend on no
 other workspace crate, and each layer depends only on layers below it. The App
-shell `vix-tui` is the single crate at the top: it depends directly on 146 of
-the 150 member crates under `crates/` (the other four, such as
-`vix-civil-date`, it reaches through other crates).
+shell `vix-tui` is the single crate at the top: it depends directly on 147 of
+the 150 member crates under `crates/` (the other three, `vix-capped-stack`,
+`vix-greedy-wrap` and `vix-hex-rgb`, it reaches through other crates).
 The diagram shows the layers with a few well-known crates in each; every arrow
 is a real direct dependency ("depends on"), not every dependency is drawn.
 

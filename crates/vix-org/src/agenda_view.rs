@@ -128,6 +128,8 @@ fn next_occurrence(stamp: &Stamp, from: i64) -> Option<i64> {
 
 /// One headline's agenda data.
 struct Entry {
+    /// Index of its file in the agenda's file list, and its headline line.
+    at: (usize, usize),
     category: String,
     text: String,
     tags: String,
@@ -140,6 +142,7 @@ struct Entry {
 
 /// One line of a day: its sort keys and text.
 struct Line {
+    at: (usize, usize),
     time: Option<i64>,
     urgency: i64,
     text: String,
@@ -174,7 +177,7 @@ fn active_stamps(line: &str) -> Vec<(Stamp, Option<Stamp>)> {
 }
 
 /// The agenda data of every headline of `text` (file name `file`).
-fn entries(file: &str, text: &str) -> Vec<Entry> {
+fn entries(index: usize, file: &str, text: &str) -> Vec<Entry> {
     let lines: Vec<&str> = text.split('\n').collect();
     let sets = sets_of_lines(&lines);
     let mut out = Vec::new();
@@ -208,6 +211,7 @@ fn entries(file: &str, text: &str) -> Vec<Entry> {
             _ => 1000,
         };
         let mut entry = Entry {
+            at: (index, h),
             category: crate::columns::category_value(&lines, h, Some(file)),
             text,
             tags: tags.to_string(),
@@ -366,6 +370,21 @@ const MONTHS: [&str; 12] = [
     "December",
 ];
 
+/// Whether `days` days from `first` are a whole month, from its 1st (Org's
+/// month view; a 31-day numeric span from the 1st reads the same).
+fn is_month(first: i64, days: usize) -> bool {
+    let Some((y, m, d)) = vix_civil_date::civil_from_days(first) else {
+        return false;
+    };
+    let next = if m == 12 {
+        (add(y, 1), 1)
+    } else {
+        (y, add(m, 1))
+    };
+    let end = vix_civil_date::days_from_civil(next.0, next.1, 1).unwrap_or(first);
+    d == 1 && usize::try_from(sub(end, first)).is_ok_and(|n| n == days)
+}
+
 /// Monday 0 … Sunday 6.
 fn weekday(day: i64) -> usize {
     usize::try_from(rem(add(day, 3), 7)).unwrap_or(0)
@@ -390,17 +409,98 @@ pub fn agenda_view(
     today: (i64, i64, i64),
     width: usize,
 ) -> String {
+    agenda_view_mapped(files, start, days, today, width).0
+}
+
+/// The sorted lines of day `day` for every entry of `all`.
+fn day_lines(all: &[Entry], day: i64, today: i64, width: usize) -> Vec<Line> {
+    // Deadlines, then scheduled, then plain timestamps, each in file
+    // order (Org's org-agenda-entry-types), sorted stably by time and
+    // urgency.
+    let mut lines: Vec<Line> = Vec::new();
+    for pass in 0..3 {
+        for entry in all {
+            for (time, leader, urgency) in lines_for(entry, day, today) {
+                let is_kind = match pass {
+                    0 => {
+                        leader.starts_with("Deadline")
+                            || leader.contains("d. ago")
+                            || leader.starts_with("In ")
+                    }
+                    1 => leader.starts_with("Sched"),
+                    _ => {
+                        !(leader.starts_with("Deadline")
+                            || leader.contains("d. ago")
+                            || leader.starts_with("In ")
+                            || leader.starts_with("Sched"))
+                    }
+                };
+                if !is_kind {
+                    continue;
+                }
+                let (start_min, end_min) = time.unwrap_or((None, None));
+                let mut text = format!(
+                    "  {:<12}{}",
+                    format!("{}:", entry.category),
+                    time_field(start_min, end_min)
+                );
+                if !leader.is_empty() {
+                    text.push_str(&leader);
+                    text.push(' ');
+                }
+                text.push_str(&entry.text);
+                if !entry.tags.is_empty() {
+                    let used = text
+                        .chars()
+                        .count()
+                        .saturating_add(entry.tags.chars().count());
+                    let pad = width.saturating_sub(1).saturating_sub(used).max(1);
+                    text.push_str(&" ".repeat(pad));
+                    text.push_str(&entry.tags);
+                }
+                lines.push(Line {
+                    at: entry.at,
+                    time: start_min,
+                    urgency,
+                    text,
+                });
+            }
+        }
+    }
+    lines.sort_by(|a, b| match (a.time, b.time) {
+        (Some(x), Some(y)) => x.cmp(&y).then(b.urgency.cmp(&a.urgency)),
+        (Some(_), None) => std::cmp::Ordering::Less,
+        (None, Some(_)) => std::cmp::Ordering::Greater,
+        (None, None) => b.urgency.cmp(&a.urgency),
+    });
+    lines
+}
+
+/// [`agenda_view`] with, for each line of the text, the entry it shows as
+/// `(index into files, 0-based headline line)`, or `None` for a header or
+/// day line, so a host can act on the line under the cursor.
+#[must_use]
+pub fn agenda_view_mapped(
+    files: &[(String, String)],
+    start: (i64, i64, i64),
+    days: usize,
+    today: (i64, i64, i64),
+    width: usize,
+) -> (String, Vec<Option<(usize, usize)>>) {
+    let mut map: Vec<Option<(usize, usize)>> = Vec::new();
     let Some(first) = vix_civil_date::days_from_civil(start.0, start.1, start.2) else {
-        return String::new();
+        return (String::new(), map);
     };
     let today = vix_civil_date::days_from_civil(today.0, today.1, today.2).unwrap_or(first);
     let all: Vec<Entry> = files
         .iter()
-        .flat_map(|(name, text)| entries(name, text))
+        .enumerate()
+        .flat_map(|(i, (name, text))| entries(i, name, text))
         .collect();
     let kind = match days {
         1 => "Day-agenda".to_string(),
         7 => "Week-agenda".to_string(),
+        n if is_month(first, n) => "Month-agenda".to_string(),
         n => format!("{n} days-agenda"),
     };
     // The weeks the span covers: one, or the first and last.
@@ -411,6 +511,7 @@ pub fn agenda_view(
         format!("W{:02}-W{:02}", iso_week(first), iso_week(last))
     };
     let mut out = format!("{kind} ({weeks}):\n");
+    map.push(None);
     for offset in 0..days {
         let day = add(first, i64::try_from(offset).unwrap_or(0));
         let Some((y, m, d)) = vix_civil_date::civil_from_days(day) else {
@@ -427,70 +528,15 @@ pub fn agenda_view(
             .unwrap_or_default();
         let name = WEEKDAYS.get(weekday(day)).copied().unwrap_or_default();
         let _ = writeln!(out, "{name:<10} {d:>2} {month} {y:>4}{week}");
-        // Deadlines, then scheduled, then plain timestamps, each in file
-        // order (Org's org-agenda-entry-types), sorted stably by time and
-        // urgency.
-        let mut lines: Vec<Line> = Vec::new();
-        for pass in 0..3 {
-            for entry in &all {
-                for (time, leader, urgency) in lines_for(entry, day, today) {
-                    let is_kind = match pass {
-                        0 => {
-                            leader.starts_with("Deadline")
-                                || leader.contains("d. ago")
-                                || leader.starts_with("In ")
-                        }
-                        1 => leader.starts_with("Sched"),
-                        _ => {
-                            !(leader.starts_with("Deadline")
-                                || leader.contains("d. ago")
-                                || leader.starts_with("In ")
-                                || leader.starts_with("Sched"))
-                        }
-                    };
-                    if !is_kind {
-                        continue;
-                    }
-                    let (start_min, end_min) = time.unwrap_or((None, None));
-                    let mut text = format!(
-                        "  {:<12}{}",
-                        format!("{}:", entry.category),
-                        time_field(start_min, end_min)
-                    );
-                    if !leader.is_empty() {
-                        text.push_str(&leader);
-                        text.push(' ');
-                    }
-                    text.push_str(&entry.text);
-                    if !entry.tags.is_empty() {
-                        let used = text
-                            .chars()
-                            .count()
-                            .saturating_add(entry.tags.chars().count());
-                        let pad = width.saturating_sub(1).saturating_sub(used).max(1);
-                        text.push_str(&" ".repeat(pad));
-                        text.push_str(&entry.tags);
-                    }
-                    lines.push(Line {
-                        time: start_min,
-                        urgency,
-                        text,
-                    });
-                }
-            }
-        }
-        lines.sort_by(|a, b| match (a.time, b.time) {
-            (Some(x), Some(y)) => x.cmp(&y).then(b.urgency.cmp(&a.urgency)),
-            (Some(_), None) => std::cmp::Ordering::Less,
-            (None, Some(_)) => std::cmp::Ordering::Greater,
-            (None, None) => b.urgency.cmp(&a.urgency),
-        });
+        map.push(None);
+        let lines = day_lines(&all, day, today, width);
         for line in lines {
             out.push_str(&line.text);
             out.push('\n');
+            map.push(Some(line.at));
         }
     }
-    out
+    (out, map)
 }
 
 #[cfg(test)]
@@ -499,6 +545,17 @@ mod tests {
 
     fn day(y: i64, m: i64, d: i64) -> i64 {
         vix_civil_date::days_from_civil(y, m, d).unwrap()
+    }
+
+    #[test]
+    fn the_map_ties_each_entry_line_to_its_headline() {
+        let files = [(
+            "a.org".to_string(),
+            "* x\n* TODO Due\nDEADLINE: <2026-12-14 Mon>\n".to_string(),
+        )];
+        let (text, map) = agenda_view_mapped(&files, (2026, 12, 14), 1, (2026, 12, 14), 80);
+        assert_eq!(text.lines().count(), map.len());
+        assert_eq!(map, vec![None, None, Some((0, 1))]);
     }
 
     #[test]
