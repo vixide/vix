@@ -105,6 +105,37 @@ fn an_existing_file_is_replaced_only_after_a_yes() {
 }
 
 #[test]
+fn read_only_paths_and_read_only_folders_are_refused() {
+    let mut app = opened("t1052-read-only", "people.csv", PEOPLE, "tools.edit_table");
+    app.editor.read_only_paths = vix_fileops::PathPatterns::new(&["**/locked/**"]);
+    std::fs::create_dir(app.root.join("locked")).unwrap();
+    app.run_action("grid.select_all");
+    app.run_action("grid.export_rows");
+    answer(&mut app, "locked/out.csv");
+    let target = app.root.join("locked/out.csv");
+    assert!(!target.exists(), "nothing written under read_only_paths");
+    let note = t!("msg.replace_read_only_skipped", path = target.display()).to_string();
+    assert_eq!(app.messages.items.last().unwrap().text, note);
+    assert_eq!(app.status, note);
+    assert!(app.confirm.is_none());
+    // A folder the user cannot write to is refused the same way.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = app.root.join("sealed");
+        std::fs::create_dir(&dir).unwrap();
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o555)).unwrap();
+        app.run_action("grid.export_rows");
+        answer(&mut app, "sealed/out.csv");
+        let target = dir.join("out.csv");
+        let refused = t!("msg.replace_read_only_skipped", path = target.display()).to_string();
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(!target.exists());
+        assert_eq!(app.status, refused);
+    }
+}
+
+#[test]
 fn column_view_exports_its_rows_named_after_the_org_file() {
     let org = "#+COLUMNS: %25ITEM %TODO\n* TODO Task, one\n* Other\n";
     let mut app = opened("t1049-columns", "plan.org", org, "org.column_view");

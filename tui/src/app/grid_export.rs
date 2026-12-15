@@ -104,6 +104,13 @@ impl App {
             return;
         }
         let path = self.resolve(raw);
+        if !self.export_writable(&path) {
+            self.grid_host.export = None;
+            let note = t!("msg.replace_read_only_skipped", path = path.display()).to_string();
+            self.messages.error(note.clone());
+            self.status = note;
+            return;
+        }
         let auth = crate::authority::current();
         let is_link = auth.symlink_metadata(&path).is_ok_and(|m| m.is_symlink());
         if is_link || auth.exists(&path) {
@@ -115,6 +122,27 @@ impl App {
             return;
         }
         self.write_grid_export(&path);
+    }
+
+    /// Whether the export may write `path`: no `read_only_paths` pattern
+    /// matches it (as files opened from there are locked), the file is not
+    /// read-only, and the nearest folder of it that exists is writable.
+    fn export_writable(&self, path: &Path) -> bool {
+        if self
+            .editor
+            .read_only_paths
+            .matches(&App::canonical_target(path))
+        {
+            return false;
+        }
+        let auth = crate::authority::current();
+        if auth.metadata(path).is_ok_and(|m| m.readonly) {
+            return false;
+        }
+        path.ancestors()
+            .skip(1)
+            .find_map(|dir| auth.metadata(dir).ok())
+            .is_some_and(|m| m.is_dir() && !m.readonly)
     }
 
     /// Write the pending rows to `path` (TSV for a `.tsv` name, else CSV),

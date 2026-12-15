@@ -269,6 +269,10 @@ becomes `_`, and a taken name is numbered (`-rows-2.csv`, up to 99).
   always first, the rows in the order shown.
 - The write goes through the workspace authority's crash-safe
   `write_atomic`, so a remote workspace writes on its host.
+- A path under a `read_only_paths` pattern, a read-only file, or one in
+  a folder that cannot be written is refused before anything is asked or
+  written (`msg.replace_read_only_skipped`, in Messages and the status
+  line).
 - An existing file (or a symbolic link) is not replaced without a yes:
   the Save As question (`confirm.save_as_overwrite`, `y` or `n`/Esc;
   `ConfirmKind::GridExportOverwrite`); `n`, Esc or an empty path write
@@ -424,6 +428,7 @@ Declared figures, all screen geometry in terminal columns or rows:
   and numbered name, the overwrite question and Messages, from each grid,
   `tui/src/app/grid_export/tests.rs` (`the_table_editor_exports_csv_and_tsv_to_the_seeded_name`,
   `an_existing_file_is_replaced_only_after_a_yes`,
+  `read_only_paths_and_read_only_folders_are_refused`,
   `column_view_exports_its_rows_named_after_the_org_file`,
   `the_results_grid_exports_its_rows_named_results`),
   `crates/vix-data-grid/src/export.rs::tsv_files_keep_their_columns_and_take_no_quotes`,

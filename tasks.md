@@ -13426,7 +13426,8 @@ same in the TUI and the GUIs.
   the seeded name, from each grid. (Done: `tui/src/app/grid_export.rs`
   (prompt `PromptKind::GridExport`, seed, `write_atomic`, Messages),
   `overwrite.rs` (the Save As question reused,
-  `ConfirmKind::GridExportOverwrite`), the `GridQuestion` overlay row over
+  `ConfirmKind::GridExportOverwrite`), `read_only_paths` and read-only
+  folders refused, the `GridQuestion` overlay row over
   the grids, `vix_data_grid::tsv_file`, `GridAction::ExportRowsToTab`
   (`grid.export_rows_tab`), `Browser::results_table`.)
 
