@@ -12,17 +12,19 @@ use super::App;
 
 /// `path` as Org names it in `ARCHIVE_FILE`: the home folder as `~`.
 fn org_file_name(path: &Path) -> String {
-    let shown = path.display().to_string();
-    let home = std::env::var("HOME")
-        .ok()
-        .filter(|h| !h.is_empty() && h != "/");
-    match home.and_then(|h| {
-        shown
-            .strip_prefix(&format!("{}/", h.trim_end_matches('/')))
-            .map(str::to_string)
-    }) {
-        Some(rest) => format!("~/{rest}"),
-        None => shown,
+    let home = std::env::var_os("HOME").filter(|h| !h.is_empty() && h != "/");
+    // Compared by path components, not as text: on Windows a path joined
+    // under the home folder mixes `\` and `/` separators.
+    let rest = home.and_then(|h| path.strip_prefix(Path::new(&h)).ok());
+    match rest.filter(|r| !r.as_os_str().is_empty()) {
+        Some(rest) => {
+            let parts: Vec<String> = rest
+                .components()
+                .map(|c| c.as_os_str().to_string_lossy().into_owned())
+                .collect();
+            format!("~/{}", parts.join("/"))
+        }
+        None => path.display().to_string(),
     }
 }
 
