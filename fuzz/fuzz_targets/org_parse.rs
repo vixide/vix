@@ -83,5 +83,15 @@ fuzz_target!(|data: &[u8]| {
                 assert!(vix_org::headline_level(after[line]).is_some());
             }
         }
+        // Prose (T1017) is never longer than the text (a link's description
+        // is inside it), and a word goal from the file or a heading never
+        // panics.
+        let prose = vix_org::prose_count(s);
+        assert!(prose.chars <= s.chars().count());
+        assert!(prose.words == 0 || prose.chars >= prose.words);
+        let _ = vix_org::file_word_goal(s);
+        for line in 0..split.len().min(32) {
+            let _ = vix_org::heading_word_goal(s, line);
+        }
     }
 });
