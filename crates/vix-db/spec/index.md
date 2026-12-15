@@ -236,7 +236,7 @@ TUI), fitted to Vix's persistent sqlx session (`db::session`):
   second says so), and a right click, `Menu` or `Shift+F10` opens the grid
   menu (T1033) with Copy as SQL INSERT (in the connection's dialect, empty
   cells `NULL`) and Delete Rows, which stages deletes for `W` and is
-  refused on a read-only result (`results/control.rs`). A hand width is
+  refused on a read-only result (`crates/vix-db/src/results/control.rs`). A hand width is
   kept for the same query in the session. `v`
   opens a full-content cell viewer with a JSON pretty-print toggle (`p`), and
   `e` exports the filtered+sorted view as CSV, TSV, JSON, NDJSON, Markdown,
