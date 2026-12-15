@@ -40,7 +40,8 @@ pub use headline_nav::{
 mod todo_meta;
 pub use todo_meta::{
     close_headline, cycle_todo_at, has_checkbox, move_subtree_down, move_subtree_up, priority,
-    priority_down, priority_up, set_priority, toggle_checkbox, update_statistics,
+    priority_down, priority_up, set_priority, shift_todo_at, switch_todo_set_at, toggle_checkbox,
+    update_statistics,
 };
 use todo_meta::{headline_todo, strip_priority};
 
@@ -221,8 +222,7 @@ fn reindent_subtree(text: &str, line: usize, deeper: bool) -> Option<String> {
     Some(out.join("\n"))
 }
 
-/// Cycle the TODO state of the headline at `line` within its keyword set (the
-/// file's `#+TODO:` lines, else `TODO | DONE`), as Org does. `None` off a headline.
+/// Cycle headline `line`'s keyword within its set (the file's `#+TODO` lines), as Org does.
 #[must_use]
 pub fn cycle_todo(text: &str, line: usize) -> Option<String> {
     todo_meta::cycle_in_sets(text, line)

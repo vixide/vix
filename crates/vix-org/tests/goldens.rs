@@ -111,6 +111,12 @@ fn replay(command: &str, spec: &str, before: &str, line: usize) -> Option<String
         "close" => vix_org::close_headline(before, line, NOW, ""),
         "sort-alpha" => vix_org::sort_children(before, line),
         "todo-done" | "todo-cycle" => vix_org::cycle_todo_at(before, line, NOW),
+        "todo-next" | "todo-previous" => {
+            vix_org::shift_todo_at(before, line, NOW, command == "todo-next")
+        }
+        "todo-next-set" | "todo-previous-set" => {
+            vix_org::switch_todo_set_at(before, line, NOW, command == "todo-next-set")
+        }
         "day-up" | "day-down" => {
             let col: usize = field(spec, "col").and_then(|c| c.parse().ok()).unwrap_or(0);
             let start: usize = before

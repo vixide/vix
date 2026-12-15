@@ -589,7 +589,7 @@ mod logging;
 
 #[path = "repeat.rs"]
 mod repeat;
-pub use repeat::cycle_todo_at;
+pub use repeat::{cycle_todo_at, shift_todo_at, switch_todo_set_at};
 
 #[cfg(test)]
 mod tests {
