@@ -7523,6 +7523,7 @@ dependencies = [
  "vix-case",
  "vix-checksum-tool",
  "vix-choice-list",
+ "vix-civil-date",
  "vix-clipboard",
  "vix-clock-panel",
  "vix-color-converter-tool",

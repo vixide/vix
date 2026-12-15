@@ -80,25 +80,7 @@ fn replay(command: &str, spec: &str, before: &str, line: usize) -> Option<String
                 .expect("a target");
             vix_org::refile(before, line, target.saturating_sub(1)).map(|(t, _)| t)
         }
-        "agenda" => {
-            let (y, m, d) = field(spec, "start").and_then(|s| {
-                let mut p = s.split('-').map(|n| n.parse::<i64>().ok());
-                Some((p.next()??, p.next()??, p.next()??))
-            })?;
-            let days = match field(spec, "span") {
-                Some("day") => 1,
-                Some("week") => 7,
-                other => other.and_then(|n| n.parse().ok()).unwrap_or(7),
-            };
-            let files = [("case.org".to_string(), before.to_string())];
-            Some(vix_org::agenda_view(
-                &files,
-                (y, m, d),
-                days,
-                (2026, 12, 14),
-                80,
-            ))
-        }
+        "agenda" => replay_agenda(spec, before),
         "archive" => vix_org::archive_subtree(before, line, NOW).map(|(rest, _)| rest),
         "footnote-new" => {
             let col: usize = field(spec, "col").and_then(|c| c.parse().ok()).unwrap_or(0);
@@ -158,6 +140,46 @@ fn replay(command: &str, spec: &str, before: &str, line: usize) -> Option<String
         }
         other => panic!("no replay for command {other:?}"),
     }
+}
+
+/// What `vix_org::agenda_view` makes of `before` for an `agenda` case: its
+/// `start:` day and `span:` (day, week, month or a number of days), today
+/// being the recorder's fixed 2026-12-14.
+fn replay_agenda(spec: &str, before: &str) -> Option<String> {
+    let (y, m, d) = field(spec, "start").and_then(|s| {
+        let mut p = s.split('-').map(|n| n.parse::<i64>().ok());
+        Some((p.next()??, p.next()??, p.next()??))
+    })?;
+    let days = match field(spec, "span") {
+        Some("day") => 1,
+        Some("week") => 7,
+        Some("month") => {
+            let leap = y % 4 == 0 && (y % 100 != 0 || y % 400 == 0);
+            [
+                31,
+                if leap { 29 } else { 28 },
+                31,
+                30,
+                31,
+                30,
+                31,
+                31,
+                30,
+                31,
+                30,
+                31,
+            ][usize::try_from(m - 1).unwrap_or(0)]
+        }
+        other => other.and_then(|n| n.parse().ok()).unwrap_or(7),
+    };
+    let files = [("case.org".to_string(), before.to_string())];
+    Some(vix_org::agenda_view(
+        &files,
+        (y, m, d),
+        days,
+        (2026, 12, 14),
+        80,
+    ))
 }
 
 /// The value of `key` in a `.cmd` file.

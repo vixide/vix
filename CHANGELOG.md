@@ -6,6 +6,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Changed: **Org → Agenda → Weekly/Daily Agenda** shows a week from today laid out as Emacs Org's agenda (deadline warnings, overdue and past-scheduled items on today, repeating tasks on every day), and `d`, `w`, `m`, `f`, `b` and `.` in the agenda change the span as in Org; unscheduled TODOs are in the Global TODO List (T1012, in part).
 - Added (library): `vix_org::agenda_view` lays out a day, week or N-day Org agenda exactly as Emacs Org 9.8.7 does: deadline warnings and `-Nd` cookies, overdue deadlines and past scheduled items carried to today, repeating entries on every day they fall on, date ranges, and Org's order within a day; checked with 28 Emacs golden cases (T1012, in part).
 - Added: the README has a "Known limitations" section: what people most often expect that Vix does not do yet, each with its task; a test fails when a listed task is done (T1041).
 - Added: a built-in Markdown language server: in a trusted workspace a `.md` file starts markdown-oxide, or Marksman when only it is installed (`lsp_preferred` picks), so `[[` completes wiki links, Go to Definition follows a `[[Note]]` link and Find References on a note lists its backlinks. When neither is installed Messages says how to install markdown-oxide (T1042). [LSP spec](crates/vix-lsp/spec/index.md#built-in-servers).

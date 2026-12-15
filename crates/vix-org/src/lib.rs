@@ -60,8 +60,8 @@ pub use text_refs::{
 
 mod agenda;
 pub use agenda::{
-    AgendaItem, agenda, agenda_items, agenda_view, clock_in, clock_out, render_agenda, render_list,
-    search, stuck_projects, tags_match, time_report, todo_list,
+    AgendaItem, agenda, agenda_items, agenda_view, agenda_view_mapped, clock_in, clock_out,
+    render_agenda, render_list, search, stuck_projects, tags_match, time_report, todo_list,
 };
 
 mod export;

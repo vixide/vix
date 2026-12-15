@@ -1471,11 +1471,7 @@ impl App {
             .map(|(_, n, c)| (n.clone(), c.clone()))
             .collect();
         let (items, text, line_map) = match kind {
-            AgendaKind::Weekly => {
-                let items = crate::org::agenda_items(&files);
-                let (text, map) = crate::org::render_agenda(&items);
-                (items, text, map)
-            }
+            AgendaKind::Weekly { start, days } => return self.span_view(*start, *days),
             AgendaKind::Todo => {
                 Self::list_view(&t!("agenda.todo.title"), crate::org::todo_list(&files))
             }
@@ -1539,11 +1535,6 @@ impl App {
         self.status = t!("status.org_agenda_view", count = count).to_string();
     }
 
-    /// Weekly/daily agenda (Org agenda `a`).
-    fn org_agenda(&mut self) {
-        self.open_view(&AgendaKind::Weekly);
-    }
-
     /// Rebuild the open agenda buffer in place after a task changed, keeping the
     /// cursor on `cursor_line` and preserving which view is shown.
     fn rebuild_agenda(&mut self, cursor_line: usize) {
@@ -1576,6 +1567,12 @@ impl App {
             return true;
         }
         if plain && key.code == KeyCode::Char('t') && self.agenda_todo_at_cursor() {
+            return true;
+        }
+        if plain
+            && let KeyCode::Char(c) = key.code
+            && self.agenda_span_key(c)
+        {
             return true;
         }
         false
@@ -1851,6 +1848,7 @@ impl App {
     }
 }
 
+mod agenda_span;
 mod archive;
 mod todo_keys;
 
