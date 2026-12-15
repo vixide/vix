@@ -1,0 +1,4 @@
+* TODO Weekly review
+SCHEDULED: <2026-12-07 Mon +1w>
+* TODO Daily
+SCHEDULED: <2026-12-13 Sun .+1d>

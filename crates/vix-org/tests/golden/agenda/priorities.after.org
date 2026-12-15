@@ -1,0 +1,5 @@
+Day-agenda (W51):
+Monday     14 December 2026 W51
+  case:       Scheduled:  TODO [#A] High
+  case:       Scheduled:  TODO Plain
+  case:       Scheduled:  TODO [#C] Low

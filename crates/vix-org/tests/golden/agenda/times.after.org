@@ -1,0 +1,6 @@
+Day-agenda (W51):
+Monday     14 December 2026 W51
+  case:        9:15-9:30  Standup
+  case:       12:30...... Lunch
+  case:       15:00...... Scheduled:  TODO Call
+  case:       Scheduled:  TODO Untimed

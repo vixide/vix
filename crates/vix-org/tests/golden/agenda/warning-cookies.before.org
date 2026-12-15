@@ -1,0 +1,6 @@
+* TODO Soon
+DEADLINE: <2026-12-20 Sun -3d>
+* TODO Later
+DEADLINE: <2026-12-17 Thu -5d>
+* TODO Far
+DEADLINE: <2027-01-10 Sun>
