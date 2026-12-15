@@ -13,6 +13,7 @@
 //!
 //! All functions are pure so they can be unit-tested without a live editor.
 
+use crate::todo_meta::keywords::{self, TodoSet};
 use crate::{add_or, line_at, next, properties_and_dates::realign_at, sub_or};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt::Write as _;
@@ -40,11 +41,10 @@ const SPECIAL_PROPERTIES: &[&str] = &[
     "BLOCKED",
 ];
 
-/// TODO-like keywords this crate recognizes when scanning a headline's text for
-/// column view (beyond the crate-wide literal `TODO`/`DONE` pair other helpers
-/// hardcode): a fixed, conservative word list rather than a general "any
-/// uppercase word" heuristic, so an all-caps title word (an acronym like `URL`)
-/// is never mistaken for a keyword.
+/// The fixed keyword list [`todo_keywords`] gives (kept for its callers);
+/// column view itself reads a headline's keyword by the file's `#+TODO` sets
+/// (T1010), as Org does, so a word in no set (`WAITING` in a file that
+/// declares none) is title text, and an acronym like `URL` never a keyword.
 const KEYWORDS: &[&str] = &[
     "TODO",
     "DONE",
@@ -381,29 +381,23 @@ fn direct_children(lines: &[&str], h: usize) -> Vec<usize> {
     kids
 }
 
-/// Split a headline's post-stars text into its recognized TODO-like keyword
-/// (see [`KEYWORDS`]) and the remaining body. Unlike `crate::todo_meta::split_keyword`
-/// (hardcoded to literal `TODO`/`DONE`), this also recognizes the common
-/// extra states column view needs to display and edit.
-fn split_keyword_generic(rest: &str) -> (&str, &str) {
-    let word_end = rest.find(char::is_whitespace).unwrap_or(rest.len());
-    let word = rest.get(..word_end).unwrap_or_default();
-    if KEYWORDS.contains(&word) {
-        (word, rest.get(word_end..).unwrap_or_default().trim_start())
-    } else {
-        ("", rest)
-    }
+/// Split a headline's post-stars text into its keyword by `sets` (the file's
+/// `#+TODO` sets, T1010) and the remaining body, as column view shows and
+/// edits them.
+fn split_keyword_generic<'a>(sets: &[TodoSet], rest: &'a str) -> (&'a str, &'a str) {
+    let (kw, body) = keywords::split(sets, rest);
+    (kw.unwrap_or_default(), body.trim_start())
 }
 
 /// A headline's `(keyword, priority-cookie-display, title)`, with the trailing
 /// tags group already stripped.
-fn parse_headline_parts(line: &str) -> (String, String, String) {
+fn parse_headline_parts(sets: &[TodoSet], line: &str) -> (String, String, String) {
     let Some(level) = crate::headline_level(line) else {
         return (String::new(), String::new(), String::new());
     };
     let bare = crate::properties_and_dates::TAGS.replace(line, "");
     let rest = bare.get(level..).unwrap_or_default().trim();
-    let (kw, body) = split_keyword_generic(rest);
+    let (kw, body) = split_keyword_generic(sets, rest);
     let (prio, title) = match crate::todo_meta::strip_priority(body) {
         Some((p, after)) => (format!("[#{p}]"), after),
         None => (String::new(), body),
@@ -414,17 +408,17 @@ fn parse_headline_parts(line: &str) -> (String, String, String) {
 /// The `ITEM` column value: the headline title with stars, TODO keyword,
 /// priority cookie and tags stripped.
 pub(crate) fn item_text(lines: &[&str], h: usize) -> String {
-    parse_headline_parts(line_at(lines, h)).2
+    parse_headline_parts(&keywords::sets_of_lines(lines), line_at(lines, h)).2
 }
 
 /// The `TODO` column value: the leading keyword (`""` if none).
-pub(crate) fn item_keyword(line: &str) -> String {
-    parse_headline_parts(line).0
+pub(crate) fn item_keyword(lines: &[&str], h: usize) -> String {
+    parse_headline_parts(&keywords::sets_of_lines(lines), line_at(lines, h)).0
 }
 
 /// The `PRIORITY` column value, rendered as `[#A]` (`""` if none).
 fn item_priority(lines: &[&str], h: usize) -> String {
-    parse_headline_parts(line_at(lines, h)).1
+    parse_headline_parts(&keywords::sets_of_lines(lines), line_at(lines, h)).1
 }
 
 /// A headline's own trailing `:tag:tag:` group, colon-wrapped (`""` if none).
@@ -612,7 +606,7 @@ fn blocked_value(lines: &[&str], h: usize) -> String {
     if !kids.is_empty()
         && kids
             .iter()
-            .any(|&k| item_keyword(line_at(lines, k)) != crate::DONE)
+            .any(|&k| !keywords::is_done(&keywords::sets_of_lines(lines), &item_keyword(lines, k)))
     {
         "t".to_string()
     } else {
@@ -632,7 +626,7 @@ fn entry_value(
 ) -> String {
     match col.property.to_ascii_uppercase().as_str() {
         "ITEM" => item_text(lines, h),
-        "TODO" => item_keyword(line_at(lines, h)),
+        "TODO" => item_keyword(lines, h),
         "PRIORITY" => item_priority(lines, h),
         "TAGS" => item_tags(lines, h),
         "ALLTAGS" => item_alltags(lines, h),
@@ -658,13 +652,19 @@ fn is_special_property(name: &str) -> bool {
         .any(|s| s.eq_ignore_ascii_case(name))
 }
 
-/// The fixed TODO-like keyword list this crate recognizes (see `KEYWORDS`, private),
-/// for callers (the interactive column-view overlay) that need a fallback
-/// cycle for a `TODO` column with no explicit `TODO_ALL` allowed-value list —
-/// matching real Org, where `TODO` always has *some* cycle even undeclared.
+/// A fixed TODO-like keyword list, kept for callers that have no file; a
+/// `TODO` column's fallback cycle comes from [`todo_keywords_in`].
 #[must_use]
 pub fn todo_keywords() -> &'static [&'static str] {
     KEYWORDS
+}
+
+/// Every keyword `text`'s `#+TODO` sets name, in order (Org's `TODO`,
+/// `DONE` when it names none): the cycle a `TODO` column with no
+/// `TODO_ALL` list offers, as Org offers the file's keywords (T1010).
+#[must_use]
+pub fn todo_keywords_in(text: &str) -> Vec<String> {
+    keywords::all_states(text)
 }
 
 /// Resolve which ancestor headline (if any) owns the effective `COLUMNS`
@@ -1235,7 +1235,7 @@ fn set_item_text(text: &str, line: usize, new_title: &str) -> Option<String> {
         .replace(&original, "")
         .to_string();
     let rest = bare.get(level..).unwrap_or_default().trim();
-    let (kw, body) = split_keyword_generic(rest);
+    let (kw, body) = split_keyword_generic(&keywords::todo_sets(text), rest);
     let kw_prefix = if kw.is_empty() {
         String::new()
     } else {
@@ -1257,7 +1257,7 @@ fn set_item_todo(text: &str, line: usize, new_keyword: &str) -> Option<String> {
     let original = *lines.get(line)?;
     let level = crate::headline_level(original)?;
     let (prefix, rest) = original.split_at_checked(next(level))?;
-    let (_, body) = split_keyword_generic(rest);
+    let (_, body) = split_keyword_generic(&keywords::todo_sets(text), rest);
     let new_keyword = new_keyword.trim();
     let new_rest = if new_keyword.is_empty() {
         body.to_string()
@@ -2623,7 +2623,7 @@ mod cov_tests {
         // Edge helpers: non-headline inputs, tagless headline, plain headline title edit.
         assert_eq!(direct_children(&["plain"], 0), Vec::<usize>::new());
         assert_eq!(
-            parse_headline_parts("plain"),
+            parse_headline_parts(&keywords::todo_sets(""), "plain"),
             (String::new(), String::new(), String::new())
         );
         assert_eq!(item_alltags(&["* Bare"], 0), "");

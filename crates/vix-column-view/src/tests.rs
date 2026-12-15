@@ -105,15 +105,15 @@ fn allowed_value_cycling_and_digit_select() {
 }
 
 #[test]
-fn todo_column_falls_back_to_the_fixed_keyword_list() {
-    let doc = "* TODO Task\n";
+fn todo_column_falls_back_to_the_files_keywords() {
+    let doc = "#+TODO: TODO NEXT | DONE\n* TODO Task\n";
     let mut view = ColumnView::open(doc, 0, (2026, 8, 12), None);
     let mut buf = doc.to_string();
     view.col = 1; // TODO column of the hardcoded default spec
-    view.handle_key(key('n'), &mut buf);
+    view.handle_key(shift(KeyCode::Right), &mut buf);
     assert!(
-        todo_keywords().contains(&view.cell(0, 1)),
-        "cycled into the fixed keyword list: {}",
+        view.cell(0, 1) == "NEXT",
+        "cycled to the file's next keyword: {}",
         view.cell(0, 1)
     );
 }
@@ -563,7 +563,7 @@ fn l4_defensive_out_of_range_and_stale_buffer_paths() {
     let (mut view, mut buf) = open_doc(DOC);
     // Out-of-range column in `allowed_values_for_current` and `commit_allowed_edit`.
     view.col = 99;
-    assert_eq!(view.allowed_values_for_current(), Vec::<String>::new());
+    assert_eq!(view.allowed_values_for_current(&buf), Vec::<String>::new());
     view.edit_buf = "a b".to_string();
     view.commit_allowed_edit(&mut buf);
     assert_eq!(view.edit_buf, "");

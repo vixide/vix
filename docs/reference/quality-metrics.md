@@ -48,7 +48,7 @@ with `main`, and no file over 800 lines may grow. A line marked
 | Files over 800 lines | 112 |
 | `.unwrap()` and `.expect(` calls | 29 |
 | `allow` and `expect` attributes | 154 |
-| `TODO` and `FIXME` without a task id | 5 |
+| `TODO` and `FIXME` without a task id | 4 |
 
 ## Crates per layer
 

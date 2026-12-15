@@ -12993,9 +12993,10 @@ and T1015; then T1016–T1018; T1019 needs the maintainer.
   and repeats use them (a sequence resets to its first state, a type set to
   the state it had, the state line naming both keywords), and so do priority, Mark Done,
   statistics cookies, the agenda's TODO lists, stuck projects and the TODO
-  sparse tree; 24 goldens under `keywords/`, all matching Org 9.8.7. Left:
-  the `org_todo_keywords` setting, set switching and fast selection,
-  logging markers, and column view's own keyword list.)
+  sparse tree, and column view (its `TODO` column cycles the file's
+  keywords, `todo_keywords_in`); 24 goldens under `keywords/`, all matching
+  Org 9.8.7. Left: the `org_todo_keywords` setting, set switching and fast
+  selection, and logging markers.)
 
 - [~] **T1011 — Repeating tasks.** (Started: `vix_org::cycle_todo_at`
   repeats a task marked done whose planning line has a `+`, `++` or `.+`
@@ -13267,9 +13268,10 @@ same in the TUI and the GUIs.
   gone. Widths from header + first 64 rows per revision + visible rows, never
   shrinking while scrolling; `idle_frames_read_only_the_visible_rows` counts
   reads over 10,000 rows; bench `crates/vix-edit-table/benches/grid.rs`
-  measured open 96 ms, frames 160 to 180 µs mean at 100,000 rows. No budget
-  was added: `scripts/bench-budgets.json` is the maintainer's
-  (`agents/conventions.md`); the measured run is in the commit message.
+  measured open 96 ms, frames 160 to 180 µs mean at 100,000 rows. The
+  maintainer chose 1,000,000 rows for the budgeted run (2026-12-15): open
+  0.99 s, frames 160 to 183 µs mean; budgets 1.5 × those means in
+  `scripts/bench-budgets.json`.
   Open: the results grid's `filtered()` still reads every row per frame when
   a filter or sort is set.)
   Acceptance: a new crate `crates/vix-data-grid` (with its spec, in the

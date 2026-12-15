@@ -64,7 +64,7 @@ use vix_input::{KeyCode, KeyEvent, KeyModifiers};
 use vix_org::{
     ColumnDef, ColumnRow, ColumnsSpec, apply_column_edit, build_column_table, columns_spec_anchor,
     governing_subtree, headline_level, move_subtree_down, move_subtree_up, set_property,
-    todo_keywords,
+    todo_keywords_in,
 };
 
 /// `a - b`, or the declared `fallback` when it would go below zero. The
@@ -419,7 +419,7 @@ impl ColumnView {
             }
             KeyCode::Char('p') => self.cycle_allowed(text, false),
             KeyCode::Char('e') => self.begin_edit(),
-            KeyCode::Char('a') => self.begin_edit_allowed(),
+            KeyCode::Char('a') => self.begin_edit_allowed(text),
             KeyCode::Char('v') => self.show_value(),
             KeyCode::Char('r') => self.rebuild_rows(text),
             KeyCode::Char('q') | KeyCode::Esc => return Outcome::Close,
@@ -488,15 +488,15 @@ impl ColumnView {
 
     /// The allowed-value list for the current column: its declared
     /// `PROPERTY_ALL` list, or (only for `TODO`, with no declared list) the
-    /// crate's fixed TODO-keyword fallback.
-    fn allowed_values_for_current(&self) -> Vec<String> {
+    /// keywords `text`'s `#+TODO` sets name, as Org offers them (T1010).
+    fn allowed_values_for_current(&self, text: &str) -> Vec<String> {
         let Some(col) = self.spec.columns.get(self.col) else {
             return Vec::new();
         };
         let declared = self.spec.allowed_values.get(&col.property).cloned();
         declared.unwrap_or_else(|| {
             if col.property.eq_ignore_ascii_case("TODO") {
-                todo_keywords().iter().map(|s| (*s).to_string()).collect()
+                todo_keywords_in(text)
             } else {
                 Vec::new()
             }
@@ -506,7 +506,7 @@ impl ColumnView {
     /// `S-Right` (`forward`) or `p`/`S-Left`: cycle the current field to
     /// the next/previous allowed value, wrapping. No-op with no list.
     fn cycle_allowed(&mut self, text: &mut String, forward: bool) {
-        let list = self.allowed_values_for_current();
+        let list = self.allowed_values_for_current(text);
         if list.is_empty() {
             return;
         }
@@ -528,7 +528,7 @@ impl ColumnView {
     /// `1`-`9`/`0`: jump the current field to the `n`th (1-indexed, `0` = 10th)
     /// allowed value. No-op with no list or fewer entries.
     fn jump_allowed(&mut self, text: &mut String, n: usize) {
-        let list = self.allowed_values_for_current();
+        let list = self.allowed_values_for_current(text);
         let Some(value) = list.get(sub_or(n, 1, 0)).cloned() else {
             return;
         };
@@ -553,8 +553,8 @@ impl ColumnView {
 
     /// `a`: seed the edit buffer with the current column's allowed-value
     /// list (space/quote-joined) and enter [`Mode::EditAllowed`].
-    fn begin_edit_allowed(&mut self) {
-        let existing = self.allowed_values_for_current();
+    fn begin_edit_allowed(&mut self, text: &str) {
+        let existing = self.allowed_values_for_current(text);
         self.edit_buf = join_quoted(&existing);
         self.mode = Mode::EditAllowed;
     }
