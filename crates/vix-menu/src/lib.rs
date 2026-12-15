@@ -1,11 +1,9 @@
-//! Top menu bar with keyboard-navigable dropdowns (a dropdown plus up to two
-//! nested submenu levels).
+//! Top menu bar with keyboard-navigable dropdowns and up to two nested submenu levels.
 //!
-//! Menu items carry an `action` string that `App::run_action` dispatches; the
-//! command palette reuses the very same action names. Display text is stored as
-//! an i18n key (see `locales/`) and translated at render time via [`Item::label`]
-//! and [`MenuDef::title`], so the bar follows the active locale. An item may
-//! instead open a nested submenu (e.g. View → Editor, Edit → Find).
+//! Menu items carry an `action` string that `App::run_action` dispatches; the command palette
+//! reuses the very same action names. Display text is stored as an i18n key (see `locales/`) and
+//! translated at render time via [`Item::label`] and [`MenuDef::title`], so the bar follows the
+//! active locale. An item may instead open a nested submenu (e.g. View → Editor, Edit → Find).
 //!
 //! # Structure
 //!
@@ -2658,6 +2656,7 @@ const ORG: &[Item] = &[
     Item::sub("menu.item.org.links", ORG_LINKS),
     SEP,
     Item::leaf("menu.item.org.cycle_todo", "org.cycle_todo", "C-c C-t"),
+    Item::sub("menu.item.org.todo_keywords", org_todo::ORG_TODO_KEYWORDS),
     Item::leaf("menu.item.org.priority.up", "org.priority.up", ""),
     Item::leaf("menu.item.org.priority.down", "org.priority.down", ""),
     Item::leaf("menu.item.org.close_note", "org.close_note", "C-u C-c C-t"),
@@ -3618,6 +3617,7 @@ impl Menu {
     }
 }
 
+mod org_todo;
 mod path;
 pub use path::menu_path;
 
