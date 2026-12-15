@@ -57,7 +57,8 @@ impl App {
     /// Without the database workbench there is no results grid.
     #[cfg(not(feature = "sql"))]
     fn db_grid(&mut self) -> Option<&mut dyn GridControl> {
-        None
+        // The stand-in `Browser` is never constructed, so this is `None`.
+        self.db.as_mut().and(None)
     }
 
     /// The key the open grid's widths are kept under.
@@ -89,7 +90,7 @@ impl App {
     /// Without the database workbench there is no results grid.
     #[cfg(not(feature = "sql"))]
     fn db_grid_key(&self) -> Option<String> {
-        None
+        self.db.as_ref().and(None)
     }
 
     /// Offer `mouse` to the open grid (T1032 to T1034); true when it took it.
