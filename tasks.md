@@ -12995,8 +12995,10 @@ and T1015; then T1016–T1018; T1019 needs the maintainer.
   statistics cookies, the agenda's TODO lists, stuck projects and the TODO
   sparse tree, and column view (its `TODO` column cycles the file's
   keywords, `todo_keywords_in`); 24 goldens under `keywords/`, all matching
-  Org 9.8.7. Left: the `org_todo_keywords` setting, set switching and fast
-  selection, and logging markers.)
+  Org 9.8.7; `!`/`/!` markers and `#+STARTUP: logdone` log as Org does
+  (`logging.rs`, 12 goldens under `logging/`). Left: the
+  `org_todo_keywords` setting, set switching and fast selection, the `@`
+  note prompt, and `org_log_into_drawer`.)
 
 - [~] **T1011 — Repeating tasks.** (Started: `vix_org::cycle_todo_at`
   repeats a task marked done whose planning line has a `+`, `++` or `.+`

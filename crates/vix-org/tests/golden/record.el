@@ -12,6 +12,20 @@
 (advice-add 'format-time-string :around
             (lambda (orig fmt &optional time zone)
               (funcall orig fmt (or time (current-time)) zone)))
+;; Every built-in that reads the clock when given no time: Org's ++ and .+
+;; repeaters ask decode-time for "today", which current-time alone missed
+;; (a recording on another day moved those dates).
+(dolist (fn '(decode-time float-time time-convert current-time-string
+              current-time-zone time-to-seconds))
+  (advice-add fn :around
+              (lambda (orig &optional time &rest rest)
+                (apply orig (or time (current-time)) rest))))
+;; Time arithmetic reads nil as "now" in C, past the advice above
+;; (org-today is time-subtract nil ...).
+(dolist (fn '(time-add time-subtract time-less-p time-equal-p))
+  (advice-add fn :around
+              (lambda (orig a b)
+                (funcall orig (or a (current-time)) (or b (current-time))))))
 
 (defun vix-golden--field (spec key)
   "The value of KEY in the case SPEC (`key: value' lines)."
@@ -45,7 +59,11 @@
       ("priority-up" (org-priority-up))
       ("priority-down" (org-priority-down))
       ("toggle-checkbox" (org-toggle-checkbox))
-      ("todo-cycle" (org-todo))
+      ("todo-cycle"
+       (org-todo)
+       ;; A logged state change is written from post-command-hook, which
+       ;; batch Emacs never runs.
+       (when (memq 'org-add-log-note post-command-hook) (org-add-log-note)))
       ("day-up" (org-timestamp-up-day))
       ("day-down" (org-timestamp-down-day))
       ("refile"
