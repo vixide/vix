@@ -223,6 +223,15 @@
       contacts with vCard export, and Org-roam: linked notes with link
       completion, a dailies calendar, and a live backlinks panel.
     </p>
+    <p>
+      <em>Not released yet:</em> Org commands write what Emacs Org writes, so
+      a file reads the same in both — checked against Org 9.8.7 with 173
+      cases recorded in Emacs (129 Org, 44 tables), each replayed in Vix's
+      tests. A file can declare its own TODO keywords
+      (<code>#+TODO: TODO NEXT | DONE CANCELLED</code>), with state-change
+      logging, <code>#+STARTUP: logdone</code> and <code>logdrawer</code>,
+      and Org → TODO Keywords to step through them.
+    </p>
   </div>
 </section>
 
