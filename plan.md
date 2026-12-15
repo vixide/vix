@@ -907,6 +907,29 @@ Not adopted: a GPU-only front end, Zed's extension format through wasmtime
 (an idea for later), a self-updater, built-in linters for one ecosystem, and
 the visual effects.
 
+## Lessons from Lode (assessed 2026-12-15)
+
+[Lode](https://github.com/lode-notes/lode) is a new offline editor for
+folders of Markdown notes (Tauri and Svelte, AGPL-3.0-only, 1.2.1 beta),
+aimed at people leaving Obsidian. It is careful about what loses notes:
+links follow renames, broken ones are listed for repair, and a bulk change
+can be undone after a restart. Vix's notes features grew up around Org; a
+Markdown `[[link]]` in a fresh install is plain text. Full study:
+[`spec/lessons/lode-notes`](spec/lessons/lode-notes/index.md).
+
+| Takeaway | Where it fits | Tasks |
+| --- | --- | --- |
+| A built-in Markdown language server | Markdown notes, at once | T1042 |
+| What the server lacks: unlinked mentions, create on follow, block links | Notes, after T1042 | T1043 |
+| Renaming a note rewrites the links to it, after a preview | `vix-fileops` and `vix-edit-plan` | T1044 |
+| A notes health check: broken links, orphans, duplicate titles | Notes | T1045 |
+| Revert the last multi-file change of any kind, across a restart | Safety of bulk edits | T1046 |
+| Contributor guide: where to start and the closest check | Faster loops for people and agents | T1047 |
+
+Not adopted: semantic search through Ollama, a paid sync service, Bases,
+Dataview, Canvas and flashcards (for now), engines downloaded at run time, a
+WebView front end, and any code (AGPL).
+
 ## Sequencing & dependencies
 
 - Phase 0 first, in full — it is cheap (~days) and everything else leans on
