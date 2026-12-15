@@ -17,8 +17,8 @@ pub(crate) struct Shown {
     pub(crate) order: Vec<usize>,
     /// The filter typed after `/`; also what `n` and `N` find.
     pub(crate) filter: String,
-    /// The sort shown.
-    pub(crate) sort: Option<SortMark>,
+    /// The sort keys shown, first deciding first (T1034).
+    pub(crate) sorts: Vec<SortMark>,
     /// Whether the checkbox column is drawn (off unless the host's setting
     /// turns it on).
     pub(crate) checkboxes: bool,
@@ -53,15 +53,13 @@ impl ColumnView {
     /// changed, the cursor staying on the row at index `keep` when shown.
     pub(crate) fn reorder(&mut self, keep: Option<usize>) {
         let cols = self.spec.columns.len();
-        if self.grid.sort.is_some_and(|s| s.col >= cols) {
-            self.grid.sort = None;
-        }
+        self.grid.sorts.retain(|s| s.col < cols);
         let rows = &self.rows;
-        self.grid.order = vix_data_grid::visible_rows(
+        self.grid.order = vix_data_grid::visible_rows_by(
             rows.len(),
             cols,
             &self.grid.filter,
-            self.grid.sort,
+            &self.grid.sorts,
             |r, c| {
                 Cow::Borrowed(
                     rows.get(r)
@@ -87,16 +85,21 @@ impl ColumnView {
         let page = self.view.visible_rows().len().max(1);
         let at = (self.row, self.col);
         let size = (self.grid.order.len(), self.spec.columns.len());
+        if command.is_extend() {
+            if let Some((row, _)) = vix_data_grid::moved(command, at, size, page) {
+                let from = self.row;
+                vix_data_grid::extend_by_key(self, from, row);
+            }
+            return;
+        }
         if let Some((row, col)) = vix_data_grid::moved(command, at, size, page) {
             (self.row, self.col) = (row, col);
             return;
         }
         match command {
-            GridCommand::Sort => {
-                let keep = self.grid.order.get(self.row).copied();
-                self.grid.sort = vix_data_grid::cycle_sort(self.grid.sort, self.col);
-                self.reorder(keep);
-            }
+            GridCommand::Sort => self.sort_column(self.col, false),
+            GridCommand::AddSort => self.sort_column(self.col, true),
+            GridCommand::FitColumn => vix_data_grid::GridControl::fit_column(self, self.col),
             GridCommand::Filter => {
                 self.mode = Mode::Filter;
                 self.grid.filter.clear();
@@ -114,6 +117,19 @@ impl ColumnView {
             GridCommand::ToggleAll => self.toggle_all_rows(),
             _ => {}
         }
+    }
+
+    /// Cycle the sort on column `col`, or with `add` add it as a further
+    /// key (T1034), the cursor staying on its row.
+    pub(crate) fn sort_column(&mut self, col: usize, add: bool) {
+        let keep = self.grid.order.get(self.row).copied();
+        self.col = col.min(sub_or(self.spec.columns.len(), 1, 0));
+        self.grid.sorts = if add {
+            vix_data_grid::add_sort_key(&self.grid.sorts, self.col)
+        } else {
+            vix_data_grid::cycle_sort_keys(&self.grid.sorts, self.col)
+        };
+        self.reorder(keep);
     }
 
     /// A key while the filter is typed: each keystroke filters again; Enter
@@ -197,7 +213,7 @@ impl ColumnView {
 
     /// The ids of the shown rows, in order (a row's id is its place in the
     /// outline's table).
-    fn visible_ids(&self) -> Vec<RowId> {
+    pub(crate) fn visible_ids(&self) -> Vec<RowId> {
         self.grid
             .order
             .iter()

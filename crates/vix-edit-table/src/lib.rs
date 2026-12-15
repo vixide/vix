@@ -39,6 +39,7 @@ use vix_input::{KeyCode, KeyEvent, KeyModifiers};
 use vix_convert_tabular::{parse_csv, parse_tsv, write_csv, write_tsv};
 use vix_data_grid::{RowId, SortMark, View};
 
+mod control;
 mod grid_keys;
 mod grid_source;
 
@@ -114,8 +115,9 @@ pub struct Grid {
     order: Vec<usize>,
     /// The filter typed after `/`; also what `n` and `N` find.
     filter: String,
-    /// The sort shown (`s` cycles it).
-    sort: Option<SortMark>,
+    /// The sort keys shown, first deciding first (`s` cycles the first,
+    /// `S` and Shift+click on a header add more, T1034).
+    sorts: Vec<SortMark>,
     /// Text the last copy key put up for the host's clipboard.
     copied: Option<String>,
     /// A note for the host's status line.
@@ -164,7 +166,7 @@ impl Grid {
             next_id: count,
             order: Vec::new(),
             filter: String::new(),
-            sort: None,
+            sorts: Vec::new(),
             copied: None,
             status: None,
             rows,
@@ -218,11 +220,11 @@ impl Grid {
     /// cursor back on the row with id `keep` when it is still shown.
     fn reorder(&mut self, keep: Option<RowId>) {
         let data = self.rows.get(1..).unwrap_or_default();
-        self.order = vix_data_grid::visible_rows(
+        self.order = vix_data_grid::visible_rows_by(
             data.len(),
             self.col_count(),
             &self.filter,
-            self.sort,
+            &self.sorts,
             |r, c| {
                 std::borrow::Cow::Borrowed(
                     data.get(r)
@@ -312,10 +314,12 @@ impl Grid {
     /// its rows in the order shown: a sort applies, a filter drops nothing.
     #[must_use]
     pub fn to_text(&self) -> String {
-        let rows = if let Some(sort) = self.sort {
+        let rows = if self.sorts.is_empty() {
+            self.rows.clone()
+        } else {
             let data = self.rows.get(1..).unwrap_or_default();
             let mut order: Vec<usize> = (0..data.len()).collect();
-            vix_data_grid::sort_rows(&mut order, sort, |r, c| {
+            vix_data_grid::sort_rows_by(&mut order, &self.sorts, |r, c| {
                 std::borrow::Cow::Borrowed(
                     data.get(r)
                         .and_then(|row| row.get(c))
@@ -325,8 +329,6 @@ impl Grid {
             let mut out: Vec<Vec<String>> = self.rows.first().cloned().into_iter().collect();
             out.extend(order.iter().filter_map(|&r| data.get(r).cloned()));
             out
-        } else {
-            self.rows.clone()
         };
         if self.tsv {
             write_tsv(&rows)
@@ -542,7 +544,7 @@ impl Grid {
         }
         self.col = at;
         self.changed();
-        self.sort = None;
+        self.sorts.clear();
         self.reorder(self.cursor_id());
     }
 
@@ -560,7 +562,7 @@ impl Grid {
         }
         self.col = self.col.min(last_index(self.col_count()));
         self.changed();
-        self.sort = None;
+        self.sorts.clear();
         self.reorder(self.cursor_id());
     }
 

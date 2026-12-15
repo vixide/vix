@@ -59,6 +59,13 @@ codebase's convention elsewhere:
   the `column_view_checkboxes` setting; with it off, `Space` and
   `Ctrl+A` say so in the status line. A rebuild keeps the sort while its
   column exists and drops selected ids past the last row.
+- The mouse and the context menu (T1032 to T1034): `ColumnView`
+  implements `vix_data_grid::GridControl`. Clicks select rows when the
+  checkbox column is on (otherwise they move the cursor), a header click
+  sorts and Shift+click or `S` adds a key, and a width set by dragging a
+  header border or with `=` is kept in `width_overrides` (no maximum when
+  widened by hand). Delete Rows and Duplicate Rows are refused: rows are
+  Org headlines.
 - `Outcome` — what the host does after a key: `Consumed` (nothing
   further), `Close` (`q`/Esc, or `C-c C-c` off a checkbox-shaped field), or
   `NeedsColumnPrompt` (`Shift+Alt+Right`: the host opens a text prompt for
@@ -70,7 +77,8 @@ codebase's convention elsewhere:
 
 - `crates/vix-column-view/src/tests.rs::every_shared_key_works_in_column_view` (T1030),
   `crates/vix-column-view/src/tests.rs::selection_is_off_by_default_and_says_so`,
-  `crates/vix-column-view/src/tests.rs::the_selection_survives_a_sort_a_filter_and_an_edit` (T1031).
+  `crates/vix-column-view/src/tests.rs::the_selection_survives_a_sort_a_filter_and_an_edit` (T1031),
+  `crates/vix-column-view/src/tests.rs::hand_widths_are_the_width_overrides_and_rows_are_never_deleted` (T1034).
 
 ## Roadmap
 

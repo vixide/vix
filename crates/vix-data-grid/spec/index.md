@@ -115,6 +115,11 @@ uppercase letter is its own key (`G`, `N`, `Y`).
 | `Y` | `CopyRows` | copy the selected rows, hidden ones too, as tab-separated text; with none selected, the cursor's row |
 | `Space` | `ToggleRow` | select or clear the cursor's row (T1031) |
 | `Ctrl+A` | `ToggleAll` | select every shown row, or clear them when all are (T1031) |
+| `Shift+Up`, `Shift+Down` | `ExtendUp`, `ExtendDown` | move one row and select from the anchor to the new row (T1032) |
+| `Shift+PageUp`, `Shift+PageDown` | `ExtendPageUp`, `ExtendPageDown` | the same a page at a time (T1032) |
+| `S` | `AddSort` | add the cursor's column as a further sort key, or cycle it (T1034) |
+| `=` | `FitColumn` | fit the cursor's column to its widest sampled cell (T1034) |
+| `Menu`, `Shift+F10` | `ContextMenu` | open the grid's context menu at the cursor's row (T1033) |
 
 A key a grid cannot honor says so in the status line instead of doing
 nothing (`vix_data_grid::refused`): `n`/`N` with no filter typed
@@ -183,6 +188,92 @@ the header's box toggles every shown row, as `Space` and `Ctrl+A` do.
 | Results grid | on |
 | Column View | off; the `column_view_checkboxes` setting turns it on |
 
+## The mouse (T1032)
+
+`Pointer` turns mouse events into grid changes for any grid behind the
+`GridControl` trait (`control.rs`); the host keeps one and passes it each
+event with the time (`Pointer::on_mouse`), and calls `Pointer::tick` on
+its timer while `dragging()`. `View::row_at`, `header_at` and
+`row_position` read the last frame's geometry.
+
+- A click on a row selects that row only, moves the cursor there and sets
+  the anchor. A drag selects from the anchor to the row under the pointer;
+  held above or below the grid, each tick moves one more row and scrolls,
+  as the editor's drag does (T581).
+- `Shift+click` selects from the anchor to the row clicked.
+- `Ctrl+click` (`Cmd+click` on macOS, which the GUIs report as Super)
+  adds or removes one row and keeps the rest.
+- `Shift+Up`/`Shift+Down` and `Shift+PageUp`/`Shift+PageDown` extend
+  from the anchor the same way from the keyboard.
+- A click on a box in the checkbox column toggles it (T1031); the header's
+  box toggles every shown row.
+- A grid without the checkbox column (Column View with
+  `column_view_checkboxes` off) still moves the cursor on a click and
+  says that selection is off on `Ctrl+click`.
+
+Terminals that keep a modified click for themselves, and the keys to use
+there:
+
+| Terminal | What it does with the click | Use instead |
+| --- | --- | --- |
+| Most terminals (xterm, GNOME Terminal, Konsole, Windows Terminal, Alacritty, kitty, WezTerm) | `Shift+click` and `Shift+drag` select text in the terminal and never reach Vix | `Shift+Up`/`Shift+Down`, `Shift+PageUp`/`Shift+PageDown` |
+| macOS Terminal.app | `Ctrl+click` is a right click | `Space` toggles the cursor's row |
+| iTerm2 | `Cmd+click` opens links; `Ctrl+click` can be a right click | `Space` |
+| tmux, screen | pass the modifiers through only with mouse mode on and an up-to-date terminal | the keys above |
+| Linux console (no mouse protocol) | no mouse | the keys above |
+
+The GUIs report every modifier.
+
+## The context menu (T1033)
+
+A right click on a row, the `Menu` key, `Shift+F10` or the
+`grid.context_menu` action opens the grid's context menu: a right click
+on a selected row keeps the selection, on an unselected row it selects
+only that row; the keys open it at the cursor's row. The menu takes its
+items from the surface, `MENU` (a `None` is a separator). Each item is a
+`GridAction` with an action id and a `run_action` arm in the App
+(`tui/src/app/grid_host.rs::run_grid_action`); `vix_data_grid::run`
+performs it on any `GridControl`.
+
+| Item | Action id | Applies to |
+| --- | --- | --- |
+| Copy | `grid.copy_tsv` | every grid: tab-separated, header first |
+| Copy as CSV | `grid.copy_csv` | every grid (RFC 4180, `csv`) |
+| Copy as JSON | `grid.copy_json` | every grid: an array of objects keyed by header, values as strings (`json`) |
+| Copy as SQL INSERT | `grid.copy_sql_insert` | the results grid: one `INSERT` per row in the connection's dialect; empty cells are `NULL` |
+| Delete Rows | `grid.delete_rows` | the Table Editor, one undo step; the results grid stages the deletes for `W` |
+| Duplicate Rows | `grid.duplicate_rows` | the Table Editor, each copy after its row, one undo step |
+| Export Selected Rows | `grid.export_rows` | every grid: the rows as CSV in a new untitled tab |
+| Select All / Clear Selection | `grid.select_all`, `grid.clear_selection` | grids with the checkbox column |
+
+The rows an item acts on are the selected rows in the order shown, hidden
+ones too, or the cursor's row with none selected (`GridControl::action_rows`).
+An item that cannot apply is drawn dimmed with its reason
+(`vix_data_grid::refusal`, `ui.grid_reason_*`) and says the reason in the
+status line when chosen; it runs nothing.
+
+## Resizing and sorting with the mouse (T1034)
+
+- Dragging the gap right of a header cell resizes the column: at least
+  `MIN_HAND_WIDTH` (3), with no maximum. A width set this way is a hand
+  width (`View::set_width`) that `<`/`>` move further.
+- A double click on that gap (two presses within `DOUBLE_CLICK`), or `=`,
+  fits the column to its widest cell over the T1029 sample
+  (`View::fit_width`).
+- A click on a header cell cycles the sort as `s` does (▲/▼).
+  `Shift+click` or `S` adds the column as a further key (ascending, then
+  descending, then removed, `add_sort_key`); with several keys each header
+  marker is numbered by priority (`▲1`, `▼2`). `sort_rows_by` and
+  `visible_rows_by` sort by the keys in order, each with
+  `compare_cells`. A plain click or `s` goes back to one key.
+- The results grid sorts by one column (`vix-db`'s `Grid::sort`); a second
+  key there says so in the status line (`status.grid_one_sort_key`).
+- Hand widths survive closing and reopening the same file (Table Editor,
+  Column View) or rerunning the same query (results grid) in the session:
+  the App keeps them per `table:`/`columns:` path or `query:` statement and
+  saves them beside the session (`vix_session::GRID_WIDTHS_KEY`). In
+  Column View they are its `width_overrides`.
+
 ## Layering
 
 Drawing lives in this crate, over `ratatui-core` (as `vix-editor-core`
@@ -221,7 +312,11 @@ Declared figures, all screen geometry in terminal columns or rows:
 - `crates/vix-data-grid/src/notes.rs`: the status-line words (T1030, T1031)
 - `crates/vix-edit-table/src/grid_keys.rs`, `crates/vix-column-view/src/grid_keys.rs`,
   `crates/vix-db/src/results/keys.rs`: each grid's use of the table
-- `tui/src/app/data_grid.rs`: clipboard, status and checkbox clicks
+- `crates/vix-data-grid/src/pointer.rs::Pointer`, `crates/vix-data-grid/src/view/hits.rs` (T1032, T1034)
+- `crates/vix-data-grid/src/control.rs::GridControl`, `GridAction`, `MENU`, `run`, `refusal`; `crates/vix-data-grid/src/export.rs::csv`, `json` (T1033)
+- `crates/vix-edit-table/src/control.rs`, `crates/vix-column-view/src/grid_source.rs`, `crates/vix-db/src/results/control.rs`: each grid's `GridControl`
+- `tui/src/app/data_grid.rs`: clipboard and status; `tui/src/app/grid_host.rs`: mouse routing, the grid menu, the `grid.*` actions and kept widths; `tui/src/app/context_menu.rs`: the menu's rows
+- `crates/vix-session/src/grid_widths.rs`: the saved widths
 - `crates/vix-edit-table/src/grid_source.rs` (`Grid::draw`, its `GridSource` impl)
 - `crates/vix-column-view/src/grid_source.rs` (`ColumnView::draw`, its `GridSource` impl)
 - `tui/src/ui/db/grid.rs::DbCells`, `tui/src/ui/edit_surfaces/data_grid.rs::draw_grid`
@@ -266,9 +361,29 @@ Declared figures, all screen geometry in terminal columns or rows:
 - The three header states and the click targets:
   `crates/vix-data-grid/src/view/tests.rs::the_checkbox_column_draws_the_three_header_states`,
   `crates/vix-data-grid/src/view/tests.rs::a_click_on_the_checkbox_column_names_the_header_or_a_row`,
-  `tui/src/app/data_grid.rs::clicking_the_table_editor_boxes_selects_and_the_status_line_counts`;
+  `crates/vix-data-grid/src/pointer/tests.rs::a_click_on_a_box_toggles_it_and_the_header_box_toggles_all`;
   Column View's setting:
   `tui/src/app/org_table/tests.rs::column_view_draws_boxes_only_when_its_setting_is_on`.
+- Mouse selection with synthetic events (T1032):
+  `crates/vix-data-grid/src/pointer/tests.rs::a_click_selects_one_row_and_a_drag_extends_scrolling_past_the_edge`,
+  `crates/vix-data-grid/src/pointer/tests.rs::shift_extends_from_the_anchor_and_ctrl_toggles_one_row`,
+  `crates/vix-data-grid/src/keys.rs::extending_moves_move_like_their_plain_keys`,
+  in the App `tui/src/app/grid_host/tests.rs::clicks_drags_shift_and_ctrl_select_rows_in_the_table_editor`,
+  and in a GUI `gui/vix-bui/src/model.rs::grid_rows_select_with_clicks_shift_clicks_and_open_the_menu`.
+- The context menu (T1033): both open paths and disabled items,
+  `tui/src/app/grid_host/tests.rs::the_context_menu_opens_by_right_click_and_by_key_with_the_grid_items`;
+  each item, `tui/src/app/grid_host/tests.rs::every_grid_item_is_an_action_with_one_undo_step_in_the_table_editor`,
+  `crates/vix-data-grid/src/pointer/tests.rs::a_right_click_keeps_a_selected_row_and_selects_an_unselected_one`,
+  `crates/vix-edit-table/src/tests.rs::delete_and_duplicate_act_on_the_selection_as_one_undo_step_each`,
+  `crates/vix-db/src/results/control.rs::copies_as_inserts_and_refuses_a_second_sort_key_and_a_read_only_delete`,
+  `crates/vix-data-grid/src/export.rs` tests.
+- Resizing and sorting (T1034): limits and fit,
+  `crates/vix-data-grid/src/pointer/tests.rs::header_clicks_sort_and_borders_resize_and_fit`;
+  several keys, `crates/vix-data-grid/src/rows.rs::several_keys_sort_in_order_and_shift_adds_cycles_and_removes`,
+  `crates/vix-edit-table/src/tests.rs::header_clicks_sort_by_several_keys_numbered_in_the_header`;
+  persistence, `tui/src/app/grid_host/tests.rs::header_clicks_sort_and_widths_set_by_hand_survive_a_reload_and_a_restart`,
+  `crates/vix-session/src/grid_widths.rs::grid_widths_round_trip_per_workspace_beside_the_bookmarks`,
+  `crates/vix-column-view/src/tests.rs::hand_widths_are_the_width_overrides_and_rows_are_never_deleted`.
 
 Untested: the scrollbar's position in a grid's frame is drawn by the shared
 `draw_scrollbar` and not asserted per grid.
@@ -289,10 +404,13 @@ Untested: the scrollbar's position in a grid's frame is drawn by the shared
   shown position (T1031).
 - The results grid's `filtered()` still reads every row when a filter or a
   sort is set; virtual scrolling covers drawing only (T1029).
+- `GridSource::sort` is the first key; a grid with several keys also
+  overrides `sort_keys`, which the header draws from (T1034).
+- `GridControl` gained no required method after T1033 shipped it: add
+  new ones with default bodies.
 
 ## Roadmap
 
-T1032
-(mouse selection), T1033 (a right-click menu on the selection), T1034
-(resizing and sorting with the mouse), T1035 (more grid views; maintainer
-decision), in `tasks.md`, "Run GRID".
+T1035 (more grid views; maintainer decision), in `tasks.md`, "Run GRID".
+Several sort keys in the results grid wait on `vix-db`'s `Grid::sort`
+becoming a list.

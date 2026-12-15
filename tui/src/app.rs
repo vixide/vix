@@ -37,6 +37,7 @@ mod confirm_kind;
 mod org_repeat;
 pub use confirm_kind::{Confirm, ConfirmKind};
 mod completion;
+mod context_menu;
 mod coverage;
 #[cfg(feature = "cowork")]
 mod cowork;
@@ -64,6 +65,7 @@ mod file_index;
 mod focus;
 mod ghost;
 mod git_refresh;
+mod grid_host;
 #[cfg(feature = "ai-agents")]
 mod native_agents;
 #[cfg(test)]
@@ -1092,7 +1094,8 @@ pub const CONTEXT_ITEMS: &[ContextItem] = &[
 
 /// Right-click context-menu overlay state: where it is and which row is selected.
 pub struct ContextMenu {
-    /// Highlighted row index into [`CONTEXT_ITEMS`].
+    /// Highlighted row index into the open menu's rows (the editor's are
+    /// [`CONTEXT_ITEMS`]).
     pub selected: usize,
     /// Top-left screen position (clamped on render).
     pub x: u16,
@@ -2321,8 +2324,13 @@ pub struct App {
     unsaved_discarded: Vec<usize>,
     /// Spell-suggestion popup (Ctrl+;), when open.
     pub(crate) spell_suggest: Option<SpellSuggest>,
-    /// Editor right-click context menu, when open.
+    /// The right-click context menu, when open; its rows are
+    /// `context_entries`, from the surface it opened on (T1033).
     pub(crate) context_menu: Option<ContextMenu>,
+    /// The open context menu's rows.
+    context_entries: Vec<context_menu::ContextEntry>,
+    /// The pointer on the open grid and the grid widths set by hand (T1032, T1034).
+    grid_host: grid_host::GridHost,
     /// Git changes panel (stage/unstage/commit), when open.
     pub(crate) git_panel: Option<GitPanel>,
     /// Which rows the Git changes panel lists (T800d): the whole repository
@@ -3276,6 +3284,8 @@ impl App {
             unsaved_discarded: Vec::new(),
             spell_suggest: None,
             context_menu: None,
+            context_entries: Vec::new(),
+            grid_host: grid_host::GridHost::default(),
             git_panel: None,
             git_panel_scope: crate::git::PathScope::Repository,
             #[cfg(feature = "git")]
@@ -3833,6 +3843,7 @@ impl App {
             || self.contacts_action(action)
             || self.run_remote_action(action)
             || self.run_textobject_action(action)
+            || self.run_grid_action(action)
         {
             return;
         }
@@ -6336,89 +6347,6 @@ impl App {
         }
         self.status = t!("status.spell_ignored", word = p.word).to_string();
         self.refresh_spellcheck();
-    }
-
-    // ----- right-click context menu ---------------------------------------
-
-    /// Open the editor context menu at screen position `(x, y)`.
-    fn open_context_menu(&mut self, x: u16, y: u16) {
-        let selected = CONTEXT_ITEMS
-            .iter()
-            .position(|(_, a)| *a != SEP_ACTION)
-            .unwrap_or(0);
-        self.context_menu = Some(ContextMenu { selected, x, y });
-    }
-
-    /// Handle a key in the right-click context menu: Up/Down skip separator rows, Enter runs
-    /// the item, Esc closes.
-    fn context_menu_key(&mut self, key: KeyEvent) {
-        match key.code {
-            KeyCode::Up => self.context_move(false),
-            KeyCode::Down => self.context_move(true),
-            KeyCode::Enter => self.run_context_selected(),
-            KeyCode::Esc => self.context_menu = None,
-            _ => {}
-        }
-    }
-
-    /// Move the context-menu selection to the next/previous non-separator row.
-    fn context_move(&mut self, down: bool) {
-        let Some(cm) = self.context_menu.as_mut() else {
-            return;
-        };
-        let n = CONTEXT_ITEMS.len();
-        let mut i = cm.selected;
-        for _ in 0..n {
-            i = if down {
-                vix_list_state::wrap_down(i, n)
-            } else {
-                vix_list_state::wrap_up(i, n)
-            };
-            if CONTEXT_ITEMS
-                .get(i)
-                .is_some_and(|item| item.1 != SEP_ACTION)
-            {
-                break;
-            }
-        }
-        cm.selected = i;
-    }
-
-    /// Handle a mouse event in the context menu: a click outside dismisses it, a click on an
-    /// item runs it (separators are inert).
-    fn context_menu_mouse(&mut self, mouse: MouseEvent) {
-        if !matches!(mouse.kind, MouseEventKind::Down(MouseButton::Left)) {
-            return;
-        }
-        let r = self.layout.context_menu;
-        if !rect_contains(r, mouse.column, mouse.row) {
-            self.context_menu = None; // click outside dismisses
-            return;
-        }
-        let row = usize::from(mouse.row.minus(r.y.plus(1))); // +1 for the top border
-        if CONTEXT_ITEMS
-            .get(row)
-            .is_some_and(|item| item.1 != SEP_ACTION)
-        {
-            if let Some(cm) = self.context_menu.as_mut() {
-                cm.selected = row;
-            }
-            self.run_context_selected();
-        }
-    }
-
-    /// Run the highlighted context-menu action and close the menu.
-    fn run_context_selected(&mut self) {
-        let action = self
-            .context_menu
-            .as_ref()
-            .and_then(|cm| CONTEXT_ITEMS.get(cm.selected).map(|item| item.1));
-        self.context_menu = None;
-        if let Some(action) = action
-            && action != SEP_ACTION
-        {
-            self.run_action(action);
-        }
     }
 
     // ----- git changes panel ----------------------------------------------
@@ -10239,6 +10167,10 @@ impl App {
             self.context_menu_mouse(mouse);
             return true;
         }
+        // The open grid takes its clicks and drags (T1032 to T1034).
+        if self.dialog.is_none() && self.grid_mouse(mouse) {
+            return true;
+        }
         // A right-click in the editor opens the context menu.
         if matches!(mouse.kind, MouseEventKind::Down(MouseButton::Right))
             && rect_contains(self.layout.editor, mouse.column, mouse.row)
@@ -10269,7 +10201,7 @@ impl App {
     /// each list/panel overlay in turn. Returns `true` when an overlay consumed it, so the
     /// event does not also reach the panes underneath.
     fn try_overlay_mouse(&mut self, mouse: MouseEvent) -> bool {
-        if self.try_modal_mouse(mouse) || self.grid_checkbox_mouse(mouse) {
+        if self.try_modal_mouse(mouse) {
             return true;
         }
         if self.try_tool_dialog_mouse(mouse) {

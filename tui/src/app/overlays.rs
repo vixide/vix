@@ -69,8 +69,6 @@ pub(crate) enum OverlayId {
     Unsaved,
     /// The `SpellSuggest` layer.
     SpellSuggest,
-    /// The `ContextMenu` layer.
-    ContextMenu,
     /// The `BranchChooser` layer.
     BranchChooser,
     /// The `TaskChooser` layer.
@@ -164,6 +162,8 @@ pub(crate) enum OverlayId {
     EditSql,
     /// The `Db` layer.
     Db,
+    /// The `ContextMenu` layer.
+    ContextMenu,
     /// The `MediaTypePanel` layer.
     MediaTypePanel,
     /// The `EncodingChooser` layer.
@@ -385,7 +385,6 @@ pub(crate) const OVERLAYS: &[Overlay] = &[
     unit!(ReplaceConfirm, replace_confirm, replace_confirm_key),
     unit!(Unsaved, unsaved, unsaved_key),
     unit!(SpellSuggest, spell_suggest, spell_suggest_key),
-    unit!(ContextMenu, context_menu, context_menu_key),
     chooser!(BranchChooser, branch, branch_key),
     chooser!(TaskChooser, task, tasks_key),
     chooser!(StashChooser, stash, stash_chooser_key),
@@ -401,7 +400,7 @@ pub(crate) const OVERLAYS: &[Overlay] = &[
     info_panel!(NerdPalette, nerd_palette, nerd_key),
     info_panel!(AsciiPanel, ascii_panel, ascii_key),
     edit_surface!(EditTable, edit_table, edit_table_key),
-    edit_surface!(ColumnView, column_view, column_view_key),
+    edit_surface!(ColumnView, column_view, column_view_grid_key),
     edit_surface!(EditOutline, edit_outline, edit_outline_key),
     edit_surface!(EditValue, edit_value, edit_value_key),
     edit_surface!(EditBytes, edit_bytes, edit_bytes_key),
@@ -479,6 +478,7 @@ pub(crate) const OVERLAYS: &[Overlay] = &[
         }),
     },
     unit!(Db, db, db_key),
+    unit!(ContextMenu, context_menu, context_menu_key),
     info_panel!(MediaTypePanel, media_type_panel, media_type_key),
     chooser!(EncodingChooser, encoding, encoding_key),
     chooser!(MacroChooser, macros, macro_key),

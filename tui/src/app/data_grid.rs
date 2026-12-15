@@ -1,8 +1,8 @@
 //! The App side of the shared grids (`vix-data-grid`, T1030, T1031): the
-//! Table Editor's keys, the text a grid copied and the note it left for the
-//! status line, and a click on a grid's checkbox column.
+//! Table Editor's keys, and the text a grid copied and the note it left for
+//! the status line. Clicks, drags and the context menu are in `grid_host`.
 
-use vix_input::{KeyEvent, MouseButton, MouseEvent, MouseEventKind};
+use vix_input::KeyEvent;
 
 use super::App;
 use super::edit_surface::EditSlot;
@@ -12,6 +12,9 @@ impl App {
     /// Route a key to the open table editor and act on its outcome, its
     /// copied text and its status note.
     pub(super) fn edit_table_key(&mut self, key: KeyEvent) {
+        if self.grid_menu_key(&key) {
+            return;
+        }
         let page = usize::from(self.layout.edit_table.height).minus(1).max(1);
         let (outcome, notes) = match self.edit.edit_table_mut() {
             Some(grid) => (
@@ -44,55 +47,6 @@ impl App {
             self.status = msg;
         }
     }
-
-    /// A left click on the checkbox column of the open grid (T1031): a
-    /// row's box toggles that row, the header's box selects every shown row
-    /// or clears them. False when the click is not on a box.
-    pub(super) fn grid_checkbox_mouse(&mut self, mouse: MouseEvent) -> bool {
-        use vix_data_grid::CheckHit;
-        if !matches!(mouse.kind, MouseEventKind::Down(MouseButton::Left)) {
-            return false;
-        }
-        let (x, y) = (mouse.column, mouse.row);
-        if let Some(view) = self.edit.column_view_mut() {
-            match view.check_hit(x, y) {
-                Some(CheckHit::Row(n)) => view.toggle_row(n),
-                Some(CheckHit::Header) => view.toggle_all_rows(),
-                _ => return false,
-            }
-        } else if let Some(grid) = self.edit.edit_table_mut() {
-            match grid.check_hit(x, y) {
-                Some(CheckHit::Row(n)) => grid.toggle_row(n),
-                Some(CheckHit::Header) => grid.toggle_all_rows(),
-                _ => return false,
-            }
-        } else {
-            return self.db_checkbox_mouse(x, y);
-        }
-        true
-    }
-
-    /// A click on the results grid's checkbox column.
-    #[cfg(feature = "sql")]
-    fn db_checkbox_mouse(&mut self, x: u16, y: u16) -> bool {
-        use vix_data_grid::CheckHit;
-        let Some(b) = self.db.as_mut() else {
-            return false;
-        };
-        match b.grid_view().check_hit(x, y) {
-            Some(CheckHit::Row(n)) => b.toggle_result_row(n),
-            Some(CheckHit::Header) => b.toggle_all_result_rows(),
-            _ => return false,
-        }
-        true
-    }
-
-    /// Without the database workbench there is no results grid.
-    #[cfg(not(feature = "sql"))]
-    fn db_checkbox_mouse(&mut self, _x: u16, _y: u16) -> bool {
-        debug_assert!(self.db.is_none());
-        false
-    }
 }
 
 #[cfg(test)]
@@ -100,7 +54,7 @@ mod tests {
     use super::*;
     use crate::app::cov4::{app_at, temp};
     use ratatui::{Terminal, backend::TestBackend};
-    use vix_input::{KeyCode, KeyModifiers};
+    use vix_input::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 
     /// Draw the whole app and return its rows.
     fn draw(app: &mut App) -> Vec<String> {
