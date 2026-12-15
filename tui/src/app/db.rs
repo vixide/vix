@@ -106,6 +106,14 @@ impl App {
             editor: usize::from(self.layout.db_editor.height).max(1),
             results: usize::from(self.layout.db_results.height).max(1),
         };
+        let in_grid = self.db.as_ref().is_some_and(|b| {
+            b.focus == crate::db::Pane::Results
+                && b.view == crate::db::View::Workbench
+                && !b.grid.filtering
+        });
+        if in_grid && self.grid_menu_key(&key) {
+            return;
+        }
         let outcome = match self.db.as_mut() {
             Some(b) => b.handle_key(key, pages),
             None => return,

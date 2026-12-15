@@ -437,7 +437,7 @@ impl Browser {
     }
 
     /// Remove a staged new row from the grid, keeping the selection in range.
-    fn discard_new_row(&mut self, row: usize) {
+    pub(crate) fn discard_new_row(&mut self, row: usize) {
         self.staged
             .remove_inserted(&mut self.edits, row, &mut self.grid.rows);
         let visible = self.grid.filtered().len();

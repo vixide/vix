@@ -377,8 +377,8 @@ impl App {
         }
         session.set_workspace(ws);
         self.store_session(&session)?;
-        // Bookmarks are a key beside the sessions (T936).
-        self.store_bookmarks()
+        self.store_bookmarks()?; // keys beside the sessions (T936, T1034)
+        self.store_grid_widths()
     }
 
     /// Load this workspace root's persisted project command cache, history,

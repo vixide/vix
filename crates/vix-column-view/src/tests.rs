@@ -633,6 +633,18 @@ fn every_shared_key_works_in_column_view() {
                 }
                 GridCommand::ToggleRow => assert_eq!(view.selection_count().selected, 1, "{token}"),
                 GridCommand::ToggleAll => assert_eq!(view.selection_count().selected, 3, "{token}"),
+                GridCommand::ExtendUp | GridCommand::ExtendPageUp => {
+                    assert_eq!(at, (0, 0), "{token}");
+                    assert_eq!(view.selection_count().selected, 2, "{token}");
+                }
+                GridCommand::ExtendDown | GridCommand::ExtendPageDown => {
+                    assert_eq!(at, (2, 0), "{token}");
+                    assert_eq!(view.selection_count().selected, 2, "{token}");
+                }
+                GridCommand::AddSort => assert_eq!(view.cell(0, 0), "alpha", "{token}"),
+                // Before a frame there is no drawn width to fit from.
+                GridCommand::FitColumn => assert_eq!(view.column_width(0), 7, "{token}"),
+                GridCommand::ContextMenu => assert_eq!(at, before, "{token}: the host's"),
                 other => panic!("{other:?} is not tested"),
             }
             assert_eq!(buf, doc, "{token}: the outline is never changed");
@@ -682,5 +694,45 @@ fn the_selection_survives_a_sort_a_filter_and_an_edit() {
         view.selection_count().selected,
         0,
         "all were selected: cleared"
+    );
+}
+
+/// T1034: a width set by hand is the column's `width_overrides` adjustment,
+/// with no maximum; the menu's actions act on the selected headlines.
+#[test]
+fn hand_widths_are_the_width_overrides_and_rows_are_never_deleted() {
+    use vix_data_grid::{Buffer, GridAction, GridControl, Look, Rect, refusal};
+    let doc = "#+COLUMNS: %ITEM %N
+* Alpha
+:PROPERTIES:
+:N: 1
+:END:
+* Beta
+";
+    let (mut view, _buf) = open_doc(doc);
+    let area = Rect::new(0, 0, 80, 6);
+    let mut b = Buffer::empty(area);
+    view.draw(&Look::default(), area, &mut b);
+    view.set_column_width(0, 60);
+    view.draw(&Look::default(), area, &mut b);
+    assert_eq!(view.view().widths()[0], 60, "past the 40 of the band");
+    view.set_column_width(0, 1);
+    view.draw(&Look::default(), area, &mut b);
+    assert_eq!(view.view().widths()[0], 3, "at least 3");
+    view.fit_column(0);
+    view.draw(&Look::default(), area, &mut b);
+    assert_eq!(
+        view.view().widths()[0],
+        5,
+        "ITEM and Alpha are 4 and 5 wide"
+    );
+    assert_eq!(view.action_rows().len(), 1, "the cursor's row");
+    assert_eq!(
+        refusal(&view, GridAction::DeleteRows),
+        Some("ui.grid_reason_outline_rows")
+    );
+    assert_eq!(
+        refusal(&view, GridAction::SelectAll),
+        Some("ui.grid_reason_no_checkboxes")
     );
 }

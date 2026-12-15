@@ -5,7 +5,7 @@
 
 use std::borrow::Cow;
 
-use vix_data_grid::{GridCommand, Refusal, RowId, SelectionCount};
+use vix_data_grid::{GridCommand, GridControl, Refusal, RowId, SelectionCount};
 use vix_input::KeyEvent;
 
 use super::cell;
@@ -21,12 +21,24 @@ impl Browser {
         let shown = self.grid.filtered();
         let at = (self.grid.sel, self.grid.cur_col);
         let size = (shown.len(), self.grid.headers.len());
+        if command.is_extend() {
+            if let Some((row, _)) = vix_data_grid::moved(command, at, size, page) {
+                let from = self.grid.sel;
+                vix_data_grid::extend_by_key(self, from, row);
+            }
+            return true;
+        }
         if let Some((row, col)) = vix_data_grid::moved(command, at, size, page) {
             (self.grid.sel, self.grid.cur_col) = (row, col);
             return true;
         }
         match command {
             GridCommand::Sort => self.grid.cycle_sort(),
+            GridCommand::AddSort => {
+                let col = self.grid.cur_col;
+                self.message = GridControl::sort_by(self, col, true);
+            }
+            GridCommand::FitColumn => GridControl::fit_column(self, self.grid.cur_col),
             GridCommand::Filter => self.grid.filtering = true,
             GridCommand::FindNext => self.find_in_results(&shown, true),
             GridCommand::FindPrevious => self.find_in_results(&shown, false),
@@ -111,6 +123,7 @@ impl Browser {
     pub(crate) fn set_results(&mut self, headers: Vec<String>, rows: Vec<Vec<String>>) {
         self.grid.set(headers, rows);
         self.grid_view.selection_mut().clear();
+        self.grid_view.set_anchor(None);
     }
 
     /// How many result rows are selected, for the pane's title.
@@ -141,7 +154,7 @@ impl Browser {
 }
 
 /// The ids of rows given by their arrival index.
-fn ids_of(rows: &[usize]) -> Vec<RowId> {
+pub(super) fn ids_of(rows: &[usize]) -> Vec<RowId> {
     rows.iter()
         .filter_map(|r| RowId::try_from(*r).ok())
         .collect()
@@ -216,6 +229,22 @@ mod tests {
                         assert_eq!(b.results_selection().selected, 3, "{token}");
                         assert_ne!(b.view, View::Ask, "Ctrl+A in the grid is not Ask AI");
                     }
+                    GridCommand::ExtendUp | GridCommand::ExtendPageUp => {
+                        assert_eq!(at, (0, 1), "{token}");
+                        assert_eq!(b.results_selection().selected, 2, "{token}");
+                    }
+                    GridCommand::ExtendDown | GridCommand::ExtendPageDown => {
+                        assert_eq!(at, (2, 1), "{token}");
+                        assert_eq!(b.results_selection().selected, 2, "{token}");
+                    }
+                    GridCommand::AddSort => {
+                        assert_eq!(b.grid.filtered(), vec![1, 0, 2], "{token}: the first key");
+                    }
+                    // Before a frame the fit is the narrowest hand width.
+                    GridCommand::FitColumn => {
+                        assert_eq!(b.grid_view.hand_widths().get(1), Some(&Some(3)), "{token}");
+                    }
+                    GridCommand::ContextMenu => assert_eq!(at, before, "{token}: the host's"),
                     other => panic!("{other:?} is not tested"),
                 }
             }

@@ -252,6 +252,19 @@ fn every_shared_key_works_in_the_table_editor() {
                 }
                 GridCommand::ToggleRow => assert_eq!(g.selection_count().selected, 1, "{token}"),
                 GridCommand::ToggleAll => assert_eq!(g.selection_count().selected, 3, "{token}"),
+                GridCommand::ExtendUp | GridCommand::ExtendPageUp => {
+                    assert_eq!(at, (0, 1), "{token}: onto the header, nothing to extend");
+                    assert_eq!(g.selection_count().selected, 0, "{token}");
+                }
+                GridCommand::ExtendDown | GridCommand::ExtendPageDown => {
+                    assert_eq!(at, (2, 1), "{token}");
+                    assert_eq!(g.selection_count().selected, 2, "{token}");
+                }
+                GridCommand::AddSort => assert_eq!(g.cell(1, 1), "a", "{token}"),
+                GridCommand::FitColumn => {
+                    assert_eq!(g.view().hand_widths().get(1), Some(&Some(3)), "{token}");
+                }
+                GridCommand::ContextMenu => assert_eq!(at, before, "{token}: the host's"),
                 other => panic!("{other:?} is not tested"),
             }
         }
@@ -304,4 +317,119 @@ fn the_selection_follows_its_rows_through_sort_filter_insert_and_delete() {
     assert_eq!(g.selection_count().selected, 0);
     g.toggle_row(0);
     assert_eq!(g.selection_count().selected, 1);
+}
+
+#[test]
+fn delete_and_duplicate_act_on_the_selection_as_one_undo_step_each() {
+    use vix_data_grid::{GridAction, GridControl, run};
+    let mut g = Grid::from_text(
+        "n
+1
+2
+3
+4
+",
+        false,
+    );
+    g.handle_key(code(KeyCode::Down), 1);
+    g.handle_key(KeyEvent::new(KeyCode::Down, KeyModifiers::SHIFT), 1);
+    assert_eq!(g.selection_count().selected, 2, "Shift+Down extends");
+    assert_eq!(
+        g.action_rows(),
+        vec![vec!["1".to_string()], vec!["2".to_string()]]
+    );
+    run(&mut g, GridAction::DuplicateRows).unwrap();
+    assert_eq!(
+        g.to_text(),
+        "n
+1
+1
+2
+2
+3
+4
+"
+    );
+    assert_eq!(g.selection_count().selected, 2, "the copies are selected");
+    g.handle_key(key('u'), 1);
+    assert_eq!(
+        g.to_text(),
+        "n
+1
+2
+3
+4
+",
+        "one undo step"
+    );
+    g.view_mut().selection_mut().clear();
+    g.set_cursor_row(2);
+    run(&mut g, GridAction::DeleteRows).unwrap();
+    assert_eq!(
+        g.to_text(),
+        "n
+1
+2
+4
+",
+        "the cursor's row with none selected"
+    );
+    run(&mut g, GridAction::SelectAll).unwrap();
+    run(&mut g, GridAction::DeleteRows).unwrap();
+    assert_eq!(
+        g.to_text(),
+        "n
+"
+    );
+    g.handle_key(key('u'), 1);
+    assert_eq!(
+        g.to_text(),
+        "n
+1
+2
+4
+",
+        "one undo step"
+    );
+    assert_eq!(
+        vix_data_grid::refusal(&g, GridAction::CopySqlInsert),
+        Some("ui.grid_reason_results_only")
+    );
+}
+
+#[test]
+fn header_clicks_sort_by_several_keys_numbered_in_the_header() {
+    use vix_data_grid::GridControl;
+    let mut g = Grid::from_text(
+        "a,b
+2,x
+1,y
+1,x
+",
+        false,
+    );
+    assert_eq!(g.sort_by(0, false), None);
+    assert_eq!(g.sort_by(1, true), None);
+    assert_eq!(
+        g.to_text(),
+        "a,b
+1,x
+1,y
+2,x
+"
+    );
+    g.handle_key(key('S'), 1); // the cursor's column, b, turns descending
+    assert_eq!(
+        g.to_text(),
+        "a,b
+1,y
+1,x
+2,x
+"
+    );
+    let area = vix_data_grid::Rect::new(0, 0, 30, 5);
+    let mut buf = vix_data_grid::Buffer::empty(area);
+    g.draw(&vix_data_grid::Look::default(), area, &mut buf);
+    let header: String = (0..30).map(|x| buf[(x, 0)].symbol().to_string()).collect();
+    assert!(header.contains("▲1a") && header.contains("▼2b"), "{header}");
 }
