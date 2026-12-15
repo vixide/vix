@@ -6,6 +6,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Contributors: a 30th fuzz target, `org_agenda`, runs the Org agenda layout over any file from any start day and span (T1012); its weekly CI run and seed corpus come with it.
 - Added: the `org_deadline_warning_days` setting (default 14, as Emacs's `org-deadline-warning-days`) sets how many days ahead the Org agenda warns of a deadline; a deadline's own `-3d` cookie still wins (T1012).
 - Changed: **Org → Agenda → Weekly/Daily Agenda** shows a week from today laid out as Emacs Org's agenda (deadline warnings, overdue and past-scheduled items on today, repeating tasks on every day), and `d`, `w`, `m`, `f`, `b` and `.` in the agenda change the span as in Org; unscheduled TODOs are in the Global TODO List (T1012, in part).
 - Added (library): `vix_org::agenda_view` lays out a day, week or N-day Org agenda exactly as Emacs Org 9.8.7 does: deadline warnings and `-Nd` cookies, overdue deadlines and past scheduled items carried to today, repeating entries on every day they fall on, date ranges, and Org's order within a day; checked with 28 Emacs golden cases (T1012, in part).
