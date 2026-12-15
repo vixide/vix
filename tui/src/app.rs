@@ -326,8 +326,6 @@ pub enum PromptKind {
     SaveAs,
     /// Rename the active file (input seeded with its current name).
     Rename,
-    /// Create the Markdown note a followed link names (seeded with its path, T1043).
-    NoteCreate,
     /// Run a shell command, streaming its output to the bottom dock.
     RunCommand,
     /// Cowork (T695): the address to host a session on.
@@ -573,6 +571,8 @@ pub enum PromptKind {
     /// Enter the name of a new changelist (T941). Last, so no earlier
     /// variant's discriminant moves.
     GitChangelistNew,
+    /// Create the Markdown note a followed link names (seeded with its path, T1043).
+    NoteCreate,
 }
 
 /// A single-line input prompt (open / save-as).
