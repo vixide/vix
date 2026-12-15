@@ -9,12 +9,20 @@ fuzz_target!(|data: &[u8]| {
         return;
     };
     let json: Option<serde_json::Value> = serde_json::from_str(text).ok();
+    // JSON as vix-fhir reads it: raw values, numbers left unparsed, so
+    // `1e999` (which no `f64` holds, and `Value` refuses) is still JSON.
+    let json_text = serde_json::from_str::<Box<serde_json::value::RawValue>>(text).is_ok();
 
     // A bundle parses exactly when the text is JSON whose resourceType is
     // Bundle, and keeps one entry per element of its `entry` array.
     match vix_fhir::parse_bundle(text) {
         Ok(bundle) => {
-            let v = json.as_ref().expect("a parsed bundle was JSON");
+            assert!(json_text, "a parsed bundle was JSON");
+            // A number no `f64` holds parses raw but not as a `Value`; there
+            // is nothing to compare with then.
+            let Some(v) = json.as_ref() else {
+                return;
+            };
             assert_eq!(v["resourceType"], "Bundle");
             let n = v
                 .get("entry")
@@ -37,8 +45,8 @@ fuzz_target!(|data: &[u8]| {
             }
         }
         // Not JSON, or JSON that stops early (T814): never a parsed value.
-        Err(FhirError::NotJson | FhirError::Incomplete) => assert!(json.is_none()),
-        Err(_) => assert!(json.is_some()),
+        Err(FhirError::NotJson | FhirError::Incomplete) => assert!(!json_text),
+        Err(_) => assert!(json_text),
     }
     if json.is_none() {
         assert!(vix_fhir::parse_operation_outcome(text).is_err());
