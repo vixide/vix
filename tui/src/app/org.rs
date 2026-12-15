@@ -68,6 +68,12 @@ impl App {
             }
             "org.priority.up" => self.org_priority(true),
             "org.priority.down" => self.org_priority(false),
+            a @ ("org.todo.next"
+            | "org.todo.previous"
+            | "org.todo.next_set"
+            | "org.todo.previous_set") => {
+                self.org_todo_step(a);
+            }
             "org.toggle_checkbox" => {
                 self.org_rewrite_line(crate::org::toggle_checkbox);
                 self.org_refresh_statistics();
@@ -120,6 +126,10 @@ impl App {
             "org.cycle_todo",
             "org.priority.up",
             "org.priority.down",
+            "org.todo.next",
+            "org.todo.previous",
+            "org.todo.next_set",
+            "org.todo.previous_set",
             "org.toggle_checkbox",
             "org.ctrl_c_ctrl_c",
             "org.close_note",
@@ -239,33 +249,6 @@ impl App {
         let line = tab.editor.cursor_line();
         let text = tab.editor.get_content();
         if let Some(new) = f(&text, line) {
-            tab.editor.set_content(&new);
-            tab.editor.set_cursor_line(line);
-            tab.dirty = true;
-        } else {
-            self.status = t!("status.org_not_headline").to_string();
-        }
-    }
-
-    /// Move the headline at the cursor's `[#X]` priority cookie one step
-    /// toward `highest` (`up`) or `lowest`, using the
-    /// `org_priority_highest`/`_lowest`/`_default` settings
-    /// (`org.priority.up` / `org.priority.down`).
-    fn org_priority(&mut self, up: bool) {
-        let highest = self.settings.org_priority_highest;
-        let lowest = self.settings.org_priority_lowest;
-        let default = self.settings.org_priority_default;
-        let Some(tab) = self.editor.active_tab_mut() else {
-            return;
-        };
-        let line = tab.editor.cursor_line();
-        let text = tab.editor.get_content();
-        let result = if up {
-            crate::org::priority_up(&text, line, highest, lowest, default)
-        } else {
-            crate::org::priority_down(&text, line, highest, lowest, default)
-        };
-        if let Some(new) = result {
             tab.editor.set_content(&new);
             tab.editor.set_cursor_line(line);
             tab.dirty = true;
@@ -1869,6 +1852,7 @@ impl App {
 }
 
 mod archive;
+mod todo_keys;
 
 #[cfg(test)]
 mod tests;
