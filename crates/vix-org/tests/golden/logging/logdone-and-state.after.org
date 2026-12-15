@@ -1,0 +1,5 @@
+#+STARTUP: logdone
+#+TODO: TODO | DONE(!)
+* DONE Task
+CLOSED: [2026-12-14 Mon 09:00]
+- State "DONE"       from "TODO"       [2026-12-14 Mon 09:00]

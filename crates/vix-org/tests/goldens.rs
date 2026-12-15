@@ -110,7 +110,7 @@ fn replay(command: &str, spec: &str, before: &str, line: usize) -> Option<String
         }
         "close" => vix_org::close_headline(before, line, NOW, ""),
         "sort-alpha" => vix_org::sort_children(before, line),
-        "todo-cycle" => vix_org::cycle_todo(before, line),
+        "todo-done" | "todo-cycle" => vix_org::cycle_todo_at(before, line, NOW),
         "day-up" | "day-down" => {
             let col: usize = field(spec, "col").and_then(|c| c.parse().ok()).unwrap_or(0);
             let start: usize = before
@@ -124,7 +124,6 @@ fn replay(command: &str, spec: &str, before: &str, line: usize) -> Option<String
         "move-subtree-up" => vix_org::move_subtree_up(before, line).map(|(t, _)| t),
         "move-subtree-down" => vix_org::move_subtree_down(before, line).map(|(t, _)| t),
         "set-tags" => vix_org::set_tags(before, line, field(spec, "tags").unwrap_or_default()),
-        "todo-done" => vix_org::cycle_todo_at(before, line, NOW),
         "promote-subtree" => vix_org::promote(before, line),
         "demote-subtree" => vix_org::demote(before, line),
         "priority-up" => vix_org::priority_up(before, line, 'A', 'C', 'B'),

@@ -584,6 +584,9 @@ pub fn move_subtree_up(text: &str, line: usize) -> Option<(String, usize)> {
 pub(crate) mod keywords;
 pub(crate) use keywords::cycle_todo as cycle_in_sets;
 
+#[path = "logging.rs"]
+mod logging;
+
 #[path = "repeat.rs"]
 mod repeat;
 pub use repeat::cycle_todo_at;
