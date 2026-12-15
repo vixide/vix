@@ -25,7 +25,7 @@ pub use columns::{
     ColumnDef, ColumnRow, ColumnsSpec, DblockFlags, DblockParams, apply_column_edit,
     build_column_table, columns_spec_anchor, parse_all_values, parse_columns_spec,
     parse_dblock_params, render_columnview_dblock, resolve_columns_spec, todo_keywords,
-    update_all_columnview_dblocks, update_columnview_dblock,
+    todo_keywords_in, update_all_columnview_dblocks, update_columnview_dblock,
 };
 
 #[cfg(test)]
@@ -88,9 +88,6 @@ pub(crate) fn next(from: usize) -> usize {
 pub(crate) fn line_at<'a>(lines: &[&'a str], i: usize) -> &'a str {
     lines.get(i).copied().unwrap_or("")
 }
-
-/// The terminal state of the TODO cycle.
-const DONE: &str = "DONE";
 
 /// The number of leading `*` of a headline (followed by a space), or `None` for
 /// a non-headline line.

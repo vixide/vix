@@ -53,8 +53,22 @@ impl TodoSet {
 /// The keyword sets of `text`, in file order; [`DEFAULT_SET`] when the
 /// file declares none.
 pub(crate) fn todo_sets(text: &str) -> Vec<TodoSet> {
-    let sets: Vec<TodoSet> = text
-        .lines()
+    sets_from(text.lines())
+}
+
+/// Every state `text`'s sets name, set by set.
+pub(crate) fn all_states(text: &str) -> Vec<String> {
+    todo_sets(text).into_iter().flat_map(|s| s.states).collect()
+}
+
+/// [`todo_sets`] of a buffer already split into lines.
+pub(crate) fn sets_of_lines(lines: &[&str]) -> Vec<TodoSet> {
+    sets_from(lines.iter().copied())
+}
+
+/// The keyword sets the lines declare, or the default set.
+fn sets_from<'a>(lines: impl Iterator<Item = &'a str>) -> Vec<TodoSet> {
+    let sets: Vec<TodoSet> = lines
         .filter_map(|l| {
             let t = l.trim_start();
             let (key, rest) = t.split_once(':')?;

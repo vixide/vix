@@ -39,7 +39,7 @@ pub fn archive_subtree_in(
             }
         }
     }
-    let todo = item_keyword(line_at(&lines, h));
+    let todo = item_keyword(&lines, h);
     let stamps = [
         ("ARCHIVE_FILE", file.to_string()),
         ("ARCHIVE_OLPATH", olpath.join("/")),
