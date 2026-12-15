@@ -40,4 +40,5 @@ pub mod virtual_text;
 mod brackets;
 mod lens;
 mod lines;
+mod undo_steps;
 mod wrap;

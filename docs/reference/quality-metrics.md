@@ -26,7 +26,7 @@ Every other number (crates, tests, keys, allowlist entries) is exact.
 | Lines of Rust in `src/` | 414,000 |
 | Lines of Rust in `tests/` | 81,000 |
 | Lines of Rust elsewhere (`benches/`, `examples/`, `build.rs`) | 7,000 |
-| Test functions (`#[test]`, `#[tokio::test]`) | 8,238 |
+| Test functions (`#[test]`, `#[tokio::test]`) | 8,243 |
 | Property tests (`#[test]` in `proptest!`) | 137 in 62 blocks |
 | Fuzz targets (`fuzz/fuzz_targets/`) | 29 |
 | Criterion benchmark files (`benches/`) | 16 |
@@ -45,7 +45,7 @@ with `main`, and no file over 800 lines may grow. A line marked
 
 | Smell | Count |
 |---|---|
-| Files over 800 lines | 112 |
+| Files over 800 lines | 111 |
 | `.unwrap()` and `.expect(` calls | 29 |
 | `allow` and `expect` attributes | 154 |
 | `TODO` and `FIXME` without a task id | 4 |
@@ -177,7 +177,7 @@ file of the crate, property tests included.
 | `vix-edit-table` | 1,500 | 300 | 32 | 0 | 0 |
 | `vix-edit-value` | 2,000 | 0 | 51 | 4 | 0 |
 | `vix-editor` | 4,700 | 1,800 | 114 | 4 | 0 |
-| `vix-editor-core` | 18,800 | 400 | 381 | 10 | 0 |
+| `vix-editor-core` | 19,100 | 400 | 386 | 10 | 0 |
 | `vix-editorconfig` | 900 | 200 | 36 | 4 | 0 |
 | `vix-emmet` | 400 | 0 | 10 | 2 | 0 |
 | `vix-encoding` | 500 | 0 | 9 | 0 | 0 |

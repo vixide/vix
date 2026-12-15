@@ -1634,41 +1634,6 @@ impl Editor {
         self.code.switch_undo_branch()
     }
 
-    /// Move the buffer to undo-tree state `seq` (see
-    /// [`History::nodes`](crate::history::History::nodes)): undo up to the
-    /// common ancestor, then redo down `seq`'s branch, so the text and the
-    /// history's current state move together. The cursor lands where the last
-    /// step's undo or redo puts it.
-    ///
-    /// Returns `false` and changes nothing when `seq` is not a live state, or
-    /// while the edit log is on (a shared buffer, where local undo is off).
-    pub fn goto_undo_state(&mut self, seq: usize) -> bool {
-        if self.code.is_edit_logging() {
-            return false;
-        }
-        let Some(path) = self.code.history().path_to(seq) else {
-            return false;
-        };
-        while !path.contains(&self.code.history().current()) {
-            let before = self.code.history().current();
-            self.apply(crate::actions::Undo {});
-            if self.code.history().current() == before {
-                return false;
-            }
-        }
-        let here = self.code.history().current();
-        let Some(pos) = path.iter().position(|&n| n == here) else {
-            return false;
-        };
-        for &next in path.iter().skip(add_or(pos, 1, usize::MAX)) {
-            if !self.code.select_redo_branch(next) {
-                return false;
-            }
-            self.apply(crate::actions::Redo {});
-        }
-        true
-    }
-
     /// A counter that increases on every content edit, for cheap change detection
     /// (e.g. deciding when to push a `didChange` to a language server).
     #[must_use]

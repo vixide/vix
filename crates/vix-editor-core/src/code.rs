@@ -14,6 +14,8 @@
 //! `crates/vix-editor-core/spec/syntax-highlighting/`.
 
 use crate::history::History;
+
+mod undo;
 use crate::selection::Selection;
 use crate::utils::{calculate_end_position, comment as lang_comment, count_indent_units, indent};
 use anyhow::{Result, anyhow};
@@ -355,6 +357,8 @@ pub struct Code {
     applying_history: bool,
     history: History,
     current_batch: EditBatch,
+    /// Carets around steps (T1022) and typing coalescing (T1025).
+    steps: undo::UndoSteps,
     injection_parsers: Option<HashMap<String, Rc<RefCell<Parser>>>>,
     injection_queries: Option<HashMap<String, Rc<Query>>>,
     change_callback: Option<Box<dyn Fn(Vec<ChangeEvent>)>>,
@@ -564,6 +568,7 @@ impl Code {
             applying_history: true,
             history: History::new(1000),
             current_batch: EditBatch::new(),
+            steps: undo::UndoSteps::default(),
             injection_parsers: None,
             injection_queries: None,
             change_callback: None,
@@ -1118,30 +1123,6 @@ impl Code {
         ))
     }
 
-    /// Begin a new edit transaction, discarding any uncommitted batch.
-    pub fn tx(&mut self) {
-        self.current_batch = EditBatch::new();
-    }
-
-    /// Record the cursor/selection state before the current transaction's edits.
-    pub fn set_state_before(&mut self, offset: usize, selection: Option<Selection>) {
-        self.current_batch.state_before = Some(EditState { offset, selection });
-    }
-
-    /// Record the cursor/selection state after the current transaction's edits.
-    pub fn set_state_after(&mut self, offset: usize, selection: Option<Selection>) {
-        self.current_batch.state_after = Some(EditState { offset, selection });
-    }
-
-    /// Commit the current transaction to history and notify change listeners.
-    pub fn commit(&mut self) {
-        if !self.current_batch.edits.is_empty() {
-            self.notify_changes(&self.current_batch.edits);
-            self.history.push(self.current_batch.clone());
-            self.current_batch = EditBatch::new();
-        }
-    }
-
     /// Convert a byte offset in `self.content` to a Tree-sitter `(row, column)`
     /// [`Point`] (column measured in UTF-8 bytes from the start of `row`).
     fn byte_to_point(&self, byte_idx: usize) -> Point {
@@ -1694,102 +1675,6 @@ impl Code {
         }
         self.applying_remote = false;
         self.applying_history = was_history;
-    }
-
-    /// Undo the last committed batch, reverting its edits; return the batch if any.
-    ///
-    /// Does nothing while the edit log is on (the buffer is shared, T692):
-    /// remote edits leave this history's offsets stale, so a shared buffer's
-    /// undo goes through the collaboration layer's per-participant stack.
-    pub fn undo(&mut self) -> Option<EditBatch> {
-        if self.edit_log.is_some() {
-            return None;
-        }
-        let batch = self.history.undo()?;
-        self.applying_history = false;
-
-        for edit in batch.edits.iter().rev() {
-            let len = self.len();
-            match edit.kind {
-                EditKind::Insert { offset, ref text } => {
-                    let start = offset.min(len);
-                    let end = add_or(start, text.chars().count(), usize::MAX).min(len);
-                    if end > start {
-                        self.remove(start, end);
-                    }
-                }
-                EditKind::Remove { offset, ref text } => {
-                    self.insert(offset.min(len), text);
-                }
-            }
-        }
-
-        self.applying_history = true;
-        Some(batch)
-    }
-
-    /// Merge every undo state after `seq` into one, so one undo reverts
-    /// them together (see [`History::squash_since`]). Refused (`false`)
-    /// while the edit log is on, as `undo` is.
-    pub fn squash_history_since(&mut self, seq: usize) -> bool {
-        if self.edit_log.is_some() {
-            return false;
-        }
-        self.history.squash_since(seq)
-    }
-
-    /// Cycle which undo-tree branch `redo` will follow from the current state.
-    /// Returns `true` if the current state has more than one branch. See
-    /// [`crate::history::History`].
-    pub fn switch_undo_branch(&mut self) -> bool {
-        self.history.switch_branch()
-    }
-
-    /// Make `child` the undo-tree branch the next `redo` follows from the
-    /// current state; `false` when it is not a child of the current state.
-    pub fn select_redo_branch(&mut self, child: usize) -> bool {
-        self.history.select_redo_branch(child)
-    }
-
-    /// The undo-tree history, for persisting it (see `crate::undo_store`).
-    #[must_use]
-    pub fn history(&self) -> &History {
-        &self.history
-    }
-
-    /// Replace the undo-tree history (restoring a persisted one). The caller must
-    /// ensure the buffer content matches the history's current state.
-    pub fn set_history(&mut self, history: History) {
-        self.history = history;
-    }
-
-    /// Redo the next undone batch, reapplying its edits; return the batch if any.
-    /// Does nothing while the edit log is on (see [`Code::undo`]).
-    pub fn redo(&mut self) -> Option<EditBatch> {
-        if self.edit_log.is_some() {
-            return None;
-        }
-        let batch = self.history.redo()?;
-        self.applying_history = false;
-
-        for edit in &batch.edits {
-            let len = self.len();
-            match edit.kind {
-                EditKind::Insert { offset, ref text } => {
-                    self.insert(offset.min(len), text);
-                }
-                EditKind::Remove { offset, ref text } => {
-                    let start = offset.min(len);
-                    let end = add_or(start, text.chars().count(), usize::MAX).min(len);
-                    if end > start {
-                        self.remove(start, end);
-                    }
-                }
-            }
-        }
-
-        self.applying_history = true;
-        Some(batch)
     }
 
     /// Return the (start, end) character offsets of the word containing `pos`.
