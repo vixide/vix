@@ -152,6 +152,9 @@ impl Capability {
             "tools.http_fhir_clear",
             // Reads manifests and lock files; runs nothing (T939).
             "project.dependencies",
+            // Reverts any multi-file change (Replace in Files too), with no
+            // language server (T1046).
+            "lsp.revert_workspace_edit",
         ];
         // Action-id prefixes that belong to an optional capability. The first
         // `starts_with` match wins, so order matters if prefixes ever overlap
@@ -290,6 +293,7 @@ mod tests {
         assert_eq!(Capability::for_action("im.connect"), Some(Capability::Im));
         assert_eq!(Capability::for_action("im.panel"), None);
         assert_eq!(Capability::for_action("lsp.hover"), Some(Capability::Lsp));
+        assert_eq!(Capability::for_action("lsp.revert_workspace_edit"), None);
         assert_eq!(Capability::for_action("run.start"), Some(Capability::Dap));
         assert_eq!(
             Capability::for_action("project.compile"),
