@@ -225,12 +225,15 @@
     </p>
     <p>
       <em>Not released yet:</em> Org commands write what Emacs Org writes, so
-      a file reads the same in both — checked against Org 9.8.7 with 173
-      cases recorded in Emacs (129 Org, 44 tables), each replayed in Vix's
+      a file reads the same in both — checked against Org 9.8.7 with 202
+      cases recorded in Emacs (158 Org, 44 tables), each replayed in Vix's
       tests. A file can declare its own TODO keywords
       (<code>#+TODO: TODO NEXT | DONE CANCELLED</code>), with state-change
       logging, <code>#+STARTUP: logdone</code> and <code>logdrawer</code>,
-      and Org → TODO Keywords to step through them.
+      and Org → TODO Keywords to step through them. The agenda is laid out
+      as Org lays it out — deadline warnings, overdue and repeating tasks —
+      with day, week and month spans, and a file opens folded as its
+      <code>#+STARTUP:</code> line asks.
     </p>
   </div>
 </section>
