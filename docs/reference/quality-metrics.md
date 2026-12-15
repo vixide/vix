@@ -28,7 +28,7 @@ Every other number (crates, tests, keys, allowlist entries) is exact.
 | Lines of Rust elsewhere (`benches/`, `examples/`, `build.rs`) | 7,000 |
 | Test functions (`#[test]`, `#[tokio::test]`) | 8,239 |
 | Property tests (`#[test]` in `proptest!`) | 137 in 62 blocks |
-| Fuzz targets (`fuzz/fuzz_targets/`) | 29 |
+| Fuzz targets (`fuzz/fuzz_targets/`) | 30 |
 | Criterion benchmark files (`benches/`) | 16 |
 | Ignored tests (`#[ignore]`) | 10 (none in flaky quarantine) |
 | Lint suppressions in `src/` (`allow`/`expect` attributes) | 203 |
