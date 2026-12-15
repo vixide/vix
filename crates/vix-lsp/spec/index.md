@@ -766,15 +766,20 @@ byte-order mark and encoding are kept, and the mark is not column 0 (T959). The 
   changed and the files skipped; the Messages panel gets one line per skipped
   file with the reason. Nothing is rolled back automatically.
 - **Recovery:** LSP → Revert Last Multi-File Edit (`lsp.revert_workspace_edit`,
-  `tui/src/app/workspace_edit.rs::revert_workspace_edit`)
-  undoes the last multi-file edit that changed anything: each buffer gets back
+  `tui/src/app/multi_edit_revert.rs::revert_workspace_edit`)
+  undoes the last multi-file change that changed anything, of any source
+  (Replace in Files and the other edit plans too) and after a restart, from
+  the project's revert journal (T1046,
+  [`vix-edit-plan`](../../vix-edit-plan/spec/index.md#reverting-the-last-change-t1046)).
+  Every file is checked first; if any changed or was locked since the edit,
+  nothing is reverted and those files are named. Otherwise each buffer gets back
   its text from just before the edit (so unsaved work that was there
   survives) and is unsaved exactly when that text differs from the file now,
   which it does if the edit was saved in between (T961); each closed file
   gets its old contents, including when that file was opened in a clean,
   writable tab after the edit while both disk and buffer still hold the
   post-edit text (the file is restored in its encoding and the tab updated
-  cleanly). A file changed again or locked since the edit is left alone and named.
+  cleanly).
 
 **Preview before applying.** `p` in the code-action chooser opens the
 highlighted action's edit as a unified diff in a read-only tab and keeps the

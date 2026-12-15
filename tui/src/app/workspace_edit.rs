@@ -2,8 +2,8 @@
 //! apply one and report the real outcome (which files changed, which were
 //! skipped and why), keep a previewed code action's edit pending behind its
 //! diff so Enter applies exactly what was reviewed and Esc cancels it, answer a
-//! server's `workspace/applyEdit` with what really happened, and revert the
-//! last edit without losing unsaved work that was in a buffer before it.
+//! server's `workspace/applyEdit` with what really happened. The revert of
+//! the last edit is in `multi_edit_revert.rs` (T1046).
 
 #![cfg_attr(
     not(test),
@@ -25,6 +25,7 @@ use vix_edit_plan::{
 };
 use vix_input::{KeyCode, KeyEvent, KeyModifiers};
 use vix_undo_store::local_history;
+use vix_undo_store::revert_journal::Step;
 
 use super::edit_plan::PlanMode;
 use super::{App, Focus, apply_edits_to_text};
@@ -126,38 +127,12 @@ pub(super) fn review_edits(
     }
 }
 
-/// What one file looked like before a workspace edit changed it, so
-/// [`App::revert_workspace_edit`] can put it back.
-#[derive(Debug, Clone)]
-pub(crate) enum Before {
-    /// An open buffer: its text before the edit (which keeps any unsaved
-    /// work that was already there).
-    Buffer {
-        /// The buffer's text before the edit.
-        text: String,
-    },
-    /// A closed file on disk: its contents before the edit.
-    Disk(String),
-}
-
-/// One file a workspace edit changed: how it was before and what the edit
-/// left there.
-#[derive(Debug, Clone)]
-pub(crate) struct Changed {
-    /// The file.
-    pub(crate) path: PathBuf,
-    /// Its state before the edit.
-    pub(crate) before: Before,
-    /// The text the edit produced.
-    pub(crate) after: String,
-}
-
 /// The real result of applying a multi-file edit.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct EditOutcome {
     /// Files changed, in edit order (open buffers in memory, closed files on
     /// disk).
-    changed: Vec<Changed>,
+    changed: Vec<Step>,
     /// Files left untouched, each with the reason.
     pub(crate) skipped: Vec<(PathBuf, String)>,
 }
@@ -171,7 +146,7 @@ impl EditOutcome {
 
     /// The changed files, in edit order.
     pub(crate) fn changed_paths(&self) -> Vec<&Path> {
-        self.changed.iter().map(|c| c.path.as_path()).collect()
+        self.changed.iter().map(Step::path).collect()
     }
 }
 
@@ -192,7 +167,7 @@ pub(crate) struct PendingPreview {
 
 impl App {
     /// A path for messages: relative to the workspace root when under it.
-    fn edit_display(&self, path: &Path) -> String {
+    pub(super) fn edit_display(&self, path: &Path) -> String {
         path.strip_prefix(&self.root)
             .unwrap_or(path)
             .display()
@@ -200,7 +175,7 @@ impl App {
     }
 
     /// Comma-separated display names of `paths`.
-    fn edit_names<'a>(&self, paths: impl IntoIterator<Item = &'a Path>) -> String {
+    pub(super) fn edit_names<'a>(&self, paths: impl IntoIterator<Item = &'a Path>) -> String {
         paths
             .into_iter()
             .map(|p| self.edit_display(p))
@@ -241,7 +216,7 @@ impl App {
     /// and rewrite closed files on disk. A closed file that cannot be read or
     /// written is skipped and named; the status line says which files changed
     /// and which were skipped, the Messages panel lists each skip with its
-    /// reason, and the edit is kept for [`Self::revert_workspace_edit`].
+    /// reason, and the edit is recorded for `App::revert_workspace_edit`.
     pub(super) fn apply_workspace_edit(&mut self, edits: &[crate::lsp::FileEdits]) -> EditOutcome {
         let plan = self.lsp_edit_plan(edits);
         self.apply_lsp_plan(&plan, Vec::new())
@@ -280,9 +255,6 @@ impl App {
         }
         self.request_git_refresh();
         self.report_edit_outcome(&out);
-        if !out.changed.is_empty() {
-            self.last_workspace_edit = Some(out.changed.clone());
-        }
         out
     }
 
@@ -339,90 +311,6 @@ impl App {
             let _ = write!(reason, "; changed {}", self.edit_names(out.changed_paths()));
         }
         self.lsp.answer_apply_edit(ticket, false, Some(&reason));
-    }
-
-    /// Revert the last multi-file edit (`lsp.revert_workspace_edit`): each
-    /// open buffer gets back its text from before the edit (pre-existing
-    /// unsaved work included), unsaved when it differs from the file, and
-    /// each closed file its contents.
-    /// A file changed again since the edit is left alone and named.
-    pub(super) fn revert_workspace_edit(&mut self) {
-        let Some(changed) = self.last_workspace_edit.take() else {
-            self.status = t!("status.workspace_edit_revert_none").to_string();
-            return;
-        };
-        let auth = crate::authority::current();
-        let mut reverted = 0usize;
-        let mut left: Vec<PathBuf> = Vec::new();
-        let protected = self.editor.read_only_paths.clone();
-        for c in changed {
-            let tab_idx = self.lsp_tab_index(&c.path);
-            let done = match (&c.before, tab_idx.and_then(|i| self.editor.tabs.get_mut(i))) {
-                // A tab locked since the edit is left alone (T963).
-                (Before::Buffer { text }, Some(tab)) if !tab.read_only && tab.text() == c.after => {
-                    let caret = tab.editor.get_cursor().min(text.chars().count());
-                    tab.editor.set_content(text);
-                    tab.editor.set_cursor(caret);
-                    // Unsaved means "differs from the file" now, not what it
-                    // meant before the edit: it may have been saved since
-                    // (T961).
-                    tab.dirty = !auth
-                        .read_to_string_guarded(&c.path)
-                        .is_ok_and(|disk| disk == *text);
-                    true
-                }
-                (Before::Disk(text), Some(tab))
-                    if !tab.read_only
-                        && !tab.is_image()
-                        && !tab.dirty
-                        && tab.text() == c.after
-                        && !protected.matches(&App::canonical_target(&c.path))
-                        && auth
-                            .read_to_string_guarded(&c.path)
-                            .is_ok_and(|now| now == c.after)
-                        && super::edit_plan::write_in_file_encoding(
-                            auth.as_ref(),
-                            &c.path,
-                            text,
-                        )
-                        .is_ok() =>
-                {
-                    let caret = tab.editor.get_cursor().min(text.chars().count());
-                    tab.editor.set_content(text);
-                    tab.editor.set_cursor(caret);
-                    tab.dirty = false;
-                    if !matches!(tab.disk_stamp, crate::editor::DiskStamp::Unknown) {
-                        tab.disk_stamp = crate::editor::DiskStamp::capture(&c.path);
-                    }
-                    true
-                }
-                (Before::Disk(text), None) => {
-                    !protected.matches(&App::canonical_target(&c.path))
-                        && auth
-                            .read_to_string_guarded(&c.path)
-                            .is_ok_and(|now| now == c.after)
-                        && super::edit_plan::write_in_file_encoding(auth.as_ref(), &c.path, text)
-                            .is_ok()
-                }
-                _ => false,
-            };
-            if done {
-                reverted = reverted.saturating_add(1);
-            } else {
-                left.push(c.path);
-            }
-        }
-        self.request_git_refresh();
-        self.status = if left.is_empty() {
-            t!("status.workspace_edit_reverted", n = reverted).to_string()
-        } else {
-            t!(
-                "status.workspace_edit_revert_partial",
-                n = reverted,
-                files = self.edit_names(left.iter().map(PathBuf::as_path))
-            )
-            .to_string()
-        };
     }
 
     /// Preview the highlighted code action as a unified diff in a read-only

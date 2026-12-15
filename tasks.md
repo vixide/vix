@@ -13514,7 +13514,7 @@ and T1044, then T1045 and T1043; T1047 any time.
   the source; it reuses the scan of T1043 or the server's diagnostics; tests
   on a fixture folder; the action is in the palette and a menu.
 
-- [ ] **T1046 — Revert the last multi-file change of any kind, after a
+- [x] **T1046 — Revert the last multi-file change of any kind, after a
   restart too.** Revert Last Multi-File Edit covers language-server
   workspace edits only, in the running session. Acceptance: every
   `EditPlan` the App applies (Replace in Files, Structural Replace, editable
@@ -13522,6 +13522,11 @@ and T1044, then T1045 and T1043; T1047 any time.
   survives a restart under the project's state folder, with Local History's
   permissions and a size cap; revert refuses a file changed since the edit
   and names it; tests cover each source, a restart, and a changed file.
+  Done: `App::apply_plan` records every plan (creates, renames, deletes too)
+  in a per-project revert journal (`vix_undo_store::revert_journal`,
+  `<state>/revert/`, 0700/0600, 16 MiB cap reported in Messages);
+  `tui/src/app/multi_edit_revert.rs` checks every file first and reverts
+  nothing if any changed, naming them.
 
 - [ ] **T1047 — "Where to start and the closest check" in the contributor
   guide.** Acceptance: `agents/workflow.md` gains a table mapping kinds of
