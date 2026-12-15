@@ -83,10 +83,21 @@ pub const MAX_REPLY_BYTES: u64 = 32 * 1024 * 1024;
 fn top_members(
     text: &str,
 ) -> Result<std::collections::HashMap<String, &serde_json::value::RawValue>, FhirError> {
-    serde_json::from_str(text).map_err(|e| match e.classify() {
-        serde_json::error::Category::Eof => FhirError::Incomplete,
-        serde_json::error::Category::Data => FhirError::NotFhir,
-        serde_json::error::Category::Io | serde_json::error::Category::Syntax => FhirError::NotJson,
+    use serde_json::error::Category;
+    let class = |e: &serde_json::Error| match e.classify() {
+        Category::Eof => FhirError::Incomplete,
+        Category::Data => FhirError::NotFhir,
+        Category::Io | Category::Syntax => FhirError::NotJson,
+    };
+    // Whether the text is JSON is decided by reading it whole, raw (numbers
+    // unchecked, as the members are read): the error from reading it as an
+    // object can come before what follows is read (`3\0{`), or from a number
+    // no `f64` holds (`9e9999`). cargo fuzz run fhir_parse found both.
+    serde_json::from_str(text).map_err(|_| {
+        match serde_json::from_str::<Box<serde_json::value::RawValue>>(text) {
+            Ok(_) => FhirError::NotFhir,
+            Err(whole) => class(&whole),
+        }
     })
 }
 
