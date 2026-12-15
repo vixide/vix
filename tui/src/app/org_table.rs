@@ -635,10 +635,9 @@ impl App {
             .active_path()
             .and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()));
         let today = Self::today_ymd();
-        self.edit
-            .open_column_view(crate::column_view::ColumnView::open(
-                &text, line, today, file_name,
-            ));
+        let mut view = crate::column_view::ColumnView::open(&text, line, today, file_name);
+        view.set_checkboxes(self.settings.grid.column_view_checkboxes);
+        self.edit.open_column_view(view);
     }
 
     /// Route a key to the open Column View overlay and act on its outcome.
@@ -651,16 +650,14 @@ impl App {
             return;
         };
         let outcome = view.handle_key(key, &mut text);
-        let status = view.take_status();
-        if let Some(msg) = status {
-            self.status = msg;
-        }
+        let notes = (view.take_status(), view.take_copy());
         if let Some(tab) = self.editor.active_tab_mut()
             && tab.text() != text
         {
             tab.editor.set_content(&text);
             tab.dirty = true;
         }
+        self.grid_notes(notes);
         match outcome {
             crate::column_view::Outcome::Close => self.edit.close_column_view(),
             crate::column_view::Outcome::NeedsColumnPrompt => {

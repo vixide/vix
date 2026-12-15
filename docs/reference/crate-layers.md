@@ -16,9 +16,9 @@ enforced by `tui/tests/crate_layering.rs`.
 | 5 | 1 |
 | 4 | 2 |
 | 3 | 19 |
-| 2 | 9 |
+| 2 | 10 |
 | 1 | 54 |
-| 0 | 66 |
+| 0 | 65 |
 
 ## Layer 5 (1 crate)
 
@@ -57,13 +57,14 @@ enforced by `tui/tests/crate_layering.rs`.
 | `vix-undo-store` | 3 | `vix-editor-core`, `vix-fileops`, `vix-settings` | 1 |
 | `vix-workspace` | 3 | `vix-authority` | 1 |
 
-## Layer 2 (9 crates)
+## Layer 2 (10 crates)
 
 | Crate | Layer | Direct workspace dependencies | Dependents |
 |---|---|---|---|
 | `vix-ai-agents` | 2 | `vix-fileops` | 1 |
 | `vix-authority` | 2 | `vix-fileops` | 14 |
 | `vix-column-view` | 2 | `vix-data-grid`, `vix-input`, `vix-org` | 1 |
+| `vix-edit-table` | 2 | `vix-capped-stack`, `vix-convert-tabular`, `vix-data-grid`, `vix-input` | 1 |
 | `vix-macros` | 2 | `vix-fileops`, `vix-input` | 2 |
 | `vix-markdown-preview` | 2 | `vix-outline-panel` | 1 |
 | `vix-mcp-server` | 2 | `vix-conflict-tool`, `vix-lsp-core`, `vix-org`, `vix-textops` | 1 |
@@ -96,10 +97,10 @@ enforced by `tui/tests/crate_layering.rs`.
 | `vix-convert-from-tsv-into-json-tool` | 1 | `vix-convert-tabular` | 1 |
 | `vix-convert-from-yaml-into-json-tool` | 1 | `vix-convert-tabular` | 1 |
 | `vix-cowork-net` | 1 | `vix-cowork` | 1 |
+| `vix-data-grid` | 1 | `vix-i18n`, `vix-input` | 4 |
 | `vix-edit-bytes` | 1 | `vix-capped-stack`, `vix-input`, `vix-list-state` | 1 |
 | `vix-edit-outline` | 1 | `vix-capped-stack`, `vix-input`, `vix-list-state` | 1 |
 | `vix-edit-sql` | 1 | `vix-capped-stack`, `vix-input`, `vix-list-state` | 1 |
-| `vix-edit-table` | 1 | `vix-capped-stack`, `vix-convert-tabular`, `vix-data-grid`, `vix-input` | 1 |
 | `vix-edit-value` | 1 | `vix-capped-stack`, `vix-input`, `vix-list-state` | 1 |
 | `vix-editor-core` | 1 | `vix-clipboard`, `vix-hex-rgb`, `vix-input` | 3 |
 | `vix-file-information-panel` | 1 | `vix-byte-size`, `vix-civil-date`, `vix-i18n`, `vix-list-state` | 1 |
@@ -130,7 +131,7 @@ enforced by `tui/tests/crate_layering.rs`.
 | `vix-workspace-search` | 1 | `vix-find-panel`, `vix-i18n` | 1 |
 | `vix-x11-color-picker` | 1 | `vix-list-state` | 1 |
 
-## Layer 0 (66 crates)
+## Layer 0 (65 crates)
 
 | Crate | Layer | Direct workspace dependencies | Dependents |
 |---|---|---|---|
@@ -153,7 +154,6 @@ enforced by `tui/tests/crate_layering.rs`.
 | `vix-color-converter-tool` | 0 | none | 1 |
 | `vix-convert-tabular` | 0 | none | 14 |
 | `vix-cowork` | 0 | none | 2 |
-| `vix-data-grid` | 0 | none | 4 |
 | `vix-diff-view` | 0 | none | 2 |
 | `vix-edit-plan` | 0 | none | 1 |
 | `vix-emmet` | 0 | none | 1 |
@@ -161,9 +161,9 @@ enforced by `tui/tests/crate_layering.rs`.
 | `vix-find-panel` | 0 | none | 2 |
 | `vix-greedy-wrap` | 0 | none | 2 |
 | `vix-hex-rgb` | 0 | none | 2 |
-| `vix-i18n` | 0 | none | 11 |
+| `vix-i18n` | 0 | none | 12 |
 | `vix-im` | 0 | none | 2 |
-| `vix-input` | 0 | none | 14 |
+| `vix-input` | 0 | none | 15 |
 | `vix-jupyter-core` | 0 | none | 2 |
 | `vix-jwt-tool` | 0 | none | 1 |
 | `vix-keybinding-editor-panel` | 0 | none | 1 |

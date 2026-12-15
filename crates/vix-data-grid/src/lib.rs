@@ -32,16 +32,33 @@
     )
 )]
 
+mod keys;
+mod notes;
+mod rows;
+mod selection;
 mod text;
 mod view;
 
+// Shared workspace i18n (see the vix_i18n crate): the status-line text the
+// grids share is translated here.
+#[macro_use]
+extern crate vix_i18n;
+vix_i18n::surface!();
+
 use std::borrow::Cow;
 
+pub use keys::{Binding, GridCommand, GridKey, KEYS, command, moved};
+pub use notes::{Refusal, copied, not_found, refused, selected};
 pub use ratatui_core::buffer::Buffer;
 pub use ratatui_core::layout::Rect;
 pub use ratatui_core::style::Style;
+pub use rows::{
+    compare_cells, cycle_sort, find, last_index, position_of, row_matches, sort_rows, tsv,
+    visible_rows,
+};
+pub use selection::{HeaderCheck, RowId, Selection, SelectionCount};
 pub use text::{ELLIPSIS, display_width, fit};
-pub use view::View;
+pub use view::{CheckHit, View};
 
 /// How many leading rows are read, once per revision, to size the columns.
 pub const SAMPLE_ROWS: usize = 64;
@@ -130,6 +147,41 @@ pub struct SortMark {
     pub ascending: bool,
 }
 
+/// How the checkbox column draws its boxes (T1031).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum CheckGlyphs {
+    /// `[ ]`, `[x]` and `[-]`, which every font has: how Vix draws its other
+    /// checkboxes (Git staging, the schema compare).
+    #[default]
+    Brackets,
+    /// `☐`, `☑` and `⊟`, one column each, for a host whose font has them.
+    Ballot,
+}
+
+impl CheckGlyphs {
+    /// The box for a row (`checked`) or the header in state `state`.
+    #[must_use]
+    pub fn glyph(self, state: HeaderCheck) -> &'static str {
+        match (self, state) {
+            (CheckGlyphs::Brackets, HeaderCheck::Empty) => "[ ]",
+            (CheckGlyphs::Brackets, HeaderCheck::Checked) => "[x]",
+            (CheckGlyphs::Brackets, HeaderCheck::Partial) => "[-]",
+            (CheckGlyphs::Ballot, HeaderCheck::Empty) => "\u{2610}",
+            (CheckGlyphs::Ballot, HeaderCheck::Checked) => "\u{2611}",
+            (CheckGlyphs::Ballot, HeaderCheck::Partial) => "\u{229f}",
+        }
+    }
+
+    /// How many terminal columns a box takes.
+    #[must_use]
+    pub fn width(self) -> usize {
+        match self {
+            CheckGlyphs::Brackets => 3,
+            CheckGlyphs::Ballot => 1,
+        }
+    }
+}
+
 /// The styles and highlight a host draws a grid with.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Look {
@@ -141,6 +193,8 @@ pub struct Look {
     pub selected: Style,
     /// What the cursor highlights.
     pub highlight: Highlight,
+    /// How the checkbox column draws its boxes.
+    pub checks: CheckGlyphs,
 }
 
 /// The rows and columns a grid shows: the small trait each grid implements.
@@ -182,6 +236,16 @@ pub trait GridSource {
     /// `selected` says whether the cursor highlights the cell.
     fn cell_style(&self, _row: usize, _col: usize, _selected: bool) -> Option<Style> {
         None
+    }
+    /// Whether the grid draws the checkbox column before its first column
+    /// (T1031); the boxes show the [`View`]'s [`Selection`].
+    fn checkboxes(&self) -> bool {
+        false
+    }
+    /// The stable id of shown row `row`, which the selection keeps (by
+    /// default its position, for a grid whose rows never move).
+    fn row_id(&self, row: usize) -> RowId {
+        RowId::try_from(row).unwrap_or(RowId::MAX)
     }
 }
 

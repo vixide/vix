@@ -51,7 +51,7 @@ flowchart TD
         undo["vix-undo-store"]
         http["vix-http-client"]
     end
-    subgraph L2["Layer 2 (9 crates)"]
+    subgraph L2["Layer 2 (10 crates)"]
         settings["vix-settings"]
         authority["vix-authority"]
         session["vix-session"]
@@ -64,7 +64,7 @@ flowchart TD
         menu["vix-menu"]
         palette["vix-palette"]
     end
-    subgraph L0["Layer 0: no workspace dependencies (66 crates)"]
+    subgraph L0["Layer 0: no workspace dependencies (65 crates)"]
         input["vix-input"]
         i18n["vix-i18n"]
         list_state["vix-list-state"]

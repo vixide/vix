@@ -142,7 +142,7 @@ impl Browser {
         match self.run_catalog(&sql) {
             Ok((headers, rows)) => {
                 self.message = Some(t!("msg.db_rows", count = rows.len()).to_string());
-                self.grid.set(headers, rows);
+                self.set_results(headers, rows);
                 self.server_filter = clause;
                 self.set_editable(&schema, &table, kind);
                 self.focus = Pane::Results;

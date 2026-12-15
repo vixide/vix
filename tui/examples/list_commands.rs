@@ -497,9 +497,11 @@ fn render_shared_keybindings() -> String {
     }
     let _ = write!(
         out,
-        "\n**{} shared bindings.**\n",
+        "\n**{} shared bindings.**\n\n",
         keybindings::SHARED.len()
     );
+    out.push_str(cheat_sheet::grid_keys().trim_end());
+    out.push('\n');
     out
 }
 

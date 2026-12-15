@@ -6608,8 +6608,11 @@ name = "vix-data-grid"
 version = "3.2.0"
 dependencies = [
  "ratatui-core",
+ "rust-i18n",
  "unicode-segmentation",
  "unicode-width",
+ "vix-i18n",
+ "vix-input",
 ]
 
 [[package]]

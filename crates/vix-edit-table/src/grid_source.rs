@@ -3,9 +3,9 @@
 
 use std::borrow::Cow;
 
-use vix_data_grid::{Buffer, Cursor, CursorRow, GridSource, Look, Rect, View};
+use vix_data_grid::{Buffer, Cursor, CursorRow, GridSource, Look, Rect, RowId, SortMark, View};
 
-use crate::{Grid, sub_or};
+use crate::Grid;
 
 impl Grid {
     /// Record a change: unsaved, and a new revision for the view. A revision
@@ -13,6 +13,11 @@ impl Grid {
     /// with the view's last revision matters.
     pub(crate) fn changed(&mut self) {
         self.dirty = true;
+        self.bump();
+    }
+
+    /// A new revision, without an unsaved change (a filter shows other rows).
+    pub(crate) fn bump(&mut self) {
         self.revision = self.revision.checked_add(1).unwrap_or(0);
     }
 
@@ -39,11 +44,11 @@ impl Grid {
 }
 
 /// The grid as `vix-data-grid` shows it: the first row is the header, the
-/// data rows are the rest. (The inherent `row_count` and `cell` count the
-/// header as row 0; these trait methods do not.)
+/// data rows are the rest, filtered and sorted. (The inherent `row_count`
+/// and `cell` count the header as row 0; these trait methods do not.)
 impl GridSource for Grid {
     fn row_count(&self) -> usize {
-        sub_or(self.rows.len(), 1, 0)
+        self.order.len()
     }
 
     fn col_count(&self) -> usize {
@@ -79,5 +84,18 @@ impl GridSource for Grid {
 
     fn edit_buffer(&self) -> Option<&str> {
         self.is_editing().then_some(self.edit_buf.as_str())
+    }
+
+    fn sort(&self) -> Option<SortMark> {
+        self.sort
+    }
+
+    /// The Table Editor always draws the checkbox column (T1031).
+    fn checkboxes(&self) -> bool {
+        true
+    }
+
+    fn row_id(&self, row: usize) -> RowId {
+        self.shown_id(row).unwrap_or(RowId::MAX)
     }
 }

@@ -5,9 +5,19 @@ use std::borrow::Cow;
 use std::ops::Range;
 
 use crate::{
-    Buffer, ColumnWidth, Cursor, CursorRow, GridSource, Highlight, Look, Rect, SAMPLE_ROWS,
-    SORT_ASCENDING, SORT_DESCENDING, SortMark, Style, add_or, display_width, fit, sub_or,
+    Buffer, ColumnWidth, Cursor, CursorRow, GridSource, HeaderCheck, Highlight, Look, Rect,
+    SAMPLE_ROWS, SORT_ASCENDING, SORT_DESCENDING, Selection, SortMark, Style, add_or,
+    display_width, fit, sub_or,
 };
+
+/// Where a click on the checkbox column landed (T1031).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CheckHit {
+    /// The header's box: select or clear every visible row.
+    Header,
+    /// Shown row `n`'s box.
+    Row(usize),
+}
 
 /// What a grid shows and where: kept beside the grid between frames.
 ///
@@ -30,6 +40,13 @@ pub struct View {
     visible_cols: Vec<usize>,
     /// The data rows the last frame drew.
     visible_rows: Range<usize>,
+    /// The selected rows (T1031), apart from the grid's cursor.
+    selection: Selection,
+    /// Columns added to (or taken from) each column's width by the shared
+    /// widen and narrow keys (T1030).
+    adjust: Vec<i32>,
+    /// Where the last frame drew the checkbox column, header line included.
+    check_area: Option<Rect>,
 }
 
 impl View {
@@ -79,6 +96,55 @@ impl View {
     #[must_use]
     pub fn visible_rows(&self) -> Range<usize> {
         self.visible_rows.clone()
+    }
+
+    /// The selected rows (T1031).
+    #[must_use]
+    pub fn selection(&self) -> &Selection {
+        &self.selection
+    }
+
+    /// The selected rows, to change them.
+    pub fn selection_mut(&mut self) -> &mut Selection {
+        &mut self.selection
+    }
+
+    /// Widen column `col` by `by` columns (narrow it when negative); the
+    /// result is still held to the column's band (GRID-F2). An adjustment
+    /// past `i32`'s range stays where it was.
+    pub fn adjust_width(&mut self, col: usize, by: i32) {
+        if self.adjust.len() <= col {
+            self.adjust.resize(add_or(col, 1, col), 0);
+        }
+        if let Some(a) = self.adjust.get_mut(col) {
+            *a = a.checked_add(by).unwrap_or(*a);
+        }
+    }
+
+    /// The adjustment the widen and narrow keys made to column `col`.
+    #[must_use]
+    pub fn width_adjustment(&self, col: usize) -> i32 {
+        self.adjust.get(col).copied().unwrap_or(0)
+    }
+
+    /// What a click at `(x, y)` hits in the checkbox column the last frame
+    /// drew: the header's box, a shown row's box, or nothing.
+    #[must_use]
+    pub fn check_hit(&self, x: u16, y: u16) -> Option<CheckHit> {
+        let area = self.check_area?;
+        if x < area.x || x >= area.right() || y < area.y || y >= area.bottom() {
+            return None;
+        }
+        let line = usize::from(y.checked_sub(area.y)?);
+        match line.checked_sub(1) {
+            None => Some(CheckHit::Header),
+            Some(n) => {
+                let row = self.visible_rows.start.checked_add(n)?;
+                self.visible_rows
+                    .contains(&row)
+                    .then_some(CheckHit::Row(row))
+            }
+        }
     }
 
     /// Forget the measured widths, so the next frame samples them again.
@@ -136,6 +202,13 @@ impl View {
     /// The drawn width of column `col` from its rule and the widest cell or
     /// header seen (GRID-F2).
     fn width_of(&self, col: usize, rule: ColumnWidth, header: usize) -> usize {
+        let rule = ColumnWidth {
+            delta: rule
+                .delta
+                .checked_add(self.width_adjustment(col))
+                .unwrap_or(rule.delta),
+            ..rule
+        };
         let base = rule.fixed.unwrap_or_else(|| {
             self.measured
                 .get(col)
@@ -223,6 +296,7 @@ impl View {
         }
         let end = add_or(self.row_scroll, body, usize::MAX).min(rows);
         self.visible_rows = self.row_scroll..end.max(self.row_scroll);
+        let area = self.checks(source, look, area, buf);
         // Each visible cell is read once, for measuring and for drawing.
         let cells: Vec<Vec<Cow<'_, str>>> = self
             .visible_rows
@@ -267,6 +341,61 @@ impl View {
         let lines = first_line..area.bottom();
         for ((r, row), y) in self.visible_rows.clone().zip(&cells).zip(lines) {
             painter.row(buf, r, row, y);
+        }
+    }
+}
+
+impl View {
+    /// Draw the checkbox column at the left of `area` when the grid has one
+    /// (T1031): the header's box for the visible rows, then each shown row's
+    /// box. Returns the area left for the columns.
+    fn checks<S: GridSource + ?Sized>(
+        &mut self,
+        source: &S,
+        look: &Look,
+        area: Rect,
+        buf: &mut Buffer,
+    ) -> Rect {
+        self.check_area = None;
+        let width = look.checks.width();
+        let Ok(span) = u16::try_from(add_or(width, 1, usize::MAX)) else {
+            return area;
+        };
+        if !source.checkboxes() || area.height == 0 {
+            return area;
+        }
+        let (Some(rest), Some(x)) = (
+            area.width.checked_sub(span).filter(|w| *w > 0),
+            area.x.checked_add(span),
+        ) else {
+            return area;
+        };
+        let rows = source.row_count();
+        let header = self.selection.header((0..rows).map(|r| source.row_id(r)));
+        buf.set_stringn(
+            area.x,
+            area.y,
+            look.checks.glyph(header),
+            width,
+            look.header,
+        );
+        let lines = area.y.checked_add(1).map_or(0..0, |top| top..area.bottom());
+        for (row, y) in self.visible_rows.clone().zip(lines) {
+            let state = if self.selection.contains(source.row_id(row)) {
+                HeaderCheck::Checked
+            } else {
+                HeaderCheck::Empty
+            };
+            buf.set_stringn(area.x, y, look.checks.glyph(state), width, look.base);
+        }
+        self.check_area = Some(Rect {
+            width: span,
+            ..area
+        });
+        Rect {
+            x,
+            width: rest,
+            ..area
         }
     }
 }
@@ -415,356 +544,4 @@ impl<S: GridSource + ?Sized> Painter<'_, S> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use std::cell::RefCell;
-    use std::collections::BTreeSet;
-
-    /// A grid over owned rows that records which rows were read.
-    struct Table {
-        headers: Vec<String>,
-        rows: Vec<Vec<String>>,
-        revision: u64,
-        cursor: Option<Cursor>,
-        edit: Option<String>,
-        sort: Option<SortMark>,
-        reads: RefCell<BTreeSet<usize>>,
-        cell_calls: RefCell<usize>,
-    }
-
-    impl Table {
-        fn new(headers: &[&str], rows: Vec<Vec<String>>) -> Self {
-            Table {
-                headers: headers.iter().map(ToString::to_string).collect(),
-                rows,
-                revision: 0,
-                cursor: Some(Cursor {
-                    row: CursorRow::Data(0),
-                    col: 0,
-                }),
-                edit: None,
-                sort: None,
-                reads: RefCell::default(),
-                cell_calls: RefCell::default(),
-            }
-        }
-
-        fn numbered(n: usize, cols: usize) -> Self {
-            let headers: Vec<String> = (0..cols).map(|c| format!("h{c}")).collect();
-            let refs: Vec<&str> = headers.iter().map(String::as_str).collect();
-            Table::new(
-                &refs,
-                (0..n)
-                    .map(|r| (0..cols).map(|c| format!("r{r}c{c}")).collect())
-                    .collect(),
-            )
-        }
-
-        /// The rows read since the last call.
-        fn take_reads(&self) -> BTreeSet<usize> {
-            std::mem::take(&mut self.reads.borrow_mut())
-        }
-
-        fn at(&mut self, row: usize) {
-            self.cursor = Some(Cursor {
-                row: CursorRow::Data(row),
-                col: self.cursor.map_or(0, |c| c.col),
-            });
-        }
-    }
-
-    impl GridSource for Table {
-        fn row_count(&self) -> usize {
-            self.rows.len()
-        }
-        fn col_count(&self) -> usize {
-            self.headers.len()
-        }
-        fn header(&self, col: usize) -> Cow<'_, str> {
-            Cow::Borrowed(self.headers.get(col).map_or("", String::as_str))
-        }
-        fn cell(&self, row: usize, col: usize) -> Cow<'_, str> {
-            self.reads.borrow_mut().insert(row);
-            *self.cell_calls.borrow_mut() += 1;
-            Cow::Borrowed(
-                self.rows
-                    .get(row)
-                    .and_then(|r| r.get(col))
-                    .map_or("", String::as_str),
-            )
-        }
-        fn editable(&self) -> bool {
-            true
-        }
-        fn revision(&self) -> u64 {
-            self.revision
-        }
-        fn cursor(&self) -> Option<Cursor> {
-            self.cursor
-        }
-        fn edit_buffer(&self) -> Option<&str> {
-            self.edit.as_deref()
-        }
-        fn sort(&self) -> Option<SortMark> {
-            self.sort
-        }
-    }
-
-    fn look() -> Look {
-        Look::default()
-    }
-
-    /// Draw into a `w` x `h` buffer and return its lines, with the blank
-    /// cell after a wide character dropped so each line reads as shown.
-    fn draw(view: &mut View, source: &Table, w: u16, h: u16) -> Vec<String> {
-        let area = Rect::new(0, 0, w, h);
-        let mut buf = Buffer::empty(area);
-        view.render(source, &look(), area, &mut buf);
-        (0..h)
-            .map(|y| {
-                let mut line = String::new();
-                let mut x = 0;
-                while x < w {
-                    let symbol = buf[(x, y)].symbol();
-                    line.push_str(symbol);
-                    x += u16::try_from(display_width(symbol).max(1)).unwrap();
-                }
-                line
-            })
-            .collect()
-    }
-
-    /// The display column where `needle` starts on `line`.
-    fn column_of(line: &str, needle: &str) -> Option<usize> {
-        line.find(needle).map(|i| display_width(&line[..i]))
-    }
-
-    #[test]
-    fn a_cjk_column_keeps_the_next_column_aligned() {
-        let source = Table::new(
-            &["name", "id"],
-            vec![
-                vec!["日本語".into(), "1".into()],
-                vec!["ab".into(), "2".into()],
-                vec!["😀".into(), "3".into()],
-            ],
-        );
-        let lines = draw(&mut View::new(), &source, 40, 5);
-        let at: Vec<_> = ["id", "1", "2", "3"]
-            .iter()
-            .zip(&lines)
-            .map(|(n, l)| column_of(l, n))
-            .collect();
-        assert!(
-            at.iter().all(|c| *c == at[0] && c.is_some()),
-            "{lines:?} {at:?}"
-        );
-        assert_eq!(
-            at[0],
-            Some(7),
-            "the CJK column is six columns wide plus its gap"
-        );
-    }
-
-    #[test]
-    fn a_cut_cell_ends_in_an_ellipsis_and_keeps_alignment() {
-        let wide = "漢".repeat(20);
-        let source = Table::new(&["a", "b"], vec![vec![wide, "x".into()]]);
-        let lines = draw(&mut View::new(), &source, 60, 3);
-        assert!(lines[1].contains('\u{2026}'), "{lines:?}");
-        // 24 columns (the band's maximum) and a gap.
-        assert_eq!(column_of(&lines[1], "x"), Some(25), "{lines:?}");
-    }
-
-    #[test]
-    fn idle_frames_read_only_the_visible_rows() {
-        let mut source = Table::numbered(10_000, 5);
-        let mut view = View::new();
-        draw(&mut view, &source, 80, 11);
-        let first = source.take_reads();
-        assert_eq!(
-            first.len(),
-            SAMPLE_ROWS,
-            "the sample covers the 10 visible rows"
-        );
-        for _ in 0..3 {
-            draw(&mut view, &source, 80, 11);
-            assert_eq!(source.take_reads(), (0..10).collect(), "an idle frame");
-        }
-        // Scroll to the middle and the end: only the window is read.
-        source.at(5_000);
-        draw(&mut view, &source, 80, 11);
-        assert_eq!(source.take_reads(), (4_991..5_001).collect());
-        assert_eq!(view.visible_rows(), 4_991..5_001);
-        source.at(9_999);
-        draw(&mut view, &source, 80, 11);
-        assert_eq!(source.take_reads(), (9_990..10_000).collect());
-        assert_eq!(view.row_scroll(), 9_990);
-        // Paging back up a window reads that window.
-        source.at(9_980);
-        draw(&mut view, &source, 80, 11);
-        assert_eq!(source.take_reads(), (9_980..9_990).collect());
-    }
-
-    #[test]
-    fn a_new_revision_samples_again() {
-        let mut source = Table::numbered(1_000, 2);
-        let mut view = View::new();
-        draw(&mut view, &source, 40, 6);
-        source.take_reads();
-        source.revision += 1;
-        draw(&mut view, &source, 40, 6);
-        assert_eq!(source.take_reads().len(), SAMPLE_ROWS);
-    }
-
-    #[test]
-    fn widths_widen_as_wider_cells_scroll_in_and_never_shrink_while_scrolling() {
-        let mut rows: Vec<Vec<String>> =
-            (0..200).map(|r| vec![format!("{r}"), "x".into()]).collect();
-        rows[150][0] = "a much wider cell".into();
-        let mut source = Table::new(&["n", "x"], rows);
-        let mut view = View::new();
-        draw(&mut view, &source, 60, 6);
-        assert_eq!(view.widths()[0], 3, "header and sample: the minimum");
-        source.at(150);
-        draw(&mut view, &source, 60, 6);
-        assert_eq!(view.widths()[0], 17, "widened by the visible row");
-        source.at(0);
-        draw(&mut view, &source, 60, 6);
-        assert_eq!(view.widths()[0], 17, "scrolling back does not narrow it");
-        // An edit is a new revision: the widths are measured afresh.
-        source.revision += 1;
-        draw(&mut view, &source, 60, 6);
-        assert_eq!(view.widths()[0], 3);
-    }
-
-    #[test]
-    fn the_horizontal_scroll_is_remembered_and_follows_the_cursor() {
-        let mut source = Table::numbered(3, 12);
-        let mut view = View::new();
-        source.cursor = Some(Cursor {
-            row: CursorRow::Data(0),
-            col: 11,
-        });
-        draw(&mut view, &source, 30, 4);
-        let scrolled = view.col_scroll();
-        assert!(scrolled > 0);
-        assert!(view.visible_cols().contains(&11));
-        // Moving left inside the visible columns keeps the offset.
-        source.cursor = Some(Cursor {
-            row: CursorRow::Data(0),
-            col: scrolled + 1,
-        });
-        draw(&mut view, &source, 30, 4);
-        assert_eq!(view.col_scroll(), scrolled, "remembered");
-        // Moving left of it scrolls back.
-        source.cursor = Some(Cursor {
-            row: CursorRow::Data(0),
-            col: 0,
-        });
-        draw(&mut view, &source, 30, 4);
-        assert_eq!(view.col_scroll(), 0);
-    }
-
-    #[test]
-    fn the_sort_marker_and_edit_buffer_are_drawn() {
-        let mut source = Table::numbered(2, 2);
-        source.sort = Some(SortMark {
-            col: 1,
-            ascending: false,
-        });
-        source.edit = Some("ty".into());
-        let lines = draw(&mut View::new(), &source, 40, 3);
-        assert!(lines[0].contains("\u{25bc}h1"), "{lines:?}");
-        assert!(lines[1].starts_with("ty   "), "{lines:?}");
-        source.sort = Some(SortMark {
-            col: 0,
-            ascending: true,
-        });
-        source.cursor = Some(Cursor {
-            row: CursorRow::Header,
-            col: 1,
-        });
-        let lines = draw(&mut View::new(), &source, 40, 3);
-        assert!(lines[0].starts_with("\u{25b2}h0"), "{lines:?}");
-        assert!(lines[0].contains(" ty "), "editing the header: {lines:?}");
-    }
-
-    #[test]
-    fn highlight_styles_the_cell_or_the_whole_row() {
-        let source = Table::numbered(3, 3);
-        let selected = Style::new().add_modifier(ratatui_core::style::Modifier::REVERSED);
-        let area = Rect::new(0, 0, 30, 4);
-        for (highlight, gap_selected) in [(Highlight::Cell, false), (Highlight::Row, true)] {
-            let mut buf = Buffer::empty(area);
-            let look = Look {
-                selected,
-                highlight,
-                ..Look::default()
-            };
-            View::new().render(&source, &look, area, &mut buf);
-            assert_eq!(buf[(0, 1)].style().add_modifier, selected.add_modifier);
-            let gap = buf[(4, 1)].style().add_modifier == selected.add_modifier;
-            assert_eq!(gap, gap_selected, "{highlight:?}");
-            let second = buf[(5, 1)].style().add_modifier == selected.add_modifier;
-            assert_eq!(second, gap_selected, "{highlight:?}");
-        }
-        let mut buf = Buffer::empty(area);
-        let look = Look {
-            selected,
-            highlight: Highlight::None,
-            ..Look::default()
-        };
-        View::new().render(&source, &look, area, &mut buf);
-        assert_ne!(buf[(0, 1)].style().add_modifier, selected.add_modifier);
-    }
-
-    #[test]
-    fn column_width_rules_bound_fix_and_adjust() {
-        let view = View {
-            measured: vec![50, 2],
-            ..View::default()
-        };
-        assert_eq!(view.width_of(0, ColumnWidth::auto(3, 24), 4), 24);
-        assert_eq!(view.width_of(1, ColumnWidth::auto(3, 24), 1), 3);
-        assert_eq!(view.width_of(1, ColumnWidth::auto(1, 24), 1), 2);
-        let fixed = ColumnWidth {
-            fixed: Some(10),
-            delta: -9,
-            ..ColumnWidth::auto(3, 40)
-        };
-        assert_eq!(view.width_of(0, fixed, 4), 3, "floored at the minimum");
-        let wider = ColumnWidth {
-            delta: 5,
-            ..ColumnWidth::auto(3, 40)
-        };
-        assert_eq!(view.width_of(1, wider, 4), 9);
-        let huge = ColumnWidth {
-            delta: i32::MIN,
-            ..ColumnWidth::auto(3, 40)
-        };
-        assert_eq!(view.width_of(0, huge, 4), 3);
-    }
-
-    #[test]
-    fn empty_tiny_and_short_grids_draw_without_panicking() {
-        let mut view = View::new();
-        let empty = Table::new(&[], Vec::new());
-        draw(&mut view, &empty, 10, 3);
-        assert_eq!(view.visible_cols(), [0usize; 0]);
-        let one = Table::numbered(1, 1);
-        draw(&mut view, &one, 1, 1);
-        draw(&mut view, &one, 0, 0);
-        let mut v = View::new();
-        v.follow_row(5, 0, 0);
-        assert_eq!(v.row_scroll(), 0);
-        v.follow_row(5, 2, 10);
-        assert_eq!(v.row_scroll(), 4);
-        v.follow_row(9, 20, 10);
-        assert_eq!(v.row_scroll(), 0, "everything fits");
-        v.set_row_scroll(3);
-        v.set_col_scroll(2);
-        v.invalidate();
-        assert_eq!((v.row_scroll(), v.col_scroll()), (3, 2));
-    }
-}
+mod tests;

@@ -7,11 +7,16 @@ Vix's Tools menu offers an *Edit Table* command that parses the active
 buffer as CSV or TSV (per the file extension) into a rectangular grid. The
 first row is treated as the header. The user navigates a cell cursor with
 the arrow keys (or `h`/`j`/`k`/`l`), edits a cell in place, inserts and
-deletes rows and columns, sorts by the current column, and searches across
-all cells. Saving serializes the grid back to delimited text.
+deletes rows and columns, sorts by the current column, filters the rows and
+finds across cells, and selects rows in a checkbox column. Moving, paging,
+sorting, filtering, finding, widening and narrowing, copying and selecting
+use the one key table every grid shares
+([`vix-data-grid`](../../vix-data-grid/spec/index.md), T1030, T1031). Saving
+serializes the grid back to delimited text, in the order shown: a sort is
+saved, a filter only hides rows.
 
 This crate is self-contained and host-agnostic: it owns the grid data, the
-cursor, the edit/find buffers, and an undo/redo history, and it interprets
+cursor, the edit and filter buffers, the sort, the row selection, and an undo/redo history, and it interprets
 key events itself (returning an `Outcome` telling the host when to close or
 save). The host (`App` in the root `vix` crate) only renders the grid,
 syncs the visible scroll window, and acts on the returned outcome.
@@ -19,8 +24,13 @@ syncs the visible scroll window, and acts on the returned outcome.
 ## Contents (`vix_edit_table`)
 
 - `Grid` — the table state: `rows` (the first is the header), the cell
-  `row`/`col` cursor, the current `Mode` (`Normal`/`Edit`/`Find`), edit and
-  find buffers, dirty flag, and undo/redo history (capped at 200 steps).
+  `row`/`col` cursor (over the rows shown), the current `Mode`
+  (`Normal`/`Edit`/`Filter`), edit and filter buffers, a stable id per
+  row and the order shown (sort and filter as a view over the stored rows),
+  dirty flag, and undo/redo history (capped at 200 steps; a snapshot keeps
+  the row ids, so an undo keeps the selection). Inserting a row clears the
+  filter so the new row shows; inserting or deleting a column clears the
+  sort; deleting a row drops it from the selection.
   `from_text(text, tsv)` parses a buffer in (via `vix_convert_tabular`'s
   `parse_csv`/`parse_tsv`); `to_text()` serializes back out
   (`write_csv`/`write_tsv`); `handle_key` is the single entry point for
@@ -31,9 +41,23 @@ syncs the visible scroll window, and acts on the returned outcome.
   on every edit, undo, redo, sort and structural change, so the view
   measures the columns again ([`vix-data-grid`](../../vix-data-grid/spec/index.md),
   T1029). `row_scroll` still counts the header as row 0.
+- Grid keys (`grid_keys.rs`): the shared table first, then the editor's
+  own keys (Enter/F2 edit, Delete clears a cell, Alt+arrows insert and
+  delete, `u`/Ctrl+R undo and redo, Esc/`q` close). `Space` on the header
+  row toggles every shown row. The checkbox column is always on.
+  `selection_count`, `toggle_row`, `toggle_all_rows` and `check_hit` serve
+  the host's status line and clicks; `take_copy` and `take_status` hand it
+  a copy's text and a status-line note.
 - `Outcome` — what the host does after a key: `Consumed` (nothing further),
   `Close` (Esc/`q` in normal mode), or `Save` (Ctrl+S — the host persists
   the buffer).
+
+## Tests
+
+- `crates/vix-edit-table/src/tests.rs::every_shared_key_works_in_the_table_editor` (T1030),
+  `crates/vix-edit-table/src/tests.rs::the_selection_follows_its_rows_through_sort_filter_insert_and_delete`
+  (T1031), `crates/vix-edit-table/tests/r4.rs::sort_cycles_ascending_descending_off_and_keeps_the_header`,
+  `crates/vix-edit-table/tests/r4.rs::the_filter_is_case_insensitive_and_n_wraps`.
 
 ## Roadmap
 
@@ -41,4 +65,4 @@ syncs the visible scroll window, and acts on the returned outcome.
 
 ## Checked arithmetic
 
-The crate follows the `rust-checked-arithmetic` spec and, outside tests, denies `arithmetic_side_effects`, `integer_division`, `modulo_arithmetic`, `as_conversions`, `indexing_slicing` and `string_slice` (RCA-ENF-3). Cursor, scroll and search arithmetic uses `checked_*` through small helpers. **Declared (TABLE-F1):** cursor movement and paging stop at the first and last row and column, the last index of an empty list is 0, and the body scroll is kept between row 1 and the last full window; a search that cannot compute its start cell does nothing. **Declared (TABLE-F2):** the revision counter past `u64::MAX` starts again at 0; only its equality with the view's last revision matters.
+The crate follows the `rust-checked-arithmetic` spec and, outside tests, denies `arithmetic_side_effects`, `integer_division`, `modulo_arithmetic`, `as_conversions`, `indexing_slicing` and `string_slice` (RCA-ENF-3). Cursor, scroll and search arithmetic uses `checked_*` through small helpers. **Declared (TABLE-F1):** cursor movement and paging stop at the first and last row and column, the last index of an empty list is 0, and the body scroll is kept between row 1 and the last full window; a find that cannot compute its start cell does nothing. **Declared (TABLE-F2):** the revision counter past `u64::MAX` starts again at 0; only its equality with the view's last revision matters.
