@@ -54,6 +54,18 @@ pub struct Messages {
     pub selected: usize,
 }
 
+/// How the drawer was last drawn: kept by the host beside [`Messages`], and
+/// apart from it so that struct keeps its fields.
+#[derive(Debug, Default, Clone, Copy)]
+#[non_exhaustive]
+pub struct MessagesView {
+    /// Horizontal scroll offset, in characters.
+    pub hscroll: usize,
+    /// The first message drawn, set each time the drawer is drawn, so a click
+    /// on a row maps to the message drawn there once the list scrolls.
+    pub top: usize,
+}
+
 /// `a - b`, or the declared `fallback` when it would go below zero. The
 /// fallback is a parameter so each call names the declaration it comes from;
 /// written inline, `checked_sub(..).unwrap_or(0)` is rewritten by Clippy to

@@ -2352,7 +2352,7 @@ fn horizontal_scrollbar_drag_sets_each_views_offset() {
     a.hbar_drag(HBar::Explorer, 10);
     assert_eq!(a.explorer_hscroll, 50);
     a.hbar_drag(HBar::Messages, 5);
-    assert_eq!(a.messages_hscroll, 10);
+    assert_eq!(a.messages_view.hscroll, 10);
     a.hbar_drag(HBar::Bottom, 0);
     assert_eq!(a.bottom_hscroll, 0);
     a.hbar_drag(HBar::Editor, 10);
@@ -2771,7 +2771,7 @@ fn messages_pane_click_on_a_scrolled_list_picks_the_drawn_row() {
     }
     a.layout.messages = Rect::new(60, 2, 20, 10);
     let total = a.messages.items.len();
-    a.messages_top = 16;
+    a.messages_view.top = 16;
     a.messages_mouse(left_click(62, 4));
     assert_eq!(a.messages.selected, 17, "row 1 of a list scrolled to 16");
     assert_eq!(a.messages.items.len(), total);
