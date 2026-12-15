@@ -2048,6 +2048,11 @@ group with `-- --save-baseline budget --warm-up-time 1 --measurement-time 3
 significant figures. Where the mean is well above the median (`palette/rank/one_letter/10000`,
 `workspace_search/first_result/10000`, `core/render/wrap_end/100000`), load
 spikes during the run are in it; a quiet re-measure would set those tighter.
+The four `table_editor` ids (the shared grid view, T1029, at 1,000,000 rows
+by 20 columns) were added on 2026-12-15 from a run of
+`cargo bench -p vix-edit-table --bench grid -- --save-baseline budget
+--warm-up-time 1 --measurement-time 3` at commit `39ad33cc`, on the same
+machine and toolchain, 1-minute load 16 to 17, by the same rule.
 
 | Bench id | Mean | Median | Budget (mean) |
 | -------- | ---- | ------ | ------------- |
@@ -2091,6 +2096,10 @@ spikes during the run are in it; a quiet re-measure would set those tighter.
 | `render/frame/steady/1000` | 463.5 µs | 285.5 µs | 700.0 µs |
 | `render/frame/steady/20000` | 338.8 µs | 281.5 µs | 510.0 µs |
 | `render/frame/steady/500000` | 237.7 µs | 237.3 µs | 360.0 µs |
+| `table_editor/open/1000000` | 994 ms | 967 ms | 1.50 s |
+| `table_editor/frame/idle/1000000` | 182.9 µs | 177.3 µs | 280.0 µs |
+| `table_editor/frame/scroll/1000000` | 159.8 µs | 159.1 µs | 240.0 µs |
+| `table_editor/frame/page/1000000` | 161.2 µs | 159.7 µs | 250.0 µs |
 | `workspace_search/first_result/1000` | 2.02 ms | 1.95 ms | 3.10 ms |
 | `workspace_search/first_result/10000` | 18.44 ms | 11.58 ms | 28.00 ms |
 

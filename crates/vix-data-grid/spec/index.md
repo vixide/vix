@@ -133,10 +133,10 @@ Declared figures, all screen geometry in terminal columns or rows:
 - A 10,000-row Table Editor:
   `crates/vix-edit-table/tests/virtual_scroll.rs::ten_thousand_rows_draw_only_the_visible_window`.
 - The Criterion bench `crates/vix-edit-table/benches/grid.rs` opens a
-  100,000-row, 20-column CSV and draws frames idle, after a row down and
-  after a page down (`table_editor/open/100000`,
-  `table_editor/frame/{idle,scroll,page}/100000`). It runs by hand, not in
-  the gate.
+  1,000,000-row, 20-column CSV and draws frames idle, after a row down and
+  after a page down (`table_editor/open/1000000`,
+  `table_editor/frame/{idle,scroll,page}/1000000`), each with a budget in
+  `scripts/bench-budgets.json`. It runs by hand, not in the gate.
 
 Untested: the scrollbar's position in a grid's frame is drawn by the shared
 `draw_scrollbar` and not asserted per grid.

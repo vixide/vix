@@ -13267,9 +13267,10 @@ same in the TUI and the GUIs.
   gone. Widths from header + first 64 rows per revision + visible rows, never
   shrinking while scrolling; `idle_frames_read_only_the_visible_rows` counts
   reads over 10,000 rows; bench `crates/vix-edit-table/benches/grid.rs`
-  measured open 96 ms, frames 160 to 180 µs mean at 100,000 rows. No budget
-  was added: `scripts/bench-budgets.json` is the maintainer's
-  (`agents/conventions.md`); the measured run is in the commit message.
+  measured open 96 ms, frames 160 to 180 µs mean at 100,000 rows. The
+  maintainer chose 1,000,000 rows for the budgeted run (2026-12-15): open
+  0.99 s, frames 160 to 183 µs mean; budgets 1.5 × those means in
+  `scripts/bench-budgets.json`.
   Open: the results grid's `filtered()` still reads every row per frame when
   a filter or sort is set.)
   Acceptance: a new crate `crates/vix-data-grid` (with its spec, in the
