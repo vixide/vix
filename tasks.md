@@ -13114,8 +13114,9 @@ and T1015; then T1016–T1018; T1019 needs the maintainer.
 - [~] **T1017 — Writing stats with word goals.** (Started: `vix_org::prose_count`
   counts prose as below, with a test per excluded element, and
   `file_word_goal` / `heading_word_goal` read the goals; vix-org spec
-  "Writing statistics". Left: the panel, reading time, incremental counts
-  and the locale strings.) Acceptance: the File
+  "Writing statistics". The File Information panel shows them for
+  an Org buffer, with reading time, in every locale. Left: live counts
+  that update as you type, and screen-reader wording.) Acceptance: the File
   Information panel (or a new Org section of it) shows words, characters
   and reading time for the file, the heading at point and the selection,
   counting prose only (headline text yes; keywords, drawers, planning lines,

@@ -1685,7 +1685,7 @@ impl App {
     }
 
     /// Mutable active tab when its path has an `.org` extension.
-    fn active_org_tab_mut(&mut self) -> Option<&mut crate::editor::Tab> {
+    pub(in crate::app) fn active_org_tab_mut(&mut self) -> Option<&mut crate::editor::Tab> {
         self.editor.active_tab_mut().filter(|t| {
             t.path
                 .as_deref()

@@ -6,6 +6,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Added: for an Org buffer, Tools → File Information shows prose words (against `#+WORD_GOAL:`, e.g. "366 of 600"), prose characters, reading time, the words of the heading at point (against its `WORD_GOAL` property) and of the selection (T1017, in part).
 - Added (library): `vix_org::prose_count` counts the words and characters of an Org text's prose (headline titles and body, a link as its description; not keywords, drawers, planning lines, comments, tables or blocks), and `file_word_goal` / `heading_word_goal` read `#+WORD_GOAL:` and a heading's `WORD_GOAL` property (T1017, in part).
 - Added: an Org file opens folded as its `#+STARTUP:` line asks, as in Emacs: `overview` shows the top-level headlines, `content` every headline, `showall` everything but drawers (T1015, in part).
 - Contributors: a 30th fuzz target, `org_agenda`, runs the Org agenda layout over any file from any start day and span (T1012); its weekly CI run and seed corpus come with it.
