@@ -2,9 +2,13 @@
 //! Emacs golden cases under `logging/`): a keyword marked `!` (or `@`) logs
 //! `- State "NEW" from "OLD" [now]` when entered, `/!` when left, newest
 //! first after the planning line and property drawer; `#+STARTUP: logdone`
-//! stamps `CLOSED:` on entering a done state and takes it off on leaving one.
+//! stamps `CLOSED:` on entering a done state and takes it off on leaving one;
+//! with `#+STARTUP: logdrawer` the state line goes into the entry's
+//! `:LOGBOOK:` drawer (made there when missing), newest first.
 
-use super::keywords::{is_done, keyword_of, logs_change, startup_logdone, todo_sets};
+use super::keywords::{
+    is_done, keyword_of, logs_change, startup_logdone, startup_logdrawer, todo_sets,
+};
 use crate::next;
 use crate::properties_and_dates::is_planning;
 
@@ -68,7 +72,19 @@ pub(crate) fn log_change(text: &str, cycled: &str, line: usize, now: &str) -> St
             quoted(became),
             quoted(was)
         );
-        lines.insert(at.min(lines.len()), state);
+        if !startup_logdrawer(text) {
+            lines.insert(at.min(lines.len()), state);
+        } else if line_at_owned(&lines, at).trim() == ":LOGBOOK:" {
+            lines.insert(next(at).min(lines.len()), state);
+        } else {
+            let at = at.min(lines.len());
+            let drawer = [
+                format!("{indent}:LOGBOOK:"),
+                state,
+                format!("{indent}:END:"),
+            ];
+            lines.splice(at..at, drawer);
+        }
     }
     lines.join("\n")
 }

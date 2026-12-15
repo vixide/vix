@@ -122,22 +122,33 @@ pub(crate) fn logs_change(sets: &[TodoSet], from: Option<&str>, to: Option<&str>
 /// Whether `text` turns on `org-log-done` with `#+STARTUP: logdone` (a later
 /// `nologdone` turns it off again).
 pub(crate) fn startup_logdone(text: &str) -> bool {
-    let mut on = false;
+    startup_flag(text, "logdone", "nologdone")
+}
+
+/// Whether `text` turns on `org-log-into-drawer` with `#+STARTUP: logdrawer`
+/// (a later `nologdrawer` turns it off again).
+pub(crate) fn startup_logdrawer(text: &str) -> bool {
+    startup_flag(text, "logdrawer", "nologdrawer")
+}
+
+/// The last of `on` and `off` among the file's `#+STARTUP:` words.
+fn startup_flag(text: &str, on: &str, off: &str) -> bool {
+    let mut set = false;
     for line in text.lines() {
         let t = line.trim_start();
         if t.get(..10)
             .is_some_and(|k| k.eq_ignore_ascii_case("#+STARTUP:"))
         {
             for word in t.get(10..).unwrap_or_default().split_whitespace() {
-                match word {
-                    "logdone" => on = true,
-                    "nologdone" => on = false,
-                    _ => {}
+                if word == on {
+                    set = true;
+                } else if word == off {
+                    set = false;
                 }
             }
         }
     }
-    on
+    set
 }
 
 /// Where `word` is among `sets`: `(set, index)`, the first match winning.

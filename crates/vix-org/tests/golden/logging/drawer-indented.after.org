@@ -1,0 +1,7 @@
+#+STARTUP: logdrawer
+#+TODO: TODO NEXT(!) | DONE
+** NEXT Task
+   SCHEDULED: <2026-12-20 Sun>
+   :LOGBOOK:
+   - State "NEXT"       from "TODO"       [2026-12-14 Mon 09:00]
+   :END:
