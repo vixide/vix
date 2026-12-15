@@ -276,7 +276,7 @@ Untested: the scrollbar's position in a grid's frame is drawn by the shared
 ## Traps
 
 - `vix-data-grid` is published (3.2.0): its public API grows only
-  additively. New `GridSource` methods get default bodies, new public
+  additively (T1031). New `GridSource` methods get default bodies, new public
   structs and enums are `#[non_exhaustive]`, and `Look` (all fields
   public) gets no new fields; per-view choices such as the check glyphs are
   `View` methods instead.
