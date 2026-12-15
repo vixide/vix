@@ -30,14 +30,15 @@ fn ten_thousand_rows_draw_only_the_visible_window() {
     let mut g = Grid::from_text(&csv, false);
     assert_eq!(GridSource::row_count(&g), 10_000);
     let lines = draw(&mut g);
-    assert!(lines[0].starts_with("id "), "{lines:?}");
-    assert!(lines[1].starts_with("0 "), "{lines:?}");
+    // The checkbox column comes first (T1031).
+    assert!(lines[0].starts_with("[ ] id "), "{lines:?}");
+    assert!(lines[1].starts_with("[ ] 0 "), "{lines:?}");
     assert_eq!(g.view().visible_rows(), 0..11);
     // To the last row: the window is the last eleven rows.
     key(&mut g, KeyCode::Char('G'));
     let lines = draw(&mut g);
     assert_eq!(g.view().visible_rows(), 9_989..10_000);
-    assert!(lines[11].starts_with("9999 "), "{lines:?}");
+    assert!(lines[11].starts_with("[ ] 9999 "), "{lines:?}");
     assert_eq!(g.row_scroll(), 9_990, "counted with the header as row 0");
     // Back to the top.
     key(&mut g, KeyCode::Char('g'));

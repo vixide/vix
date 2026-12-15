@@ -16,7 +16,12 @@ and is pinned while you scroll.
 
 - **Arrow keys** or **h / j / k / l** move the cell cursor.
 - **PageUp / PageDown** move by a screen; **Home / End** jump to the first / last
-  column; **g / G** jump to the first / last row.
+  column; **g / G** (or **Ctrl + Home / End**) jump to the first / last row.
+- **> / <** widen and narrow the current column.
+
+These keys, sorting, filtering, finding, copying and selecting below are the
+same in the Org Column View and the database results grid; the full table is
+under "Grid keys" in the [shared keybinding reference](../reference/keybindings-shared.md).
 
 ## Editing
 
@@ -26,10 +31,24 @@ and is pinned while you scroll.
 - **Alt + ↑ / ↓** insert a row above / below; **Alt + ← / →** insert a column to
   the left / right. **Alt + Delete** deletes the row; **Alt + Backspace** deletes
   the column. At least one row and one column always remain.
-- **s** / **S** sort the data rows by the current column, ascending / descending
-  (numeric cells compare numerically; the header stays put).
-- **/** starts a search; type a query and **Enter** jumps to the next match;
-  **n** repeats it.
+- **s** sorts the data rows by the current column: press it again for
+  descending, a third time to turn the sort off (numbers sort as numbers and
+  before text, empty cells last; the header stays put). Saving writes the rows
+  in the order shown.
+- **/** filters the rows as you type: only rows with a cell containing the
+  text stay shown; **Enter** keeps the filter, **Esc** clears it. **n / N**
+  move to the next / previous cell containing it. A filter only hides rows;
+  saving keeps them.
+
+## Selecting and copying
+
+- The first column is a checkbox. **Space** (or a click on a row's box)
+  selects or clears the row; **Ctrl + A** (or a click on the header's box)
+  selects every shown row, and again clears them. The header's box shows
+  `[ ]`, `[x]` or `[-]` when only some are selected, and the status line
+  says "N of M selected", counting rows a filter hides apart.
+- **y** copies the current cell; **Y** copies the selected rows (or the
+  current row) as tab-separated text.
 - **u** undoes, **Ctrl + R** redoes.
 
 ## Saving and closing

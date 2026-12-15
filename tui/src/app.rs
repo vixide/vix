@@ -43,6 +43,7 @@ mod cowork;
 #[cfg(not(feature = "cowork"))]
 mod cowork_off;
 mod crash_report;
+mod data_grid;
 #[cfg(feature = "sql")]
 mod db;
 #[cfg(not(feature = "sql"))]
@@ -10268,7 +10269,7 @@ impl App {
     /// each list/panel overlay in turn. Returns `true` when an overlay consumed it, so the
     /// event does not also reach the panes underneath.
     fn try_overlay_mouse(&mut self, mouse: MouseEvent) -> bool {
-        if self.try_modal_mouse(mouse) {
+        if self.try_modal_mouse(mouse) || self.grid_checkbox_mouse(mouse) {
             return true;
         }
         if self.try_tool_dialog_mouse(mouse) {
@@ -11902,20 +11903,6 @@ impl App {
         let text = tab.text();
         self.edit
             .open_edit_table(crate::edit_table::Grid::from_text(&text, tsv));
-    }
-
-    /// Route a key to the open table editor and act on its outcome.
-    fn edit_table_key(&mut self, key: KeyEvent) {
-        let page = usize::from(self.layout.edit_table.height).minus(1).max(1);
-        let outcome = match self.edit.edit_table_mut() {
-            Some(grid) => grid.handle_key(key, page),
-            None => return,
-        };
-        match outcome {
-            crate::edit_table::Outcome::Close => self.edit.close_edit_table(),
-            crate::edit_table::Outcome::Save => self.save_edit_table(),
-            crate::edit_table::Outcome::Consumed => {}
-        }
     }
 
     /// Serialize the table editor back into the active buffer and save it,
@@ -17432,7 +17419,7 @@ mod tests {
         // the real active tab's buffer text, not a detached copy.
         app.column_view_key(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE));
         app.column_view_key(KeyEvent::new(KeyCode::Right, KeyModifiers::NONE));
-        app.column_view_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::NONE));
+        app.column_view_key(KeyEvent::new(KeyCode::Right, KeyModifiers::SHIFT));
         let text = app.editor.active_tab().unwrap().text();
         assert!(text.contains("** TODO Sub"), "{text:?}");
 

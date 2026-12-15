@@ -419,8 +419,8 @@ A summary rolls parent rows up from their children: `+` (sum), `$`, `min`,
 
 | Key | Action |
 | --- | --- |
-| arrows | Move between fields |
-| `n` / `Shift+Right`, `p` / `Shift+Left` | Next / previous allowed value |
+| arrows, `h` `j` `k` `l`, `PageUp`/`PageDown`, `Home`/`End`, `g`/`G` | Move between fields (the shared grid keys) |
+| `Shift+Right`, `p` / `Shift+Left` | Next / previous allowed value |
 | `1`–`9`, `0` | The first to ninth, or tenth, allowed value |
 | `e` | Edit the value (Enter commits, Esc cancels) |
 | `a` | Edit the column's allowed values |
@@ -430,7 +430,11 @@ A summary rolls parent rows up from their children: `+` (sum), `$`, `min`,
 | `Alt+Left` / `Alt+Right` | Move the column |
 | `Alt+Shift+Right` / `Alt+Shift+Left` | Insert a column (asks for the property name) / delete it |
 | `Alt+Up` / `Alt+Down` | Move the row's headline in the outline |
-| `r` / `g` | Recompute |
+| `s` | Sort the rows by the column: ascending, descending, off (the outline is not reordered) |
+| `/`, `n` / `N` | Filter the rows; next / previous cell containing the filter text |
+| `y` / `Y` | Copy the field / the selected rows (or this row) as tab-separated text |
+| `Space`, `Ctrl+A` | Select a row / every shown row, when the `column_view_checkboxes` setting draws the checkbox column |
+| `r` | Recompute |
 | `q` / `Esc` | Close |
 
 **Quick Column Export** writes the same table once, as a plain Org table in a
@@ -442,6 +446,7 @@ refresh such blocks.
 <!-- Sources: crates/vix-org/spec/index.md (Column view, Concepts, COLUMNS
 syntax, Summary types, Capturing column view); crates/vix-column-view/spec/index.md;
 crates/vix-column-view/src/lib.rs (normal_key, ctrl_c_ctrl_c);
+crates/vix-data-grid/spec/index.md (Keys);
 crates/vix-menu/src/lib.rs (ORG_COLUMN_VIEW); crates/vix-i18n/locales/msg.yml
 (msg.column_view_no_buffer); crates/vix-i18n/locales/prompt.yml
 (prompt.org_columns_insert_dblock, org_columns_insert_column);

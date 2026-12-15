@@ -608,3 +608,32 @@ fn dynamic_blocks_insert_update_and_update_all() {
     app.accept_org_prompt(PromptKind::OrgColumnsInsertColumn, "X");
     assert!(Path::new("").as_os_str().is_empty());
 }
+
+/// T1031: Column View draws the checkbox column only when the
+/// `column_view_checkboxes` setting is on; with it off, Space says so.
+#[test]
+fn column_view_draws_boxes_only_when_its_setting_is_on() {
+    use ratatui::{Terminal, backend::TestBackend};
+    for on in [false, true] {
+        let mut app = app_with("cv-boxes", COLS, true);
+        app.settings.grid.column_view_checkboxes = on;
+        app.open_column_view();
+        let mut terminal = Terminal::new(TestBackend::new(80, 20)).unwrap();
+        terminal.draw(|f| crate::ui::draw(&mut app, f)).unwrap();
+        let buf = terminal.backend().buffer().clone();
+        let rows: Vec<String> = (0..buf.area.height)
+            .map(|y| (0..buf.area.width).map(|x| buf[(x, y)].symbol()).collect())
+            .collect();
+        assert_eq!(rows.iter().any(|r| r.contains("[ ] ")), on, "{rows:#?}");
+        app.column_view_key(key(KeyCode::Char(' '), KeyModifiers::NONE));
+        if on {
+            let view = app.edit.column_view_mut().unwrap();
+            assert_eq!(view.selection_count().selected, 1);
+        } else {
+            assert_eq!(
+                app.status,
+                vix_data_grid::refused(vix_data_grid::Refusal::NoSelection)
+            );
+        }
+    }
+}

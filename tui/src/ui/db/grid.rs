@@ -6,7 +6,7 @@ use std::borrow::Cow;
 
 use ratatui::prelude::*;
 use ratatui::widgets::{Block, BorderType, Borders, Paragraph};
-use vix_data_grid::{ColumnWidth, Cursor, CursorRow, GridSource, Highlight, Look, SortMark};
+use vix_data_grid::{ColumnWidth, Cursor, CursorRow, GridSource, Highlight, Look, RowId, SortMark};
 
 use super::super::edit_surfaces::data_grid;
 use super::super::trunc;
@@ -30,8 +30,19 @@ pub(super) fn draw_db_results(app: &mut App, frame: &mut Frame, area: Rect) {
     let server_note = b
         .server_filter()
         .map_or_default(|clause| format!("WHERE {} ", trunc(clause, 40)));
+    // "N of M selected" (T1031), the rows a filter hides counted apart.
+    let ids: Vec<RowId> = filtered
+        .iter()
+        .filter_map(|r| RowId::try_from(*r).ok())
+        .collect();
+    let selected = vix_data_grid::selected(b.grid_view().selection().count(&ids));
+    let selected = if selected.is_empty() {
+        selected
+    } else {
+        format!("\u{2014} {selected} ")
+    };
     let title = format!(
-        " {} \u{2014} {} {server_note}{filter_note}",
+        " {} \u{2014} {} {server_note}{filter_note}{selected}",
         t!("ui.db_results"),
         t!("msg.db_rows", count = filtered.len())
     );
@@ -160,6 +171,20 @@ impl GridSource for DbCells<'_> {
             .grid
             .sort
             .map(|(col, ascending)| SortMark { col, ascending })
+    }
+
+    /// The results grid always has the checkbox column (T1031).
+    fn checkboxes(&self) -> bool {
+        true
+    }
+
+    /// A row's id is its place in arrival order, which a sort or a filter
+    /// never changes.
+    fn row_id(&self, row: usize) -> RowId {
+        self.filtered
+            .get(row)
+            .and_then(|r| RowId::try_from(*r).ok())
+            .unwrap_or(RowId::MAX)
     }
 
     /// A plan tree (rows carrying marks) gets a wider first column so the
