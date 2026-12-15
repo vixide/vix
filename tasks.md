@@ -12993,9 +12993,10 @@ and T1015; then T1016–T1018; T1019 needs the maintainer.
   and repeats use them (a sequence resets to its first state, a type set to
   the state it had, the state line naming both keywords), and so do priority, Mark Done,
   statistics cookies, the agenda's TODO lists, stuck projects and the TODO
-  sparse tree; 24 goldens under `keywords/`, all matching Org 9.8.7. Left:
-  the `org_todo_keywords` setting, set switching and fast selection,
-  logging markers, and column view's own keyword list.)
+  sparse tree, and column view (its `TODO` column cycles the file's
+  keywords, `todo_keywords_in`); 24 goldens under `keywords/`, all matching
+  Org 9.8.7. Left: the `org_todo_keywords` setting, set switching and fast
+  selection, and logging markers.)
 
 - [~] **T1011 — Repeating tasks.** (Started: `vix_org::cycle_todo_at`
   repeats a task marked done whose planning line has a `+`, `++` or `.+`
