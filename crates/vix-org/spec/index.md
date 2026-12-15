@@ -20,6 +20,14 @@ headline structure, TODO/checkbox toggling, folding, and lightweight export.
 
 ## Headline folding and highlighting
 
+An `.org` file opens as its `#+STARTUP:` visibility asks, as in Emacs Org
+(`org::startup_folds`, T1015): `overview` (or `fold`) folds the top-level
+subtrees, `content` folds every headline with no child headlines and every
+drawer (so, unlike Org, a parent's own text above its first child stays in
+view), `showall` (or `nofold`) folds the drawers, and `showeverything` or no
+such word (Org's default) folds nothing; the last of these words wins. Folds
+are not remembered between sessions yet.
+
 **Tab** on a headline folds its subtree: every line up to the next headline
 of the same or a higher level stays hidden behind the headline, and Tab
 again shows it. A headline with no body has nothing to fold (the status line

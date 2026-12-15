@@ -34,7 +34,7 @@ mod headline_nav;
 use headline_nav::{governing, relevel};
 pub use headline_nav::{
     governing_subtree, headlines, nav_backward_same, nav_forward_same, nav_next, nav_parent,
-    nav_prev, new_heading, paste_subtree, refile, sort_children,
+    nav_prev, new_heading, paste_subtree, refile, sort_children, startup_folds,
 };
 
 mod todo_meta;

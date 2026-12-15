@@ -56,6 +56,9 @@ level.
 
 ### Folding
 
+- A file opens folded as its `#+STARTUP:` line asks, as in Emacs:
+  `overview` shows only the top-level headlines, `content` every headline,
+  `showall` everything but drawers.
 - **Tab** on a headline folds or unfolds its subtree. A headline with no body
   has nothing to fold, and Tab does not indent it.
 - **Tab** on a drawer header such as `:PROPERTIES:` or `:LOGBOOK:` folds the
