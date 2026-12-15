@@ -131,18 +131,47 @@ fn repeat_hours(days: i64, time: &str, kind: &str, n: i64, now: i64) -> Option<(
 /// and `#+STARTUP: logdone` ask (T1010; see `logging.rs`).
 #[must_use]
 pub fn cycle_todo_at(text: &str, line: usize, now: &str) -> Option<String> {
-    let cycled = crate::cycle_todo(text, line)?;
-    let repeated = repeat_if_due(text, line, now)?;
-    if repeated == cycled {
-        return Some(super::logging::log_change(text, &cycled, line, now));
+    changed_at(text, line, now, &crate::cycle_todo(text, line)?)
+}
+
+/// Org `S-Right`/`S-Left` on a headline (`forward` or not): the next or
+/// previous keyword in the file's sets taken as one list, crossing from one
+/// set to the next, with no keyword before the first and after the last;
+/// repeated and logged as [`cycle_todo_at`] does (T1010, as Org 9.8.7).
+/// `None` off a headline.
+#[must_use]
+pub fn shift_todo_at(text: &str, line: usize, now: &str, forward: bool) -> Option<String> {
+    let changed = super::keywords::change_keyword(text, line, |sets, k| {
+        super::keywords::shift_state(sets, k, forward)
+    })?;
+    changed_at(text, line, now, &changed)
+}
+
+/// Org `C-S-Right`/`C-S-Left` on a headline: the first keyword of the next
+/// or previous keyword set, wrapping round; repeated and logged as
+/// [`cycle_todo_at`] does (T1010, as Org 9.8.7). `None` off a headline.
+#[must_use]
+pub fn switch_todo_set_at(text: &str, line: usize, now: &str, forward: bool) -> Option<String> {
+    let changed = super::keywords::change_keyword(text, line, |sets, k| {
+        super::keywords::switch_set(sets, k, forward)
+    })?;
+    changed_at(text, line, now, &changed)
+}
+
+/// `changed` (headline `line` of `text` with its new keyword) repeated when
+/// it is now done with a repeater, else logged as the file's markers ask.
+fn changed_at(text: &str, line: usize, now: &str, changed: &str) -> Option<String> {
+    let repeated = repeat_if_due(text, line, now, changed)?;
+    if repeated == changed {
+        return Some(super::logging::log_change(text, changed, line, now));
     }
     Some(repeated)
 }
 
 /// [`cycle_todo_at`]'s repeat: the repeated text, or the cycled text as it
 /// is when the change does not repeat.
-fn repeat_if_due(text: &str, line: usize, now: &str) -> Option<String> {
-    let cycled = crate::cycle_todo(text, line)?;
+fn repeat_if_due(text: &str, line: usize, now: &str, cycled: &str) -> Option<String> {
+    let cycled = cycled.to_string();
     let lines: Vec<&str> = cycled.split('\n').collect();
     let head = *lines.get(line)?;
     // Keywords come from the file's sets (T1010): any done state repeats,

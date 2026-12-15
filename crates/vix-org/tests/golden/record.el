@@ -27,6 +27,11 @@
               (lambda (orig a b)
                 (funcall orig (or a (current-time)) (or b (current-time))))))
 
+(defun vix-golden--log ()
+  "Write a pending state note: Org does it from post-command-hook, which
+batch Emacs never runs."
+  (when (memq 'org-add-log-note post-command-hook) (org-add-log-note)))
+
 (defun vix-golden--field (spec key)
   "The value of KEY in the case SPEC (`key: value' lines)."
   (when (string-match (format "^%s: *\\(.+\\)$" key) spec)
@@ -59,6 +64,10 @@
       ("priority-up" (org-priority-up))
       ("priority-down" (org-priority-down))
       ("toggle-checkbox" (org-toggle-checkbox))
+      ("todo-previous" (org-shiftleft) (vix-golden--log))
+      ("todo-next" (org-shiftright) (vix-golden--log))
+      ("todo-next-set" (org-shiftcontrolright) (vix-golden--log))
+      ("todo-previous-set" (org-shiftcontrolleft) (vix-golden--log))
       ("todo-cycle"
        (org-todo)
        ;; A logged state change is written from post-command-hook, which

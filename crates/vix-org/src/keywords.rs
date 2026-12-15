@@ -240,21 +240,71 @@ pub(crate) fn set_keyword(sets: &[TodoSet], headline: &str, keyword: &str) -> St
     }
 }
 
-/// [`crate::cycle_todo`] with the keyword sets `text` declares.
-pub(crate) fn cycle_todo(text: &str, line: usize) -> Option<String> {
+/// The keyword after (`forward`) or before `current` in all the sets taken as
+/// one list, no keyword lying before the first and after the last (Org's
+/// `S-Right`/`S-Left`).
+pub(crate) fn shift_state<'a>(
+    sets: &'a [TodoSet],
+    current: Option<&str>,
+    forward: bool,
+) -> Option<&'a str> {
+    let all: Vec<&str> = sets
+        .iter()
+        .flat_map(|s| s.states.iter().map(String::as_str))
+        .collect();
+    let at = current.and_then(|k| all.iter().position(|w| *w == k));
+    match (at, forward) {
+        (None, true) => all.first().copied(),
+        (None, false) => all.last().copied(),
+        (Some(i), true) => all.get(crate::next(i)).copied(),
+        (Some(i), false) => i.checked_sub(1).and_then(|j| all.get(j)).copied(),
+    }
+}
+
+/// The first keyword of the set after (`forward`) or before `current`'s,
+/// wrapping round; from no keyword, the first or the last set's (Org's
+/// `C-S-Right`/`C-S-Left`).
+pub(crate) fn switch_set<'a>(
+    sets: &'a [TodoSet],
+    current: Option<&str>,
+    forward: bool,
+) -> Option<&'a str> {
+    let n = sets.len();
+    let target = match (current.and_then(|k| find(sets, k)).map(|(s, _)| s), forward) {
+        (None, true) => 0,
+        (None, false) => n.checked_sub(1)?,
+        (Some(s), true) => crate::next(s).checked_rem(n)?,
+        (Some(s), false) => s.checked_sub(1).unwrap_or(n.checked_sub(1)?),
+    };
+    sets.get(target)?.states.first().map(String::as_str)
+}
+
+/// `text` with headline `line`'s keyword replaced by what `pick` chooses
+/// from the file's sets and the current keyword (none for `None`), its tags
+/// aligned again. `None` off a headline.
+pub(crate) fn change_keyword(
+    text: &str,
+    line: usize,
+    pick: impl for<'s> Fn(&'s [TodoSet], Option<&str>) -> Option<&'s str>,
+) -> Option<String> {
     let sets = todo_sets(text);
     let mut lines: Vec<String> = text.split('\n').map(str::to_string).collect();
     let target = lines.get(line)?;
     let stars = crate::headline_level(target)?;
     let (prefix, rest) = target.split_at_checked(crate::next(stars))?;
     let (current, body) = split(&sets, rest);
-    let rewritten = match (next_state(&sets, current), body.is_empty()) {
+    let rewritten = match (pick(&sets, current), body.is_empty()) {
         (Some(k), true) => format!("{prefix}{k}"),
         (Some(k), false) => format!("{prefix}{k} {body}"),
         (None, _) => format!("{prefix}{body}"),
     };
     *lines.get_mut(line)? = crate::realign_tags(&rewritten);
     Some(lines.join("\n"))
+}
+
+/// [`crate::cycle_todo`] with the keyword sets `text` declares.
+pub(crate) fn cycle_todo(text: &str, line: usize) -> Option<String> {
+    change_keyword(text, line, next_state)
 }
 
 #[cfg(test)]
