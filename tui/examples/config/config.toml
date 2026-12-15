@@ -183,6 +183,9 @@ org_priority_default = "0"
 # by Org -> Agenda -> File List. Empty (the default) means every .org
 # file in the project.
 org_agenda_files = []
+# How many days ahead the Org agenda warns of a deadline (Org's
+# org-deadline-warning-days); a deadline's own -3d cookie wins.
+org_deadline_warning_days = 14
 # Active time zone as an IANA canonical name (e.g. "UTC",
 # "America/New_York"). Chosen via Tools -> Time Zone....
 time_zone = "UTC"

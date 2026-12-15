@@ -266,26 +266,25 @@ pub struct Settings {
     /// Directory of vCard (`.vcf`) files for the contact browser (Tools →
     /// Contacts…). Empty = use the workspace root.
     pub contacts_dir: String,
-    /// Org-capture templates for the **Org → Capture** submenu: named,
-    /// placeholder-driven templates filed at a cursor/id/file/headline/
-    /// datetree target. Seeded with five by default (`Anything`, `Task`,
-    /// `Babel`, `Note`, `Contact`; see `default_capture_templates`);
-    /// see the `vix-org-capture` crate and `crates/vix-org-capture/spec/index.md`.
+    /// Org-capture templates for the **Org → Capture** submenu: named, placeholder-driven
+    /// templates filed at a cursor/id/file/headline/datetree target. Seeded with five by default
+    /// (`Anything`, `Task`, `Babel`, `Note`, `Contact`; see `default_capture_templates`); see the
+    /// `vix-org-capture` crate and `crates/vix-org-capture/spec/index.md`.
     pub org_capture_templates: Vec<CaptureTemplate>,
-    /// Highest-priority character for a headline's `[#X]` priority cookie
-    /// (**Org → Priority**). "Highest" sorts first — Vix's default is
-    /// numeric (`'0'` highest .. `'9'` lowest), unlike Emacs's default
-    /// `'A'`..`'C'`.
+    /// Highest-priority character for a headline's `[#X]` priority cookie (**Org → Priority**).
+    /// "Highest" sorts first — Vix's default is numeric (`'0'` highest .. `'9'` lowest), unlike
+    /// Emacs's default `'A'`..`'C'`.
     pub org_priority_highest: char,
     /// Lowest-priority character; see `org_priority_highest`.
     pub org_priority_lowest: char,
-    /// Priority given to a headline that had no cookie yet, by **Org →
-    /// Priority → Increase/Decrease**.
+    /// Priority given to a headline with no cookie yet, by **Org → Priority → Increase/Decrease**.
     pub org_priority_default: char,
-    /// The Org agenda's explicit file list (workspace-relative paths),
-    /// managed by **Org → Agenda → File List**. Empty (the default) means
-    /// every `.org` file in the project — the pre-list behavior.
+    /// The Org agenda's explicit file list (workspace-relative paths), managed by **Org → Agenda →
+    /// File List**. Empty (the default) means every `.org` file in the project — the pre-list
+    /// behavior.
     pub org_agenda_files: Vec<String>,
+    /// Days the agenda warns ahead of a deadline (Org's `org-deadline-warning-days`; `-Nd` wins).
+    pub org_deadline_warning_days: u32,
     /// Active time zone as an IANA canonical name (e.g. `"UTC"`,
     /// `"America/New_York"`). Chosen via Tools → Time Zone…; used app-wide
     /// (e.g. the clock panel).
@@ -1177,6 +1176,7 @@ impl Default for Settings {
             org_priority_lowest: '9',
             org_priority_default: '0',
             org_agenda_files: Vec::new(),
+            org_deadline_warning_days: 14,
             time_zone: "UTC".to_string(),
             calendar_first_weekday: "monday".to_string(),
             // Placeholders are quoted by `ai_command_line` (single-quoted on
