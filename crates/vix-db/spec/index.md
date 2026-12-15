@@ -237,7 +237,8 @@ TUI), fitted to Vix's persistent sqlx session (`db::session`):
   Table Editor (T1051: the public `Grid::sort` stays the first key for
   existing callers, `Browser::results_sort_keys` gives every key,
   `Browser::shown_rows` the rows in that order and `Grid::filtered_by`
-  sorts by a list; `crates/vix-db/src/results/sort.rs`), and a right click, `Menu` or `Shift+F10` opens the grid
+  sorts by a list; `crates/vix-db/src/results/sort.rs`; `Browser::results_table`
+  names the previewed table for Export Selected Rows, T1052), and a right click, `Menu` or `Shift+F10` opens the grid
   menu (T1033) with Copy as SQL INSERT (in the connection's dialect, empty
   cells `NULL`) and Delete Rows, which stages deletes for `W` and is
   refused on a read-only result (`crates/vix-db/src/results/control.rs`). A hand width is

@@ -1,6 +1,6 @@
 # Data grid (vix-data-grid)
 
-**Status:** Shipped (T1028, T1029, T1030, T1031, T1032, T1033, T1034, T1051). One row-and-column grid
+**Status:** Shipped (T1028, T1029, T1030, T1031, T1032, T1033, T1034, T1051, T1052). One row-and-column grid
 view for Vix's tables: display-width cell fitting, remembered scroll offsets,
 sampled column widths and virtual scrolling, drawn over a small trait each
 grid implements; one key table, one sort rule, and a row selection with a
@@ -243,7 +243,8 @@ performs it on any `GridControl`.
 | Copy as SQL INSERT | `grid.copy_sql_insert` | the results grid: one `INSERT` per row in the connection's dialect; empty cells are `NULL` |
 | Delete Rows | `grid.delete_rows` | the Table Editor, one undo step; the results grid stages the deletes for `W` |
 | Duplicate Rows | `grid.duplicate_rows` | the Table Editor, each copy after its row, one undo step |
-| Export Selected Rows | `grid.export_rows` | every grid: the rows as CSV in a new untitled tab |
+| Export Selected Rows | `grid.export_rows` | every grid: the header and rows to a file the App asks for (below, T1052) |
+| Export Selected Rows to New Tab | `grid.export_rows_tab` | every grid: the header and rows as CSV in a new untitled tab (what Export Selected Rows did before T1052) |
 | Select All / Clear Selection | `grid.select_all`, `grid.clear_selection` | grids with the checkbox column |
 
 The rows an item acts on are the selected rows in the order shown, hidden
@@ -251,6 +252,35 @@ ones too, or the cursor's row with none selected (`GridControl::action_rows`).
 An item that cannot apply is drawn dimmed with its reason
 (`vix_data_grid::refusal`, `ui.grid_reason_*`) and says the reason in the
 status line when chosen; it runs nothing.
+
+## Exporting rows to a file (T1052)
+
+`grid.export_rows` takes the action rows and the header when chosen, then
+asks for a path (`PromptKind::GridExport`) seeded with `<stem>-rows.csv`
+in the project folder: the stem is the file the Table Editor or Column
+View shows, or the table the results grid previews
+(`vix_db::Browser::results_table`), else `table`, `columns` or
+`results`; a character other than a letter, digit, `-`, `_` or `.`
+becomes `_`, and a taken name is numbered (`-rows-2.csv`, up to 99).
+
+- A name ending in `.tsv` (any case) writes TSV (`tsv_file`: a tab or
+  line break inside a cell becomes one space, as TSV has no quoting);
+  any other name writes CSV (`csv`, RFC 4180 quoting). The header row is
+  always first, the rows in the order shown.
+- The write goes through the workspace authority's crash-safe
+  `write_atomic`, so a remote workspace writes on its host.
+- An existing file (or a symbolic link) is not replaced without a yes:
+  the Save As question (`confirm.save_as_overwrite`, `y` or `n`/Esc;
+  `ConfirmKind::GridExportOverwrite`); `n`, Esc or an empty path write
+  nothing (`status.grid_export_cancelled`).
+- The result goes to Messages (`msg.grid_exported_file`, or
+  `msg.grid_export_failed` as an error) and the status line.
+- Esc at the prompt cancels. The old behavior, the CSV in a new untitled
+  tab, is the separate action `grid.export_rows_tab` (Export Selected Rows
+  to New Tab), in the context menu and the palette.
+- The prompt and the question are drawn and take keys over the grids
+  (the `GridQuestion` overlay row, above the Table Editor, Column View,
+  the workbench and the context menu; `spec/overlay-priority`).
 
 ## Resizing and sorting with the mouse (T1034)
 
@@ -325,6 +355,9 @@ Declared figures, all screen geometry in terminal columns or rows:
 - `crates/vix-data-grid/src/pointer.rs::Pointer`, `crates/vix-data-grid/src/view/hits.rs` (T1032, T1034)
 - `crates/vix-data-grid/src/control.rs::GridControl`, `GridAction`, `MENU`, `run`, `refusal`; `crates/vix-data-grid/src/export.rs::csv`, `json` (T1033)
 - `crates/vix-edit-table/src/control.rs`, `crates/vix-column-view/src/grid_source.rs`, `crates/vix-db/src/results/control.rs`: each grid's `GridControl`
+- `tui/src/app/grid_export.rs` and `tui/src/app/overwrite.rs`: export to
+  a file and its overwrite question (T1052);
+  `crates/vix-data-grid/src/export.rs::tsv_file`
 - `tui/src/app/data_grid.rs`: clipboard and status; `tui/src/app/grid_host.rs`: mouse routing, the grid menu, the `grid.*` actions and kept widths; `tui/src/app/context_menu.rs`: the menu's rows
 - `crates/vix-session/src/grid_widths.rs`: the saved widths
 - `crates/vix-edit-table/src/grid_source.rs` (`Grid::draw`, its `GridSource` impl)
@@ -387,6 +420,14 @@ Declared figures, all screen geometry in terminal columns or rows:
   `crates/vix-edit-table/src/tests.rs::delete_and_duplicate_act_on_the_selection_as_one_undo_step_each`,
   `crates/vix-db/src/results/control.rs::copies_as_inserts_sorts_by_several_keys_and_refuses_a_read_only_delete`,
   `crates/vix-data-grid/src/export.rs` tests.
+- Export to a file (T1052): CSV and TSV content and quoting, the seeded
+  and numbered name, the overwrite question and Messages, from each grid,
+  `tui/src/app/grid_export/tests.rs` (`the_table_editor_exports_csv_and_tsv_to_the_seeded_name`,
+  `an_existing_file_is_replaced_only_after_a_yes`,
+  `column_view_exports_its_rows_named_after_the_org_file`,
+  `the_results_grid_exports_its_rows_named_results`),
+  `crates/vix-data-grid/src/export.rs::tsv_files_keep_their_columns_and_take_no_quotes`,
+  `crates/vix-db/src/results/control.rs::a_previewed_table_names_the_results_and_a_query_does_not`.
 - Resizing and sorting (T1034): limits and fit,
   `crates/vix-data-grid/src/pointer/tests.rs::header_clicks_sort_and_borders_resize_and_fit`;
   several keys, `crates/vix-data-grid/src/rows.rs::several_keys_sort_in_order_and_shift_adds_cycles_and_removes`,

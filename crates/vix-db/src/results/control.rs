@@ -37,6 +37,14 @@ impl Browser {
     pub fn results_statement(&self) -> Option<&str> {
         self.grid_source.as_ref().map(|(sql, _)| sql.as_str())
     }
+
+    /// The table the results grid previews, when it shows one (`p` on a
+    /// table), which names an export of its rows (T1052).
+    #[must_use]
+    pub fn results_table(&self) -> Option<&str> {
+        let (_, table) = self.grid_source.as_ref()?;
+        table.as_ref().map(|(_, name)| name.as_str())
+    }
 }
 
 impl GridControl for Browser {
@@ -145,7 +153,15 @@ mod tests {
     use vix_data_grid::{ActionOutcome, GridAction, GridControl, refusal, run};
 
     use crate::Pane;
-    use crate::test_support::workbench;
+    use crate::test_support::{family, preview, workbench};
+
+    #[test]
+    fn a_previewed_table_names_the_results_and_a_query_does_not() {
+        let mut b = family(false);
+        assert_eq!(b.results_table(), None);
+        preview(&mut b, "parent");
+        assert_eq!(b.results_table(), Some("parent"));
+    }
 
     #[test]
     fn copies_as_inserts_sorts_by_several_keys_and_refuses_a_read_only_delete() {

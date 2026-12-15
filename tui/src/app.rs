@@ -65,6 +65,7 @@ mod file_index;
 mod focus;
 mod ghost;
 mod git_refresh;
+mod grid_export;
 mod grid_host;
 #[cfg(feature = "ai-agents")]
 mod native_agents;
@@ -181,6 +182,7 @@ mod oc;
 mod oc_off;
 mod org;
 mod org_table;
+mod overwrite;
 pub(crate) mod pdf;
 mod picker_panels;
 mod pipe;
@@ -573,6 +575,8 @@ pub enum PromptKind {
     GitChangelistNew,
     /// Create the Markdown note a followed link names (seeded with its path, T1043).
     NoteCreate,
+    /// The file Export Selected Rows writes, seeded `<stem>-rows.csv` (T1052).
+    GridExport,
 }
 
 /// A single-line input prompt (open / save-as).
@@ -9231,6 +9235,8 @@ impl App {
             || self.hot_exit_confirm_key(key)
             || self.crash_confirm_key(key)
             || self.emacs_lock_confirm_key(key)
+            || self.save_as_confirm_key(key)
+            || self.grid_export_confirm_key(key)
         {
             return;
         }
@@ -9265,30 +9271,6 @@ impl App {
                 _ => {}
             }
             return;
-        }
-        if let Some(target) = self.save_as_overwrite.clone() {
-            if self
-                .confirm
-                .as_ref()
-                .is_some_and(|c| c.paths.as_slice() == std::slice::from_ref(&target))
-            {
-                match key.code {
-                    KeyCode::Char('y' | 'Y') => {
-                        self.confirm = None;
-                        self.save_as_overwrite = None;
-                        self.save_active_as_now(target);
-                    }
-                    KeyCode::Char('n' | 'N') | KeyCode::Esc => {
-                        self.confirm = None;
-                        self.save_as_overwrite = None;
-                        self.status = t!("status.save_as_cancelled").into();
-                    }
-                    _ => {}
-                }
-                return;
-            }
-            // A different confirm replaced it: forget the stale target.
-            self.save_as_overwrite = None;
         }
         if let Some(kind) = self.confirm.as_ref().map(|c| c.kind).filter(|k| {
             matches!(
@@ -14372,6 +14354,7 @@ impl App {
             }
             PromptKind::Rename => self.rename_file(&prompt.input),
             PromptKind::NoteCreate => self.create_note(&prompt.input),
+            PromptKind::GridExport => self.accept_grid_export(&prompt.input),
             PromptKind::RunCommand => self.run_command(&prompt.input),
             PromptKind::CoworkHost
             | PromptKind::CoworkJoin
@@ -14615,7 +14598,7 @@ impl App {
             self.confirm = Some(Confirm {
                 message: t!("confirm.save_as_overwrite", path = path.display()).to_string(),
                 paths: vec![path],
-                // Answered by the `save_as_overwrite` branch of `confirm_key`,
+                // Answered by `save_as_confirm_key` (`overwrite.rs`),
                 // which runs before the kind is looked at.
                 kind: ConfirmKind::Delete,
             });
