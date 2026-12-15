@@ -216,7 +216,7 @@ fn drawing_the_messages_records_the_first_row_shown() {
     let total = app.messages.items.len();
     app.messages.selected = total - 5;
     let buf = render(&mut app, 30, 11, draw_messages);
-    let top = app.messages.top;
+    let top = app.messages_top;
     assert_eq!(top, total - 5 + 1 - 10, "ten rows ending at the selection");
     let first = app.messages.items[top].text.clone();
     let before = app.messages.items[top - 1].text.clone();

@@ -2863,6 +2863,11 @@ pub struct App {
     pub(crate) explorer_hscroll: usize,
     /// Horizontal scroll offset (chars) of the message drawer.
     pub(crate) messages_hscroll: usize,
+    /// The first message the drawer shows, set each time it is drawn, so a
+    /// click on a row maps to the message drawn there once the list scrolls.
+    /// Kept here, not in `vix_right_dock::Messages`, so that published
+    /// struct keeps its API.
+    pub(crate) messages_top: usize,
     /// Month navigation state for the calendar box.
     pub(crate) calendar: crate::calendar::Calendar,
     /// Row-selection state for the clock box.
@@ -3478,6 +3483,7 @@ impl App {
             bottom_hscroll: 0,
             explorer_hscroll: 0,
             messages_hscroll: 0,
+            messages_top: 0,
             calendar: crate::calendar::Calendar::new(),
             clock: crate::clock::Clock::new(),
             help: None,
@@ -11138,7 +11144,7 @@ impl App {
             MouseEventKind::Down(MouseButton::Left) => {
                 self.focus = Focus::Messages;
                 if mouse.row >= inner_top {
-                    let idx = usize::from(mouse.row.minus(inner_top)).plus(self.messages.top);
+                    let idx = usize::from(mouse.row.minus(inner_top)).plus(self.messages_top);
                     if idx < self.messages.items.len() {
                         self.messages.selected = idx;
                         // Clicking near the right edge hits the close "x".

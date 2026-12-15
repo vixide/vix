@@ -52,9 +52,6 @@ pub struct Messages {
     pub items: Vec<Message>,
     /// Index of the highlighted message.
     pub selected: usize,
-    /// The first message the drawer shows, set each time it is drawn, so a
-    /// click on a row maps to the message drawn there once the list scrolls.
-    pub top: usize,
 }
 
 /// `a - b`, or the declared `fallback` when it would go below zero. The
