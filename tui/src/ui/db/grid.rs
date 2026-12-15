@@ -21,7 +21,7 @@ pub(super) fn draw_db_results(app: &mut App, frame: &mut Frame, area: Rect) {
         return;
     };
     let focused = b.focus == crate::db::Pane::Results;
-    let filtered = b.grid.filtered();
+    let filtered = b.shown_rows();
     let filter_note = if b.grid.filter.is_empty() && !b.grid.filtering {
         String::new()
     } else {
@@ -106,7 +106,9 @@ fn results_revision(b: &crate::db::Browser) -> u64 {
     b.grid.rows.len().hash(&mut h);
     b.grid.headers.hash(&mut h);
     b.grid.filter.hash(&mut h);
-    b.grid.sort.hash(&mut h);
+    for key in b.results_sort_keys() {
+        (key.col, key.ascending).hash(&mut h);
+    }
     b.edits.len().hash(&mut h);
     h.finish()
 }
@@ -167,10 +169,13 @@ impl GridSource for DbCells<'_> {
     }
 
     fn sort(&self) -> Option<SortMark> {
-        self.b
-            .grid
-            .sort
-            .map(|(col, ascending)| SortMark { col, ascending })
+        self.b.results_sort_keys().first().copied()
+    }
+
+    /// Every key, numbered by priority in the header when there are
+    /// several (`▲1`, `▼2`), as in the Table Editor (T1034).
+    fn sort_keys(&self) -> Vec<SortMark> {
+        self.b.results_sort_keys()
     }
 
     /// The results grid always has the checkbox column (T1031).
@@ -282,5 +287,52 @@ mod tests {
         assert_eq!(cells.cell_style(1, 0, true), Some(theme::selected()));
         assert_eq!(cells.column_width(0).max, 60, "a plan tree's first column");
         assert_eq!(cells.cell(5, 0), "", "past the end");
+    }
+
+    #[test]
+    fn several_sort_keys_sort_the_rows_and_are_numbered_in_the_header() {
+        let mut b = Browser::new(Vec::new());
+        let row = |d: &str, n: &str| vec![d.to_string(), n.to_string()];
+        b.grid.set(
+            vec!["dept".into(), "name".into()],
+            vec![row("ops", "ann"), row("dev", "bob"), row("ops", "cyd")],
+        );
+        b.sort_results(0, false);
+        b.sort_results(1, true);
+        b.sort_results(1, true); // the second key descending
+        let filtered = b.shown_rows();
+        assert_eq!(filtered, vec![1, 2, 0]);
+        let cells = DbCells {
+            b: &b,
+            filtered: &filtered,
+            marks: None,
+            revision: results_revision(&b),
+        };
+        let look = data_grid::look(Highlight::None, theme::title(false));
+        let mut view = vix_data_grid::View::new();
+        let area = Rect::new(0, 0, 40, 5);
+        let mut buf = Buffer::empty(area);
+        view.render(&cells, &look, area, &mut buf);
+        let line = |y: u16| -> String { (0..40).map(|x| buf[(x, y)].symbol()).collect() };
+        let header = line(0);
+        assert!(header.contains("\u{25b2}1dept"), "{header:?}");
+        assert!(header.contains("\u{25bc}2name"), "{header:?}");
+        assert!(line(1).contains("bob") && line(2).contains("cyd") && line(3).contains("ann"));
+        // A plain sort on one column goes back to one unnumbered key.
+        b.sort_results(1, false);
+        let filtered = b.shown_rows();
+        let cells = DbCells {
+            b: &b,
+            filtered: &filtered,
+            marks: None,
+            revision: results_revision(&b),
+        };
+        let mut buf = Buffer::empty(area);
+        view.render(&cells, &look, area, &mut buf);
+        let header: String = (0..40).map(|x| buf[(x, 0)].symbol()).collect();
+        assert!(
+            header.contains("\u{25b2}name") && !header.contains('1'),
+            "{header:?}"
+        );
     }
 }

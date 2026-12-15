@@ -232,8 +232,12 @@ TUI), fitted to Vix's persistent sqlx session (`db::session`):
   `Ctrl+A` or a click on the header box every shown row; the pane title
   shows "N of M selected", and a new result clears the selection. The
   mouse selects rows (click, drag, Shift and Ctrl clicks; T1032), a header
-  click sorts and a header border resizes (T1034; one sort key only, a
-  second says so), and a right click, `Menu` or `Shift+F10` opens the grid
+  click sorts and a header border resizes (T1034); `S` or Shift+click adds
+  a further sort key, numbered in the header (`▲1`, `▼2`), as in the
+  Table Editor (T1051: the public `Grid::sort` stays the first key for
+  existing callers, `Browser::results_sort_keys` gives every key,
+  `Browser::shown_rows` the rows in that order and `Grid::filtered_by`
+  sorts by a list; `crates/vix-db/src/results/sort.rs`), and a right click, `Menu` or `Shift+F10` opens the grid
   menu (T1033) with Copy as SQL INSERT (in the connection's dialect, empty
   cells `NULL`) and Delete Rows, which stages deletes for `W` and is
   refused on a read-only result (`crates/vix-db/src/results/control.rs`). A hand width is

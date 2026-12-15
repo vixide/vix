@@ -1,6 +1,6 @@
 # Data grid (vix-data-grid)
 
-**Status:** Shipped (T1028, T1029, T1030, T1031). One row-and-column grid
+**Status:** Shipped (T1028, T1029, T1030, T1031, T1032, T1033, T1034, T1051). One row-and-column grid
 view for Vix's tables: display-width cell fitting, remembered scroll offsets,
 sampled column widths and virtual scrolling, drawn over a small trait each
 grid implements; one key table, one sort rule, and a row selection with a
@@ -266,8 +266,17 @@ status line when chosen; it runs nothing.
   marker is numbered by priority (`▲1`, `▼2`). `sort_rows_by` and
   `visible_rows_by` sort by the keys in order, each with
   `compare_cells`. A plain click or `s` goes back to one key.
-- The results grid sorts by one column (`vix-db`'s `Grid::sort`); a second
-  key there says so in the status line (`status.grid_one_sort_key`).
+- The results grid sorts by several keys the same way (T1051), with the
+  same keys, clicks and numbered markers. `vix-db`'s published
+  `Grid::sort` holds one key, so it stays the first key, for callers that
+  read or set it, and the workbench keeps the whole list beside it:
+  `Browser::sort_results(col, add)` is `s`/a click (`add` false) or
+  `S`/Shift+click (`add` true), `Browser::results_sort_keys` gives the
+  keys and `Browser::shown_rows` the rows in the order shown
+  (`Grid::filtered_by(keys)`). Code that sets `Grid::sort` itself is
+  still obeyed: when the field no longer names the first kept key, the
+  grid sorts by the field alone. Empty cells (SQL `NULL`) sort last under
+  every key, and numbers compare as numbers, as with one key.
 - Hand widths survive closing and reopening the same file (Table Editor,
   Column View) or rerunning the same query (results grid) in the session:
   the App keeps them per `table:`/`columns:` path or `query:` statement and
@@ -311,7 +320,8 @@ Declared figures, all screen geometry in terminal columns or rows:
   `SelectionCount` (T1031)
 - `crates/vix-data-grid/src/notes.rs`: the status-line words (T1030, T1031)
 - `crates/vix-edit-table/src/grid_keys.rs`, `crates/vix-column-view/src/grid_keys.rs`,
-  `crates/vix-db/src/results/keys.rs`: each grid's use of the table
+  `crates/vix-db/src/results/keys.rs`: each grid's use of the table;
+  `crates/vix-db/src/results/sort.rs`: the results grid's sort keys (T1051)
 - `crates/vix-data-grid/src/pointer.rs::Pointer`, `crates/vix-data-grid/src/view/hits.rs` (T1032, T1034)
 - `crates/vix-data-grid/src/control.rs::GridControl`, `GridAction`, `MENU`, `run`, `refusal`; `crates/vix-data-grid/src/export.rs::csv`, `json` (T1033)
 - `crates/vix-edit-table/src/control.rs`, `crates/vix-column-view/src/grid_source.rs`, `crates/vix-db/src/results/control.rs`: each grid's `GridControl`
@@ -375,12 +385,16 @@ Declared figures, all screen geometry in terminal columns or rows:
   each item, `tui/src/app/grid_host/tests.rs::every_grid_item_is_an_action_with_one_undo_step_in_the_table_editor`,
   `crates/vix-data-grid/src/pointer/tests.rs::a_right_click_keeps_a_selected_row_and_selects_an_unselected_one`,
   `crates/vix-edit-table/src/tests.rs::delete_and_duplicate_act_on_the_selection_as_one_undo_step_each`,
-  `crates/vix-db/src/results/control.rs::copies_as_inserts_and_refuses_a_second_sort_key_and_a_read_only_delete`,
+  `crates/vix-db/src/results/control.rs::copies_as_inserts_sorts_by_several_keys_and_refuses_a_read_only_delete`,
   `crates/vix-data-grid/src/export.rs` tests.
 - Resizing and sorting (T1034): limits and fit,
   `crates/vix-data-grid/src/pointer/tests.rs::header_clicks_sort_and_borders_resize_and_fit`;
   several keys, `crates/vix-data-grid/src/rows.rs::several_keys_sort_in_order_and_shift_adds_cycles_and_removes`,
   `crates/vix-edit-table/src/tests.rs::header_clicks_sort_by_several_keys_numbered_in_the_header`;
+  the results grid (T1051), `crates/vix-db/src/results/sort.rs` tests (two
+  keys, the second reversed, NULLs last both ways, a key removed, the
+  public field still obeyed) and the numbered header
+  `tui/src/ui/db/grid.rs::several_sort_keys_sort_the_rows_and_are_numbered_in_the_header`;
   persistence, `tui/src/app/grid_host/tests.rs::header_clicks_sort_and_widths_set_by_hand_survive_a_reload_and_a_restart`,
   `crates/vix-session/src/grid_widths.rs::grid_widths_round_trip_per_workspace_beside_the_bookmarks`,
   `crates/vix-column-view/src/tests.rs::hand_widths_are_the_width_overrides_and_rows_are_never_deleted`.
@@ -406,11 +420,11 @@ Untested: the scrollbar's position in a grid's frame is drawn by the shared
   sort is set; virtual scrolling covers drawing only (T1029).
 - `GridSource::sort` is the first key; a grid with several keys also
   overrides `sort_keys`, which the header draws from (T1034).
+- The results grid's `Grid::filtered` and `selected_*` know only the first
+  key: use `Browser::shown_rows` and `shown_selected_*` (T1051).
 - `GridControl` gained no required method after T1033 shipped it: add
   new ones with default bodies.
 
 ## Roadmap
 
 T1035 (more grid views; maintainer decision), in `tasks.md`, "Run GRID".
-Several sort keys in the results grid wait on `vix-db`'s `Grid::sort`
-becoming a list.
