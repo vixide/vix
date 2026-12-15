@@ -423,6 +423,31 @@ Settings are TOML in the platform configuration directory (for example
 Command-line flags — `--locale`, `--diff OLD NEW`, `vix -` to read stdin,
 `--version --json` — are in [`docs/cli/index.md`](docs/cli/index.md).
 
+## Known limitations
+
+What people most often expect that Vix does not do yet. Each item names
+its task in [`tasks.md`](tasks.md); the
+[IDE parity ledger](spec/ide-parity/index.md) and the Org
+[comparison table](crates/vix-org/spec/index.md#compared-with-org) list the
+rest.
+
+- **Org agenda dates** — no early deadline warnings, repeating entries
+  spread over the days they fall on, or day, week and month spans yet
+  (T1012).
+- **Refile across files** — Org → Refile moves a subtree within its own
+  file (T1014).
+- **Narrowing and remembered folds** — no narrow to subtree, and Org folds
+  are not kept between sessions (T1015).
+- **Org edits and undo** — an Org command rewrites the whole buffer rather
+  than the lines it changed (T1008).
+- **Undo by word** — outside the Vi keymap each typed character is its own
+  undo step (T1025).
+- **Org TODO keyword keys** — Org → TODO Keywords has no Shift-arrow keys,
+  and there is no fast selection by key letter or global keyword setting
+  yet (T1010).
+- **Terminal shell integration** — the built-in terminal does not mark
+  prompts or the commands that ran (T1038).
+
 ## FAQ
 
 **Do I have to learn modal editing?** No. The default keymap uses the same

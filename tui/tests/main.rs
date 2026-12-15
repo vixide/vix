@@ -57,6 +57,7 @@ mod ide_parity_ledger;
 mod key_hints;
 mod keymap_upstream;
 mod keymaps_reference;
+mod known_limitations;
 mod lsp_file_ops;
 mod lsp_smoke;
 mod mcp_stdio;

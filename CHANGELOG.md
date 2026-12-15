@@ -6,6 +6,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Added: the README has a "Known limitations" section: what people most often expect that Vix does not do yet, each with its task; a test fails when a listed task is done (T1041).
 - Added: **Org → TODO Keywords** (`org.todo.next`, `org.todo.previous`, `org.todo.next_set`, `org.todo.previous_set`) steps a headline's keyword through the file's `#+TODO` sets as Emacs's Shift and Ctrl+Shift arrows do, repeating and logging like Cycle TODO (T1010, in part).
 - Added (library): `vix_org::shift_todo_at` and `switch_todo_set_at` step a headline's keyword as Org's Shift and Ctrl+Shift arrows do, across all of the file's `#+TODO` sets or to the next set, repeating and logging like Cycle TODO; checked with 11 Emacs golden cases (T1010, in part).
 - Added: the Table Editor, Org Column View and the database results grid take the mouse: a click selects a row and moves the cursor, a drag selects a range (scrolling past the edges), Shift+click extends from the anchor and Ctrl+click (Cmd+click on macOS in the GUIs) adds or removes one row; `Shift+Up`/`Shift+Down` and `Shift+PageUp`/`Shift+PageDown` do the same from the keyboard for terminals that keep Shift+click for their own selection (T1032). [Data grid spec](crates/vix-data-grid/spec/index.md).
