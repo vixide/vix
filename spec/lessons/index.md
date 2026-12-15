@@ -20,3 +20,4 @@ For feature-by-feature comparisons of one Vix area with one product, see
 | [text-document](https://crates.io/crates/text-document) (a Qt-style rich-text document model crate) | 2026-12-14 | [index/text-document](index/text-document/index.md) | Run TD, T1025–T1027 |
 | [Kuana](https://github.com/berkayakin/kuana-editor) (a GPUI IDE in Rust, JetBrains-style) | 2026-12-14 | [kuana-editor](kuana-editor/index.md) | Run KU, T1036–T1041 |
 | [Lode](https://github.com/lode-notes/lode) (offline Markdown notes, Tauri and Svelte; ideas only, no code) | 2026-12-15 | [lode-notes](lode-notes/index.md) | Run LODE, T1042–T1047 |
+| [TTT](https://github.com/eugenioenko/ttt) (a Go terminal IDE, Vix's closest peer) | 2026-12-15 | [ttt](ttt/index.md) | Run TTT, T1048–T1050 (and T1037) |

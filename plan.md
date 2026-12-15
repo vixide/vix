@@ -930,6 +930,25 @@ Not adopted: semantic search through Ollama, a paid sync service, Bases,
 Dataview, Canvas and flashcards (for now), engines downloaded at run time, a
 WebView front end, and any code (AGPL).
 
+## Lessons from TTT (assessed 2026-12-15)
+
+[TTT](https://github.com/eugenioenko/ttt) is a Go terminal IDE (MIT, about
+1,300 stars) and Vix's closest peer: mouse-first menus, a palette, Git,
+language servers, a debugger, a terminal. Its lessons are about fitting into
+a terminal day and about being easy to drive. Full study:
+[`spec/lessons/ttt`](spec/lessons/ttt/index.md).
+
+| Takeaway | Where it fits | Tasks |
+| --- | --- | --- |
+| `vix FILE` in Vix's own terminal opens a tab there; `--wait` for `EDITOR` | The built-in terminal | T1048 |
+| An audit-decisions ledger with a test per won't-fix item | Audits and agents | T1049 |
+| Review a GitHub pull request from its URL | `vix-review` | T1050 |
+| A command set for driving the real binary: wait-for, screen text, a JSON state dump | Release smoke and agents | T1037 (extended) |
+
+Not adopted: TextMate grammars, Lua plugins, interface animations, a
+source-control provider interface for Jujutsu (an idea for later), and a
+control port on by default.
+
 ## Sequencing & dependencies
 
 - Phase 0 first, in full — it is cheap (~days) and everything else leans on
