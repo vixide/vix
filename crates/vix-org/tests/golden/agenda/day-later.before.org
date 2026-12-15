@@ -1,0 +1,14 @@
+* TODO Pay rent
+DEADLINE: <2026-12-18 Fri>
+* TODO Report
+DEADLINE: <2026-12-30 Wed -3d>
+* TODO Review
+SCHEDULED: <2026-12-12 Sat>
+* TODO Water
+SCHEDULED: <2026-12-15 Tue +1d>
+* DONE Old
+SCHEDULED: <2026-12-14 Mon>
+* Meeting
+<2026-12-16 Wed 10:00-11:00>
+* TODO Overdue
+DEADLINE: <2026-12-10 Thu>

@@ -223,7 +223,7 @@ file of the crate, property tests included.
 | `vix-nerd-font-picker` | 500 | 0 | 6 | 0 | 0 |
 | `vix-oci` | 2,200 | 200 | 47 | 0 | 0 |
 | `vix-oci-panel` | 1,300 | 0 | 26 | 0 | 0 |
-| `vix-org` | 8,100 | 300 | 160 | 2 | 0 |
+| `vix-org` | 8,600 | 300 | 162 | 2 | 0 |
 | `vix-org-capture` | 1,300 | 300 | 35 | 0 | 0 |
 | `vix-org-contacts` | 400 | 0 | 17 | 2 | 0 |
 | `vix-org-table` | 2,800 | 500 | 74 | 2 | 0 |

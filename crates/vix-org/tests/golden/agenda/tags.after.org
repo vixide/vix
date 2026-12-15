@@ -1,0 +1,4 @@
+Day-agenda (W51):
+Monday     14 December 2026 W51
+  case:       Scheduled:  TODO Task                                      :work:
+  case:       Deadline:   TODO Other                              :home:urgent:

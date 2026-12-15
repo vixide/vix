@@ -84,6 +84,28 @@ batch Emacs never runs."
                     (point))))
          (org-refile nil nil (list "target" buffer-file-name nil pos)))
        (set-buffer-modified-p nil))
+      ("agenda"
+       ;; Org's agenda of the case as a file named case.org (category
+       ;; "case"), from the .cmd's start: for its span: (day or week), no time
+       ;; grid, starting on that day; the agenda text is the result.
+       (require 'org-agenda)
+       (let ((file (expand-file-name "case.org" "~")))
+         (write-region (point-min) (point-max) file nil 'silent)
+         (setq org-agenda-files (list file)
+               org-agenda-use-time-grid nil
+               org-agenda-start-on-weekday nil
+               org-agenda-window-setup 'current-window)
+         (org-agenda-list nil (vix-golden--field spec "start")
+                          (let ((span (vix-golden--field spec "span")))
+                            (if (string-match-p "^[0-9]+$" span)
+                                (string-to-number span)
+                              (intern span))))
+         (let ((agenda (buffer-substring-no-properties (point-min) (point-max))))
+           (with-temp-buffer
+             (insert agenda)
+             (write-region (point-min) (point-max) after nil 'silent)))
+         (kill-buffer)
+         (setq after nil)))
       ("archive"
        ;; Only what stays behind is compared; the archive file is Org's own.
        (setq buffer-file-name (expand-file-name "case.org" "~"))
@@ -129,4 +151,4 @@ batch Emacs never runs."
       ("move-subtree-down" (org-move-subtree-down))
       ("set-tags" (org-set-tags (vix-golden--field spec "tags")))
       (_ (error "Unknown command %s" command)))
-    (write-region (point-min) (point-max) after nil 'silent)))
+    (when after (write-region (point-min) (point-max) after nil 'silent))))

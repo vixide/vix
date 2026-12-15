@@ -505,6 +505,10 @@ pub fn clock_out(text: &str, now: &str) -> Option<String> {
     Some(lines.join("\n"))
 }
 
+#[path = "agenda_view.rs"]
+mod agenda_view;
+pub use agenda_view::agenda_view;
+
 #[cfg(test)]
 mod tests {
     use super::*;

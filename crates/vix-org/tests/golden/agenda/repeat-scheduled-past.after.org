@@ -1,0 +1,16 @@
+Week-agenda (W51):
+Monday     14 December 2026 W51
+  case:       Sched. 7x:  TODO Weekly review
+  case:       Sched. 1x:  TODO Daily
+Tuesday    15 December 2026
+  case:       Scheduled:  TODO Daily
+Wednesday  16 December 2026
+  case:       Scheduled:  TODO Daily
+Thursday   17 December 2026
+  case:       Scheduled:  TODO Daily
+Friday     18 December 2026
+  case:       Scheduled:  TODO Daily
+Saturday   19 December 2026
+  case:       Scheduled:  TODO Daily
+Sunday     20 December 2026
+  case:       Scheduled:  TODO Daily
