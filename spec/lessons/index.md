@@ -19,3 +19,4 @@ For feature-by-feature comparisons of one Vix area with one product, see
 | [Texist](https://github.com/Umukka/Texist) (a Rust library of ropes, anchors and edit history for editors) | 2026-12-14 | [index/umukka/texist](index/umukka/texist/index.md) | Run TX, T1021–T1024 |
 | [text-document](https://crates.io/crates/text-document) (a Qt-style rich-text document model crate) | 2026-12-14 | [index/text-document](index/text-document/index.md) | Run TD, T1025–T1027 |
 | [Kuana](https://github.com/berkayakin/kuana-editor) (a GPUI IDE in Rust, JetBrains-style) | 2026-12-14 | [kuana-editor](kuana-editor/index.md) | Run KU, T1036–T1041 |
+| [Lode](https://github.com/lode-notes/lode) (offline Markdown notes, Tauri and Svelte; ideas only, no code) | 2026-12-15 | [lode-notes](lode-notes/index.md) | Run LODE, T1042–T1047 |
