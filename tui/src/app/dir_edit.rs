@@ -288,6 +288,15 @@ impl App {
             done = done.plus(1);
         }
         let complete = done == confirm.steps.len();
+        let renamed: Vec<(PathBuf, PathBuf)> = confirm
+            .steps
+            .iter()
+            .take(done)
+            .filter_map(|step| match step {
+                Step::Rename { from, to } => Some((canon_dir.join(from), canon_dir.join(to))),
+                _ => None,
+            })
+            .collect();
         let applied = super::lsp_file_ops::group_ops(ops.into_iter().take(done));
         self.announce_file_ops(&applied);
         self.explorer.rebuild();
@@ -297,6 +306,10 @@ impl App {
         } else {
             t!("status.dir_edit_stopped").to_string()
         };
+        // T1044: links to the notes renamed here can follow them.
+        if !renamed.is_empty() {
+            self.offer_link_updates(super::note_links::net_moves(&renamed), Some(renamed));
+        }
     }
 
     /// Re-list `dir` into the listing buffer after applying, so its ids match

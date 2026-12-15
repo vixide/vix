@@ -346,6 +346,7 @@ Actions are `run.*`.
 | ASCII Characters…  | Open the ASCII reference table (`crates/vix-ascii-character-picker/spec/index.md`) |
 | X11 Colors…        | Open the X11 color picker; inserts the chosen hex (`crates/vix-x11-color-picker/spec/index.md`) |
 | HTML Characters…   | Open the HTML character picker; click a cell to insert it (`crates/vix-html-character-picker/spec/index.md`) |
+| Notes ▸            | Views over the project's Markdown notes: Note Backlinks (`notes.backlinks`), Link This Mention (`notes.link_mention`), Notes Health Check (`notes.health_check`); `crates/vix-roam/spec/index.md`, "Markdown notes" |
 | *— separator —*    |                                                   |
 | Language Server ▸  | Submenu of LSP actions (below); see `lsp.md`      |
 
