@@ -80,6 +80,25 @@ fn replay(command: &str, spec: &str, before: &str, line: usize) -> Option<String
                 .expect("a target");
             vix_org::refile(before, line, target.saturating_sub(1)).map(|(t, _)| t)
         }
+        "agenda" => {
+            let (y, m, d) = field(spec, "start").and_then(|s| {
+                let mut p = s.split('-').map(|n| n.parse::<i64>().ok());
+                Some((p.next()??, p.next()??, p.next()??))
+            })?;
+            let days = match field(spec, "span") {
+                Some("day") => 1,
+                Some("week") => 7,
+                other => other.and_then(|n| n.parse().ok()).unwrap_or(7),
+            };
+            let files = [("case.org".to_string(), before.to_string())];
+            Some(vix_org::agenda_view(
+                &files,
+                (y, m, d),
+                days,
+                (2026, 12, 14),
+                80,
+            ))
+        }
         "archive" => vix_org::archive_subtree(before, line, NOW).map(|(rest, _)| rest),
         "footnote-new" => {
             let col: usize = field(spec, "col").and_then(|c| c.parse().ok()).unwrap_or(0);

@@ -1,0 +1,6 @@
+* TODO [#A] Due
+DEADLINE: <2026-12-14 Mon>
+* TODO Planned
+SCHEDULED: <2026-12-14 Mon>
+* TODO [#C] Overdue
+DEADLINE: <2026-12-12 Sat>

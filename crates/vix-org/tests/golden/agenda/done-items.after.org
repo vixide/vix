@@ -1,0 +1,10 @@
+Week-agenda (W51):
+Monday     14 December 2026 W51
+  case:       Deadline:   DONE Paid
+Tuesday    15 December 2026
+Wednesday  16 December 2026
+Thursday   17 December 2026
+  case:       Deadline:   DONE Future
+Friday     18 December 2026
+Saturday   19 December 2026
+Sunday     20 December 2026

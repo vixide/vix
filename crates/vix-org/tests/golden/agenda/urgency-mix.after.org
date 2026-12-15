@@ -1,0 +1,5 @@
+Day-agenda (W51):
+Monday     14 December 2026 W51
+  case:       Deadline:   TODO [#A] Due
+  case:       Scheduled:  TODO Planned
+  case:        2 d. ago:  TODO [#C] Overdue

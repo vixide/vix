@@ -281,6 +281,30 @@ builders return `Vec<AgendaItem>` (each carrying its source line); `render_agend
 / `render_list` turn those into the buffer text plus a line→item map so the host
 can act on the line under the cursor.
 
+#### Agenda dates as Org computes them (T1012)
+
+`org::agenda_view(files, start, days, today, width)` lays out `days` days from
+`start` exactly as Org 9.8.7's `org-agenda-list` does with no time grid and
+`org-agenda-start-on-weekday` nil (checked with the Emacs golden cases under
+`agenda/`): a `Day-agenda`, `Week-agenda` or `N days-agenda` header with the
+ISO weeks covered, a line per day (`Monday     14 December 2026 W51`, the
+week on Mondays), and under it each entry as `  category:  time-field
+leader text` with tags ending at column `width - 1`. On **today** a deadline
+warns `In N d.:` within 14 days (or its own `-Nd` cookie), an overdue one
+shows `N d. ago:` from its base date, and a past scheduled item stays as
+`Sched. Nx:` until done; on other days a deadline or scheduled item shows
+only on its own date or a repeater's occurrence (`+`, `++`, `.+`; days,
+weeks, months, years), plain active timestamps on their day, and a range
+`(k/n):` on each of its days. Done items never warn and a done past
+scheduled item is not carried; a done item on its own date shows, as Org's
+defaults have it. A day's lines are timed first, by time (`12:30......`,
+` 9:15-9:30`), then by Org's urgency (a deadline's priority, minus days to
+it on today; a scheduled item's 99 + days since + priority; priority 2000
+for `[#A]`, 1000 for `[#B]` or none, 0 for `[#C]`), deadlines before
+scheduled before timestamps when equal. A title's own timestamps are not
+shown in its text. The menu's agenda still uses `agenda_items` /
+`render_agenda`; showing `agenda_view` with span keys is next.
+
 Marking a task `DONE` with a note (`C-u C-c C-t`) uses `org::close_headline`,
 which forces the keyword to `DONE`, inserts (or refreshes) a `CLOSED: [now]`
 planning line, and logs the note into a `:LOGBOOK:` drawer as

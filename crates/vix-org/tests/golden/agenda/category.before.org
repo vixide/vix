@@ -1,0 +1,8 @@
+* Home
+:PROPERTIES:
+:CATEGORY: home
+:END:
+** TODO Dishes
+SCHEDULED: <2026-12-14 Mon>
+* TODO Elsewhere
+SCHEDULED: <2026-12-14 Mon>

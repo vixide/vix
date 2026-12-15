@@ -1,0 +1,4 @@
+Day-agenda (W51):
+Wednesday  16 December 2026
+  case:       10:00-11:00 Meeting
+  case:       Scheduled:  TODO Water
