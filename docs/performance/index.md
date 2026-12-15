@@ -570,6 +570,13 @@ later ones. On the machine above this mode printed
 so there are no language-server numbers yet. A remote language server is
 not covered: the fake authority has no server behind it.
 
+**Markdown server (T1042), not measured yet.** The `markdown` built-in
+(markdown-oxide, else Marksman) starts when a `.md` file opens in a trusted
+workspace. Its start-up cost on a notes folder is to be measured with
+`scripts/bench-compare` (first frame, ready and memory with and without the
+server on `PATH`) once one of the two is installed on the measuring machine;
+neither was when T1042 landed, so there is no number here yet.
+
 ### What the numbers say
 
 - On a 20,000-file checkout the file is on screen and editable in about
