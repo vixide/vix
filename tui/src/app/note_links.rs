@@ -290,6 +290,18 @@ impl App {
     /// move's end put back at its start when the moves are already made
     /// (`!pending`), and every moved note itself.
     fn project_notes(&self, moves: &[(PathBuf, PathBuf)], pending: bool) -> Notes {
+        let (root, walked) = self.walk_note_files();
+        let files = walked
+            .into_iter()
+            .map(|f| if pending { f } else { unmoved(&f, moves) })
+            .chain(moves.iter().map(|(from, _)| from.clone()));
+        Notes::new(root, files)
+    }
+
+    /// The project root, canonical, and every file under it walked with the
+    /// file index's rules, as paths under that canonical root. The notes
+    /// views (`notes.rs`, T1043/T1045) walk the project the same way.
+    pub(super) fn walk_note_files(&self) -> (PathBuf, Vec<PathBuf>) {
         let auth = crate::authority::current();
         let root = Self::canonical_target(&self.root);
         let walked = auth.walk_files(&self.root, &WalkOptions::file_index(FILE_INDEX_CAP));
@@ -299,14 +311,14 @@ impl App {
                 Ok(rest) if root != self.root => root.join(rest),
                 _ => f,
             })
-            .map(|f| if pending { f } else { unmoved(&f, moves) })
-            .chain(moves.iter().map(|(from, _)| from.clone()));
-        Notes::new(root.clone(), files)
+            .collect();
+        (root, files)
     }
 
     /// The text a link update of `path` is planned from: an unsaved tab's
-    /// buffer, else the file (when not too large).
-    fn note_text(&self, path: &Path) -> Option<String> {
+    /// buffer, else the file (when not too large). The notes views read
+    /// notes the same way.
+    pub(super) fn note_text(&self, path: &Path) -> Option<String> {
         if let Some(tab) = self
             .lsp_tab_index(path)
             .and_then(|i| self.editor.tabs.get(i))
@@ -453,6 +465,8 @@ impl App {
         .to_string()
     }
 }
+
+mod health;
 
 #[cfg(test)]
 mod tests;

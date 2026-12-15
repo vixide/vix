@@ -788,5 +788,7 @@ fn map_rel(moves: &[(String, String)], rel: &str) -> String {
     rel.to_string()
 }
 
+pub mod notes;
+
 #[cfg(test)]
 mod tests;

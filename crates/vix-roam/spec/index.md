@@ -79,6 +79,56 @@ headings and block references kept, a case-only rename, a target in another
 folder, a name collision forcing a path-style link, relative links from
 several folders, a moved note's own links, a folder move, encoding).
 
+## Markdown notes
+
+`vix_roam::markdown_links::notes` (T1043, T1045) builds the note views over
+one scan of the project's Markdown files. `Scan::new(&notes, texts)` reads
+each note's text (the App passes an unsaved tab's buffer, else the file, as
+for link updates, walking the project with the file index's rules) and
+resolves its links with `Notes::resolve`.
+
+**Titles.** `title(path, text)` is the front matter's `title:` (quotes
+dropped), else the first level-one ATX heading outside fenced code, else
+the file stem.
+
+**Fragments.** `fragment_line(text, fragment)` is the line a link's fragment
+names: for `^id` the line ending in ` ^id` or holding only `^id` (Obsidian's
+block references); otherwise the heading whose text matches without regard
+to case, or whose slug does (lower case, blanks as `-`, punctuation other
+than `-` and `_` dropped: `#plans--goals` names `## Plans & Goals`); of a
+nested `A#B` the last part.
+
+**Health check** (T1045). `Scan::issues()` lists, in this order and each by
+path and place:
+
+- broken links: a wiki link or embed whose target is no note (a target
+  naming an attachment such as `.png` or `.pdf` is not checked), or an inline
+  link to a `.md` path that resolves to nothing (URLs, `mailto:` and links
+  to other files are not checked);
+- missing fragments: a link to a note that exists, with a heading or
+  `^block` the note lacks, and `[[#Heading]]` or `[text](#heading)` naming
+  none in its own note;
+- orphans: a note with no link resolving to another note and none from
+  another note to it;
+- duplicate titles: every note whose title another note has too, compared
+  without regard to case, with the count.
+
+Links in code spans and fenced code are not links (as for
+`markdown_links::links`), and front matter is not prose.
+
+**In the App.** **Tools → Notes → Notes Health Check** (`notes.health_check`,
+also in the command palette as every menu leaf is) shows the issues in the
+static results list (`path:line: message`) where Enter opens the source at
+the link's line and column (an orphan or a duplicate title at the note's
+first line). A project with no problems, or with no Markdown files, says so
+on the status line. `tui/src/app/note_links/health.rs`.
+
+Tests: `crates/vix-roam/src/markdown_links/notes/tests.rs` (a fixture
+folder of notes: titles, fragments, each kind of issue) and
+`tui/src/app/note_links/health/tests.rs` (a fixture folder on disk: the
+list, its order and messages, Enter opening the source, a healthy project,
+a project without notes).
+
 ## Checked arithmetic
 
 The crate follows the `rust-checked-arithmetic` spec and, outside tests, denies `arithmetic_side_effects`, `integer_division`, `modulo_arithmetic`, `as_conversions`, `indexing_slicing` and `string_slice` (RCA-ENF-3). Node editing (`nodeify`, `append_property`, the file-tags adder), title lookup and date validation use `get`, iterators and `checked_*` instead of slicing and indexing; the title key is matched in any case with the value keeping its casing. No fallbacks are declared. `markdown_links` computes every byte offset with `checked_*` and `get`, stopping (treating the rest as no link) where an offset would overflow, which a `str` cannot reach.
