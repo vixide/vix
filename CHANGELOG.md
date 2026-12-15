@@ -6,6 +6,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Added: the demo workspace has `org/tasks.org`, a task list with its own `#+TODO:` keywords, a repeating task, statistics cookies and a table formula, written as Emacs Org writes it (checked with Org 9.8.7) and held there by tests in vix-org and vix-org-table.
 - Fixed: a FHIR reply that is not JSON but starts with a value (`3` then binary bytes) is reported as unreadable, not as JSON of the wrong kind; found by `cargo fuzz run fhir_parse`, whose own checks now accept numbers too large for a float as JSON.
 - Fixed: an Org table formula aimed at a huge column (`#+TBLFM: $1092894793=1`) no longer exhausts memory; targets past column 1024 are dropped. Found by `cargo fuzz run org_table`, which also had its Org promote/demote check updated for tag realignment.
 - Changed: a file's `#+TODO:` keywords now also drive priority changes, Mark Done (the set's first done state), statistics cookies (every done state counts), the agenda's TODO lists, stuck projects and the TODO sparse tree, as in Emacs Org (T1010, in part).
