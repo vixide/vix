@@ -70,13 +70,50 @@ buffers (`PlanMode`), as it had before the plan type existed:
 
 | Source | Builder | Change | Open buffers |
 | --- | --- | --- | --- |
-| Replace in Files, Structural Replace in Workspace, editable search results | `tui/src/app/replace_guard.rs::ReplaceReview::edit_plan` | whole text | read-only tab refused; dirty tab changed in its buffer only; otherwise written in the file's encoding and a clean tab refreshed ([`spec/find-and-replace`](../../../spec/find-and-replace/index.md), [`vix-workspace-search`](../../vix-workspace-search/spec/index.md)) |
+| Replace in Files, Structural Replace in Workspace, editable search results | `tui/src/app/replace_guard.rs::ReplaceReview::edit_plan` | whole text | read-only tab refused; dirty tab changed in its buffer only; otherwise written in the file's encoding and a clean tab refreshed; each change recorded for Revert Last Multi-File Edit ([`spec/find-and-replace`](../../../spec/find-and-replace/index.md), [`vix-workspace-search`](../../vix-workspace-search/spec/index.md)) |
 | Language-server workspace edits (rename, code action, `workspace/applyEdit`, AT-6) | `tui/src/app/workspace_edit.rs::App::lsp_edit_plan` | ranges | open tab changed in its buffer and left unsaved; closed file rewritten; each change recorded for Revert Last Multi-File Edit ([`vix-lsp`](../../vix-lsp/spec/index.md) "Workspace edits") |
 | A coding agent's `fs/write_text_file` | `tui/src/app/ai.rs::App::agent_edit_plan` | whole text | only the agent's target tab, as one edit, after the user accepts the hunks of its review; never the disk ([`vix-acp`](../../vix-acp/spec/index.md)) |
 
 Creates, renames and deletes are part of the type and of `apply`, and the
-App's target performs them through the authority; no source builds them yet
-(language-server resource operations in `documentChanges` are not parsed).
+App's target performs them through the authority (and records them for a
+revert); no source builds them yet (language-server resource operations in
+`documentChanges` are not parsed).
+
+## Reverting the last change (T1046)
+
+Every plan `App::apply_plan` applies outside an agent's mode (Replace in
+Files, Structural Replace in Workspace, editable search results,
+language-server workspace edits, and any later source such as renames) is
+recorded as the project's last multi-file change: for each operation that
+changed something, the text before (a buffer's, unsaved work included) and a
+`Fingerprint` of the text after, or the create, rename or delete. A coding
+agent's write is one buffer edit, undone with Undo, and is not recorded. The
+record replaces the previous one, in memory and in the project's revert
+journal under Vix's state directory, owner-only and capped at 16 MiB
+([`vix-undo-store`](../../vix-undo-store/spec/index.md) § Revert journal),
+so it survives a restart. If the change is over the cap, or a file it
+replaced or deleted could not be read, it is applied but not recorded:
+Messages says it cannot be reverted, and the older change is forgotten too.
+If the journal cannot be written, the change is kept for the session and
+Messages says so.
+
+**Revert Last Multi-File Edit** (`lsp.revert_workspace_edit`,
+`tui/src/app/multi_edit_revert.rs`) takes the session's record, else the
+project's journal. It first checks every file, last operation first, against
+the state the later operations will leave: a file whose text (its open
+buffer's for a buffer-only change, else the file's; an open tab on a file
+changed on disk must be clean and agree) is not the fingerprinted text, one
+that is locked (a read-only tab, `read_only_paths`, not writable), one gone,
+or a path a rename or delete would put a file back at that is taken.
+**If any file fails, nothing is reverted** (the safer choice: a multi-file
+change is never left half undone): the status line names those files,
+Messages gives each reason, and the record stays so the revert can be tried
+again. Otherwise, last operation first, each buffer gets back its earlier
+text, unsaved exactly when that differs from the file (T961); each file on
+disk its earlier contents in its encoding (and a clean tab on it the same
+text); a created file is deleted (a tab on it becomes unsaved), a rename is
+undone and a deleted file written again. The record is then removed; a step
+that still fails (an I/O error) is named and kept.
 
 ## Tests
 
@@ -95,3 +132,10 @@ App's target performs them through the authority; no source builds them yet
   `language_server_plan_skips_a_changed_file`,
   `agent_plan_skips_a_changed_buffer`). The existing tests of each source
   (T653, T819, T864, AT-6, the ACP write tests) pass unchanged.
+- The revert (T1046), `tui/src/app/multi_edit_revert/tests.rs`: Replace in
+  Files reverted by a fresh App (a restart) and consumed;
+  Structural Replace, editable results and a language-server edit recorded
+  and reverted; a file changed since the edit refused and named, nothing
+  reverted, then reverted once the file is back; a change over the cap not
+  recorded and reported; creates, renames (one overwriting a file) and
+  deletes reverted; a rename whose old path is taken refused.
