@@ -6,6 +6,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Added (library): `vix_org::prose_count` counts the words and characters of an Org text's prose (headline titles and body, a link as its description; not keywords, drawers, planning lines, comments, tables or blocks), and `file_word_goal` / `heading_word_goal` read `#+WORD_GOAL:` and a heading's `WORD_GOAL` property (T1017, in part).
 - Added: an Org file opens folded as its `#+STARTUP:` line asks, as in Emacs: `overview` shows the top-level headlines, `content` every headline, `showall` everything but drawers (T1015, in part).
 - Contributors: a 30th fuzz target, `org_agenda`, runs the Org agenda layout over any file from any start day and span (T1012); its weekly CI run and seed corpus come with it.
 - Added: the `org_deadline_warning_days` setting (default 14, as Emacs's `org-deadline-warning-days`) sets how many days ahead the Org agenda warns of a deadline; a deadline's own `-3d` cookie still wins (T1012).
