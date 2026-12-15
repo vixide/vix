@@ -52,8 +52,17 @@ pub struct Messages {
     pub items: Vec<Message>,
     /// Index of the highlighted message.
     pub selected: usize,
-    /// The first message the drawer shows, set each time it is drawn, so a
-    /// click on a row maps to the message drawn there once the list scrolls.
+}
+
+/// How the drawer was last drawn: kept by the host beside [`Messages`], and
+/// apart from it so that struct keeps its fields.
+#[derive(Debug, Default, Clone, Copy)]
+#[non_exhaustive]
+pub struct MessagesView {
+    /// Horizontal scroll offset, in characters.
+    pub hscroll: usize,
+    /// The first message drawn, set each time the drawer is drawn, so a click
+    /// on a row maps to the message drawn there once the list scrolls.
     pub top: usize,
 }
 

@@ -23,6 +23,9 @@ use super::trunc;
 use crate::app::App;
 use crate::theme::{self, icon};
 
+mod grid;
+use grid::draw_db_results;
+
 /// Draw the DB overlay (`spec/db`): the connections list, the add/edit form,
 /// the password prompt, or the tree/editor/results workbench.
 pub(super) fn draw_db(app: &mut App, frame: &mut Frame, area: Rect) {
@@ -711,7 +714,6 @@ fn draw_db_workbench(app: &mut App, frame: &mut Frame, area: Rect) {
     };
     b.tree.ensure_visible(usize::from(tree_body.height));
     b.query.ensure_visible(usize::from(editor_body.height));
-    b.grid.ensure_visible(usize::from(results_body.height));
     app.layout.db_tree = tree_body;
     app.layout.db_editor = editor_body;
     app.layout.db_results = results_body;
@@ -913,184 +915,6 @@ fn draw_db_popup(b: &crate::db::Browser, frame: &mut Frame, body: Rect) {
         })
         .collect();
     frame.render_widget(Paragraph::new(lines).style(theme::base()), rect);
-}
-
-/// The workbench's results pane: headers, filtered rows, and a row count.
-fn draw_db_results(app: &App, frame: &mut Frame, area: Rect) {
-    let Some(b) = app.db.as_ref() else {
-        return;
-    };
-    let focused = b.focus == crate::db::Pane::Results;
-    let filtered = b.grid.filtered();
-    let filter_note = if b.grid.filter.is_empty() && !b.grid.filtering {
-        String::new()
-    } else {
-        format!("/{} ", b.grid.filter)
-    };
-    let server_note = b
-        .server_filter()
-        .map_or_default(|clause| format!("WHERE {} ", trunc(clause, 40)));
-    let title = format!(
-        " {} \u{2014} {} {server_note}{filter_note}",
-        t!("ui.db_results"),
-        t!("msg.db_rows", count = filtered.len())
-    );
-    let block = Block::default()
-        .borders(Borders::ALL)
-        .border_type(BorderType::Rounded)
-        .border_style(theme::title(focused))
-        .title(title);
-    let body = block.inner(area);
-    frame.render_widget(block, area);
-    if b.grid.headers.is_empty() {
-        frame.render_widget(
-            Paragraph::new(Line::from(Span::styled(
-                t!("ui.db_results_empty").to_string(),
-                theme::dim(),
-            ))),
-            body,
-        );
-        return;
-    }
-    // A plan tree (rows carrying marks) gets a wider first column so the
-    // indented node titles stay readable.
-    let plan_tree = b.plan_marks().is_some();
-    let widths: Vec<usize> = b
-        .grid
-        .headers
-        .iter()
-        .enumerate()
-        .map(|(c, h)| {
-            b.grid
-                .rows
-                .iter()
-                .map(|r| r.get(c).map_or(0, |s| s.chars().count()))
-                .chain([h.chars().count()])
-                .max()
-                .unwrap_or(1)
-                .clamp(1, if plan_tree && c == 0 { 60 } else { 24 })
-        })
-        .collect();
-    let cols: Vec<usize> = (b.grid.col_off..b.grid.headers.len()).collect();
-    let mut lines: Vec<Line> = Vec::new();
-    let header: Vec<Span> = cols
-        .iter()
-        .map(|&c| {
-            let marker = match b.grid.sort {
-                Some((col, true)) if col == c => "\u{25b2}",
-                Some((col, false)) if col == c => "\u{25bc}",
-                _ => "",
-            };
-            let name = b.grid.headers.get(c).map_or("", String::as_str);
-            let text = format!("{marker}{name}");
-            let w = widths.get(c).copied().unwrap_or(1);
-            let style = if c == b.grid.cur_col && focused {
-                theme::selected()
-            } else {
-                theme::title(false)
-            };
-            Span::styled(format!("{:w$} ", trunc(&text, w), w = w), style)
-        })
-        .collect();
-    lines.push(Line::from(header));
-    let height = usize::from(body.height).minus(1);
-    lines.extend(db_result_rows(
-        b, &cols, &widths, &filtered, focused, height,
-    ));
-    frame.render_widget(Paragraph::new(lines), body);
-}
-
-/// The data rows of the results grid. A row with staged changes is drawn
-/// cell-by-cell and colored by kind: changed cells of a modified row bold
-/// yellow, a new row bold green, a row staged for deletion red and struck
-/// through. Other rows take the fast single-span path, colored by the row's
-/// plan-tree mark (T776): the slowest nodes bold red, a far-off row estimate
-/// yellow.
-fn db_result_rows(
-    b: &crate::db::Browser,
-    cols: &[usize],
-    widths: &[usize],
-    filtered: &[usize],
-    focused: bool,
-    height: usize,
-) -> Vec<Line<'static>> {
-    use crate::db::staging::ChangeKind;
-    use std::fmt::Write as _;
-    let edited = Style::default()
-        .fg(Color::Yellow)
-        .add_modifier(Modifier::BOLD);
-    let marks = b.plan_marks();
-    let inserted = Style::default()
-        .fg(Color::Green)
-        .add_modifier(Modifier::BOLD);
-    let deleted = Style::default()
-        .fg(Color::Red)
-        .add_modifier(Modifier::CROSSED_OUT);
-    let mut lines = Vec::new();
-    for (i, &ri) in filtered.iter().enumerate().skip(b.grid.scroll).take(height) {
-        let selected = i == b.grid.sel && focused;
-        if let Some(change) = b.row_change(ri) {
-            let base = if selected {
-                theme::selected()
-            } else {
-                Style::default()
-            };
-            let spans: Vec<Span> = cols
-                .iter()
-                .map(|&c| {
-                    let staged = b.staged_value(ri, c);
-                    let text = staged.unwrap_or_else(|| {
-                        b.grid
-                            .rows
-                            .get(ri)
-                            .and_then(|r| r.get(c))
-                            .map_or("", String::as_str)
-                    });
-                    let w = widths.get(c).copied().unwrap_or(1);
-                    let cell = format!("{:w$} ", trunc(text, w), w = w);
-                    let style = match change {
-                        ChangeKind::Deleted => base.patch(deleted),
-                        ChangeKind::Inserted => base.patch(inserted),
-                        ChangeKind::Modified if staged.is_some() => edited,
-                        ChangeKind::Modified => base,
-                    };
-                    Span::styled(cell, style)
-                })
-                .collect();
-            lines.push(Line::from(spans));
-        } else {
-            let mut out = String::new();
-            for &c in cols {
-                let text = b
-                    .grid
-                    .rows
-                    .get(ri)
-                    .and_then(|r| r.get(c))
-                    .map_or("", String::as_str);
-                let w = widths.get(c).copied().unwrap_or(1);
-                let _ = write!(out, "{:w$} ", trunc(text, w), w = w);
-            }
-            let mark = marks.and_then(|m| m.get(ri)).copied().unwrap_or_default();
-            lines.push(plan_row_line(out, selected, mark));
-        }
-    }
-    lines
-}
-
-/// Style one unstaged result row according to selection and EXPLAIN plan marks.
-fn plan_row_line(out: String, selected: bool, mark: crate::db::results::Mark) -> Line<'static> {
-    if selected {
-        Line::from(Span::styled(out, theme::selected()))
-    } else if mark.hot {
-        Line::from(Span::styled(
-            out,
-            Style::default().fg(Color::Red).add_modifier(Modifier::BOLD),
-        ))
-    } else if mark.warn {
-        Line::from(Span::styled(out, Style::default().fg(Color::Yellow)))
-    } else {
-        Line::from(Span::raw(out))
-    }
 }
 
 /// The hint line for a schema-compare screen (T785).
@@ -1817,6 +1641,7 @@ mod tests {
             let g = &mut app.db.as_mut().unwrap().grid;
             g.filter.clear();
             g.col_off = 1;
+            g.cur_col = 1;
         }
         let buf = draw(&mut app, 120, 32);
         let r = rows(&buf);
@@ -1835,6 +1660,30 @@ mod tests {
         empty.grid = crate::db::results::Grid::default();
         let t = text(&draw(&mut app_with(empty), 120, 32));
         assert!(t.contains(&t!("ui.db_results_empty").to_string()));
+    }
+
+    /// T1028: a CJK column beside an ASCII column keeps the ASCII column
+    /// aligned in the results grid, and a cut cell ends in "…".
+    #[test]
+    fn the_results_grid_measures_cells_by_display_width() {
+        let mut b = workbench();
+        b.grid.set(
+            vec!["名前".to_string(), "idx".to_string()],
+            vec![
+                vec!["日本語".to_string(), "a1".to_string()],
+                vec!["ab".to_string(), "a2".to_string()],
+                vec!["😀 e\u{301}".to_string(), "a3".to_string()],
+                vec!["漢".repeat(20), "a4".to_string()],
+            ],
+        );
+        let mut app = app_with(b);
+        let lines =
+            crate::ui::edit_surfaces::data_grid::test_support::shown(&draw(&mut app, 140, 32));
+        crate::ui::edit_surfaces::data_grid::test_support::assert_aligned(
+            &lines,
+            &["idx", "a1", "a2", "a3", "a4"],
+        );
+        assert!(lines.iter().any(|l| l.contains('\u{2026}')), "{lines:#?}");
     }
 
     #[test]
@@ -2026,7 +1875,7 @@ mod tests {
                 let area = frame.area();
                 draw_db_tree(&app, frame, area);
                 draw_db_editor(&app, frame, area);
-                draw_db_results(&app, frame, area);
+                draw_db_results(&mut app, frame, area);
                 draw_db_compare(&mut app, frame, area);
             })
             .unwrap();
@@ -2323,29 +2172,9 @@ mod tests {
 
     #[test]
     fn l2_db_form_password_row_filter_popup_plan_marks_and_tx_labels() {
-        use crate::db::results::Mark;
         assert_eq!(tx_label(crate::db::TxState::Open), " · TX");
         assert_eq!(tx_label(crate::db::TxState::Aborted), " · TX!");
         assert_eq!(tx_label(crate::db::TxState::None), "");
-
-        let hot = plan_row_line(
-            "scan".into(),
-            false,
-            Mark {
-                hot: true,
-                warn: false,
-            },
-        );
-        assert_eq!(hot.spans[0].style.fg, Some(Color::Red));
-        let warn = plan_row_line(
-            "est".into(),
-            false,
-            Mark {
-                hot: false,
-                warn: true,
-            },
-        );
-        assert_eq!(warn.spans[0].style.fg, Some(Color::Yellow));
 
         // Form with held password from pasted URI.
         let mut b = Browser::new(Vec::new());

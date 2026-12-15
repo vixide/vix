@@ -223,6 +223,7 @@ vix-coverage = { path = "crates/vix-coverage", version = "3.2.0" }
 vix-cowork = { path = "crates/vix-cowork", version = "3.2.0" }
 vix-cowork-net = { path = "crates/vix-cowork-net", version = "3.2.0" }
 vix-dap = { path = "crates/vix-dap", version = "3.2.0", default-features = false }
+vix-data-grid = { path = "crates/vix-data-grid", version = "3.2.0" }
 vix-db = { path = "crates/vix-db", version = "3.2.0" }
 vix-diff-view = { path = "crates/vix-diff-view", version = "3.2.0" }
 vix-doctor = { path = "crates/vix-doctor", version = "3.2.0", default-features = false }

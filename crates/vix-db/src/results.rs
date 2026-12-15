@@ -220,6 +220,21 @@ impl Grid {
     }
 }
 
+impl crate::Browser {
+    /// How the results grid is shown: its remembered scroll offsets and column
+    /// widths (`vix-data-grid`, T1029). The grid's own `scroll` and `col_off`
+    /// mirror the offsets for callers that read them.
+    #[must_use]
+    pub fn grid_view(&self) -> &vix_data_grid::View {
+        &self.grid_view
+    }
+
+    /// The results grid's view, for the host to draw it.
+    pub fn grid_view_mut(&mut self) -> &mut vix_data_grid::View {
+        &mut self.grid_view
+    }
+}
+
 /// The cell at `col`, empty when the row is short.
 fn cell(row: &[String], col: usize) -> &str {
     row.get(col).map_or("", String::as_str)

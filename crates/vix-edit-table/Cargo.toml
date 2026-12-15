@@ -11,6 +11,14 @@ description = "The table editor: a spreadsheet-like grid for viewing and editing
 vix-input = { workspace = true }
 vix-capped-stack = { workspace = true }
 vix-convert-tabular = { workspace = true }
+vix-data-grid = { workspace = true }
+
+[dev-dependencies]
+criterion = { workspace = true }
+
+[[bench]]
+name = "grid"
+harness = false
 
 [lints]
 workspace = true

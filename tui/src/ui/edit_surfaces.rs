@@ -25,90 +25,9 @@ use super::trunc;
 use crate::app::App;
 use crate::app::edit_surface::EditSlot;
 use crate::theme::{self, icon};
+use vix_data_grid::Highlight;
 
-/// Pad or truncate `s` to exactly `w` display columns (by character count).
-fn fit(s: &str, w: usize) -> String {
-    let mut out: String = s.chars().take(w).collect();
-    let len = out.chars().count();
-    if len < w {
-        out.push_str(&" ".repeat(w.minus(len)));
-    }
-    out
-}
-
-/// Per-column display width: the widest cell (incl. header), clamped to [3, 24].
-fn column_widths(grid: &crate::edit_table::Grid) -> Vec<usize> {
-    (0..grid.col_count())
-        .map(|c| {
-            let mut w = 3;
-            for r in 0..grid.row_count() {
-                w = w.max(grid.cell(r, c).chars().count());
-            }
-            w.min(24)
-        })
-        .collect()
-}
-
-/// First column to show so the selected column is visible within `avail` columns.
-fn first_visible_col(grid: &crate::edit_table::Grid, widths: &[usize], avail: usize) -> usize {
-    let sel = grid.col();
-    let mut first = grid.col_scroll().min(sel);
-    loop {
-        let used: usize = (first..=sel)
-            .map(|c| widths.get(c).copied().unwrap_or(3).plus(1))
-            .sum();
-        if used <= avail || first >= sel {
-            break;
-        }
-        first = first.plus(1);
-    }
-    first
-}
-
-/// The column indices that fit in `avail` columns starting from the scroll offset.
-fn visible_cols(grid: &crate::edit_table::Grid, widths: &[usize], avail: usize) -> Vec<usize> {
-    let mut out = Vec::new();
-    let mut used = 0usize;
-    for c in grid.col_scroll()..grid.col_count() {
-        let need = widths.get(c).copied().unwrap_or(3).plus(1);
-        if used.plus(need) > avail && !out.is_empty() {
-            break;
-        }
-        used = used.plus(need);
-        out.push(c);
-    }
-    out
-}
-
-/// Build one rendered grid line for row `r` over the visible `cols`.
-fn table_row_line(
-    grid: &crate::edit_table::Grid,
-    r: usize,
-    cols: &[usize],
-    widths: &[usize],
-) -> Line<'static> {
-    let mut spans = Vec::with_capacity(cols.len().times(2));
-    let editing = grid.is_editing() && r == grid.row();
-    for &c in cols {
-        let w = widths.get(c).copied().unwrap_or(3);
-        let selected = r == grid.row() && c == grid.col();
-        let raw = if editing && selected {
-            grid.edit_buffer()
-        } else {
-            grid.cell(r, c)
-        };
-        let style = if selected {
-            theme::selected()
-        } else if r == 0 {
-            theme::title(true)
-        } else {
-            theme::base()
-        };
-        spans.push(Span::styled(fit(raw, w), style));
-        spans.push(Span::raw(" "));
-    }
-    Line::from(spans)
-}
+pub(super) mod data_grid;
 
 /// The bottom status/hint line: position, plus the find query, edit notice, or hint.
 fn table_status_line(grid: &crate::edit_table::Grid) -> Line<'static> {
@@ -163,101 +82,17 @@ pub(super) fn draw_edit_table(app: &mut App, frame: &mut Frame, area: Rect) {
         ])
         .split(inner);
 
-    let widths = column_widths(grid);
-    let avail = usize::from(chunk(&chunks, 1).width);
-    let first = first_visible_col(grid, &widths, avail);
-    let body_h = usize::from(chunk(&chunks, 1).height);
-    grid.set_col_scroll(first);
-    grid.ensure_row_visible(body_h);
-    let cols = visible_cols(grid, &widths, avail);
-    frame.render_widget(
-        Paragraph::new(table_row_line(grid, 0, &cols, &widths)),
-        chunk(&chunks, 0),
-    );
-
-    let start = grid.row_scroll();
-    let mut lines = Vec::with_capacity(body_h);
-    for r in start..start.plus(body_h).min(grid.row_count()) {
-        lines.push(table_row_line(grid, r, &cols, &widths));
-    }
-    frame.render_widget(Paragraph::new(lines), chunk(&chunks, 1));
+    // The shared grid draws the pinned header (the table's first row) and
+    // the visible rows, and remembers the scroll (T1029).
+    let look = data_grid::look(Highlight::Cell, theme::title(true));
+    let grid_area = chunk(&chunks, 0).union(chunk(&chunks, 1));
+    data_grid::draw_grid(frame, grid_area, grid.row_count().minus(1), |buf, rect| {
+        grid.draw(&look, rect, buf);
+        grid.view().row_scroll()
+    });
     frame.render_widget(Paragraph::new(table_status_line(grid)), chunk(&chunks, 2));
 
     app.layout.edit_table = chunk(&chunks, 1);
-}
-
-/// Per-column display width for the visible span, from `ColumnView::column_width`.
-fn column_view_widths(view: &crate::column_view::ColumnView) -> Vec<usize> {
-    (0..view.col_count())
-        .map(|c| view.column_width(c).min(40))
-        .collect()
-}
-
-/// The column indices that fit in `avail` columns, keeping the selected column
-/// in view (no persistent scroll memory — recomputed fresh each frame from the
-/// current selection, since `ColumnView` does not track a horizontal offset).
-fn column_view_visible_cols(
-    view: &crate::column_view::ColumnView,
-    widths: &[usize],
-    avail: usize,
-) -> Vec<usize> {
-    let sel = view.col();
-    let mut first = 0usize;
-    loop {
-        let used: usize = (first..=sel)
-            .map(|c| widths.get(c).copied().unwrap_or(3).plus(1))
-            .sum();
-        if used <= avail || first >= sel {
-            break;
-        }
-        first = first.plus(1);
-    }
-    let mut out = Vec::new();
-    let mut used = 0usize;
-    for c in first..view.col_count() {
-        let need = widths.get(c).copied().unwrap_or(3).plus(1);
-        if used.plus(need) > avail && !out.is_empty() {
-            break;
-        }
-        used = used.plus(need);
-        out.push(c);
-    }
-    out
-}
-
-/// Build one rendered Column View line: the header row (`r`/`is_header` unused
-/// for headers) or data row `r`, over the visible `cols`.
-fn column_view_row_line(
-    view: &crate::column_view::ColumnView,
-    is_header: bool,
-    r: usize,
-    cols: &[usize],
-    widths: &[usize],
-) -> Line<'static> {
-    let mut spans = Vec::with_capacity(cols.len().times(2));
-    for &c in cols {
-        let w = widths.get(c).copied().unwrap_or(3);
-        let selected = !is_header && r == view.row() && c == view.col();
-        let text = if is_header {
-            view.columns().get(c).map_or_else(String::new, |def| {
-                def.title.clone().unwrap_or_else(|| def.property.clone())
-            })
-        } else if selected && view.is_editing() {
-            view.edit_buffer().to_string()
-        } else {
-            view.cell(r, c).to_string()
-        };
-        let style = if selected {
-            theme::selected()
-        } else if is_header {
-            theme::title(true)
-        } else {
-            theme::base()
-        };
-        spans.push(Span::styled(fit(&text, w), style));
-        spans.push(Span::raw(" "));
-    }
-    Line::from(spans)
 }
 
 /// The bottom status/hint line: field position, plus the allowed-value edit
@@ -312,22 +147,14 @@ pub(super) fn draw_column_view(app: &mut App, frame: &mut Frame, area: Rect) {
         ])
         .split(inner);
 
-    let widths = column_view_widths(view);
-    let avail = usize::from(chunk(&chunks, 1).width);
-    let cols = column_view_visible_cols(view, &widths, avail);
-    let body_h = usize::from(chunk(&chunks, 1).height);
-    view.ensure_row_visible(body_h);
-    frame.render_widget(
-        Paragraph::new(column_view_row_line(view, true, 0, &cols, &widths)),
-        chunk(&chunks, 0),
-    );
-
-    let start = view.row_scroll();
-    let mut lines = Vec::with_capacity(body_h);
-    for r in start..start.plus(body_h).min(view.row_count()) {
-        lines.push(column_view_row_line(view, false, r, &cols, &widths));
-    }
-    frame.render_widget(Paragraph::new(lines), chunk(&chunks, 1));
+    // The shared grid draws the header and the visible rows; the horizontal
+    // scroll is remembered between frames (T1029).
+    let look = data_grid::look(Highlight::Cell, theme::title(true));
+    let grid_area = chunk(&chunks, 0).union(chunk(&chunks, 1));
+    data_grid::draw_grid(frame, grid_area, view.row_count(), |buf, rect| {
+        view.draw(&look, rect, buf);
+        view.view().row_scroll()
+    });
     frame.render_widget(
         Paragraph::new(column_view_status_line(view)),
         chunk(&chunks, 2),
@@ -965,10 +792,52 @@ mod tests {
         rows.iter().any(|r| r.contains(needle))
     }
 
+    /// Draw the whole app and return its lines as shown (T1028).
+    fn render_shown(app: &mut App, w: u16, h: u16) -> Vec<String> {
+        let mut terminal = Terminal::new(TestBackend::new(w, h)).unwrap();
+        terminal.draw(|f| crate::ui::draw(app, f)).unwrap();
+        crate::ui::edit_surfaces::data_grid::test_support::shown(terminal.backend().buffer())
+    }
+
+    /// T1028: a column of CJK text beside an ASCII column keeps the ASCII
+    /// column aligned in the Table Editor, emoji, a combining mark and a
+    /// zero-width-joiner sequence included, and a cut cell ends in "…".
     #[test]
-    fn fit_pads_and_cuts_to_the_width() {
-        assert_eq!(fit("ab", 4), "ab  ");
-        assert_eq!(fit("abcdef", 3), "abc");
+    fn table_editor_measures_cells_by_display_width() {
+        let mut app = app_at(&temp("t1028-table"));
+        let family = "\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}";
+        let csv = format!(
+            "名前,idx\n日本語,a1\nab,a2\n😀😀,a3\ne\u{301}e\u{301},a4\n{family},a5\n{},a6\n",
+            "漢".repeat(20)
+        );
+        app.edit
+            .open_edit_table(crate::edit_table::Grid::from_text(&csv, false));
+        let rows = render_shown(&mut app, 80, 20);
+        crate::ui::edit_surfaces::data_grid::test_support::assert_aligned(
+            &rows,
+            &["idx", "a1", "a2", "a3", "a4", "a5", "a6"],
+        );
+        assert!(any_row(&rows, "\u{2026}"), "{rows:#?}");
+    }
+
+    /// T1028: the same in Org Column View.
+    #[test]
+    fn column_view_measures_cells_by_display_width() {
+        let mut app = app_at(&temp("t1028-cv"));
+        let text = "#+COLUMNS: %ITEM %EFFORT\n* 日本語\n:PROPERTIES:\n:EFFORT: e1\n:END:\n* ab\n:PROPERTIES:\n:EFFORT: e2\n:END:\n* 😀 e\u{301}\n:PROPERTIES:\n:EFFORT: e3\n:END:\n";
+        app.editor.new_tab_with_content(text);
+        app.edit
+            .open_column_view(crate::column_view::ColumnView::open(
+                text,
+                0,
+                (2025, 1, 2),
+                None,
+            ));
+        let rows = render_shown(&mut app, 80, 20);
+        crate::ui::edit_surfaces::data_grid::test_support::assert_aligned(
+            &rows,
+            &["EFFORT", "e1", "e2", "e3"],
+        );
     }
 
     #[test]
@@ -1235,13 +1104,21 @@ mod tests {
         let left = KeyEvent::new(KeyCode::Left, KeyModifiers::NONE);
         let _ = view.handle_key(right, &mut text);
         let _ = view.handle_key(right, &mut text);
-        let widths = vec![20, 10, 10, 10];
-        let cols = column_view_visible_cols(&view, &widths, 15);
+        let look = data_grid::look(Highlight::Cell, theme::title(true));
+        let draw_at = |view: &mut crate::column_view::ColumnView, w: u16| {
+            let area = Rect::new(0, 0, w, 4);
+            let mut buf = Buffer::empty(area);
+            view.draw(&look, area, &mut buf);
+            view.view().visible_cols().to_vec()
+        };
+        // Declared widths 20, 10, 10, 10: a narrow grid scrolls to the cursor.
+        let cols = draw_at(&mut view, 15);
         assert!(cols.contains(&2), "{cols:?}");
-        // Narrow avail breaks early once out is non-empty.
+        // Back on the first column the scroll returns, and a column that does
+        // not fit after it is left out.
         let _ = view.handle_key(left, &mut text);
         let _ = view.handle_key(left, &mut text);
-        let cols2 = column_view_visible_cols(&view, &widths, 22);
+        let cols2 = draw_at(&mut view, 22);
         assert_eq!(cols2, vec![0]);
 
         // HTML panel with narrow width (inner width <= 1 -> no scrollbar) and normal width.

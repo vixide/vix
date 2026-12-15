@@ -25,7 +25,8 @@
 //!   "trust the user" convention for other free-text Org fields; `n`/`p`/
 //!   digit-select are the constrained-cycle affordances instead.
 //!
-//! Layering: this crate is pure state + key handling (no rendering, no I/O).
+//! Layering: this crate is pure state + key handling (no I/O); drawing is
+//! the shared grid's (`vix-data-grid`, T1029), through [`ColumnView::draw`].
 //! The Org parsing and rewriting it leans on — resolving the `COLUMNS` format,
 //! building the summary table, applying a cell edit, moving subtrees — all live
 //! in `vix_org`; the overlay is drawn by `src/ui/` in the root app crate.
@@ -49,6 +50,9 @@
     )
 )]
 
+use vix_data_grid::{View, display_width};
+
+mod grid_source;
 use vix_input::{KeyCode, KeyEvent, KeyModifiers};
 
 use vix_org::{
@@ -135,8 +139,12 @@ pub struct ColumnView {
     /// True the instant after a first `C-c` while awaiting the second `C-c`
     /// of the `C-c C-c` chord.
     pending_ctrl_c: bool,
-    /// First visible data row (vertical scroll).
-    row_scroll: usize,
+    /// What the view shows: the remembered scroll offsets and column widths
+    /// (`vix-data-grid`, T1029).
+    view: View,
+    /// Bumped whenever the display table is rebuilt, so the view measures
+    /// the columns again.
+    revision: u64,
     /// A message for the host to show (e.g. `v`'s full-value peek), taken
     /// (and cleared) by [`ColumnView::take_status`].
     status_message: Option<String>,
@@ -176,7 +184,8 @@ impl ColumnView {
             anchor_line: anchor_headline.unwrap_or(0),
             anchor_snapshot,
             pending_ctrl_c: false,
-            row_scroll: 0,
+            view: View::new(),
+            revision: 0,
             status_message: None,
         }
     }
@@ -216,7 +225,7 @@ impl ColumnView {
     /// The first visible data row (vertical scroll offset).
     #[must_use]
     pub fn row_scroll(&self) -> usize {
-        self.row_scroll
+        self.view.row_scroll()
     }
 
     /// The display value at `(r, c)`, or `""` when out of range.
@@ -257,17 +266,13 @@ impl ColumnView {
         };
         let base: i32 = def.width.map_or_else(
             || {
-                let header_len = def
-                    .title
-                    .as_deref()
-                    .unwrap_or(&def.property)
-                    .chars()
-                    .count();
+                let header_len = def.title.as_deref().unwrap_or(&def.property);
+                let header_len = display_width(header_len);
                 let content_max = self
                     .rows
                     .iter()
                     .filter_map(|r| r.values.get(i))
-                    .map(|v| v.chars().count())
+                    .map(|v| display_width(v))
                     .max()
                     .unwrap_or(0);
                 // The auto width: the longer of header and content, held to the
@@ -287,18 +292,7 @@ impl ColumnView {
     /// Adjust the vertical scroll so the selected row stays within a body
     /// window of `height` rows. Called before drawing.
     pub fn ensure_row_visible(&mut self, height: usize) {
-        let height = height.max(1);
-        let count = self.rows.len();
-        if count == 0 {
-            self.row_scroll = 0;
-            return;
-        }
-        if self.row < self.row_scroll {
-            self.row_scroll = self.row;
-        } else if self.row >= add_or(self.row_scroll, height, usize::MAX) {
-            self.row_scroll = sub_or(add_or(self.row, 1, usize::MAX), height, 0);
-        }
-        self.row_scroll = self.row_scroll.min(sub_or(count, height, 0));
+        self.view.follow_row(self.row, height, self.rows.len());
     }
 
     /// Take (clear) the pending status message, if any, for the host to show.
@@ -681,6 +675,9 @@ impl ColumnView {
             self.file_name.as_deref(),
         );
         self.rows = rows;
+        // A counter past `u64::MAX` starts again at 0 (COLUMN-F2): only
+        // equality with the view's last revision matters.
+        self.revision = self.revision.checked_add(1).unwrap_or(0);
         self.row = self.row.min(sub_or(self.rows.len(), 1, 0));
         self.col = self.col.min(sub_or(self.spec.columns.len(), 1, 0));
     }

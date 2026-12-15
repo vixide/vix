@@ -26,8 +26,8 @@ rendering (`ratatui`), and calls into the feature crates. The desktop GUIs in
 The build-time picture is a layered dependency graph. A crate's *layer* is the
 longest chain of workspace dependencies below it: layer 0 crates depend on no
 other workspace crate, and each layer depends only on layers below it. The App
-shell `vix-tui` is the single crate at the top: it depends directly on 145 of
-the 149 member crates under `crates/` (the other four, such as
+shell `vix-tui` is the single crate at the top: it depends directly on 146 of
+the 150 member crates under `crates/` (the other four, such as
 `vix-civil-date`, it reaches through other crates).
 The diagram shows the layers with a few well-known crates in each; every arrow
 is a real direct dependency ("depends on"), not every dependency is drawn.
@@ -64,7 +64,7 @@ flowchart TD
         menu["vix-menu"]
         palette["vix-palette"]
     end
-    subgraph L0["Layer 0: no workspace dependencies (65 crates)"]
+    subgraph L0["Layer 0: no workspace dependencies (66 crates)"]
         input["vix-input"]
         i18n["vix-i18n"]
         list_state["vix-list-state"]
@@ -113,7 +113,7 @@ flowchart TD
 `tui/tests/docs_crate_graph.rs` keeps this diagram honest: it runs
 `cargo metadata`, fails if an arrow between two crates is not a direct
 dependency, if a crate is drawn in the wrong layer, or if a layer's crate count
-or the "145 of the 149" sentence above no longer matches, and checks that every
+or the "146 of the 150" sentence above no longer matches, and checks that every
 crate this page or the [crate map](../crate-map.md) names really exists. To
 list the layers yourself:
 
@@ -180,7 +180,7 @@ vix/
 │   ├── examples/                 # Cargo examples
 │   ├── benches/                  # Benchmarks
 │   └── tests/                    # Integration tests
-├── crates/                       # 149 feature crates (vix-*)
+├── crates/                       # 150 feature crates (vix-*)
 │   ├── vix-editor/               # Editor host
 │   │   ├── Cargo.toml
 │   │   ├── src/
@@ -335,6 +335,7 @@ flowchart TD
 |-------|-------------|
 | `vix-db` | Database workbench (SQLite, PostgreSQL, MySQL) |
 | `vix-edit-table` | CSV/TSV table editing |
+| `vix-data-grid` | The grid view the Table Editor, Column View and results grid share: display-width cells, scroll, virtual scrolling |
 | `vix-edit-sql` | SQL file editing with syntax awareness |
 | `vix-edit-value` | JSON/YAML/TOML editing |
 | `vix-edit-outline` | Outline/structural editing |

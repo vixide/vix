@@ -6,6 +6,8 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Fixed: the Table Editor, Org Column View and the database results grid measure cells in terminal columns, so a column of Chinese, Japanese or Korean text or emoji no longer pushes the columns after it out of line; a cell is never cut through a wide character, an accent or an emoji sequence, and a cut cell ends in `…` (T1028).
+- Changed: the Table Editor, Org Column View and the database results grid share one grid view, which reads only the rows on screen: a 100,000-row CSV opens in about 0.1 s and draws a frame in about 0.2 ms, where every frame used to read every row to size the columns. A column widens when a wider cell scrolls into view and does not narrow while you scroll; Column View now remembers its horizontal scroll; all three show a scrollbar when the rows overflow. Library: the new `vix-data-grid` crate (`GridSource`, `View`, `fit`) (T1029). [Data grid spec](crates/vix-data-grid/spec/index.md).
 - Added: the demo workspace has `org/tasks.org`, a task list with its own `#+TODO:` keywords, a repeating task, statistics cookies and a table formula, written as Emacs Org writes it (checked with Org 9.8.7) and held there by tests in vix-org and vix-org-table.
 - Fixed: a FHIR reply that is not JSON but starts with a value (`3` then binary bytes) is reported as unreadable, not as JSON of the wrong kind; found by `cargo fuzz run fhir_parse`, whose own checks now accept numbers too large for a float as JSON.
 - Fixed: an Org table formula aimed at a huge column (`#+TBLFM: $1092894793=1`) no longer exhausts memory; targets past column 1024 are dropped. Found by `cargo fuzz run org_table`, which also had its Org promote/demote check updated for tag realignment.

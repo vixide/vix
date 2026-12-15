@@ -1041,7 +1041,7 @@ fn minimap_scrollbar_and_hbar_drag_move_the_view() {
     a.hbar_drag(HBar::Bottom, 10);
     a.hbar_drag(HBar::Editor, 10);
     assert_eq!(a.explorer_hscroll, 10);
-    assert_eq!(a.messages_hscroll, 10);
+    assert_eq!(a.messages_view.hscroll, 10);
     assert_eq!(a.bottom_hscroll, 10);
     assert_eq!(a.editor.active_tab().unwrap().editor.get_offset_x(), 10);
 }

@@ -25,6 +25,12 @@ syncs the visible scroll window, and acts on the returned outcome.
   `parse_csv`/`parse_tsv`); `to_text()` serializes back out
   (`write_csv`/`write_tsv`); `handle_key` is the single entry point for
   input.
+- Display: `Grid` implements `vix_data_grid::GridSource` (its first row is
+  the header, editable in place) and keeps a `vix_data_grid::View`;
+  `draw` draws it, reading only the rows on screen, and `revision` changes
+  on every edit, undo, redo, sort and structural change, so the view
+  measures the columns again ([`vix-data-grid`](../../vix-data-grid/spec/index.md),
+  T1029). `row_scroll` still counts the header as row 0.
 - `Outcome` — what the host does after a key: `Consumed` (nothing further),
   `Close` (Esc/`q` in normal mode), or `Save` (Ctrl+S — the host persists
   the buffer).
@@ -35,4 +41,4 @@ syncs the visible scroll window, and acts on the returned outcome.
 
 ## Checked arithmetic
 
-The crate follows the `rust-checked-arithmetic` spec and, outside tests, denies `arithmetic_side_effects`, `integer_division`, `modulo_arithmetic`, `as_conversions`, `indexing_slicing` and `string_slice` (RCA-ENF-3). Cursor, scroll and search arithmetic uses `checked_*` through small helpers. **Declared (TABLE-F1):** cursor movement and paging stop at the first and last row and column, the last index of an empty list is 0, and the body scroll is kept between row 1 and the last full window; a search that cannot compute its start cell does nothing.
+The crate follows the `rust-checked-arithmetic` spec and, outside tests, denies `arithmetic_side_effects`, `integer_division`, `modulo_arithmetic`, `as_conversions`, `indexing_slicing` and `string_slice` (RCA-ENF-3). Cursor, scroll and search arithmetic uses `checked_*` through small helpers. **Declared (TABLE-F1):** cursor movement and paging stop at the first and last row and column, the last index of an empty list is 0, and the body scroll is kept between row 1 and the last full window; a search that cannot compute its start cell does nothing. **Declared (TABLE-F2):** the revision counter past `u64::MAX` starts again at 0; only its equality with the view's last revision matters.
