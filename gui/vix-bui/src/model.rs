@@ -328,9 +328,8 @@ mod tests {
             .find_map(|(y, l)| l.find(needle).map(|i| (y, l[..i].chars().count())))
             .unwrap_or_else(|| panic!("{needle} not drawn: {lines:#?}"));
         let m = model.metrics();
-        #[expect(clippy::cast_precision_loss, reason = "small grid indexes")]
-        let at = ((x as f32 + 0.5) * m.cell_w, (y as f32 + 0.5) * m.cell_h);
-        at
+        let cell = |i: usize| f32::from(u16::try_from(i).expect("a small grid")) + 0.5;
+        (cell(x) * m.cell_w, cell(y) * m.cell_h)
     }
 
     /// Whether some grid row shows `needle`.
