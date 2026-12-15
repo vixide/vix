@@ -97,7 +97,8 @@ Messages says it cannot be reverted, and the older change is forgotten too.
 If the journal cannot be written, the change is kept for the session and
 Messages says so.
 
-**Revert Last Multi-File Edit** (`lsp.revert_workspace_edit`,
+**Revert Last Multi-File Edit** (`lsp.revert_workspace_edit`, in every build
+whatever its `lsp.` prefix, `tui/src/capability.rs`;
 `tui/src/app/multi_edit_revert.rs`) takes the session's record, else the
 project's journal. It first checks every file, last operation first, against
 the state the later operations will leave: a file whose text (its open
