@@ -47,6 +47,25 @@ fuzz_target!(|data: &[u8]| {
                     }
                 }
             }
+            // A keyword step (T1010: S- and C-S-arrows, with repeats and
+            // logging) keeps the headline a headline and never removes lines.
+            for forward in [true, false] {
+                let now = "2026-12-14 Mon 09:00";
+                for stepped in [
+                    vix_org::shift_todo_at(s, line, now, forward),
+                    vix_org::switch_todo_set_at(s, line, now, forward),
+                ]
+                .into_iter()
+                .flatten()
+                {
+                    let after: Vec<&str> = stepped.split('\n').collect();
+                    assert!(
+                        after.len() >= split.len(),
+                        "a keyword step never removes lines"
+                    );
+                    assert!(vix_org::headline_level(after[line]).is_some());
+                }
+            }
             // Cycling a TODO state rewrites that one line only.
             if let Some(c) = vix_org::cycle_todo(s, line) {
                 let after: Vec<&str> = c.split('\n').collect();
