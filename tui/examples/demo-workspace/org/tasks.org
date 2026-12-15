@@ -1,4 +1,5 @@
 #+title: Tasks
+#+STARTUP: content
 #+TODO: TODO NEXT WAITING | DONE CANCELLED
 
 A task list for touring Vix's Org support. Every command used below writes
@@ -7,7 +8,8 @@ spec, "Golden cases from Emacs"), so this file reads the same in both.
 
 The #+TODO line above names this file's keywords: Org -> Cycle TODO (C-c
 C-t) steps a headline through TODO, NEXT, WAITING, DONE, CANCELLED and back
-to none.
+to none. The #+STARTUP: content line opens this file with every headline
+shown and their bodies folded, as Emacs does; Tab on a headline unfolds it.
 
 * NEXT [#A] Write the release notes [1/3]                              :work:
 DEADLINE: <2026-12-18 Fri>

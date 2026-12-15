@@ -14,6 +14,11 @@ fuzz_target!(|data: &[u8]| {
             );
         }
         let split: Vec<&str> = s.split('\n').collect();
+        // #+STARTUP folds (T1015) are folds the buffer offers.
+        let offered = vix_org::fold_ranges(&split);
+        for fold in vix_org::startup_folds(s) {
+            assert!(offered.contains(&fold), "{fold:?} is a fold range");
+        }
         for line in 0..lines.len().min(16) {
             if let Some((start, end)) = vix_org::subtree_range(&lines, line) {
                 assert!(start == line && end > start && end <= lines.len());
