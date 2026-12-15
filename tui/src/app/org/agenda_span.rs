@@ -64,8 +64,14 @@ impl App {
             .map(|(_, n, c)| (n.clone(), c.clone()))
             .collect();
         let width = usize::from(self.layout.editor.width).max(40);
-        let (text, map) =
-            crate::org::agenda_view_mapped(&files, start, days, Self::agenda_today(), width);
+        let (text, map) = crate::org::agenda_view_mapped(
+            &files,
+            start,
+            days,
+            Self::agenda_today(),
+            width,
+            i64::from(self.settings.org_deadline_warning_days),
+        );
         let mut items = Vec::new();
         let line_map = map
             .into_iter()
