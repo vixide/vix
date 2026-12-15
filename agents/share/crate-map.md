@@ -2,7 +2,7 @@
 
 Vix is a **Cargo workspace** (`[workspace] members = ["crates/*", "tui"]`) on **edition
 2024**. The `vix-tui` package (`tui/`, building the `vix` command; library crate name `vix`) is the thin **App shell** — CLI, event
-loop, `App` state, rendering, and the explorer — and it depends on the 149
+loop, `App` state, rendering, and the explorer — and it depends on the 150
 `vix-*` **member crates** under `crates/` that hold every feature plus the custom
 editor widget (`vix-editor-core`). Shared reference for where things live.
 
@@ -148,6 +148,7 @@ crates the same way (`vix-workspace-search`, `vix-edit-outline`,
 | Clipboard   | `vix-clipboard` (process-wide serialized clipboard access; the platform pasteboard is opt-in through `use_system`, so a test run never touches it). |
 | Themes      | `vix-theme` (Nerd Font icons + theme style helpers + T628 color-depth fallback), `vix-theme-model` (the JSON theme model + serialization), `vix-base16` (bundled base16 color themes), `vix-theme-editor-panel` (T202: **Vix → Theme → Edit Theme…** — list a theme's 15 color slots, edit each via the existing X11 color picker, live preview, Save As). |
 | Edit surfaces | `vix-edit-value` (JSON/YAML tree, `Tree` + `Format`), `vix-edit-bytes` (hex/ASCII byte editor, `Hex`), `vix-edit-sql` (SQL statement list, `Editor`), `vix-edit-outline` (T152: prose-hierarchy outline, `Tree` + `Outcome`), `vix-edit-table` (T152: CSV/TSV spreadsheet grid, `Grid` + `Outcome`). Overlay editors with their own `handle_key`/`Outcome`, under **Edit → Mode**. (`vix-column-view`, above, is this family's Org-specific sibling.) |
+| Data grid | `vix-data-grid` (T1028, T1029: the one grid view the Table Editor, Column View and the database results grid share — the `GridSource` trait each implements, and a `View` owning column widths, remembered scroll offsets, visible rows and columns, virtual scrolling over a sampled width cache, and drawing of header, cells, cursor, sort marker and edit buffer; cells measured and cut by display width; `crates/vix-data-grid/spec/index.md`). |
 | Large files | `vix-large-file` (T733: the Large File Viewer — a read-only, chunked view of multi-gigabyte files: `Source` positioned reads (`read_at`/`seek_read`, no memory map), a background sparse `LineIndex` (every 1,024th line), a streamed cancellable `Search`, and the `Viewer` state with `handle_key` → `Outcome`; local files only; **File → Open in Large File Viewer…** and the T571 size-limit confirmation). |
 | Generators  | `vix-qr-tool` (QR code via the `qrcode` crate, Unicode renderer), `vix-lorem` (deterministic lorem-ipsum text). |
 | Tool dialogs| `vix-calculator-tool`, `vix-color-converter-tool`, `vix-unit-converter-tool`, `vix-pomodoro-tool`. |
@@ -167,7 +168,7 @@ crates the same way (`vix-workspace-search`, `vix-edit-outline`,
 
 | Path            | Contents                                                            |
 | --------------- | ------------------------------------------------------------------- |
-| `crates/`       | The 149 `vix-*` workspace member crates (each with its own `spec/`).|
+| `crates/`       | The 150 `vix-*` workspace member crates (each with its own `spec/`).|
 | `crates/vix-editor-core/langs/` | Tree-sitter highlight queries (`<lang>/highlights.scm`), embedded. |
 | `crates/vix-i18n/locales/` | rust-i18n translations, one YAML file per key namespace (`action`, `menu`, `msg`, `ui`, …); English is the fallback. |
 | `/dictionaries/` | Hunspell dictionaries — fetched separately, gitignored, absent from a fresh clone; see `crates/vix-spellcheck/spec/dictionaries`. |

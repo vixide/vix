@@ -546,8 +546,7 @@ pub struct Browser {
     server_filter: Option<String>,
     /// A user query running asynchronously on the worker thread, if any.
     pending_query: Option<execute::Pending>,
-    /// The active SSH tunnel, kept alive for the connection's lifetime (drop
-    /// kills `ssh`).
+    /// The active SSH tunnel, kept alive for the connection's lifetime (drop kills `ssh`).
     tunnel: Option<tunnel::Tunnel>,
     /// A connect (or password-prompted reconnect) running on a background
     /// thread, awaited by [`Browser::poll_connect`] (Run H, T531). `None`
@@ -557,8 +556,7 @@ pub struct Browser {
     /// by [`Browser::poll_reconnect`] (Run H, T531/T532). `None` once
     /// resolved either way.
     pending_reconnect: Option<execute::PendingReconnect>,
-    /// Tables marked in the tree (`m`) for a table export, as
-    /// `(schema, table)` (T784).
+    /// Tables marked in the tree (`m`) for a table export, as `(schema, table)` (T784).
     pub export_marks: std::collections::BTreeSet<(String, String)>,
     /// The table-export dialog, while [`View::Export`] exports whole tables
     /// rather than the results grid (T784).
@@ -568,9 +566,10 @@ pub struct Browser {
     /// What the [`View::Import`] path prompt does with its file: import
     /// CSV/TSV, or load and run a `.sql` file (T786).
     import_target: panels::PathTarget,
-    /// The schema compare (T785), a modal layer over the workbench while
-    /// open; see [`Browser::compare`].
+    /// The schema compare (T785), a modal layer over the workbench; see [`Browser::compare`].
     compare: Option<compare::review::Compare>,
+    /// How the results grid is shown (scroll offsets, sampled column widths).
+    grid_view: vix_data_grid::View,
 }
 
 /// State for the bind-parameter prompt: the SQL and its `:name` placeholders,
@@ -683,6 +682,7 @@ impl Browser {
             pending_export: None,
             import_target: panels::PathTarget::Import,
             compare: None,
+            grid_view: vix_data_grid::View::new(),
         }
     }
 

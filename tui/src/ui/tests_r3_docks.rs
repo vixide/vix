@@ -170,10 +170,10 @@ fn the_messages_drawer_lists_every_message_and_scrolls_long_ones() {
         app.layout.messages_hscrollbar.width > 0,
         "the horizontal bar is drawn"
     );
-    app.messages_hscroll = 10_000;
+    app.messages_view.hscroll = 10_000;
     let _ = render(&mut app, 40, 8, draw_messages);
     assert_eq!(
-        app.messages_hscroll, app.messages_hmax,
+        app.messages_view.hscroll, app.messages_hmax,
         "the offset is clamped"
     );
 
@@ -216,7 +216,7 @@ fn drawing_the_messages_records_the_first_row_shown() {
     let total = app.messages.items.len();
     app.messages.selected = total - 5;
     let buf = render(&mut app, 30, 11, draw_messages);
-    let top = app.messages.top;
+    let top = app.messages_view.top;
     assert_eq!(top, total - 5 + 1 - 10, "ten rows ending at the selection");
     let first = app.messages.items[top].text.clone();
     let before = app.messages.items[top - 1].text.clone();

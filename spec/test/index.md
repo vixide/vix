@@ -352,7 +352,7 @@ and `--in-diff <file>` limits it to a diff). Output goes to `mutants.out/`
 
 The pure crates on those paths carry their own benches under
 `crates/<crate>/benches/` (`vix-editor-core`, `vix-textops`, `vix-palette`,
-`vix-find-panel`, `vix-diff-view`, `vix-org`, `vix-greedy-wrap`,
+`vix-find-panel`, `vix-diff-view`, `vix-org`, `vix-greedy-wrap`, `vix-edit-table`,
 `vix-review`), each with `criterion` as a dev-dependency from
 `[workspace.dependencies]` and a `[[bench]]` entry with `harness = false`.
 They time the crate's own functions at large-input sizes (10,000 to 1,000,000

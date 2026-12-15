@@ -500,6 +500,32 @@ pub fn parse_bundle_lazy(text: &str) -> Result<Bundle, FhirError> {
 mod tests {
     use super::*;
 
+    /// Found by `cargo fuzz run fhir_parse`: a number followed by bytes that
+    /// are not JSON was reported as JSON of the wrong shape.
+    #[test]
+    fn text_that_is_not_json_says_so_even_after_a_value() {
+        assert_eq!(
+            parse_bundle("3\0\0\0{!\u{1}\0{\0").err(),
+            Some(FhirError::NotJson)
+        );
+        assert_eq!(
+            parse_bundle("3").err(),
+            Some(FhirError::NotFhir),
+            "JSON, not a Bundle"
+        );
+        assert_eq!(parse_bundle("[1,").err(), Some(FhirError::Incomplete));
+        assert_eq!(
+            parse_bundle("9e9999").err(),
+            Some(FhirError::NotFhir),
+            "a bare huge number"
+        );
+        assert_eq!(
+            parse_bundle("[9e998]").err(),
+            Some(FhirError::NotFhir),
+            "JSON, a number no f64 holds"
+        );
+    }
+
     const SEARCHSET: &str = r#"{
       "resourceType":"Bundle","type":"searchset","total":3,
       "link":[{"relation":"self","url":"https://s/Patient"},

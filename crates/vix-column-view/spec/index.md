@@ -40,6 +40,12 @@ codebase's convention elsewhere:
   `&mut String` buffer via `vix_org::apply_column_edit`/`set_property`;
   `take_status` drains a one-shot status line (e.g. a `v`-key full-value
   peek).
+- Display: `ColumnView` implements `vix_data_grid::GridSource` (a declared
+  `%25ITEM` width is fixed, an automatic one is measured by display width
+  and held to 3..=40, and `<`/`>` adjust either) and keeps a
+  `vix_data_grid::View`, so its horizontal scroll is remembered between
+  frames; `draw` draws it, and rebuilding the table bumps `revision`
+  ([`vix-data-grid`](../../vix-data-grid/spec/index.md), T1029).
 - `Outcome` — what the host does after a key: `Consumed` (nothing
   further), `Close` (`q`/Esc, or `C-c C-c` off a checkbox-shaped field), or
   `NeedsColumnPrompt` (`Shift+Alt+Right`: the host opens a text prompt for
@@ -53,4 +59,4 @@ codebase's convention elsewhere:
 
 ## Checked arithmetic
 
-The crate follows the `rust-checked-arithmetic` spec and, outside tests, denies `arithmetic_side_effects`, `integer_division`, `modulo_arithmetic`, `as_conversions`, `indexing_slicing` and `string_slice` (RCA-ENF-3). Navigation, scroll, width and property-drawer code uses `get`, iterators and `checked_*`. **Declared (COLUMN-F1):** the automatic column width is held to 3..=40 (a bound of a computed result), an override that would overflow leaves the width unchanged, cursor movement stops at the first and last row and column, and a missing field value shows empty.
+The crate follows the `rust-checked-arithmetic` spec and, outside tests, denies `arithmetic_side_effects`, `integer_division`, `modulo_arithmetic`, `as_conversions`, `indexing_slicing` and `string_slice` (RCA-ENF-3). Navigation, scroll, width and property-drawer code uses `get`, iterators and `checked_*`. **Declared (COLUMN-F1):** the automatic column width is held to 3..=40 (a bound of a computed result), an override that would overflow leaves the width unchanged, cursor movement stops at the first and last row and column, and a missing field value shows empty. **Declared (COLUMN-F2):** the revision counter past `u64::MAX` starts again at 0; only its equality with the view's last revision matters.

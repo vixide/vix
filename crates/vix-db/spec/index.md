@@ -225,7 +225,11 @@ TUI), fitted to Vix's persistent sqlx session (`db::session`):
   (▲/▼ in the header), `y`/`Y` yank the cell/row (TSV) to the clipboard, `v`
   opens a full-content cell viewer with a JSON pretty-print toggle (`p`), and
   `e` exports the filtered+sorted view as CSV, TSV, JSON, NDJSON, Markdown,
-  or SQL `INSERT`s to a file or the clipboard (module `db::export`).
+  or SQL `INSERT`s to a file or the clipboard (module `db::export`). The
+  grid is drawn by the shared grid view ([`vix-data-grid`](../../vix-data-grid/spec/index.md),
+  T1028, T1029): cells measured and cut by display width, only the visible
+  rows read per frame, the scroll kept in `Browser::grid_view` and mirrored
+  in `Grid::scroll` and `Grid::col_off`.
 
 SSH tunnels, keyring credential waterfalls, streaming pagination, query
 cancellation, and staged cell edits (M2–M7) are all done too — transactions
