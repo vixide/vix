@@ -56,6 +56,8 @@ pub(crate) enum ReviewOrigin {
     },
     /// The editable search-results buffer.
     EditedResults,
+    /// Links to notes being renamed or moved (T1044, `note_links.rs`).
+    Links(super::note_links::LinkMoves),
 }
 
 /// One planned target and the version of it the user saw.
@@ -177,13 +179,22 @@ impl App {
         review: &ReplaceReview,
     ) -> Applied {
         let (outcome, _) = self.apply_plan(&review.edit_plan(plan), PlanMode::Review);
+        self.reviewed_outcome(plan, review, &outcome.files)
+    }
+
+    /// What applying the per-file `plan` of `review` did, from the
+    /// outcome of each of its rows (`files`, in plan order), each skipped
+    /// row reported to Messages as [`App::apply_reviewed`] describes.
+    pub(super) fn reviewed_outcome(
+        &mut self,
+        plan: &[(PathBuf, String)],
+        review: &ReplaceReview,
+        files: &[(PathBuf, FileOutcome)],
+    ) -> Applied {
         let mut applied = Applied::default();
         let mut buffer_only = 0usize;
-        for ((path, target), (_, result)) in plan
-            .iter()
-            .map(|(p, _)| p)
-            .zip(&review.targets)
-            .zip(&outcome.files)
+        for ((path, target), (_, result)) in
+            plan.iter().map(|(p, _)| p).zip(&review.targets).zip(files)
         {
             match result {
                 FileOutcome::Buffered => {
@@ -240,6 +251,7 @@ impl App {
                 self.plan_structural_workspace(&pattern, &template, Some(conflicted))
             }
             ReviewOrigin::EditedResults => self.plan_wgrep_confirm(Some(conflicted)),
+            ReviewOrigin::Links(_) => false,
         };
         if opened {
             let note = t!("status.replace_conflicts_review", count = conflicted.len()).to_string();

@@ -288,6 +288,20 @@ impl App {
     /// the plan changed becomes the project's last multi-file change, for
     /// `lsp.revert_workspace_edit` (T1046); it is also returned.
     pub(super) fn apply_plan(&mut self, plan: &EditPlan, mode: PlanMode) -> (Outcome, Vec<Step>) {
+        self.apply_plan_after(plan, mode, Vec::new())
+    }
+
+    /// [`App::apply_plan`] after `done`: steps a flow already carried out
+    /// on its own (the renames an explorer move or Edit Directory made
+    /// before their links were updated, T1044). When the plan changes
+    /// something they are recorded ahead of its changes, so one revert
+    /// undoes both; the returned steps are the plan's own.
+    pub(super) fn apply_plan_after(
+        &mut self,
+        plan: &EditPlan,
+        mode: PlanMode,
+        done: Vec<Step>,
+    ) -> (Outcome, Vec<Step>) {
         let mut target = AppTarget {
             app: self,
             mode,
@@ -299,7 +313,9 @@ impl App {
         let records = target.records();
         let (changed, unrecordable) = (target.changed, target.unrecordable);
         if records && !changed.is_empty() {
-            self.record_multi_edit(changed.clone(), unrecordable);
+            let mut steps = done;
+            steps.extend(changed.iter().cloned());
+            self.record_multi_edit(steps, unrecordable);
         }
         (outcome, changed)
     }

@@ -7,12 +7,11 @@
 //!
 //! # Structure
 //!
-//! * The menu *data* is a tree of `const &[Item]` slices (one per dropdown or
-//!   submenu, e.g. `FILE`, `TOOLS_INSERT_SQL`) wired together by
-//!   parent entries whose `submenu` points at the child slice. Only the few menus whose contents are
-//!   known at run time (View → Theme / Locale / Time Zone) are built in
-//!   `build_menus` and leaked to `'static`, so every [`Item`] can stay `Copy`
-//!   and hold `&'static` data.
+//! * The menu *data* is a tree of `const &[Item]` slices (one per dropdown or submenu, e.g.
+//!   `FILE`, `TOOLS_INSERT_SQL`) wired together by parent entries whose `submenu` points at the
+//!   child slice. Only the few menus whose contents are known at run time (View → Theme / Locale /
+//!   Time Zone) are built in `build_menus` and leaked to `'static`, so every [`Item`] can stay
+//!   `Copy` and hold `&'static` data.
 //! * [`menus`] returns the cached bar; [`menus_without_ai`] is the same bar
 //!   minus `ai.*` items (the runtime `ai = "off"` switch). A build that
 //!   compiles a capability out installs [`set_action_filter`] so its leaves
@@ -25,9 +24,8 @@
 //!
 //! # Invariants
 //!
-//! * Every leaf `action` must have exactly one `run_action` arm, and label
-//!   keys must exist in `crates/vix-i18n/locales/*.yml`; tests in the App
-//!   shell and `vix-action-catalog` guard both.
+//! * Every leaf `action` must have exactly one `run_action` arm, and label keys must exist in
+//!   `crates/vix-i18n/locales/*.yml`; tests in the App shell and `vix-action-catalog` guard both.
 //! * Separators ([`SEPARATOR`]) are never selectable: all navigation helpers
 //!   skip them.
 //! * [`Menu`] indices always refer to [`Menu::defs`], which depends on
@@ -1619,6 +1617,7 @@ const TOOLS: &[Item] = &[
     Item::leaf("menu.item.tools.regex_tester", "tools.regex_tester", ""),
     Item::leaf("menu.item.tools.todo_finder", "tools.todo_finder", ""),
     Item::leaf("menu.item.tools.todo_tree", "tools.todo_tree", ""),
+    Item::sub("menu.item.tools.notes", notes::TOOLS_NOTES),
     Item::leaf("menu.item.tools.http_send", "tools.http_send", ""),
     Item::leaf("menu.item.tools.http_copy_curl", "tools.http_copy_curl", ""),
     Item::leaf(
@@ -3617,6 +3616,7 @@ impl Menu {
     }
 }
 
+mod notes;
 mod org_todo;
 mod path;
 pub use path::menu_path;
