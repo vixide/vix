@@ -2771,7 +2771,7 @@ fn messages_pane_click_on_a_scrolled_list_picks_the_drawn_row() {
     }
     a.layout.messages = Rect::new(60, 2, 20, 10);
     let total = a.messages.items.len();
-    a.messages.top = 16;
+    a.messages_top = 16;
     a.messages_mouse(left_click(62, 4));
     assert_eq!(a.messages.selected, 17, "row 1 of a list scrolled to 16");
     assert_eq!(a.messages.items.len(), total);

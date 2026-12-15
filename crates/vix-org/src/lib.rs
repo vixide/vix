@@ -42,7 +42,7 @@ pub use todo_meta::{
     close_headline, cycle_todo_at, has_checkbox, move_subtree_down, move_subtree_up, priority,
     priority_down, priority_up, set_priority, toggle_checkbox, update_statistics,
 };
-use todo_meta::{headline_todo, split_keyword, strip_priority};
+use todo_meta::{headline_todo, strip_priority};
 
 mod properties_and_dates;
 use properties_and_dates::{TAGS, line_of_char, realign_tags};
@@ -89,8 +89,6 @@ pub(crate) fn line_at<'a>(lines: &[&'a str], i: usize) -> &'a str {
     lines.get(i).copied().unwrap_or("")
 }
 
-/// The TODO keywords Org cycles through (besides the empty state).
-const TODO: &str = "TODO";
 /// The terminal state of the TODO cycle.
 const DONE: &str = "DONE";
 
@@ -233,29 +231,10 @@ pub fn cycle_todo(text: &str, line: usize) -> Option<String> {
     todo_meta::cycle_in_sets(text, line)
 }
 
-/// Rewrite `headline` so its TODO keyword is `keyword` (e.g. `DONE`), replacing
-/// any existing `TODO`/`DONE` keyword or inserting one before the title text.
-/// Returns the line unchanged if it is not a headline.
+/// `headline` with its keyword (by Org's default set) set to `keyword`.
+#[cfg(test)]
 fn set_headline_keyword(headline: &str, keyword: &str) -> String {
-    let Some(stars) = headline_level(headline) else {
-        return headline.to_string();
-    };
-    let Some((prefix, rest)) = headline.split_at_checked(next(stars)) else {
-        return headline.to_string();
-    }; // include the space
-    let body = rest
-        .strip_prefix(&format!("{TODO} "))
-        .or_else(|| rest.strip_prefix(&format!("{DONE} ")))
-        .unwrap_or(if rest == TODO || rest == DONE {
-            ""
-        } else {
-            rest
-        });
-    if body.is_empty() {
-        format!("{prefix}{keyword}")
-    } else {
-        format!("{prefix}{keyword} {body}")
-    }
+    todo_meta::keywords::set_keyword(&todo_meta::keywords::todo_sets(""), headline, keyword)
 }
 
 #[cfg(test)]

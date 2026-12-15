@@ -5,6 +5,17 @@
 use crate::{Row, Table};
 use unicode_width::UnicodeWidthStr;
 
+/// The widest a `#+TBLFM:` formula may grow a row: a target column past it
+/// is dropped like column zero. Without it `$1092894793=1` asked for a
+/// billion cells (`cargo fuzz run org_table` ran out of memory on it).
+pub(crate) const MAX_FORMULA_COLUMNS: usize = 1024;
+
+/// The 0-based field a formula's 1-based target column `col` writes, or
+/// `None` for column zero and columns past [`MAX_FORMULA_COLUMNS`].
+pub(crate) fn formula_column(col: usize) -> Option<usize> {
+    col.checked_sub(1).filter(|&c| c < MAX_FORMULA_COLUMNS)
+}
+
 /// How a column's cells sit in their padded width.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Align {
