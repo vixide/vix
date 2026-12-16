@@ -13,6 +13,13 @@ vix-input = { workspace = true }
 vix-project-env = { workspace = true }
 portable-pty = { workspace = true }
 vt100 = { workspace = true }
+# The forwarding protocol's line-delimited JSON (T1048).
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+# The forwarding socket's owner and peer checks (T1048).
+[target.'cfg(unix)'.dependencies]
+nix = { workspace = true, features = ["socket", "user"] }
 
 [lints]
 workspace = true

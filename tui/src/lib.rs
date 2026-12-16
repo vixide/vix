@@ -62,6 +62,7 @@ pub mod capability;
 pub mod cli;
 pub mod crash;
 pub mod entry;
+pub mod forward_cli;
 pub mod frame_gate;
 pub mod frame_signal;
 pub(crate) mod geo;

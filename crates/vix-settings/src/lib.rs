@@ -144,8 +144,7 @@ pub struct Settings {
     /// operating system and machine match, or, for a Linux machine this
     /// build cannot run on, the static musl build from the local agent
     /// store `~/.local/share/vix/agents/<version>/<target>/vix` (T801); the
-    /// copy's SHA-256 is checked on the remote side before it is made
-    /// executable) or `"off"` (shell
+    /// copy's SHA-256 is checked on the remote side before it is made executable) or `"off"` (shell
     /// commands only). Any other value behaves as `"installed"`.
     pub remote_agent: String,
     /// What the editor's change gutter compares against (T664): `"head"`
@@ -221,22 +220,18 @@ pub struct Settings {
     /// scroll bar swap sides): `"auto"` (default; on when the UI language is
     /// right-to-left), `"on"` or `"off"` (T564).
     pub mirror_layout: String,
-    /// Keyboard navigation style id: `"apple"` (default), `"vscode"`, `"emacs"`,
-    /// or `"vi"`.
+    /// Keyboard navigation style id: `"apple"` (default), `"vscode"`, `"emacs"`, or `"vi"`.
     pub keymap: String,
-    /// Width (columns) of the left dock (file explorer); drag its right edge to
-    /// resize.
+    /// Width (columns) of the left dock (file explorer); drag its right edge to resize.
     pub explorer_width: u16,
-    /// Width (columns) of the right dock (message drawer); drag its left edge to
-    /// resize.
+    /// Width (columns) of the right dock (message drawer); drag its left edge to resize.
     pub messages_width: u16,
     /// Width (columns) of the code-outline sidebar.
     pub outline_width: u16,
     /// Width (columns) of the debugger panel (call stack / variables / watch).
     pub debug_width: u16,
     /// Recently opened files, most-recent first (absolute paths). Capped to
-    /// [`recent_files_max`](Self::recent_files_max); surfaced by **File → Open
-    /// Recent…**.
+    /// [`recent_files_max`](Self::recent_files_max); surfaced by **File → Open Recent…**.
     pub recent_files: Vec<String>,
     /// How many entries to keep in [`recent_files`](Self::recent_files).
     pub recent_files_max: usize,
@@ -286,8 +281,7 @@ pub struct Settings {
     /// Days the agenda warns ahead of a deadline (Org's `org-deadline-warning-days`; `-Nd` wins).
     pub org_deadline_warning_days: u32,
     /// Active time zone as an IANA canonical name (e.g. `"UTC"`,
-    /// `"America/New_York"`). Chosen via Tools → Time Zone…; used app-wide
-    /// (e.g. the clock panel).
+    /// `"America/New_York"`). Chosen via Tools → Time Zone…; used app-wide (e.g. the clock panel).
     pub time_zone: String,
     /// The day the calendar box's weeks start on (T797): `"monday"` (default)
     /// through `"sunday"`, or a three-letter abbreviation, in any case. It is
@@ -945,6 +939,11 @@ pub struct EditorBehaviorSettings {
     /// Path globs the session never records (T662), such as Git's
     /// `COMMIT_EDITMSG`, so they never reopen at a stale cursor.
     pub ephemeral_paths: Vec<String>,
+    /// `vix FILE` (or `git commit`) typed in Vix's own terminal opens in this
+    /// Vix instead of a second one inside it (T1048): new terminals get
+    /// `VIX_FORWARD_SOCKET`, and `EDITOR`/`GIT_EDITOR` set to `vix --wait`
+    /// unless already set. On by default; read when a terminal opens.
+    pub terminal_forward: bool,
 }
 
 /// Default `read_only_paths`: Rust, Nix, Homebrew, Node and Python dependency
@@ -975,6 +974,7 @@ impl Default for EditorBehaviorSettings {
             stall_threshold_ms: 500,
             read_only_paths: default_read_only_paths(),
             ephemeral_paths: vec!["**/.git/**".to_string()],
+            terminal_forward: true,
         }
     }
 }

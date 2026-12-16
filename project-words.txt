@@ -1160,3 +1160,7 @@ logdrawer
 nologdrawer
 Dataview
 linksto
+# T1048: forwarding from Vix terminals (peer-credential APIs)
+forwardable
+PEERCRED
+getpeereid

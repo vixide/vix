@@ -24,6 +24,8 @@ list; this page adds usage detail and the `git` integration snippets.
 | `--doctor` | Check the environment for common setup friction (`git` on `PATH`, configured LSP servers spawnable, the active locale's spellcheck dictionary loadable, terminal color support) and print a plain pass/fail report, then exit without starting the editor. Also reachable via **Help → Run Diagnostics** — see `crates/vix-doctor/spec/index.md`. |
 | `--export-settings <PATH>` | Bundle `config.toml`, macros, keybindings, the user dictionary, and the active custom theme into one file at `PATH`, then exit. Also reachable via **Vix → Export Settings…** — see `crates/vix-settings-bundle/spec/index.md`. |
 | `--import-settings <PATH>` | Restore a bundle written by `--export-settings` from `PATH` (backing up any file it replaces first), then exit. Also reachable via **Vix → Import Settings…**. |
+| `--wait` | In a Vix terminal, wait until the files sent to that Vix are closed, then exit; for `EDITOR` and `GIT_EDITOR` — see [below](#inside-vixs-terminal). Outside a Vix terminal Vix starts as usual. |
+| `--new-window` | In a Vix terminal, start a new Vix right there instead of sending the files to the Vix that owns the terminal. |
 | `--notebook-text <PATH>` | Print the Jupyter notebook at `PATH` as plain text (cells, sources and outputs) and exit; for a git `textconv` driver — see [below](#git-diff-for-notebooks). |
 | `--mcp [DIR]` | Serve the Model Context Protocol over stdin/stdout instead of starting the editor, so an AI agent can read the workspace (`DIR`, or the current directory) as Vix sees it: open buffers, symbols, outline, offline diagnostics and SQLite schemas. Read-only — see [MCP server](../mcp-server/index.md). |
 | `--remote-agent` | Serve Vix's remote-agent protocol over stdin/stdout instead of starting the editor. A Vix on another machine starts this over SSH to work on this machine's files faster; not for interactive use — see [Remote editing](../remote-editing/index.md#the-remote-agent). |
@@ -31,6 +33,43 @@ list; this page adds usage detail and the `git` integration snippets.
 | `-V, --version` | Print the version (`vix 3.1.0`) and exit with status 0. Each desktop GUI answers it the same way with its own name (`vix-egui 3.1.0`), without opening a window. |
 | `--version --json` | Print `{"name":"vix","version":"…","capabilities":[…]}` instead of plain text, for scripts/tooling. `capabilities` lists the optional areas compiled into this build. |
 | `-h, --help` | Full flag reference (clap-generated, always in sync with the binary); exits with status 0. A desktop GUI prints the same reference without opening a window. |
+
+## Inside Vix's terminal
+
+In Vix's own terminal (**Tools → Terminal**), `vix` does not start a second
+Vix inside the first: `vix src/main.rs:42:7`, `vix a.rs b.rs` or `vix lib/`
+send the files (at their line and column) and folders (added to the workspace,
+as **Add Folder to Workspace** does) to the Vix that owns the terminal, which
+shows them in place of the terminal. `vix` prints where they went on stderr
+and exits 0:
+
+```text
+vix: sent 1 path(s) to the Vix running in /home/me/src/app (pid 4242)
+```
+
+- **`--wait`** keeps `vix` running until every file it sent is closed in Vix
+  (exit 0), or Vix quits first (a message and exit 1). Each Vix terminal sets
+  `EDITOR` and `GIT_EDITOR` to `vix --wait` (the full path of the running
+  executable), so `git commit`, `git rebase -i` and `crontab -e` open in Vix
+  and carry on when you close the tab. Your own choice wins: `EDITOR` is left
+  alone when you set `EDITOR` or `VISUAL`, and `GIT_EDITOR` when you set
+  `GIT_EDITOR`, `VISUAL` or `EDITOR`. Git ranks `GIT_EDITOR` above
+  `core.editor`, so with no editor in your environment Vix's `GIT_EDITOR` wins
+  over a `core.editor` in your git config inside Vix's terminal; set
+  `GIT_EDITOR` (or `EDITOR`) yourself to keep yours.
+- **`--new-window`** starts a new Vix right there instead.
+- Only a plain open of files and folders is sent: `vix -`, `--diff`,
+  `--tutor`, a remote target and the modes that print and exit (`--version`,
+  `--doctor`, `--mcp`, …) behave as anywhere else, and so does a bare `vix`.
+- If the Vix that owns the terminal does not answer (it was killed, say),
+  `vix` starts normally.
+- Turn it off with the `terminal_forward` setting (on by default); terminals
+  opened afterwards set nothing.
+- Unix only (Linux, macOS, the BSDs): on Windows Vix's terminal sets nothing
+  and `vix` always starts normally.
+
+How it works and its security are in
+`crates/vix-terminal/spec/index.md`, "Opening files in this Vix".
 
 ## `git difftool`
 
