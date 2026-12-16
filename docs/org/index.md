@@ -217,13 +217,15 @@ tui/tests/integration/org.rs (org_capture_inserts_todo_and_time_report_tabulates
 
 | Item | Shows |
 | --- | --- |
-| **Weekly/Daily Agenda** | A week from today, laid out as Emacs Org's agenda: deadlines warn up to 14 days ahead (or their own `-3d` cookie), overdue deadlines and past scheduled items stay on today, repeating tasks show on every day they fall on. In the agenda, **d**, **w** and **m** show a day, a week or the month, **f** and **b** move forward and back, and **.** returns to today. |
+| **Weekly/Daily Agenda** | A week from today, laid out as Emacs Org's agenda: deadlines warn up to 14 days ahead (the `org_deadline_warning_days` setting, or their own `-3d` cookie), overdue deadlines and past scheduled items stay on today, repeating tasks show on every day they fall on. In the agenda, **d**, **w** and **m** show a day, a week or the month, **f** and **b** move forward and back, and **.** returns to today. |
 | **Global TODO List** | Every `TODO` headline that is not `DONE`. |
 | **Match Tags/Property…** | Headlines whose tags match a query such as `work-boss`: `+tag` requires, `-tag` excludes, a bare `tag` requires (case-insensitive). |
 | **Search…** | Headlines whose entry contains **all** the keywords you type. |
 | **Stuck Projects** | Headlines that are not `DONE`, have children, and have no child that is not `DONE` (no next action). |
 
-The status line reports *"Agenda view: N item(s)"*. Every view is
+The status line reports *"Agenda view: N item(s)"*; the weekly agenda's
+says *"Agenda: N item(s). d day, w week, m month, f/b next/previous, . today,
+t TODO state"*, since those keys have no menu. Every view is
 interactive: press **t** on a task line to cycle that task's TODO state in its
 source `.org` file on disk. Vix reloads an open, unmodified buffer of that
 file and rebuilds the same view in place (*"Task state cycled in its source
@@ -247,7 +249,7 @@ file"*).
 
 <!-- Sources: crates/vix-org/spec/index.md (Agenda scope, Agenda views);
 crates/vix-menu/src/lib.rs (ORG_AGENDA, ORG_AGENDA_FILES);
-crates/vix-i18n/locales/status.yml (status.org_agenda_view, org_agenda_toggled,
+crates/vix-i18n/locales/status.yml (status.org_agenda_view, org_agenda_span_keys, org_agenda_toggled,
 org_agenda_locked, org_agenda_files_all); crates/vix-i18n/locales/prompt.yml
 (prompt.org_agenda_match, org_agenda_search); tui/tests/integration/org.rs
 (org_agenda_t_cycles_task_in_its_source_file,
