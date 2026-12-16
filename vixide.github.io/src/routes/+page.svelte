@@ -58,6 +58,12 @@
     { title: 'Your keymap’s keys', text: 'the welcome screen and hints name the keys of the keymap you chose (Ctrl+X Ctrl+F to open a file in Emacs, SPC f f in Spacemacs), or the menu item where it has none, instead of one keymap’s keys everywhere.' }
   ];
 
+  // On main since 3.3.0, from the changelog's [Unreleased] section.
+  const notReleased = [
+    { title: 'Org settings as in Emacs', text: 'org_todo_keywords sets the TODO keywords of every file without a #+TODO: line, and org_log_done and org_log_into_drawer stamp CLOSED: and keep state changes in a :LOGBOOK: drawer; a file’s own lines still win.' },
+    { title: 'Agenda keys named', text: 'the Org agenda’s status line lists its keys: d, w and m for a day, week or month, f and b to move, . for today and t to change a task’s state.' }
+  ];
+
   // Their copy is in the message catalog (who.N.heading / who.N.text).
   const audiences = [1, 2, 3, 4] as const;
 
@@ -206,6 +212,17 @@
         3.3.0 is on crates.io (<code>cargo install vix</code>); the installers and
         packages are still 3.2.0 until they are built for 3.3.0.
         The <a href="https://github.com/vixide/vix/blob/main/CHANGELOG.md">changelog</a> lists every change.
+      </p>
+    {/if}
+    {#if notReleased.length > 0}
+      <h3 id="not-released-heading">On main, not released yet</h3>
+      <ul aria-labelledby="not-released-heading">
+        {#each notReleased as item (item.title)}
+          <li><strong>{item.title}</strong> — {item.text}</li>
+        {/each}
+      </ul>
+      <p class="small-print">
+        These are in the main branch and will ship in the next release; 3.3.0 does not have them.
       </p>
     {/if}
   </div>
