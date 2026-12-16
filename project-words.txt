@@ -1157,7 +1157,12 @@ KUANA
 berkayakin
 minisign
 logdrawer
+nologdone
 nologdrawer
 Dataview
 linksto
 nofold
+MCPB
+Vrite
+vriteio
+ORCID

@@ -6,6 +6,10 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Added: the `org_log_done` and `org_log_into_drawer` settings (both off, as in Emacs): marking an Org task done adds `CLOSED: [now]`, and state-change lines go into a `:LOGBOOK:` drawer, for files whose `#+STARTUP:` does not say; `nologdone` and `nologdrawer` turn them off for one file (T1010).
+- Added: the `org_todo_keywords` setting gives the TODO keywords of an Org file that has no `#+TODO:` line, in Org's syntax (`"TODO NEXT | DONE CANCELLED"`, several sets separated by `;`), as Emacs's `org-todo-keywords` does; a file's own lines still win (T1010).
+- Added: the Org agenda's status line names its keys (`d` day, `w` week, `m` month, `f`/`b` next and previous, `.` today, `t` TODO state) when it opens and after each span change (T1012).
+
 ## [3.3.0] - 2026-12-15
 
 - Fixed, on Windows: the note backlinks and link health lists name a note in a folder as `sub/Journal.md`, with `/` as elsewhere, not `sub\Journal.md`.

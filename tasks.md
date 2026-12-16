@@ -13000,8 +13000,11 @@ and T1015; then T1016–T1018; T1019 needs the maintainer.
   under `logging/`). `shift_todo_at` and `switch_todo_set_at`
   step and switch sets as `S-`/`C-S-` arrows do (11 goldens), from Org →
   TODO Keywords (`org.todo.next`, `.previous`, `.next_set`,
-  `.previous_set`). Left: keys for them (Shift+arrows select text today), the `org_todo_keywords` and `org_log_into_drawer`
-  settings, fast selection, and the `@` note prompt.)
+  `.previous_set`). The `org_todo_keywords` setting is the set of a file that declares none
+  (`vix_org::set_default_todo_keywords`). Left: keys for them (Shift+arrows
+  select text today), fast selection, and the `@` note prompt. The
+  `org_log_done` and `org_log_into_drawer` settings are the defaults for a
+  file whose `#+STARTUP:` does not say, `vix_org::set_default_logging`.)
 
 - [~] **T1011 — Repeating tasks.** (Started: `vix_org::cycle_todo_at`
   repeats a task marked done whose planning line has a `+`, `++` or `.+`
@@ -13037,7 +13040,8 @@ and T1015; then T1016–T1018; T1019 needs the maintainer.
   Agenda shows it for a week from today, with `d`/`w`/`m`, `f`/`b` and `.`
   in the agenda buffer (`tui/src/app/org/agenda_span.rs`) and `t` on its
   lines. The `org_deadline_warning_days` setting (default 14) sets how far a
-  deadline warns. Left: the which-key hints for the span keys.) Acceptance: the agenda
+  deadline warns. The status line names the span keys when the agenda opens
+  and after each one.) Acceptance: the agenda
   shows a deadline from `org_deadline_warning_days` (default 14) before it,
   or from its own `-Nd` cookie, with "In N d." / "N d. ago"; a past
   `SCHEDULED` item stays on today with "Sched. Nx:" until done; repeaters
@@ -13631,6 +13635,44 @@ T1050; T1037 carries the harness lesson.
   commit by commit and as a whole; without `gh` or a login it says how to
   set one up; tests run against a recorded `gh` and a local bare repository;
   the vix-review spec describes it.
+
+## Run AND — lessons from Andesine (2026-12-16)
+
+Source: [`spec/lessons/andesine`](spec/lessons/andesine/index.md), a
+read-only study of vriteio/andesine at `5e1fe72`. Ideas only; no code is
+taken. Order: T1054 (small), then T1053, then T1055.
+
+- [ ] **T1053 — MCP clients propose edits for review.** `vix --mcp` is
+  read-only. Acceptance: an opt-in flag (off by default) adds a
+  `suggest_edit` tool whose input names a file, the content hash
+  `read_buffer`/`read_file` now return, and the replacement ranges; a stale
+  hash fails with a hint to read again; a suggestion never writes a file: it
+  is queued under the project's state folder and opens in the running Vix
+  (through T1048's socket when it is there, else on the next start) in the
+  same hunk review as ACP agents' writes, accepted or rejected per hunk;
+  `tools/list` shows the tool only when the flag is on; project trust,
+  `read_only_paths` and a size cap apply; tests cover a suggestion end to
+  end, a stale hash, a refused path and the flag off; `spec/mcp-server`
+  describes it.
+
+- [ ] **T1054 — One-command install of Vix's MCP server in agent clients.**
+  Acceptance: the repository carries a Claude Code plugin marketplace
+  (`.claude-plugin/marketplace.json` and a plugin whose `.mcp.json` runs
+  `vix --mcp`, with a skill saying when to use its tools), a Cursor plugin, a
+  Gemini CLI extension manifest and an MCPB manifest for Claude Desktop
+  (the installed `vix` binary, a workspace folder as user setting); a test
+  checks each manifest's JSON, that every command named exists in `vix
+  --help`, and that versions equal the workspace version; `spec/mcp-server`
+  gives the install command for each client; publishing to any public
+  marketplace is left to the maintainer.
+
+- [ ] **T1055 — Review comments that follow the code.** Acceptance: a
+  `vix-review` comment also records the quoted line text and a little
+  context; after a re-diff or a new range it is placed by that quote, and
+  shown as outdated when the quoted text changed or orphaned when it is
+  gone (kept, listed, and exported with its status), never silently moved
+  to an unrelated line; tests cover each status and the export; the
+  vix-review spec describes it.
 
 ## Ideas backlog (unscoped)
 

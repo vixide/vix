@@ -10,6 +10,41 @@
 /// `org-todo-keywords` gives it.
 pub(crate) const DEFAULT_SET: &str = "TODO | DONE";
 
+thread_local! {
+    /// The sets a file without `#+TODO` lines gets on this thread, as Org's
+    /// `org-todo-keywords` variable sets them; `None` is [`DEFAULT_SET`].
+    static DEFAULT_SETS: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Set the keyword sets a file that declares none gets, on the calling
+/// thread (the host's `org_todo_keywords` setting): Org's syntax, such as
+/// `TODO NEXT(n) | DONE CANCELLED(c@)`, several sets separated by `;`. An
+/// empty or unparsable spec, or `None`, goes back to `TODO | DONE`. A file's
+/// own keyword lines (`#+TODO`, `#+SEQ_TODO`, `#+TYP_TODO`) always win.
+pub fn set_default_todo_keywords(spec: Option<&str>) {
+    let spec = spec
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string);
+    DEFAULT_SETS.with(|d| *d.borrow_mut() = spec);
+}
+
+/// The sets a file without keyword lines has.
+fn default_sets() -> Vec<TodoSet> {
+    let sets: Vec<TodoSet> = DEFAULT_SETS.with(|d| {
+        d.borrow().as_deref().map_or_else(Vec::new, |spec| {
+            spec.split(';')
+                .filter_map(|s| TodoSet::parse(s, false))
+                .collect()
+        })
+    });
+    if sets.is_empty() {
+        TodoSet::parse(DEFAULT_SET, false).into_iter().collect()
+    } else {
+        sets
+    }
+}
+
 /// One keyword set: its states in order, and how many lead before the done
 /// ones.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -92,7 +127,7 @@ fn sets_from<'a>(lines: impl Iterator<Item = &'a str>) -> Vec<TodoSet> {
         })
         .collect();
     if sets.is_empty() {
-        TodoSet::parse(DEFAULT_SET, false).into_iter().collect()
+        default_sets()
     } else {
         sets
     }
@@ -119,21 +154,47 @@ pub(crate) fn logs_change(sets: &[TodoSet], from: Option<&str>, to: Option<&str>
     to.is_some() && (flag(to, true) || flag(from, false))
 }
 
+thread_local! {
+    /// The host's `(org-log-done, org-log-into-drawer)` defaults on this
+    /// thread, for a file whose `#+STARTUP:` line does not say.
+    static DEFAULT_LOGGING: std::cell::Cell<(bool, bool)> = const { std::cell::Cell::new((false, false)) };
+}
+
+/// Set, on the calling thread, whether entering a done state stamps
+/// `CLOSED:` (`log_done`, Org's `org-log-done`) and whether state lines go
+/// into a `:LOGBOOK:` drawer (`into_drawer`, `org-log-into-drawer`) for a
+/// file whose `#+STARTUP:` does not say: its `logdone`/`nologdone` and
+/// `logdrawer`/`nologdrawer` words win. Both are off until set, as in Org.
+pub fn set_default_logging(log_done: bool, into_drawer: bool) {
+    DEFAULT_LOGGING.with(|d| d.set((log_done, into_drawer)));
+}
+
 /// Whether `text` turns on `org-log-done` with `#+STARTUP: logdone` (a later
-/// `nologdone` turns it off again).
+/// `nologdone` turns it off again), else the host's default.
 pub(crate) fn startup_logdone(text: &str) -> bool {
-    startup_flag(text, "logdone", "nologdone")
+    startup_flag(
+        text,
+        "logdone",
+        "nologdone",
+        DEFAULT_LOGGING.with(|d| d.get().0),
+    )
 }
 
 /// Whether `text` turns on `org-log-into-drawer` with `#+STARTUP: logdrawer`
-/// (a later `nologdrawer` turns it off again).
+/// (a later `nologdrawer` turns it off again), else the host's default.
 pub(crate) fn startup_logdrawer(text: &str) -> bool {
-    startup_flag(text, "logdrawer", "nologdrawer")
+    startup_flag(
+        text,
+        "logdrawer",
+        "nologdrawer",
+        DEFAULT_LOGGING.with(|d| d.get().1),
+    )
 }
 
-/// The last of `on` and `off` among the file's `#+STARTUP:` words.
-fn startup_flag(text: &str, on: &str, off: &str) -> bool {
-    let mut set = false;
+/// The last of `on` and `off` among the file's `#+STARTUP:` words, or
+/// `default` when it has neither.
+fn startup_flag(text: &str, on: &str, off: &str, default: bool) -> bool {
+    let mut set = default;
     for line in text.lines() {
         let t = line.trim_start();
         if t.get(..10)
@@ -310,6 +371,56 @@ pub(crate) fn cycle_todo(text: &str, line: usize) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The host's logging defaults apply until a `#+STARTUP:` word says
+    /// otherwise.
+    #[test]
+    fn logging_defaults_yield_to_startup_words() {
+        assert!(
+            !startup_logdone("* x\n") && !startup_logdrawer("* x\n"),
+            "off, as in Org"
+        );
+        set_default_logging(true, true);
+        assert!(startup_logdone("* x\n") && startup_logdrawer("* x\n"));
+        let off = "#+STARTUP: nologdone nologdrawer\n";
+        assert!(
+            !startup_logdone(off) && !startup_logdrawer(off),
+            "the file wins"
+        );
+        let done = crate::cycle_todo_at("* TODO x\n", 0, "2026-12-14 Mon 09:00").unwrap();
+        assert!(done.contains("CLOSED: [2026-12-14 Mon 09:00]"), "{done}");
+        set_default_logging(false, false);
+        assert!(!startup_logdone("* x\n"));
+    }
+
+    /// A host's default set applies to a file without keyword lines, the
+    /// file's own lines still win, and `None` restores `TODO | DONE`.
+    #[test]
+    fn the_default_set_is_the_hosts_until_the_file_declares_one() {
+        set_default_todo_keywords(Some("TODO NEXT(n!) | DONE CANCELLED; BUG | FIXED"));
+        let sets = todo_sets("* TODO x\n");
+        assert_eq!(sets.len(), 2);
+        assert_eq!(sets[0].states, ["TODO", "NEXT", "DONE", "CANCELLED"]);
+        assert_eq!(sets[1].states, ["BUG", "FIXED"]);
+        assert_eq!(
+            todo_sets("#+TODO: A | B\n")[0].states,
+            ["A", "B"],
+            "the file wins"
+        );
+        let cycled = crate::cycle_todo_at("* TODO x\n", 0, "2026-12-14 Mon 09:00").unwrap();
+        assert!(
+            cycled.starts_with("* NEXT x\n"),
+            "Cycle TODO steps the host's set: {cycled}"
+        );
+        set_default_todo_keywords(Some("   "));
+        assert_eq!(
+            todo_sets("")[0].states,
+            ["TODO", "DONE"],
+            "an empty spec is the default"
+        );
+        set_default_todo_keywords(None);
+        assert_eq!(todo_sets("")[0].states, ["TODO", "DONE"]);
+    }
 
     #[test]
     fn sets_are_read_as_org_reads_them() {
