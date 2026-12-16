@@ -10,11 +10,12 @@
   "scripts": {
     "themes": "node scripts/copy-lily-themes.js",
     "dev": "node scripts/copy-lily-themes.js && vite dev",
-    "build": "node scripts/copy-lily-themes.js && vite build",
+    "build": "node scripts/copy-lily-themes.js && vite build && node scripts/check-jsonld.js --build",
     "preview": "vite preview",
     "demos": "node scripts/sync-demos.js",
     "check:i18n": "node scripts/check-i18n.js",
-    "check": "node scripts/check-i18n.js && node scripts/sync-demos.js --check && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json"
+    "check:jsonld": "node scripts/check-jsonld.js",
+    "check": "node scripts/check-i18n.js && node scripts/check-jsonld.js && node scripts/sync-demos.js --check && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json"
   },
   "devDependencies": {
     "@sveltejs/adapter-static": "^4.0.1",
