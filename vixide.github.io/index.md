@@ -23,8 +23,8 @@ Rust, with familiar Ctrl/Cmd keys and a menu bar rather than modal editing
 by default), a copyable install command, a real screenshot, a six-card
 "Why Vix" grid, a short "New in 2.0" list followed by a short list of the
 latest release's user-facing changes ("New in 3.3.0", from that changelog
-section; while `main` has unreleased changes they are listed as "On main,
-not released yet" instead), recorded demos and then one recording for each menu in the menu bar (captioned
+section), then, while `main` has unreleased changes, "On main, not released
+yet" from the changelog's `[Unreleased]` section, recorded demos and then one recording for each menu in the menu bar (captioned
 "<Menu> menu: <what> capabilities"), each recording on its own row at every
 width, the keys to
 start with, links to the documentation's `for-*-users` guides and feature
