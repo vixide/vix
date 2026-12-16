@@ -1,11 +1,9 @@
 {
   "name": "vix",
-  "displayName": "Vix",
   "version": "3.3.0",
   "description": "Vix's read-only MCP server: an agent reads the workspace as the Vix editor sees it (open buffers, symbols, outlines, merge-conflict diagnostics, SQLite schemas and the database connections you share).",
   "author": {
-    "name": "Joel Parker Henderson",
-    "url": "https://github.com/vixide"
+    "name": "Joel Parker Henderson"
   },
   "homepage": "https://vixide.github.io/",
   "repository": "https://github.com/vixide/vix",

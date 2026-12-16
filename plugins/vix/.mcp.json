@@ -3,7 +3,8 @@
     "vix": {
       "command": "vix",
       "args": [
-        "--mcp"
+        "--mcp",
+        "${CLAUDE_PROJECT_DIR}"
       ]
     }
   }

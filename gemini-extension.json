@@ -7,7 +7,8 @@
     "vix": {
       "command": "vix",
       "args": [
-        "--mcp"
+        "--mcp",
+        "${workspacePath}"
       ]
     }
   }

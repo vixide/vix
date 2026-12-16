@@ -4,7 +4,7 @@
   "display_name": "Vix",
   "version": "3.3.0",
   "description": "Vix's read-only MCP server: an agent reads the workspace as the Vix editor sees it (open buffers, symbols, outlines, merge-conflict diagnostics, SQLite schemas and the database connections you share).",
-  "long_description": "Runs the `vix` command you installed (Homebrew, cargo install vix, a release archive or a Linux package) as `vix --mcp FOLDER`. It is read-only: no tool writes a file, a setting or a database; the one file it writes is its log of database tool calls. Secret files (.env, keys, .git/) are refused, and only database connections you marked Share with MCP in Vix exist for the agent. Vix must be installed and on the PATH Claude Desktop sees.",
+  "long_description": "Its launcher (server/vix-mcp, or server/vix-mcp.cmd on Windows) runs the `vix` command you installed (Homebrew, cargo install vix, a release archive or a Linux package) as `vix --mcp FOLDER`. It is read-only: no tool writes a file, a setting or a database; the one file it writes is its log of database tool calls. Secret files (.env, keys, .git/) are refused, and only database connections you marked Share with MCP in Vix exist for the agent. Vix must be installed and on the PATH Claude Desktop sees.",
   "author": {
     "name": "Joel Parker Henderson",
     "url": "https://github.com/vixide"
@@ -26,13 +26,18 @@
   ],
   "server": {
     "type": "binary",
-    "entry_point": "vix",
+    "entry_point": "server/vix-mcp",
     "mcp_config": {
-      "command": "vix",
+      "command": "${__dirname}/server/vix-mcp",
       "args": [
         "--mcp",
         "${user_config.workspace}"
-      ]
+      ],
+      "platform_overrides": {
+        "win32": {
+          "command": "${__dirname}/server/vix-mcp.cmd"
+        }
+      }
     }
   },
   "tools": [

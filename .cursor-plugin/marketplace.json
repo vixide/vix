@@ -1,8 +1,7 @@
 {
   "name": "vixide",
   "owner": {
-    "name": "Joel Parker Henderson",
-    "url": "https://github.com/vixide"
+    "name": "Joel Parker Henderson"
   },
   "metadata": {
     "description": "Cursor plugins from the Vix editor project.",

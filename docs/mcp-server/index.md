@@ -22,10 +22,12 @@ claude plugin marketplace add vixide/vix
 claude plugin install vix@vixide
 ```
 
-The server serves the folder you start `claude` in.
+The plugin passes your project folder (`${CLAUDE_PROJECT_DIR}`) to `vix --mcp`.
 
 **Cursor:** open this install link, or install the `vix` plugin from this
-repository. Cursor passes the open folder as `${workspaceFolder}`.
+repository. Both pass the open folder as `${workspaceFolder}`; Cursor
+documents that variable for `mcp.json`, not explicitly for a plugin's own
+server list.
 
 ```text
 cursor://anysphere.cursor-deeplink/mcp/install?name=vix&config=eyJjb21tYW5kIjoidml4IiwiYXJncyI6WyItLW1jcCIsIiR7d29ya3NwYWNlRm9sZGVyfSJdfQ==
@@ -37,16 +39,18 @@ cursor://anysphere.cursor-deeplink/mcp/install?name=vix&config=eyJjb21tYW5kIjoid
 gemini extensions install https://github.com/vixide/vix
 ```
 
-The server serves the folder you start `gemini` in.
+The extension passes your workspace folder (`${workspacePath}`) to
+`vix --mcp`.
 
 **Claude Desktop:** build the extension bundle from a checkout, then open it
 (or use **Settings → Extensions → Install Extension…**) and choose the
 workspace folder when Claude Desktop asks:
 
 ```sh
-(cd plugins/vix/mcpb && zip -X ../../../target/vix.mcpb manifest.json)
+npx @anthropic-ai/mcpb pack plugins/vix/mcpb target/vix.mcpb
 ```
 
+The bundle holds only a small launcher that runs your installed `vix`, so
 Claude Desktop must find `vix` on the `PATH` it starts programs with.
 
 ## Set it up by hand

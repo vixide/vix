@@ -2,8 +2,10 @@
 //! in agent clients"): the Claude Code marketplace and plugin, the Cursor
 //! plugin, the Gemini CLI extension and the Claude Desktop MCPB manifest. Each
 //! is checked as JSON with its required fields; every MCP server it starts is
-//! `vix` with flags `vix --help` lists; every version is the workspace
-//! version; and the tools they advertise are the server's own ten.
+//! `vix` (for Claude Desktop, through the bundle's launcher) with flags
+//! `vix --help` lists and the client's own workspace placeholder; every
+//! version is the workspace version; and the tools they advertise are the
+//! server's own ten.
 
 use serde_json::Value;
 use std::path::{Path, PathBuf};
@@ -93,8 +95,34 @@ fn servers(rel: &str, v: &Value) -> Vec<(String, Value)> {
         .collect()
 }
 
-/// The manifests that start an MCP server.
-const WITH_SERVERS: [&str; 4] = [CLAUDE_MCP, CURSOR_PLUGIN, GEMINI_EXTENSION, MCPB_MANIFEST];
+/// The manifests that start an MCP server, each with the placeholder its
+/// client fills in with the workspace folder: Claude Code's documented
+/// `${CLAUDE_PROJECT_DIR}`, Cursor's `${workspaceFolder}`, Gemini CLI's
+/// `${workspacePath}` and the MCPB manifest's own `workspace` setting.
+const WITH_SERVERS: [(&str, &str); 4] = [
+    (CLAUDE_MCP, "${CLAUDE_PROJECT_DIR}"),
+    (CURSOR_PLUGIN, "${workspaceFolder}"),
+    (GEMINI_EXTENSION, "${workspacePath}"),
+    (MCPB_MANIFEST, "${user_config.workspace}"),
+];
+
+/// The MCPB bundle's folder: `mcpb pack` packs it, and the launchers in it
+/// run the installed `vix`.
+const MCPB_DIR: &str = "plugins/vix/mcpb";
+/// The Unix launcher, the MCPB `entry_point`.
+const MCPB_LAUNCHER: &str = "server/vix-mcp";
+/// The Windows launcher, the `win32` platform override.
+const MCPB_LAUNCHER_CMD: &str = "server/vix-mcp.cmd";
+
+/// The command an entry runs: `vix` itself, or the MCPB launcher (checked
+/// to exec `vix` in `the_mcpb_launchers_run_the_installed_vix`).
+fn runs_vix(rel: &str, command: Option<&str>) -> bool {
+    if rel == MCPB_MANIFEST {
+        command == Some(format!("${{__dirname}}/{MCPB_LAUNCHER}").as_str())
+    } else {
+        command == Some("vix")
+    }
+}
 
 #[test]
 fn every_manifest_is_json_with_its_required_fields() {
@@ -174,6 +202,15 @@ fn every_version_is_the_workspace_version() {
         if let Some(plugins) = v.get("plugins").and_then(Value::as_array) {
             versions.extend(plugins.iter().filter_map(|p| p.get("version")));
         }
+        // `claude plugin validate` warns when a marketplace entry repeats
+        // the plugin's version (plugin.json wins), so it does not.
+        if rel == CLAUDE_MARKETPLACE {
+            let entries = v.get("plugins").and_then(Value::as_array).unwrap();
+            assert!(
+                entries.iter().all(|p| p.get("version").is_none()),
+                "{rel}: the version belongs in plugin.json"
+            );
+        }
         for version in versions {
             assert_eq!(
                 version.as_str(),
@@ -202,17 +239,15 @@ fn every_server_runs_vix_with_flags_it_has() {
     let help = String::from_utf8(out.stdout).unwrap();
     // A client fills in the workspace folder itself; any other placeholder
     // would reach vix unexpanded.
-    let placeholders = ["${workspaceFolder}", "${user_config.workspace}"];
-    for rel in WITH_SERVERS {
+    for (rel, placeholder) in WITH_SERVERS {
         let v = manifest(rel);
         let servers = servers(rel, &v);
         assert_eq!(servers.len(), 1, "{rel}: one server");
         for (name, entry) in servers {
             assert_eq!(name, "vix", "{rel}: the server is named vix");
-            assert_eq!(
-                entry.get("command").and_then(Value::as_str),
-                Some("vix"),
-                "{rel}: the command is the installed vix"
+            assert!(
+                runs_vix(rel, entry.get("command").and_then(Value::as_str)),
+                "{rel}: the command is not the installed vix"
             );
             let args: Vec<&str> = entry
                 .get("args")
@@ -231,8 +266,8 @@ fn every_server_runs_vix_with_flags_it_has() {
                         "{rel}: vix --help has no flag {arg}"
                     );
                 } else {
-                    assert!(
-                        placeholders.contains(&arg),
+                    assert_eq!(
+                        arg, placeholder,
                         "{rel}: {arg} is neither a vix flag nor the client's workspace folder"
                     );
                 }
@@ -295,4 +330,47 @@ fn the_cursor_install_link_in_the_docs_matches_the_plugin() {
     let config: Value = serde_json::from_str(&vix_base64_tool::decode(&encoded).unwrap()).unwrap();
     let cursor = manifest(CURSOR_PLUGIN);
     assert_eq!(Some(&config), cursor.pointer("/mcpServers/vix"));
+}
+
+#[test]
+fn the_mcpb_launchers_run_the_installed_vix() {
+    let mcpb = manifest(MCPB_MANIFEST);
+    // `mcpb pack` refuses an entry point that is not in the bundle.
+    assert_eq!(
+        required_str(MCPB_MANIFEST, &mcpb, "/server/entry_point"),
+        MCPB_LAUNCHER
+    );
+    assert_eq!(
+        mcpb.pointer("/server/mcp_config/platform_overrides/win32/command")
+            .and_then(Value::as_str),
+        Some(format!("${{__dirname}}/{MCPB_LAUNCHER_CMD}").as_str()),
+        "{MCPB_MANIFEST}: the Windows launcher"
+    );
+    let dir = root().join(MCPB_DIR);
+    let launcher = std::fs::read_to_string(dir.join(MCPB_LAUNCHER)).unwrap();
+    assert!(
+        launcher.starts_with("#!/bin/sh\n"),
+        "{MCPB_LAUNCHER}: a sh script"
+    );
+    assert!(
+        launcher.lines().any(|line| line == "exec vix \"$@\""),
+        "{MCPB_LAUNCHER} does not exec vix"
+    );
+    let cmd = std::fs::read_to_string(dir.join(MCPB_LAUNCHER_CMD)).unwrap();
+    assert!(
+        cmd.lines().any(|line| line.trim() == "@vix %*"),
+        "{MCPB_LAUNCHER_CMD} does not run vix"
+    );
+    // `mcpb pack` needs the executable bit on Unix, so git must keep it.
+    let path = format!("{MCPB_DIR}/{MCPB_LAUNCHER}");
+    let out = Command::new("git")
+        .args(["ls-files", "-s", "--", &path])
+        .current_dir(root())
+        .output()
+        .unwrap();
+    let index = String::from_utf8(out.stdout).unwrap();
+    assert!(
+        index.starts_with("100755 "),
+        "{path} is not executable in git: {index:?}"
+    );
 }
