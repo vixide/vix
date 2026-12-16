@@ -45,7 +45,7 @@ its lessons for Vix are about **agents and review**, not editing.
 | # | Lesson | Vix today | Value | Effort | Task |
 | --- | --- | --- | --- | --- | --- |
 | 1 | An MCP client can propose edits that the person reviews in Vix, made against a content hash | `vix --mcp` is read-only (ten tools, all `readOnlyHint`); agents that write go through ACP's hunk review | High: Claude Code, Cursor and others already speak MCP | Medium | T1053 |
-| 2 | One-command install of Vix's MCP server in Claude Code, Cursor, Gemini CLI and Claude Desktop | Users configure `vix --mcp` by hand from `spec/mcp-server` | Medium | Small | T1054 |
+| 2 | One-command install of Vix's MCP server in Claude Code, Cursor, Gemini CLI and Claude Desktop | Users configure `vix --mcp` by hand from `spec/mcp-server` | Medium | Small | T1054 (done) |
 | 3 | Review comments anchored to quoted text, shown as outdated or orphaned when the code changes | Review comments are kept across a re-diff by their place in the diff | Medium | Medium | T1055 |
 
 ### Already in Vix

@@ -41,6 +41,7 @@ mod task_status;
 mod acceptance_links;
 mod action_catalog;
 mod action_sweep;
+mod agent_client_manifests;
 mod ai_provider_smoke;
 mod blocking_calls;
 mod cheat_sheets;

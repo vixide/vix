@@ -13655,7 +13655,7 @@ taken. Order: T1054 (small), then T1053, then T1055.
   end, a stale hash, a refused path and the flag off; `spec/mcp-server`
   describes it.
 
-- [ ] **T1054 — One-command install of Vix's MCP server in agent clients.**
+- [x] **T1054 — One-command install of Vix's MCP server in agent clients.**
   Acceptance: the repository carries a Claude Code plugin marketplace
   (`.claude-plugin/marketplace.json` and a plugin whose `.mcp.json` runs
   `vix --mcp`, with a skill saying when to use its tools), a Cursor plugin, a
@@ -13665,6 +13665,11 @@ taken. Order: T1054 (small), then T1053, then T1055.
   --help`, and that versions equal the workspace version; `spec/mcp-server`
   gives the install command for each client; publishing to any public
   marketplace is left to the maintainer.
+  Done: `.claude-plugin/marketplace.json` and `plugins/vix/` (Claude Code
+  plugin, `.mcp.json`, skill, Cursor plugin, MCPB manifest), the root
+  `.cursor-plugin/marketplace.json` and `gemini-extension.json`, the
+  `agent_client_manifests` test, install sections in `spec/mcp-server` and
+  `docs/mcp-server`, and the bump step in `docs/release`.
 
 - [ ] **T1055 — Review comments that follow the code.** Acceptance: a
   `vix-review` comment also records the quoted line text and a little
