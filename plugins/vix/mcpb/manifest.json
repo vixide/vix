@@ -1,0 +1,95 @@
+{
+  "manifest_version": "0.3",
+  "name": "vix",
+  "display_name": "Vix",
+  "version": "3.3.0",
+  "description": "Vix's read-only MCP server: an agent reads the workspace as the Vix editor sees it (open buffers, symbols, outlines, merge-conflict diagnostics, SQLite schemas and the database connections you share).",
+  "long_description": "Runs the `vix` command you installed (Homebrew, cargo install vix, a release archive or a Linux package) as `vix --mcp FOLDER`. It is read-only: no tool writes a file, a setting or a database; the one file it writes is its log of database tool calls. Secret files (.env, keys, .git/) are refused, and only database connections you marked Share with MCP in Vix exist for the agent. Vix must be installed and on the PATH Claude Desktop sees.",
+  "author": {
+    "name": "Joel Parker Henderson",
+    "url": "https://github.com/vixide"
+  },
+  "homepage": "https://vixide.github.io/",
+  "documentation": "https://github.com/vixide/vix/blob/main/docs/mcp-server/index.md",
+  "support": "https://github.com/vixide/vix/issues",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/vixide/vix"
+  },
+  "license": "Apache-2.0 OR BSD-3-Clause OR MIT OR GPL-2.0-only OR GPL-3.0-only OR OGL-UK-3.0 OR CC-BY-SA-4.0",
+  "keywords": [
+    "vix",
+    "editor",
+    "mcp",
+    "database",
+    "sqlite"
+  ],
+  "server": {
+    "type": "binary",
+    "entry_point": "vix",
+    "mcp_config": {
+      "command": "vix",
+      "args": [
+        "--mcp",
+        "${user_config.workspace}"
+      ]
+    }
+  },
+  "tools": [
+    {
+      "name": "list_open_buffers",
+      "description": "The files Vix last had open in this workspace, from its saved session."
+    },
+    {
+      "name": "read_buffer",
+      "description": "The saved text of one file in the workspace; secret files are refused."
+    },
+    {
+      "name": "document_symbols",
+      "description": "Declarations in one file (kind, name, line) from Vix's offline symbol scan."
+    },
+    {
+      "name": "outline",
+      "description": "Markdown headings, Org headlines or a code file's symbols, each with a level and line."
+    },
+    {
+      "name": "diagnostics",
+      "description": "Unresolved merge-conflict blocks in one file or every open buffer."
+    },
+    {
+      "name": "db_schema",
+      "description": "Tables, views and columns of the SQLite databases in the workspace, opened read-only."
+    },
+    {
+      "name": "db_connections",
+      "description": "The saved database connections the user shared with MCP clients (names only, never credentials)."
+    },
+    {
+      "name": "db_tables",
+      "description": "Tables, views and routines in one schema of a shared connection."
+    },
+    {
+      "name": "db_describe",
+      "description": "Columns, keys, indexes and constraints of one table on a shared connection."
+    },
+    {
+      "name": "db_query",
+      "description": "One read-only statement on a shared connection, at most 100 rows, rolled back."
+    }
+  ],
+  "compatibility": {
+    "platforms": [
+      "darwin",
+      "linux",
+      "win32"
+    ]
+  },
+  "user_config": {
+    "workspace": {
+      "type": "directory",
+      "title": "Workspace folder",
+      "description": "The project folder Vix serves: every path an agent asks for must stay inside it.",
+      "required": true
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "vix": {
+      "command": "vix",
+      "args": [
+        "--mcp"
+      ]
+    }
+  }
+}

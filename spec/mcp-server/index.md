@@ -227,6 +227,47 @@ side is the four `db_*` connection tools above.
 - **stdio stays the only transport.** Unlike dbjoy, there is no local HTTP
   listener or token, because `vix --mcp` is started by the client.
 
+## Installing in agent clients (T1054)
+
+The repository carries the manifests that let an agent client install
+`vix --mcp` in one step. They all run the `vix` command the user already
+installed (Homebrew, `cargo install vix`, a release archive, a Linux
+package); none bundles a binary or fetches one. Publishing them to any
+public marketplace or registry is the maintainer's decision and is not
+done by the repository.
+
+| Client | Manifest | Install |
+| --- | --- | --- |
+| Claude Code | [`.claude-plugin/marketplace.json`](../../.claude-plugin/marketplace.json) (marketplace `vixide`) lists the plugin [`plugins/vix`](../../plugins/vix/.claude-plugin/plugin.json); its [`.mcp.json`](../../plugins/vix/.mcp.json) runs `vix --mcp` | `claude plugin marketplace add vixide/vix`, then `claude plugin install vix@vixide` |
+| Cursor | [`plugins/vix/.cursor-plugin/plugin.json`](../../plugins/vix/.cursor-plugin/plugin.json) with the server inline, listed by [`.cursor-plugin/marketplace.json`](../../.cursor-plugin/marketplace.json) | The install link in [`docs/mcp-server`](../../docs/mcp-server/index.md#install-in-your-agent) (`cursor://anysphere.cursor-deeplink/mcp/install?name=vix&config=…`, the server entry in Base64), or the plugin from this repository |
+| Gemini CLI | [`gemini-extension.json`](../../gemini-extension.json), whose context file is the skill | `gemini extensions install https://github.com/vixide/vix` |
+| Claude Desktop | [`plugins/vix/mcpb/manifest.json`](../../plugins/vix/mcpb/manifest.json), MCPB `manifest_version` 0.3, server type `binary` running `vix --mcp ${user_config.workspace}` | Build the bundle (below), then open `vix.mcpb` (or **Settings → Extensions → Install Extension…**) and choose the workspace folder |
+
+- **The workspace folder.** Claude Code and Gemini CLI start a stdio server
+  in the folder the session runs in, so their entries pass no folder and
+  `vix --mcp` serves the current directory. Cursor passes
+  `${workspaceFolder}`, which it fills in with the open folder. Claude
+  Desktop has no project, so the MCPB manifest has a required `workspace`
+  setting of type `directory`, passed as the argument.
+- **The skill.** [`plugins/vix/skills/vix/SKILL.md`](../../plugins/vix/skills/vix/SKILL.md)
+  tells an agent when to use each of the ten tools; the Claude Code and
+  Cursor plugins carry it as a skill and the Gemini extension loads it as
+  its context file.
+- **Building the MCPB bundle.** An `.mcpb` file is a ZIP archive with
+  `manifest.json` at its root, so
+  `(cd plugins/vix/mcpb && zip -X ../../../target/vix.mcpb manifest.json)`
+  builds it; `npx @anthropic-ai/mcpb pack plugins/vix/mcpb target/vix.mcpb`
+  also validates it. Neither runs in CI (no network tools in the gate); a
+  release may attach the bundle by hand.
+- **Checked.** `tui/tests/agent_client_manifests.rs` parses every manifest,
+  checks the fields each client requires, that every server is the command
+  `vix` with flags `vix --help` lists (the only other argument being the
+  client's workspace placeholder), that the MCPB tool list and the skill
+  name exactly the server's tools, that the Cursor link in the user guide
+  decodes to the plugin's server entry, and that every version equals
+  `workspace.package.version`. A version bump therefore updates these
+  manifests too ([`docs/release`](../../docs/release/index.md)).
+
 ## Not in v1
 
 - Live language-server diagnostics and symbols (would need to spawn and

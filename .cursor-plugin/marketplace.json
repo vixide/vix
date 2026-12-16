@@ -1,0 +1,19 @@
+{
+  "name": "vixide",
+  "owner": {
+    "name": "Joel Parker Henderson",
+    "url": "https://github.com/vixide"
+  },
+  "metadata": {
+    "description": "Cursor plugins from the Vix editor project.",
+    "version": "3.3.0"
+  },
+  "plugins": [
+    {
+      "name": "vix",
+      "source": "./plugins/vix",
+      "description": "Vix's read-only MCP server: an agent reads the workspace as the Vix editor sees it (open buffers, symbols, outlines, merge-conflict diagnostics, SQLite schemas and the database connections you share).",
+      "version": "3.3.0"
+    }
+  ]
+}

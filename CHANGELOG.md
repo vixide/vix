@@ -6,6 +6,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Added: one-step install of Vix's MCP server in agent clients. The repository is a Claude Code plugin marketplace (`claude plugin marketplace add vixide/vix`, then `claude plugin install vix@vixide`) whose `vix` plugin runs `vix --mcp` and carries a skill saying when to use its ten read-only tools; it also has a Cursor plugin and install link, a Gemini CLI extension (`gemini extensions install https://github.com/vixide/vix`) and an MCPB manifest for Claude Desktop with the workspace folder as a setting. All run the `vix` you installed; a test checks each manifest, that it runs `vix` with real flags and that its version is the workspace version (T1054). [MCP server guide](docs/mcp-server/index.md#install-in-your-agent).
 - Added: the Org agenda's status line names its keys (`d` day, `w` week, `m` month, `f`/`b` next and previous, `.` today, `t` TODO state) when it opens and after each span change (T1012).
 
 ## [3.3.0] - 2026-12-15

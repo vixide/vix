@@ -1165,3 +1165,5 @@ MCPB
 Vrite
 vriteio
 ORCID
+anysphere
+deeplink
