@@ -3225,11 +3225,9 @@ impl App {
     /// (see `main`); the theme is (re)applied here so the first buffer is styled
     /// correctly, and the welcome messages are produced in the current locale.
     #[must_use]
-    // The App struct has ~160 fields; this constructor is one irreducible struct
-    // literal that rustfmt lays out one field per line, so it necessarily exceeds
-    // the pedantic 100-line limit. Splitting it would require grouping fields into
-    // sub-structs, rippling `self.field` accesses across the whole crate. A single
-    // targeted expect keeps the rest of the pedantic gate intact.
+    // The App struct has ~160 fields; this constructor is one irreducible struct literal that
+    // rustfmt lays out one field per line, so it exceeds the pedantic 100-line limit. Splitting
+    // it would mean sub-structs, rippling `self.field` accesses across the whole crate.
     #[expect(
         clippy::too_many_lines,
         reason = "irreducible ~160-field struct initializer"
@@ -3593,6 +3591,7 @@ impl App {
             helix: helix::HelixState::default(),
         };
         app.validate_keymap();
+        app.org_apply_settings();
         app
     }
 

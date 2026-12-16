@@ -279,15 +279,14 @@ pub struct Settings {
     pub org_priority_lowest: char,
     /// Priority given to a headline with no cookie yet, by **Org → Priority → Increase/Decrease**.
     pub org_priority_default: char,
-    /// The Org agenda's explicit file list (workspace-relative paths), managed by **Org → Agenda →
-    /// File List**. Empty (the default) means every `.org` file in the project — the pre-list
-    /// behavior.
+    /// The Org agenda's file list (workspace-relative), from **Org → Agenda → File List**; empty
+    /// (the default) means every `.org` file in the project.
     pub org_agenda_files: Vec<String>,
     /// Days the agenda warns ahead of a deadline (Org's `org-deadline-warning-days`; `-Nd` wins).
     pub org_deadline_warning_days: u32,
-    /// Active time zone as an IANA canonical name (e.g. `"UTC"`,
-    /// `"America/New_York"`). Chosen via Tools → Time Zone…; used app-wide
-    /// (e.g. the clock panel).
+    /// Org TODO keyword sets for a file with no `#+TODO` line (Org's `org-todo-keywords`).
+    pub org_todo_keywords: String,
+    /// Active time zone, an IANA name (`"UTC"`, `"America/New_York"`), from Tools → Time Zone….
     pub time_zone: String,
     /// The day the calendar box's weeks start on (T797): `"monday"` (default)
     /// through `"sunday"`, or a three-letter abbreviation, in any case. It is
@@ -1177,6 +1176,7 @@ impl Default for Settings {
             org_priority_default: '0',
             org_agenda_files: Vec::new(),
             org_deadline_warning_days: 14,
+            org_todo_keywords: "TODO | DONE".to_string(),
             time_zone: "UTC".to_string(),
             calendar_first_weekday: "monday".to_string(),
             // Placeholders are quoted by `ai_command_line` (single-quoted on

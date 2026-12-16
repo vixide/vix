@@ -112,6 +112,7 @@ their defaults, so it is safe to delete or hand-edit.
 | `calendar_first_weekday` | string | `"monday"` | The day the calendar's weeks start on: `"monday"` through `"sunday"` (or `"mon"`..`"sun"`), independent of the UI language. Missing or unrecognized means Monday. |
 | `org_agenda_files` | list of strings | `[]` | The Org agenda's explicit file list (workspace-relative). Empty means every `.org` file in the project. |
 | `org_deadline_warning_days` | integer | `14` | How many days ahead the agenda warns of a deadline (a deadline's own `-3d` cookie wins). |
+| `org_todo_keywords` | string | `"TODO \| DONE"` | The TODO keywords of an Org file that has no `#+TODO:` line, such as `"TODO NEXT \| DONE CANCELLED"`; several sets separated by `;`. A file's own `#+TODO:` line wins. |
 | `org_capture_templates` | list of tables | `Anything`, `Task`, `Babel`, `Note`, `Contact` | Org-capture templates for **Org → Capture**. See `crates/vix-org-capture/spec/index.md`. |
 | `org_priority_highest` | char | `0`  | Highest `[#X]` priority cookie character (Vix defaults to numeric `0`..`9`, unlike Emacs's `A`..`C`). |
 | `org_priority_lowest` | char | `9`   | Lowest priority cookie character. |

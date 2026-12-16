@@ -10,6 +10,41 @@
 /// `org-todo-keywords` gives it.
 pub(crate) const DEFAULT_SET: &str = "TODO | DONE";
 
+thread_local! {
+    /// The sets a file without `#+TODO` lines gets on this thread, as Org's
+    /// `org-todo-keywords` variable sets them; `None` is [`DEFAULT_SET`].
+    static DEFAULT_SETS: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Set the keyword sets a file that declares none gets, on the calling
+/// thread (the host's `org_todo_keywords` setting): Org's syntax, such as
+/// `TODO NEXT(n) | DONE CANCELLED(c@)`, several sets separated by `;`. An
+/// empty or unparsable spec, or `None`, goes back to `TODO | DONE`. A file's
+/// own keyword lines (`#+TODO`, `#+SEQ_TODO`, `#+TYP_TODO`) always win.
+pub fn set_default_todo_keywords(spec: Option<&str>) {
+    let spec = spec
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string);
+    DEFAULT_SETS.with(|d| *d.borrow_mut() = spec);
+}
+
+/// The sets a file without keyword lines has.
+fn default_sets() -> Vec<TodoSet> {
+    let sets: Vec<TodoSet> = DEFAULT_SETS.with(|d| {
+        d.borrow().as_deref().map_or_else(Vec::new, |spec| {
+            spec.split(';')
+                .filter_map(|s| TodoSet::parse(s, false))
+                .collect()
+        })
+    });
+    if sets.is_empty() {
+        TodoSet::parse(DEFAULT_SET, false).into_iter().collect()
+    } else {
+        sets
+    }
+}
+
 /// One keyword set: its states in order, and how many lead before the done
 /// ones.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -92,7 +127,7 @@ fn sets_from<'a>(lines: impl Iterator<Item = &'a str>) -> Vec<TodoSet> {
         })
         .collect();
     if sets.is_empty() {
-        TodoSet::parse(DEFAULT_SET, false).into_iter().collect()
+        default_sets()
     } else {
         sets
     }
@@ -310,6 +345,35 @@ pub(crate) fn cycle_todo(text: &str, line: usize) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A host's default set applies to a file without keyword lines, the
+    /// file's own lines still win, and `None` restores `TODO | DONE`.
+    #[test]
+    fn the_default_set_is_the_hosts_until_the_file_declares_one() {
+        set_default_todo_keywords(Some("TODO NEXT(n!) | DONE CANCELLED; BUG | FIXED"));
+        let sets = todo_sets("* TODO x\n");
+        assert_eq!(sets.len(), 2);
+        assert_eq!(sets[0].states, ["TODO", "NEXT", "DONE", "CANCELLED"]);
+        assert_eq!(sets[1].states, ["BUG", "FIXED"]);
+        assert_eq!(
+            todo_sets("#+TODO: A | B\n")[0].states,
+            ["A", "B"],
+            "the file wins"
+        );
+        let cycled = crate::cycle_todo_at("* TODO x\n", 0, "2026-12-14 Mon 09:00").unwrap();
+        assert!(
+            cycled.starts_with("* NEXT x\n"),
+            "Cycle TODO steps the host's set: {cycled}"
+        );
+        set_default_todo_keywords(Some("   "));
+        assert_eq!(
+            todo_sets("")[0].states,
+            ["TODO", "DONE"],
+            "an empty spec is the default"
+        );
+        set_default_todo_keywords(None);
+        assert_eq!(todo_sets("")[0].states, ["TODO", "DONE"]);
+    }
 
     #[test]
     fn sets_are_read_as_org_reads_them() {

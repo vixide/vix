@@ -116,7 +116,9 @@ sorting_children_reorders_the_subtree_under_the_cursor). -->
 - **Org → Cycle TODO** cycles a headline: none, `TODO`, `DONE`, none. A file
   can name its own keywords as Org does, one set per line, for example
   `#+TODO: TODO NEXT | DONE CANCELLED` (states after the `|` are done);
-  Cycle TODO then steps through that set. **Org → TODO Keywords** steps to
+  Cycle TODO then steps through that set. The `org_todo_keywords` setting
+  gives the keywords of every file that names none, in the same syntax
+  (several sets separated by `;`). **Org → TODO Keywords** steps to
   the next or previous keyword across all the sets, or to the first keyword
   of the next or previous set, as Emacs's Shift and Ctrl+Shift arrows do.
 - **Org → Mark Done with Note…** asks for a *"Closing note (Alt+Enter =
