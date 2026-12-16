@@ -13037,7 +13037,8 @@ and T1015; then T1016–T1018; T1019 needs the maintainer.
   Agenda shows it for a week from today, with `d`/`w`/`m`, `f`/`b` and `.`
   in the agenda buffer (`tui/src/app/org/agenda_span.rs`) and `t` on its
   lines. The `org_deadline_warning_days` setting (default 14) sets how far a
-  deadline warns. Left: the which-key hints for the span keys.) Acceptance: the agenda
+  deadline warns. The status line names the span keys when the agenda opens
+  and after each one.) Acceptance: the agenda
   shows a deadline from `org_deadline_warning_days` (default 14) before it,
   or from its own `-Nd` cookie, with "In N d." / "N d. ago"; a past
   `SCHEDULED` item stays on today with "Sched. Nx:" until done; repeaters

@@ -6,6 +6,8 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Added: the Org agenda's status line names its keys (`d` day, `w` week, `m` month, `f`/`b` next and previous, `.` today, `t` TODO state) when it opens and after each span change (T1012).
+
 ## [3.3.0] - 2026-12-15
 
 - Fixed, on Windows: the note backlinks and link health lists name a note in a folder as `sub/Journal.md`, with `/` as elsewhere, not `sub\Journal.md`.
