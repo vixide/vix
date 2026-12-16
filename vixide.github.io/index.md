@@ -43,7 +43,12 @@ published install route (Homebrew, installer script, Linux packages,
 PowerShell, npm, cargo, direct download, the minimal build, the desktop
 GUIs, building from source, with or without Cowork), a short list of the
 channels that are templates only and not yet published, and a first-run
-section. Every claim is checked against the main `vix`
+section. `/faq/` answers 8 to 12 questions a visitor asks (what Vix is, its
+licenses, platforms, install, keymaps, LSP/debugger/Git, interface languages,
+desktop GUIs, remote editing, the current release, reporting a vulnerability,
+the docs) in short plain text, each drawn only from a page the main repo
+publishes and linking to it (`src/lib/faq.ts`); it is English, like the other
+pages but the home page, whose own four-question FAQ stays. Every claim is checked against the main `vix`
 repo (its `index.md`, `docs/`, crate specs and `CHANGELOG.md`); no number or
 feature appears here that the repo doesn't state. Features from the
 `vix` changelog's `[Unreleased]` section (work on `main` since the latest
@@ -110,6 +115,58 @@ from the real `vix` binary in a pseudo-terminal, copied into
 `Carousel`, which the themes style as a scroll-snap row, so it works by
 swiping with JavaScript off; previous/next buttons and a button per theme
 scroll to a slide.
+
+## Structured data
+
+Every page carries Schema.org JSON-LD so search engines can read the official
+facts about Vix rather than guess them. `+layout.svelte` puts one
+`<script type="application/ld+json">` with an `@graph` in `<svelte:head>`,
+built by `siteGraph()` in `src/lib/jsonld.ts`:
+
+- **WebSite** (`https://vixide.github.io/#website`) — the site, in English,
+  published by the Organization, with a `SearchAction` that sends a query to
+  the mdBook search, `https://vixide.github.io/vix/?search={search_term_string}`,
+  as the header's search box does.
+- **Organization** (`#organization`) — vixide, `https://github.com/vixide`,
+  the favicon as its logo, and the GitHub organization and repository as
+  `sameAs`.
+- **Person** (`#author`) — the author in the main repo's `CITATION.cff`, by
+  name and ORCID URL only; no email address appears in any JSON-LD.
+- **SoftwareApplication** (`#software`) — Vix (also "Vix IDE"): the home
+  page's description, `DeveloperApplication` / "Text editor", Linux, macOS and
+  Windows, `softwareVersion` and `datePublished` of the latest released
+  version (its `CHANGELOG.md` section; never an `[Unreleased]` one), free
+  (`offers` price 0, `isAccessibleForFree`), the seven licenses as SPDX URLs,
+  the repository and crates.io pages, `/install/` as download and install URL,
+  the docs as `softwareHelp`, the changelog as `releaseNotes`, the social card
+  as screenshot, and the 15 interface languages as `inLanguage`.
+- **SoftwareSourceCode** (`#source-code`) — the Rust source in
+  `https://github.com/vixide/vix`, with the same licenses, targeting the
+  SoftwareApplication.
+
+Nodes refer to each other by `@id`. The facts several places state (the
+home page's description, the current release and its date, the URLs, the
+interface languages) live once in `src/lib/site.ts`. `/faq/` adds a
+**FAQPage** (`https://vixide.github.io/faq/#faq`) whose `Question` names and
+`Answer` texts are generated from the same `src/lib/faq.ts` array the page
+renders, so they cannot drift from the visible text; each `Answer` carries its
+source page's URL.
+
+The JSON is serialized with every `<` replaced by the JSON escape `\u003c`,
+and only that string is inserted with `{@html}`, so no value can close the
+`<script>` element. `scripts/check-jsonld.js` (in `pnpm run check`, or alone
+as `pnpm run check:jsonld`) fails unless the JSON is valid, each node has its
+`@id` and required properties and every `@id` reference resolves,
+`softwareVersion` equals the release the home page calls current (and, when
+the main repo is beside the site, is a released `CHANGELOG.md` section dated
+`datePublished`), every URL is absolute `https`, no email address appears,
+and the FAQPage text equals the visible FAQ data. `pnpm run build` runs it
+again with `--build` on the prerendered HTML: every page has the site graph
+exactly once, and `build/faq/index.html`'s FAQPage equals the questions and
+answers shown on that page.
+
+When a release changes the current version, update `currentRelease` in
+`src/lib/site.ts` with the home page.
 
 ## Social cards
 
@@ -210,9 +267,9 @@ longer styles the pickers itself beyond laying out the bar.
 ```sh
 pnpm install
 pnpm run dev       # http://localhost:5173
-pnpm run build     # copies the Lily themes, then prerenders to build/
+pnpm run build     # copies the Lily themes, prerenders to build/, checks its JSON-LD
 pnpm run preview   # serve the prerendered build locally
-pnpm run check     # i18n catalog check, demo media check, then svelte-check
+pnpm run check     # i18n catalog, JSON-LD and demo media checks, then svelte-check
 pnpm run demos     # copy the demos from ../docs/demos and describe them
 ```
 
@@ -223,6 +280,7 @@ pnpm run demos     # copy the demos from ../docs/demos and describe them
 - `/demos/` — every recorded demo, its steps, and its replay where there is a `.cast`
 - `/whats-new/` — what is new in 2.0: highlights, upgrading, and what is not done yet (launch kit, T745)
 - `/install/` — every install option, the minimal build, desktop GUIs, and first run
+- `/faq/` — short answers to common questions, each linked to its source, with FAQPage JSON-LD
 
 ## License
 
