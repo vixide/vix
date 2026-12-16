@@ -21,9 +21,10 @@ The site is for a visitor deciding in about 30 seconds whether to try Vix.
 The home page leads with what Vix is (a terminal text editor and IDE in
 Rust, with familiar Ctrl/Cmd keys and a menu bar rather than modal editing
 by default), a copyable install command, a real screenshot, a six-card
-"Why Vix" grid, a short "New in 2.0" list followed, while `main` has any, by a
-short "On main, not released yet" list of user-facing changes from the
-changelog's `[Unreleased]` section (emptied when they ship), recorded demos and then one recording for each menu in the menu bar (captioned
+"Why Vix" grid, a short "New in 2.0" list followed by a short list of the
+latest release's user-facing changes ("New in 3.3.0", from that changelog
+section; while `main` has unreleased changes they are listed as "On main,
+not released yet" instead), recorded demos and then one recording for each menu in the menu bar (captioned
 "<Menu> menu: <what> capabilities"), each recording on its own row at every
 width, the keys to
 start with, links to the documentation's `for-*-users` guides and feature
@@ -31,7 +32,8 @@ comparison, the desktop GUIs, and the open-source/licensing facts.
 `/whats-new/` is the 2.0 launch page (T745): highlights, upgrading notes and
 an honest "not in 2.0 yet" list, drawn only from `CHANGELOG.md` and `tasks.md`.
 A version is labelled as not released until it is; 2.0 shipped on
-2026-11-06 and 3.2.0 is the current release. `/features/` is the grouped feature list with an on-page contents nav, a
+2026-11-06 and 3.3.0 is the current release (on crates.io; the installers
+and packages are still 3.2.0 until they are built for it). `/features/` is the grouped feature list with an on-page contents nav, a
 "New in 2.0" section, a theme gallery, six demos beside the features they
 show (command palette, find and replace, language server, Git hunk staging,
 database workbench, IM share) and the rest in a Demos section; `/demos/`
