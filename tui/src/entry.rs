@@ -178,11 +178,13 @@ fn workspace_root(cli: &mut crate::cli::Cli, remote_path: Option<&str>) -> PathB
 /// Returns the terminal I/O error that ended the event loop, or one from
 /// [`App::start`] (opening the initial files).
 pub fn run() -> io::Result<()> {
-    let (mut cli, notebook) = crate::cli::parse();
+    let (mut cli, options) = crate::cli::parse_options();
+    // `--config-dir` (T1037), before anything reads a user folder.
+    options.apply_config_dir();
 
     // `--notebook-text` (T804): print and exit, touching nothing else.
-    if let Some(path) = notebook {
-        match notebook_text(&path) {
+    if let Some(path) = &options.notebook_text {
+        match notebook_text(path) {
             Ok(text) => print!("{text}"),
             Err(e) => {
                 eprintln!("vix: {}: {e}", path.display());
@@ -195,26 +197,26 @@ pub fn run() -> io::Result<()> {
     if run_early_modes(&cli) {
         return Ok(());
     }
+    // `--script` (T1037): a headless session with no terminal, clipboard or
+    // keyring; the process exits with the script's outcome.
+    if let Some((code, report)) = crate::playback::run_cli(&mut cli, &options) {
+        exit_with(&report, code);
+    }
 
     // T891: the test-only planted unprompted connection (`network-canary`).
     #[cfg(feature = "network-canary")]
     crate::network_canary::plant();
 
-    // Opt this process into the real system clipboard. Everything that does not
-    // call this — the test suite above all — copies and pastes through an
-    // in-memory clipboard instead, so running the tests cannot overwrite what
-    // the user had on their pasteboard.
+    // Opt into the real system clipboard; the tests and scripted sessions
+    // never call this, so they use an in-memory one.
     crate::clipboard::use_system();
     // Likewise the OS keyring for saved database passwords and AI provider
     // API keys (T639, T790).
     crate::use_system_keyring();
 
-    // T537 (Run H): `Settings::load()`'s own fallback silently discarded a
-    // genuine load failure (a missing file is *not* one -- `confy` already
-    // returns/writes `Settings::default()` transparently for that case, so
-    // an `Err` here always means something real, e.g. a TOML syntax error in
-    // an existing file). Caught here instead, so `app.warn_settings_load_
-    // failed` can report it once the `App` (and its message drawer) exists.
+    // T537: an `Err` is a real failure (a missing file loads as the default),
+    // such as a TOML syntax error; `App::warn_settings_load_failed` reports
+    // it once the App and its message drawer exist.
     let (settings, settings_load_error) = load_settings_or_default(Settings::try_load());
     // T625: pick the clipboard provider (system / OSC 52) from the setting and
     // the real environment (SSH, tmux) — read here once, never set.
@@ -225,12 +227,7 @@ pub fn run() -> io::Result<()> {
 
     // A `--locale` flag wins over the persisted setting, but is not saved
     // back. Set *before* `--doctor`/`--export-settings`/`--import-settings`
-    // below (T561: once `vix-doctor` actually called `t!()`, leaving this
-    // until after those early-return paths would have made `--locale es
-    // --doctor` silently ignore `--locale` -- worth fixing now that it
-    // would otherwise be a real, avoidable inconsistency, not "the CLI
-    // path just doesn't localize" the way `--version`'s own plain text
-    // still reasonably doesn't).
+    // below, so those localize too (T561).
     let locale = cli
         .locale
         .clone()
@@ -253,10 +250,7 @@ pub fn run() -> io::Result<()> {
     // prompt on the plain terminal, and work on the remote directory.
     let remote = match crate::remote::connect_cli(&mut cli.files, &settings.remote_agent) {
         Ok(target) => target,
-        Err(message) => {
-            eprintln!("{message}");
-            std::process::exit(2);
-        }
+        Err(message) => exit_with(&format!("{message}\n"), 2),
     };
     let root = workspace_root(&mut cli, remote.as_ref().map(|(t, _)| t.path()));
     let mut app = App::new(root, settings);
@@ -325,6 +319,12 @@ pub fn run() -> io::Result<()> {
     finish_profiler(profiler.as_ref());
     app.on_exit();
     result
+}
+
+/// Print `text` on stderr and end the process with `code`.
+fn exit_with(text: &str, code: i32) -> ! {
+    eprint!("{text}");
+    std::process::exit(code);
 }
 
 /// Unpack a `Settings::try_load()` result into defaults plus an optional warning.

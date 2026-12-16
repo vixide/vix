@@ -665,28 +665,10 @@ fn rename_would_change_identity(_target: &Path, _tmp: &fs::File) -> bool {
     false
 }
 
-/// Vix's state directory: `$XDG_STATE_HOME/vix`, else `~/.local/state/vix`.
-/// `None` when no home directory is known. With the `isolated-user-dirs`
-/// feature (tests only) it is under the per-process stand-in home instead,
-/// so a test never writes to the real one.
+/// Vix's state directory; see [`user_dirs::state_dir`].
 #[must_use]
 pub fn state_dir() -> Option<PathBuf> {
-    #[cfg(any(test, feature = "isolated-user-dirs"))]
-    {
-        Some(user_dirs::isolated_root().join("state").join("vix"))
-    }
-    #[cfg(not(any(test, feature = "isolated-user-dirs")))]
-    {
-        let base = std::env::var_os("XDG_STATE_HOME")
-            .filter(|v| !v.is_empty())
-            .map(PathBuf::from)
-            .or_else(|| {
-                std::env::var_os("HOME")
-                    .filter(|v| !v.is_empty())
-                    .map(|h| PathBuf::from(h).join(".local").join("state"))
-            })?;
-        Some(base.join("vix"))
-    }
+    user_dirs::state_dir()
 }
 
 /// The directory holding pre-save copies of files that were written in place:

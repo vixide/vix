@@ -193,6 +193,7 @@ mod remote_search;
 mod remote_session;
 mod replace_guard;
 mod roam;
+pub mod script_state;
 #[cfg(feature = "script")]
 mod scripts;
 #[cfg(not(feature = "script"))]
@@ -313,7 +314,7 @@ pub enum Focus {
 }
 
 /// Which kind of single-line prompt is open.
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[non_exhaustive]
 pub enum PromptKind {
     /// Open-file prompt.
@@ -3843,8 +3844,7 @@ impl App {
         if self.remote_trust_blocks(action) {
             return;
         }
-        // Go-menu navigation and Org → Contacts live in their own dispatchers
-        // (keeps this function within the line limit).
+        // Go-menu, Contacts, … have their own dispatchers (keeps this short).
         if self.go_action(action)
             || self.contacts_action(action)
             || self.run_remote_action(action)

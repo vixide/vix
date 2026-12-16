@@ -67,6 +67,7 @@ mod oc_sandbox;
 mod prettier;
 mod quality_metrics;
 mod rebind_sandbox;
+mod script_smoke;
 mod secret_scan;
 mod slope;
 mod snapshots;

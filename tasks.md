@@ -13447,6 +13447,15 @@ and T1039, then T1038; T1040 needs the maintainer.
   `--size` and an isolated config folder; each step is acknowledged after
   the redraw and any failure exits non-zero; an optional local control
   socket (off by default, owner-only) lets an agent drive a running Vix.
+  Stage 1 done: `vix --script` (or `VIX_SCRIPT`) plays `key`, `type`,
+  `action`, `wait-for TEXT [timeout=MS]`, `screenshot`, `state` (JSON,
+  schema version 1), `assert-file` and `quit` headless on a `--size`
+  screen with an isolated `--config-dir` (`VIX_CONFIG_DIR`), each step
+  acknowledged after the redraw, failing with `FILE:LINE: message`
+  (`vix::playback`, shared with the GUIs; `vix_fileops::user_dirs::set_root`);
+  `scripts/smoke.script` runs under `cargo test`
+  (`tui/tests/script_smoke.rs`). Left: the GUIs' hosts, the CI workflow,
+  the VHS demo from a script, the control socket, Windows.
 
 - [ ] **T1038 — Terminal shell integration.** Acceptance: `vix-terminal`
   reads OSC 133 prompt, command and exit marks; a mark beside each prompt
