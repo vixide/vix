@@ -6,6 +6,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Added: the `org_todo_keywords` setting gives the TODO keywords of an Org file that has no `#+TODO:` line, in Org's syntax (`"TODO NEXT | DONE CANCELLED"`, several sets separated by `;`), as Emacs's `org-todo-keywords` does; a file's own lines still win (T1010).
 - Added: the Org agenda's status line names its keys (`d` day, `w` week, `m` month, `f`/`b` next and previous, `.` today, `t` TODO state) when it opens and after each span change (T1012).
 
 ## [3.3.0] - 2026-12-15

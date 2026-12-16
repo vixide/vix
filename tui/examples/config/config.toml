@@ -186,6 +186,10 @@ org_agenda_files = []
 # How many days ahead the Org agenda warns of a deadline (Org's
 # org-deadline-warning-days); a deadline's own -3d cookie wins.
 org_deadline_warning_days = 14
+# The TODO keywords of an Org file that has no #+TODO: line (Org's
+# org-todo-keywords): states after the | are done; several sets separated by
+# ";". A file's own #+TODO: line wins.
+org_todo_keywords = "TODO | DONE"
 # Active time zone as an IANA canonical name (e.g. "UTC",
 # "America/New_York"). Chosen via Tools -> Time Zone....
 time_zone = "UTC"

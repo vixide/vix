@@ -1,11 +1,18 @@
 //! An Org file opens as its `#+STARTUP:` asks (T1015): `overview`,
 //! `content` or `showall` folds it as Emacs Org shows it
 //! (`vix_org::startup_folds`); with no such word, or `showeverything`,
-//! nothing is folded.
+//! nothing is folded. And the Org settings the library reads are handed to it
+//! here (`org_todo_keywords`, T1010).
 
 use crate::app::App;
 
 impl App {
+    /// Give the Org library this thread's default TODO keyword sets, from the
+    /// `org_todo_keywords` setting (a file's own `#+TODO` lines still win).
+    pub(in crate::app) fn org_apply_settings(&self) {
+        crate::org::set_default_todo_keywords(Some(&self.settings.org_todo_keywords));
+    }
+
     /// After opening a file (`opened_new`: not already open in a tab), fold
     /// an `.org` buffer as its `#+STARTUP:` visibility asks.
     pub(in crate::app) fn org_apply_startup(&mut self, opened_new: bool) {
@@ -32,6 +39,24 @@ impl App {
 mod tests {
     use crate::app::App;
     use crate::settings::Settings;
+
+    /// The `org_todo_keywords` setting is the keyword set of a file that
+    /// declares none, from startup and after a settings change.
+    #[test]
+    fn the_todo_keywords_setting_is_the_default_set() {
+        let dir =
+            vix_fileops::user_dirs::temp_dir().join(format!("vix-org-kw-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut settings = Settings::default();
+        settings.org_todo_keywords = "TODO NEXT | DONE".into();
+        let mut app = App::new(dir.clone(), settings.clone()).with_session_path(dir.join("s.toml"));
+        let next = crate::org::cycle_todo_at("* TODO x\n", 0, "2026-12-14 Mon 09:00");
+        assert_eq!(next.as_deref(), Some("* NEXT x\n"), "TODO steps to NEXT");
+        app.apply_settings(&settings, Settings::default());
+        let done = crate::org::cycle_todo_at("* TODO x\n", 0, "2026-12-14 Mon 09:00").unwrap();
+        assert!(done.starts_with("* DONE x"), "back to TODO | DONE: {done}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// Opening a file with `#+STARTUP: overview` folds its top-level subtrees;
     /// one without shows everything.

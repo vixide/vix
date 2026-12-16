@@ -13000,8 +13000,10 @@ and T1015; then T1016–T1018; T1019 needs the maintainer.
   under `logging/`). `shift_todo_at` and `switch_todo_set_at`
   step and switch sets as `S-`/`C-S-` arrows do (11 goldens), from Org →
   TODO Keywords (`org.todo.next`, `.previous`, `.next_set`,
-  `.previous_set`). Left: keys for them (Shift+arrows select text today), the `org_todo_keywords` and `org_log_into_drawer`
-  settings, fast selection, and the `@` note prompt.)
+  `.previous_set`). The `org_todo_keywords` setting is the set of a file that declares none
+  (`vix_org::set_default_todo_keywords`). Left: keys for them (Shift+arrows
+  select text today), the `org_log_into_drawer` setting, fast selection, and
+  the `@` note prompt.)
 
 - [~] **T1011 — Repeating tasks.** (Started: `vix_org::cycle_todo_at`
   repeats a task marked done whose planning line has a `+`, `++` or `.+`
