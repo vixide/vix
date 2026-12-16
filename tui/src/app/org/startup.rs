@@ -11,6 +11,10 @@ impl App {
     /// `org_todo_keywords` setting (a file's own `#+TODO` lines still win).
     pub(in crate::app) fn org_apply_settings(&self) {
         crate::org::set_default_todo_keywords(Some(&self.settings.org_todo_keywords));
+        crate::org::set_default_logging(
+            self.settings.org_log_done,
+            self.settings.org_log_into_drawer,
+        );
     }
 
     /// After opening a file (`opened_new`: not already open in a tab), fold
@@ -41,7 +45,8 @@ mod tests {
     use crate::settings::Settings;
 
     /// The `org_todo_keywords` setting is the keyword set of a file that
-    /// declares none, from startup and after a settings change.
+    /// declares none, from startup and after a settings change; `org_log_done`
+    /// stamps `CLOSED:` the same way.
     #[test]
     fn the_todo_keywords_setting_is_the_default_set() {
         let dir =
@@ -55,6 +60,16 @@ mod tests {
         app.apply_settings(&settings, Settings::default());
         let done = crate::org::cycle_todo_at("* TODO x\n", 0, "2026-12-14 Mon 09:00").unwrap();
         assert!(done.starts_with("* DONE x"), "back to TODO | DONE: {done}");
+        assert!(!done.contains("CLOSED:"), "org_log_done is off by default");
+        let mut logging = Settings::default();
+        logging.org_log_done = true;
+        logging.org_log_into_drawer = true;
+        app.apply_settings(&Settings::default(), logging);
+        let closed = crate::org::cycle_todo_at("* TODO x\n", 0, "2026-12-14 Mon 09:00").unwrap();
+        assert!(
+            closed.contains("CLOSED: [2026-12-14 Mon 09:00]"),
+            "org_log_done: {closed}"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
