@@ -9514,8 +9514,7 @@ impl App {
             }
             return;
         }
-        // Which files were open before, so a file counts as newly opened even
-        // when it takes over the empty starting tab (tab count unchanged).
+        // Files open before, so taking over the empty starting tab still counts as newly opened.
         let open_before: Vec<PathBuf> = self
             .editor
             .tabs
@@ -9539,6 +9538,7 @@ impl App {
                     if opened_new && self.settings.editor_behavior.persistent_undo {
                         self.restore_persistent_undo(path);
                     }
+                    self.org_apply_startup(opened_new);
                     // Offer back unsaved text a crash left behind (T629).
                     if opened_new && let Some(p) = self.active_path() {
                         self.check_backup_on_open(&p);

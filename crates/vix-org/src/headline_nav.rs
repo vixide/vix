@@ -272,6 +272,10 @@ pub fn paste_subtree(text: &str, line: usize, clip: &str) -> Option<(String, usi
     Some((out.join("\n"), at))
 }
 
+#[path = "startup.rs"]
+mod startup;
+pub use startup::startup_folds;
+
 #[cfg(test)]
 mod tests {
     use super::*;

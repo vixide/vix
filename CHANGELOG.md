@@ -6,6 +6,12 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [3.3.0] - 2026-12-15
+
+- Fixed, on Windows: the note backlinks and link health lists name a note in a folder as `sub/Journal.md`, with `/` as elsewhere, not `sub\Journal.md`.
+- Added: for an Org buffer, Tools → File Information shows prose words (against `#+WORD_GOAL:`, e.g. "366 of 600"), prose characters, reading time, the words of the heading at point (against its `WORD_GOAL` property) and of the selection (T1017, in part).
+- Added (library): `vix_org::prose_count` counts the words and characters of an Org text's prose (headline titles and body, a link as its description; not keywords, drawers, planning lines, comments, tables or blocks), and `file_word_goal` / `heading_word_goal` read `#+WORD_GOAL:` and a heading's `WORD_GOAL` property (T1017, in part).
+- Added: an Org file opens folded as its `#+STARTUP:` line asks, as in Emacs: `overview` shows the top-level headlines, `content` every headline, `showall` everything but drawers (T1015, in part).
 - Contributors: a 30th fuzz target, `org_agenda`, runs the Org agenda layout over any file from any start day and span (T1012); its weekly CI run and seed corpus come with it.
 - Changed: **Export Selected Rows** in a grid's context menu (Table Editor, Column View, database results) asks where to write the rows, offering `<file or table>-rows.csv` in the project folder, and writes CSV, or TSV when the name ends in `.tsv`, with the header row, through a crash-safe write; an existing file is replaced only after a yes, a path under `read_only_paths` or in a read-only folder is refused, and Messages says how many rows went where. The old behavior, the CSV in a new tab, is **Export Selected Rows to New Tab** (`grid.export_rows_tab`) (T1052). Library: `vix_data_grid::tsv_file`, `GridAction::ExportRowsToTab`, `vix_db::Browser::results_table`. [Data grid spec](crates/vix-data-grid/spec/index.md#exporting-rows-to-a-file-t1049).
 - Added: the database results grid sorts by several columns, as the Table Editor does: `S` or Shift+click on a header adds a further sort key (ascending, then descending, then removed), numbered in the header (`▲1`, `▼2`); `s` or a plain click goes back to one key. Empty cells (NULL) sort last under every key and numbers compare as numbers (T1051). Library: `vix_db::Browser::results_sort_keys`, `shown_rows`, `sort_results` and `Grid::filtered_by`; `Grid::sort` stays the first key. [Data grid spec](crates/vix-data-grid/spec/index.md#resizing-and-sorting-with-the-mouse-t1034).

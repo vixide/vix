@@ -119,17 +119,16 @@ impl App {
         }
     }
 
-    /// Open the file-information panel for the active tab (name, path, size, timestamps and
-    /// similar).
+    /// Open the file-information panel for the active tab (name, path, size, times and more).
     pub(super) fn open_file_info(&mut self) {
         let info = self.gather_file_info();
         let mut panel = FileInfoPanel::open(&info);
         panel.rows.extend(self.code_owners_info_row());
+        panel.rows.extend(self.org_prose_rows());
         self.info.open_file_info(panel);
     }
 
-    /// Collect facts about the active file: counts from the buffer, and size /
-    /// permissions / modified-time from the filesystem when it is saved.
+    /// Facts about the active file: buffer counts, and size, mode and time when it is saved.
     fn gather_file_info(&self) -> crate::file_information_panel::FileInfo {
         use crate::file_information_panel::FileInfo;
         let mut info = FileInfo::default();
@@ -815,6 +814,7 @@ impl App {
     }
 }
 
+mod prose;
 #[cfg(test)]
 mod tests {
     use super::*;

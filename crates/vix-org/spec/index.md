@@ -20,6 +20,14 @@ headline structure, TODO/checkbox toggling, folding, and lightweight export.
 
 ## Headline folding and highlighting
 
+An `.org` file opens as its `#+STARTUP:` visibility asks, as in Emacs Org
+(`org::startup_folds`, T1015): `overview` (or `fold`) folds the top-level
+subtrees, `content` folds every headline with no child headlines and every
+drawer (so, unlike Org, a parent's own text above its first child stays in
+view), `showall` (or `nofold`) folds the drawers, and `showeverything` or no
+such word (Org's default) folds nothing; the last of these words wins. Folds
+are not remembered between sessions yet.
+
 **Tab** on a headline folds its subtree: every line up to the next headline
 of the same or a higher level stays hidden behind the headline, and Tab
 again shows it. A headline with no body has nothing to fold (the status line
@@ -678,6 +686,19 @@ row in the same commit.
 | Export | Partial | Markdown, HTML, LaTeX and iCalendar into a new tab ([Export mapping](#export-mapping-pragmatic)); no `#+OPTIONS:`, no ODT or PDF, no publishing. `tui/src/app/org/tests.rs::exports_open_a_new_tab_with_the_converted_text`, `org::org_menu_edits_headlines_and_exports` |
 | Search and sparse trees | Partial | A sparse tree of `TODO`s or of a text match; no sparse tree by tag, property or regular expression. `tui/src/app/org/tests.rs::sparse_trees_fold_and_prompt` |
 | Roam | Partial | Nodes, `id:` links, backlinks, dailies, tags, aliases, refs, a graph and org-node's subtree nodes, by rescanning the files; no database, no node capture templates. `crates/vix-roam/src/lib.rs::backlinks_separate_linked_and_unlinked`, `crates/vix-roam/src/lib.rs::nodeify_adds_id_drawer`, `org::org_node_nodeify_extract_and_dead_links` |
+
+## Writing statistics (T1017)
+
+`vix_org::prose_count(text)` counts the words and characters of the prose in an
+Org text (a file, a subtree or a selection): headline titles without stars,
+TODO keyword, priority, statistics cookies or tags, and body text, a link
+counting as its description (or its target when it has none). Keyword lines
+(`#+…`), drawers, planning lines, comments, tables and blocks
+(`#+begin_…` to `#+end_…`) are not prose. A word is a run of non-space
+characters holding a letter or a digit; characters are those of the words and
+the single spaces between them. `file_word_goal` reads `#+WORD_GOAL:`
+and `heading_word_goal` the `WORD_GOAL` property of the heading at a
+line. The File Information panel does not show them yet.
 
 ## Golden cases from Emacs (T1009)
 

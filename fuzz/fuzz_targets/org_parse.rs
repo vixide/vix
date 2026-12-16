@@ -14,6 +14,11 @@ fuzz_target!(|data: &[u8]| {
             );
         }
         let split: Vec<&str> = s.split('\n').collect();
+        // #+STARTUP folds (T1015) are folds the buffer offers.
+        let offered = vix_org::fold_ranges(&split);
+        for fold in vix_org::startup_folds(s) {
+            assert!(offered.contains(&fold), "{fold:?} is a fold range");
+        }
         for line in 0..lines.len().min(16) {
             if let Some((start, end)) = vix_org::subtree_range(&lines, line) {
                 assert!(start == line && end > start && end <= lines.len());
@@ -77,6 +82,16 @@ fuzz_target!(|data: &[u8]| {
                 }
                 assert!(vix_org::headline_level(after[line]).is_some());
             }
+        }
+        // Prose (T1017) is never longer than the text (a link's description
+        // is inside it), and a word goal from the file or a heading never
+        // panics.
+        let prose = vix_org::prose_count(s);
+        assert!(prose.chars <= s.chars().count());
+        assert!(prose.words == 0 || prose.chars >= prose.words);
+        let _ = vix_org::file_word_goal(s);
+        for line in 0..split.len().min(32) {
+            let _ = vix_org::heading_word_goal(s, line);
         }
     }
 });

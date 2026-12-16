@@ -56,6 +56,9 @@ level.
 
 ### Folding
 
+- A file opens folded as its `#+STARTUP:` line asks, as in Emacs:
+  `overview` shows only the top-level headlines, `content` every headline,
+  `showall` everything but drawers.
 - **Tab** on a headline folds or unfolds its subtree. A headline with no body
   has nothing to fold, and Tab does not indent it.
 - **Tab** on a drawer header such as `:PROPERTIES:` or `:LOGBOOK:` folds the
@@ -510,6 +513,34 @@ footnote_creates_and_navigates,
 archiving_moves_a_subtree_to_the_sibling_archive_file);
 tui/tests/integration/org.rs (org_edit_src_round_trips_a_block_body,
 org_store_and_follow_links). -->
+
+## Word counts and goals
+
+**Tools → File Information** on an Org file adds writing statistics:
+
+- **Prose words** and **Prose characters**: headline titles and body text
+  only. Stars, TODO keywords, priorities, statistics cookies and tags are left
+  out of a headline, and keyword lines (`#+…`), drawers, planning lines,
+  comments, tables and blocks are left out of the file. A link counts as its
+  description, or as its target when it has none.
+- **Reading time**, at 200 words a minute, rounded up.
+- **Heading words** for the heading the cursor is in (its whole subtree), and
+  **Selection words** when text is selected.
+
+Set a goal for the file with `#+WORD_GOAL:`, or for one heading with a
+`WORD_GOAL` property; the count then reads as progress, such as
+`366 of 600`:
+
+```org
+#+WORD_GOAL: 600
+
+* Chapter one
+:PROPERTIES:
+:WORD_GOAL: 250
+:END:
+```
+
+The counts are taken when the panel opens; reopen it to refresh them.
 
 ## Export
 
