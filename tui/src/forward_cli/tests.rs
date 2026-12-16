@@ -2,7 +2,7 @@
 
 use clap::Parser as _;
 
-use super::{flags_from, forwardable};
+use super::{flags_from, forwardable, isolated};
 use crate::cli::Cli;
 
 fn cli(args: &[&str]) -> Cli {
@@ -33,6 +33,37 @@ fn only_a_plain_open_of_paths_is_forwarded() {
     ] {
         assert!(!forwardable(&cli(args)), "{args:?}");
     }
+}
+
+#[test]
+fn a_script_or_config_dir_run_is_isolated_and_never_forwarded() {
+    let options = |args: &[&str], env: &[(&str, &str)]| {
+        let env: Vec<(String, String)> = env
+            .iter()
+            .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+            .collect();
+        crate::cli::try_parse_options_from(
+            std::iter::once("vix").chain(args.iter().copied()),
+            |n| env.iter().find(|(k, _)| k == n).map(|(_, v)| v.into()),
+        )
+        .unwrap()
+        .1
+    };
+    assert!(!isolated(&options(&["a.rs"], &[])));
+    assert!(isolated(&options(&["--script", "s.script", "a.rs"], &[])));
+    assert!(isolated(&options(&["--config-dir", "cfg", "a.rs"], &[])));
+    assert!(isolated(&options(
+        &["a.rs"],
+        &[(crate::cli::SCRIPT_ENV, "s.script")]
+    )));
+    assert!(isolated(&options(
+        &["a.rs"],
+        &[(crate::cli::CONFIG_DIR_ENV, "cfg")]
+    )));
+    assert!(!isolated(&options(
+        &["a.rs"],
+        &[(crate::cli::CONFIG_DIR_ENV, "")]
+    )));
 }
 
 #[test]

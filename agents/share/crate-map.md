@@ -90,8 +90,9 @@ overlay/panel family (36 entries today, `ls tui/src/ui`; `ui.rs` itself is under
 
 Besides `app.rs` and `ui.rs`, `tui/src/` holds `main.rs`, `lib.rs`, `cli.rs`
 (the shared `clap` definition), `capability.rs` (build-time features),
-`remote.rs` (`vix ssh://...`), `mcp.rs` (`vix --mcp`), `plugin_cli.rs` and
-`term_caps.rs`.
+`remote.rs` (`vix ssh://...`), `mcp.rs` (`vix --mcp`), `playback.rs` and
+`playback/` (`vix --script`: the scripted-session parser, player and headless
+host, T1037), `plugin_cli.rs` and `term_caps.rs`.
 
 Everything else the shell used to own now lives in a member crate, reached
 through the workspace dependency graph (e.g. `vix-editor`, `vix-menu`,

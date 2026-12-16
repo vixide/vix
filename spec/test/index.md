@@ -18,6 +18,7 @@ no sleeps, no screen scraping.
 | **Action sweep** | `tui/tests/action_sweep.rs` | Every action id the dispatch scan finds (`vix_action_catalog::dispatch_scan`) runs once on a fresh `App`, its frame drawn wide and narrow, then any prompt it opened answered (`sweep`, Enter), then poked (hover, click and scroll over a grid of points, the navigation keys), then Enter on whatever is highlighted and Esc pressed twice — no panic, no hang. Runs in a sandbox like the chaos monkey (a `PATH` holding only a link to `git` and a fake `docker` that prints canned JSON listings with shell built-ins, a throwaway `HOME` and git config, no `SHELL`) over a workspace that is a throwaway repository with history, a branch, a stash and a change but no remote, re-executing its own test binary, killed after 10 minutes with the action it was on named. It is the cheapest way to draw every overlay under test and coverage | `cargo test` |
 | **Keymap sweep** | `tui/tests/action_sweep.rs` | Every keymap (`vix_keymap_model::KEYMAPS`) fed `C-x` and `C-c` with each letter (plain and Ctrl), the Space leader with each letter, plain letters in normal mode and a few Vim `:` commands, drawing after each; same sandbox, a fresh `App` after a quit | `cargo test` |
 | **End to end** | `tui/tests/e2e_tmux.rs` | The real `vix` binary in a real terminal: a detached tmux session on a private server socket (`tmux -L`, never a person's own sessions), a throwaway `HOME`, keys sent with `send-keys` and the screen read with `capture-pane`. Every wait is on Vix's frame signal, never on time (see [End-to-end tests wait on a signal](#end-to-end-tests-wait-on-a-signal-t928)). Covers what in-process tests cannot: terminal setup, the event loop, input decoding, teardown and the command line. Skipped without tmux; Unix only | `cargo test` |
+| **Scripted session** | `scripts/smoke.script`, `tui/tests/script_smoke.rs` | The real `vix` binary playing a script headless (`--script`, `--size`, `--config-dir`): keys, typed text, actions, waits on screen text, screenshots, state dumps and file checks, failing with the script line (see [Scripted sessions](#scripted-sessions-t1037)). No terminal needed | `cargo test` |
 | **Smoke** | `tui/tests/db_smoke.rs`, `tui/tests/lsp_smoke.rs` | Subsystems with an external dependency, skipped when it is absent | `cargo test` |
 | **Language smoke** | `tui/tests/integration/lang_smoke.rs`, `tui/tests/fixtures/language-tools.toml` | Real language servers and debug adapters, pinned, against the demo workspace's apps: completion, hover, definition, references, a quick fix, rename, format, run, tests, rerun failed, breakpoints, frames, variables, evaluate, step, resume (T902, T903; [`crates/vix-lsp/spec`](../../crates/vix-lsp/spec/index.md), [`crates/vix-dap/spec`](../../crates/vix-dap/spec/index.md)). Ignored; a missing or differently versioned tool is a `SKIP` line | `scripts/language-smoke` |
 | **Fuzz** | `fuzz/fuzz_targets/` | Parsers and text transforms against input nobody thought of | `cargo +nightly fuzz run <target>` |
@@ -102,6 +103,117 @@ tests removed (the key not sent, the arm not run) and seen to fail; only then
 is it kept. A test that passes without its action proves nothing. For T928
 itself, `e2e_tmux::screen_reader_mode_from_the_palette_is_confirmed` without
 its `Enter` fails on its wait for "Screen-reader mode on".
+
+## Scripted sessions (T1037)
+
+`vix --script FILE` plays a plain-text script against the real App and
+exits with its outcome. It is how CI, an agent or a person checks a
+first-hour flow end to end without a terminal: the same `App::start`,
+`App::on_key`, `App::run_action`, `App::tick` and `ui::draw` the
+terminal loop calls, with input read from the script instead of the
+keyboard. The parser and player live in `vix::playback` (the `vix-tui`
+library, which every desktop GUI already depends on): `playback::script`
+parses the language and knows no front end, `playback::player` plays a
+parsed script through the `Host` trait, and `playback::headless` is the
+terminal front end's host. A GUI plays the same scripts by implementing
+`Host` over its window (stage 2 of T1037).
+
+**Headless, always.** A scripted session never opens a terminal: the App
+draws on an offscreen ratatui `TestBackend` of `--size WIDTHxHEIGHT` cells
+(default 120x40), so it runs with no TTY, under CI, in an agent's
+subprocess or in `cargo test`. It does not opt into the system clipboard
+(an in-memory one is used), the OS keyring or the crash-report hook, never
+queries the terminal (no OSC 11 or graphics probe), and does not connect a
+remote target given on the command line. `--size` without a script is a
+usage error. `VIX_SCRIPT` names the script when `--script` is not given.
+
+**An isolated user folder.** `--config-dir DIR` (or `VIX_CONFIG_DIR`) puts
+everything Vix keeps under `DIR`: configuration, the session and recent
+files under `DIR/config/vix`, data under `DIR/data/vix`, state (recovery
+copies, the revert journal, the stall log) under `DIR/state/vix`
+([`vix-fileops` "User directories"](../../crates/vix-fileops/spec/index.md#user-directories)).
+It works without a script too. Programs Vix starts (git, language servers,
+the terminal's shell) still read their own configuration from the
+environment, so a harness also sets `HOME` and `SHELL`.
+
+**The language.** One command per line; a line whose first non-blank
+character is `#` is a comment, and blank lines are skipped. A quoted
+argument (`"…"`) keeps leading and trailing spaces and takes the escapes
+`\\` `\"` `\n` `\t` `\r` `\e` (Escape), `\xNN` (one byte) and `\u{HEX}`; a bare
+one runs to the end of the line (`type`, `wait-for`) or is one word (paths,
+ids). Paths are relative to the script file's folder.
+
+| Command | Does |
+| ------- | ---- |
+| `key COMBO…` (or `keys`) | Press each key, a frame after each. A combo is modifiers and a key joined by `+`: `ctrl+s`, `ctrl+shift+p`, `alt+enter`, `ctrl++`. Modifiers `ctrl`, `alt`, `shift`, `super`/`cmd`, `meta`, `hyper`; keys a single character (an upper-case letter adds Shift), `enter`, `esc`, `tab`, `backtab`, `backspace`, `delete`, `insert`, `home`, `end`, `pageup`, `pagedown`, the arrows, `space`, `plus`, `hash`, `quote`, `f1`–`f24`. Keys go through the active keymap, as typed keys do |
+| `type TEXT` | Type each character (`\n` is Enter, `\t` Tab, ESC Escape), then one frame |
+| `action ID` | Run `App::run_action(ID)`; an id no menu item, catalog entry or palette command knows (`playback::known_action`) fails the step |
+| `wait-for TEXT [timeout=MS]` | Draw frames until one row of the screen holds `TEXT`, waiting at most `MS` (default 5000). Between looks it waits at most 20 ms or the App's own poll interval, never a fixed pause |
+| `screenshot PATH` | Write the screen as text: one line per row, trailing blanks trimmed |
+| `state PATH` | Write the App's state as JSON (below) |
+| `assert-file PATH "BYTES"` / `assert-file PATH @FILE` | Fail unless `PATH` holds exactly those bytes, or the same bytes as `FILE`; the message gives both lengths and the first differing byte |
+| `quit` | Run `file.quit` as the user would; fail if the App is still running (an unsaved buffer asks first). Nothing may follow it. A script that ends without `quit` ends the session without asking |
+
+**Acknowledged after the redraw.** A step is done only when the App has
+handled it, ticked its background work and drawn a frame; the next step
+starts after that. The whole script is parsed before anything runs.
+
+**Exit status and report.** `0` when every step passed; `1` when a step
+failed (a timeout, a failed assertion, an unknown action, an App panic, a
+refused quit, a step after the App quit) or the App could not start; `2`
+when the script cannot be read or parsed (nothing is started). A failure
+prints `FILE:LINE: message` on stderr (the message is translated), then the
+last screen with each row after `| `. A panic in a step is caught and
+reported at that step's line.
+
+**The state dump.** `state` writes this object (schema version 1; fields
+are only ever added, and a change of meaning bumps `version`;
+`App::script_state_json`, `app::script_state::STATE_VERSION`):
+
+| Field | Meaning |
+| ----- | ------- |
+| `version` | `1` |
+| `size` | `{"width", "height"}` of the screen, in cells |
+| `root` | The workspace root, absolute |
+| `focus` | The focused pane: `editor`, `explorer`, `messages`, `bottom_dock`, `im`, `debug` |
+| `tabs` | One `{"path", "dirty", "active"}` per tab; `path` is relative to the root with `/` when inside it, absolute otherwise, `null` for an untitled buffer |
+| `active_tab` | The active tab's index, or `null` with none |
+| `cursor` | The active tab's `{"line", "column"}`, 1-based (column in characters), or `null` |
+| `panes` | How many editor panes the split shows (1 unsplit) |
+| `overlays` | The open overlays, bottom to top, by their `OVERLAYS` id in snake case (`palette`, `prompt`, `terminal`, `welcome`, …) |
+| `prompt` | The open prompt's `{"kind", "input"}` (`kind` is the `PromptKind` in snake case: `open`, `save_as`, …), or `null` |
+| `status` | The status line's message |
+| `messages` | How many entries the Messages drawer holds |
+| `terminals` | How many integrated terminals are open |
+| `quit` | Whether the App has quit |
+
+**The smoke script.** [`scripts/smoke.script`](../../scripts/smoke.script)
+covers the first-hour flows: the welcome screen, typing into an untitled
+buffer and saving it with Save As, closing, opening by path, editing and
+saving, reopening from the recent files, going to a file with the palette's
+file finder, Find, a palette command (Split Vertically), the integrated
+terminal (it waits for the shell's answer to `echo vix-smoke-$((6*7))`,
+which only a running shell prints) and quitting, and checks the saved
+file's bytes twice. It is run from a copy in a fresh folder that is also the
+workspace, with `--locale en` (its waits read English text), an isolated
+`--config-dir` and `SHELL=/bin/sh`.
+`script_smoke::the_smoke_script_passes_headless` does exactly that with the
+built binary and also checks the state dumps (two panes after the split,
+the saved tab clean) and that the session was written inside the isolated
+folder and nothing in the home. `script_smoke::a_wait_that_times_out_fails_with_its_line_and_the_screen`,
+`script_smoke::a_failed_file_assertion_fails_with_its_line`,
+`script_smoke::an_unknown_action_fails_and_a_bad_script_exits_2` and
+`script_smoke::the_environment_names_a_script_and_size_needs_one` check the
+exit statuses and reports; `playback::script::tests::errors_name_their_line`
+and `playback::script::tests::every_command_parses` the parser;
+`playback::player::tests::failures_name_the_line_and_stop_the_script` the
+player, panics included; `playback::headless::tests::a_script_drives_the_real_app_and_reads_its_screen_and_state`
+the headless host against a real App.
+
+Untested: Windows, where the smoke script's terminal step would need
+`cmd.exe` syntax (the smoke test runs on Unix only); the desktop GUIs'
+hosts, the CI workflow on every tag and weekly, the VHS demo reproduced
+from a script and the local control socket are later stages of T1037.
 
 ## Writing an integration test
 

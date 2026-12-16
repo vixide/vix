@@ -1,0 +1,78 @@
+# The smoke script (T1037; spec/test, "Scripted sessions"): the first-hour
+# flows a release must not break, played headless by the real binary.
+#
+# Run it from a copy in a fresh, empty folder, with an isolated user folder
+# and English text (its waits read the screen):
+#
+#   mkdir /tmp/smoke && cp scripts/smoke.script /tmp/smoke/ && cd /tmp/smoke
+#   SHELL=/bin/sh vix --locale en --config-dir .vix-home --size 120x40 \
+#       --script smoke.script
+#
+# Paths below are relative to this file's folder, which is also the
+# workspace. tui/tests/script_smoke.rs runs it under cargo test. The
+# terminal step types POSIX shell syntax, so SHELL must be a POSIX shell.
+
+# A fresh user folder shows the welcome screen first.
+wait-for "Welcome to Vix"
+key esc
+
+# Type into the untitled buffer, save it as a new file, check its bytes.
+type "hello from the smoke script\n"
+action file.save
+wait-for "Save as"
+type notes.txt
+key enter
+wait-for "Saved"
+assert-file notes.txt "hello from the smoke script\n"
+
+# Close it, open it again by path, edit and save.
+action file.close
+wait-for "Closed buffer"
+action file.open_path
+type notes.txt
+key enter
+wait-for "Opened notes.txt"
+type "second line\n"
+action file.save
+assert-file notes.txt "second line\nhello from the smoke script\n"
+
+# Close it and reopen it from the recent files.
+action file.close
+action file.open_recent
+wait-for "Recent Files"
+key enter
+wait-for "hello from the smoke script"
+
+# Go to a file with the command palette's file finder.
+action file.close
+action tools.palette
+type notes
+wait-for "notes.txt"
+key enter
+wait-for "Opened notes.txt"
+
+# Find in the buffer.
+action edit.find
+type second
+wait-for "Match 1 of 1"
+key esc
+
+# Run a command from the palette: split the editor.
+action tools.palette
+type ">Split Vertically"
+wait-for "> Split Vertically"
+key enter
+state smoke-out/split.json
+
+# The integrated terminal: the shell's answer, not the typed line, has 42.
+action tools.terminal
+type "echo vix-smoke-$((6*7))\n"
+wait-for vix-smoke-42 timeout=20000
+screenshot smoke-out/terminal.txt
+action tools.terminal
+
+# The saved bytes, once more, and a last look before quitting.
+assert-file notes.txt "second line\nhello from the smoke script\n"
+screenshot smoke-out/final.txt
+state smoke-out/final.json
+quit

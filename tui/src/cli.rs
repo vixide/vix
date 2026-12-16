@@ -134,13 +134,108 @@ pub struct Cli {
 /// The id of `--notebook-text` in [`command`]'s matches.
 const NOTEBOOK_TEXT: &str = "notebook_text";
 
+/// The id of `--script` in [`command`]'s matches.
+const SCRIPT: &str = "script";
+
+/// The id of `--size` in [`command`]'s matches.
+const SIZE: &str = "size";
+
+/// The id of `--config-dir` in [`command`]'s matches.
+const CONFIG_DIR: &str = "config_dir";
+
+/// The environment variable that names a script when `--script` is not
+/// given (T1037).
+pub const SCRIPT_ENV: &str = "VIX_SCRIPT";
+
+/// The environment variable that names the isolated user folder when
+/// `--config-dir` is not given (T1037).
+pub const CONFIG_DIR_ENV: &str = "VIX_CONFIG_DIR";
+
+/// The largest width or height `--size` accepts.
+pub const MAX_SIZE: u16 = 1000;
+
+/// A screen size in cells, as `--size WIDTHxHEIGHT` gives it (T1037).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ScreenSize {
+    /// Columns.
+    pub width: u16,
+    /// Rows.
+    pub height: u16,
+}
+
+impl ScreenSize {
+    /// The size a script plays at when `--size` is not given: 120 columns
+    /// by 40 rows.
+    pub const DEFAULT: ScreenSize = ScreenSize {
+        width: 120,
+        height: 40,
+    };
+
+    /// Parse `WIDTHxHEIGHT` (`120x40`; an upper-case `X` too), each from 1
+    /// to [`MAX_SIZE`]. `None` for anything else.
+    #[must_use]
+    pub fn parse(text: &str) -> Option<ScreenSize> {
+        let (w, h) = text.trim().split_once(['x', 'X'])?;
+        let width = w
+            .parse::<u16>()
+            .ok()
+            .filter(|n| (1..=MAX_SIZE).contains(n))?;
+        let height = h
+            .parse::<u16>()
+            .ok()
+            .filter(|n| (1..=MAX_SIZE).contains(n))?;
+        Some(ScreenSize { width, height })
+    }
+}
+
+/// The `--size` value parser: [`ScreenSize::parse`] with a translated
+/// complaint.
+fn parse_size(text: &str) -> Result<ScreenSize, String> {
+    ScreenSize::parse(text).ok_or_else(|| t!("msg.script_bad_size", max = MAX_SIZE).to_string())
+}
+
+/// The options of the `vix` command that are not [`Cli`] fields, because
+/// a new field there would be a semver-major change of `vix-tui` (see
+/// [`command`]): `--notebook-text` (T804) and the scripted-session flags
+/// (T1037). Read them with [`try_parse_options_from`] or [`parse_options`].
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Options {
+    /// `--notebook-text PATH`: print that notebook as text and exit.
+    pub notebook_text: Option<std::path::PathBuf>,
+    /// `--script FILE`, else [`SCRIPT_ENV`]: play that script headless and
+    /// exit with its outcome (`spec/test`, "Scripted sessions").
+    pub script: Option<std::path::PathBuf>,
+    /// `--size WIDTHxHEIGHT`: the screen a script plays on. Only with a
+    /// script.
+    pub size: Option<ScreenSize>,
+    /// `--config-dir DIR`, else [`CONFIG_DIR_ENV`]: keep configuration,
+    /// data and state under `DIR` instead of the user's own folders.
+    pub config_dir: Option<std::path::PathBuf>,
+}
+
+impl Options {
+    /// Make [`Options::config_dir`] (made absolute against the current
+    /// directory) this process's user folder
+    /// ([`vix_fileops::user_dirs::set_root`]). Call it before anything reads
+    /// settings, the session or history. Nothing happens without one.
+    pub fn apply_config_dir(&self) {
+        if let Some(dir) = &self.config_dir {
+            let dir = std::path::absolute(dir).unwrap_or_else(|_| dir.clone());
+            vix_fileops::user_dirs::set_root(dir);
+        }
+    }
+}
+
 /// The whole `vix` command: [`Cli`]'s flags, `--wait` and `--new-window`
-/// (T1048, `crate::forward_cli`), plus `--notebook-text` (T804).
+/// (T1048, `crate::forward_cli`), `--notebook-text` (T804), and `--script`,
+/// `--size` and `--config-dir` (T1037).
 ///
-/// `--notebook-text` is added here and read by [`try_parse_from`] rather
-/// than being a [`Cli`] field, because `Cli` is public and can be built
-/// with a struct literal: a new field would be a semver-major change of
-/// `vix-tui`. The binary and the man page both use this command.
+/// These are added here and read by [`try_parse_options_from`] into
+/// [`Options`] rather than being [`Cli`] fields, because `Cli` is public
+/// and can be built with a struct literal: a new field would be a
+/// semver-major change of `vix-tui`. The binary and the man page both use
+/// this command.
 #[must_use]
 pub fn command() -> clap::Command {
     crate::forward_cli::base_command().arg(
@@ -156,10 +251,98 @@ pub fn command() -> clap::Command {
                  the cells instead of JSON. See `spec/jupyter`, \"Notebooks\"",
             ),
     )
+    .arg(
+        clap::Arg::new(SCRIPT)
+            .long("script")
+            .value_name("FILE")
+            .value_parser(clap::value_parser!(std::path::PathBuf))
+            .help(
+                "Play the scripted session in `FILE` (keys, typed text, actions, waits on \
+                 screen text, screenshots, state dumps, file checks) against a headless App, \
+                 then exit: 0 when every step passed, 1 when one failed, 2 when the script \
+                 cannot be read or parsed; a failure prints `FILE:LINE: message` on stderr. \
+                 Needs no terminal and never forwards to a running Vix. `VIX_SCRIPT` names \
+                 the file when the flag is not given. See `spec/test`, \"Scripted sessions\" (T1037)",
+            ),
+    )
+    .arg(
+        clap::Arg::new(SIZE)
+            .long("size")
+            .value_name("WIDTHxHEIGHT")
+            .value_parser(parse_size)
+            .help(
+                "The screen a script plays on, in cells (default 120x40). Only with a script",
+            ),
+    )
+    .arg(
+        clap::Arg::new(CONFIG_DIR)
+            .long("config-dir")
+            .value_name("DIR")
+            .value_parser(clap::value_parser!(std::path::PathBuf))
+            .help(
+                "Keep configuration, the session, recent files, history, data and state \
+                 under `DIR` (`DIR/config/vix`, `DIR/data/vix`, `DIR/state/vix`) instead \
+                 of the user's own folders, so a run neither reads nor changes them; such a \
+                 run never forwards to a running Vix. `VIX_CONFIG_DIR` names the folder \
+                 when the flag is not given",
+            ),
+    )
 }
 
 /// Parse `args` (the program name first) with [`command`]: the [`Cli`], and
-/// the `--notebook-text` path when given.
+/// the [`Options`] that are not its fields. `env` reads an environment
+/// variable (`std::env::var_os` for the real process): [`SCRIPT_ENV`] and
+/// [`CONFIG_DIR_ENV`] stand in for `--script` and `--config-dir` when those
+/// are not given; an empty value counts as unset.
+///
+/// # Errors
+///
+/// clap's error for arguments that do not parse (or for `--help`), and for
+/// `--size` without a script.
+pub fn try_parse_options_from<I, T>(
+    args: I,
+    env: impl Fn(&str) -> Option<std::ffi::OsString>,
+) -> Result<(Cli, Options), clap::Error>
+where
+    I: IntoIterator<Item = T>,
+    T: Into<std::ffi::OsString> + Clone,
+{
+    let mut cmd = command();
+    let matches = cmd.try_get_matches_from_mut(args)?;
+    let from_env = |name: &str| {
+        env(name)
+            .filter(|v| !v.is_empty())
+            .map(std::path::PathBuf::from)
+    };
+    let path = |id: &str| matches.get_one::<std::path::PathBuf>(id).cloned();
+    let options = Options {
+        notebook_text: path(NOTEBOOK_TEXT),
+        script: path(SCRIPT).or_else(|| from_env(SCRIPT_ENV)),
+        size: matches.get_one::<ScreenSize>(SIZE).copied(),
+        config_dir: path(CONFIG_DIR).or_else(|| from_env(CONFIG_DIR_ENV)),
+    };
+    if options.size.is_some() && options.script.is_none() {
+        return Err(cmd.error(
+            clap::error::ErrorKind::MissingRequiredArgument,
+            t!("msg.script_size_needs_script").to_string(),
+        ));
+    }
+    let cli = <Cli as clap::FromArgMatches>::from_arg_matches(&matches)?;
+    Ok((cli, options))
+}
+
+/// [`try_parse_options_from`] on the process's arguments and environment,
+/// exiting with clap's message (and status) when they do not parse or ask
+/// for `--help`.
+#[must_use]
+pub fn parse_options() -> (Cli, Options) {
+    try_parse_options_from(std::env::args_os(), |name| std::env::var_os(name))
+        .unwrap_or_else(|e| e.exit())
+}
+
+/// Parse `args` (the program name first) with [`command`]: the [`Cli`], and
+/// the `--notebook-text` path when given. The process environment is not
+/// read; see [`try_parse_options_from`] for every option.
 ///
 /// # Errors
 ///
@@ -169,12 +352,7 @@ where
     I: IntoIterator<Item = T>,
     T: Into<std::ffi::OsString> + Clone,
 {
-    let matches = command().try_get_matches_from(args)?;
-    let notebook = matches
-        .get_one::<std::path::PathBuf>(NOTEBOOK_TEXT)
-        .cloned();
-    let cli = <Cli as clap::FromArgMatches>::from_arg_matches(&matches)?;
-    Ok((cli, notebook))
+    try_parse_options_from(args, |_| None).map(|(cli, options)| (cli, options.notebook_text))
 }
 
 /// [`try_parse_from`] on the process's arguments, exiting with clap's

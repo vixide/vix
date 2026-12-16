@@ -24,7 +24,7 @@ fn opened(tag: &str, name: &str, text: &str, action: &str) -> App {
 /// The open prompt's input, when it is the export prompt.
 fn export_seed(app: &App) -> String {
     let prompt = app.prompt.as_ref().expect("the export prompt is open");
-    assert!(prompt.kind == PromptKind::GridExport);
+    assert_eq!(prompt.kind, PromptKind::GridExport);
     prompt.input.clone()
 }
 

@@ -4,7 +4,7 @@
 .SH NAME
 vix \- Vix: Simple Terminal Rust IDE
 .SH SYNOPSIS
-\fBvix\fR [\fB\-l\fR|\fB\-\-locale\fR] [\fB\-\-diff\fR] [\fB\-V\fR|\fB\-\-version\fR] [\fB\-\-json\fR] [\fB\-\-tutor\fR] [\fB\-\-doctor\fR] [\fB\-\-export\-settings\fR] [\fB\-\-import\-settings\fR] [\fB\-\-mcp\fR] [\fB\-\-remote\-agent\fR] [\fB\-\-plugin\fR] [\fB\-\-wait\fR] [\fB\-\-new\-window\fR] [\fB\-\-notebook\-text\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fIFILES\fR] 
+\fBvix\fR [\fB\-l\fR|\fB\-\-locale\fR] [\fB\-\-diff\fR] [\fB\-V\fR|\fB\-\-version\fR] [\fB\-\-json\fR] [\fB\-\-tutor\fR] [\fB\-\-doctor\fR] [\fB\-\-export\-settings\fR] [\fB\-\-import\-settings\fR] [\fB\-\-mcp\fR] [\fB\-\-remote\-agent\fR] [\fB\-\-plugin\fR] [\fB\-\-wait\fR] [\fB\-\-new\-window\fR] [\fB\-\-notebook\-text\fR] [\fB\-\-script\fR] [\fB\-\-size\fR] [\fB\-\-config\-dir\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fIFILES\fR] 
 .SH DESCRIPTION
 Vix: Simple Terminal Rust IDE
 .SH OPTIONS
@@ -50,6 +50,15 @@ In a Vix terminal, start a new Vix here instead of opening the files in the Vix 
 .TP
 \fB\-\-notebook\-text\fR \fI<PATH>\fR
 Print the Jupyter notebook at `PATH` as plain text (each cell\*(Aqs type, source and outputs; T804), then exit without starting the editor. Made for `git diff`: with `*.ipynb diff=ipynb` in `.gitattributes` and `git config diff.ipynb.textconv "vix \-\-notebook\-text"`, a diff shows the cells instead of JSON. See `spec/jupyter`, "Notebooks"
+.TP
+\fB\-\-script\fR \fI<FILE>\fR
+Play the scripted session in `FILE` (keys, typed text, actions, waits on screen text, screenshots, state dumps, file checks) against a headless App, then exit: 0 when every step passed, 1 when one failed, 2 when the script cannot be read or parsed; a failure prints `FILE:LINE: message` on stderr. Needs no terminal and never forwards to a running Vix. `VIX_SCRIPT` names the file when the flag is not given. See `spec/test`, "Scripted sessions" (T1037)
+.TP
+\fB\-\-size\fR \fI<WIDTHxHEIGHT>\fR
+The screen a script plays on, in cells (default 120x40). Only with a script
+.TP
+\fB\-\-config\-dir\fR \fI<DIR>\fR
+Keep configuration, the session, recent files, history, data and state under `DIR` (`DIR/config/vix`, `DIR/data/vix`, `DIR/state/vix`) instead of the user\*(Aqs own folders, so a run neither reads nor changes them; such a run never forwards to a running Vix. `VIX_CONFIG_DIR` names the folder when the flag is not given
 .TP
 \fB\-h\fR, \fB\-\-help\fR
 Print help

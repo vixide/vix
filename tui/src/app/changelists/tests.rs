@@ -201,7 +201,7 @@ fn committing_a_changelist_stages_only_its_files_and_refuses_a_mixed_index() {
     app.run_action("git.changelist_commit");
     choose(&mut app, "feature");
     let prompt = app.prompt.as_ref().expect("the commit prompt");
-    assert!(prompt.kind == PromptKind::GitCommit);
+    assert_eq!(prompt.kind, PromptKind::GitCommit);
     assert_eq!(prompt.input, "feature");
     assert_eq!(
         git(&d, &["diff", "--cached", "--name-only"]).trim(),

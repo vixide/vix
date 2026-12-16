@@ -4,7 +4,7 @@
 //! went and exits; with `--wait` it first waits until their tabs are closed.
 //! `--new-window` starts a Vix here instead. Anything that is not a plain
 //! open of files and folders (the headless modes, `-`, `--diff`, `--tutor`,
-//! a remote target) never forwards, and a socket that does not answer means
+//! a remote target, a `--script` or `--config-dir` run) never forwards, and a socket that does not answer means
 //! a normal start.
 //!
 //! Spec: `crates/vix-terminal/spec/index.md`, "Opening files in this Vix".
@@ -99,8 +99,16 @@ pub fn forwardable(cli: &Cli) -> bool {
         && !cli.files.iter().any(|p| p.as_os_str() == "-" || remote(p))
 }
 
+/// Whether `options` keep this run to itself, so it never forwards: a
+/// scripted session (`--script`, `VIX_SCRIPT`) or an isolated user folder
+/// (`--config-dir`, `VIX_CONFIG_DIR`; T1037).
+#[must_use]
+pub fn isolated(options: &crate::cli::Options) -> bool {
+    options.script.is_some() || options.config_dir.is_some()
+}
+
 /// Forward this invocation when it was started in a Vix terminal and can
-/// be: on success this ends the process (status 0, or 1 when `--wait` saw
+/// be (not [`isolated`], and [`forwardable`]): on success this ends the process (status 0, or 1 when `--wait` saw
 /// the editor quit first); otherwise it returns and Vix starts normally.
 pub fn forward_or_continue(cli: &Cli) {
     #[cfg(all(unix, feature = "terminal"))]
@@ -110,7 +118,9 @@ pub fn forward_or_continue(cli: &Cli) {
         let Some(socket) = socket.filter(|s| !s.is_empty()) else {
             return;
         };
-        if new_window || !forwardable(cli) {
+        let options =
+            crate::cli::try_parse_options_from(std::env::args_os(), |n| std::env::var_os(n));
+        if new_window || options.is_ok_and(|(_, o)| isolated(&o)) || !forwardable(cli) {
             return;
         }
         if let Some(locale) = &cli.locale {

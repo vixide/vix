@@ -374,7 +374,7 @@ mod tests {
         a.oc_request(Request::OpenWorkspace("web".into()));
         assert!(a.oc.is_none());
         let prompt = a.prompt.as_ref().unwrap();
-        assert!(prompt.kind == PromptKind::OpenRemote);
+        assert_eq!(prompt.kind, PromptKind::OpenRemote);
         assert_eq!(prompt.input, "podman://web/");
         // nerdctl has its own form (T718c); a bad name never gets as far.
         let mut a = app(Engine::Nerdctl);
