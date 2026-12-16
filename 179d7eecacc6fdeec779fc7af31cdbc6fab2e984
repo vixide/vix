@@ -13,13 +13,13 @@ check=build run
 check=clippy run
 check=test run cargo test
 check=doc run
-check=semver run cargo-semver-checks 0.52.0, scope all
 check=each-feature run cargo-hack 0.6.48
 check=feature-combos run
 check=examples run
 check=reference-docs run
 check=man-page run
 check=smell-ratchet run
+check=semver run cargo-semver-checks 0.52.0, scope all
 check=packaging run
 check=spelling run cspell 10.4.0
 check=check-docs run
@@ -47,16 +47,16 @@ check=test-bench-editors run
 check=test-bench-compare run
 check=test-bench-budgets run
 check=test-network-capture run
-check=gui skipped cmake not found: vix-bui and vix were not checked
+check=gui run
 check=licenses run
 check=docs-links delegated forge job: scripts/ci docs-links (lychee)
 check=deny delegated forge job: security.yml (cargo-deny)
 check=secret-history delegated forge job: security.yml (scripts/ci secret-history)
-duration-secs=1922
-finished=2026-12-16T07:59:30Z
+duration-secs=704
+finished=2026-12-16T08:12:54Z
 -----BEGIN SSH SIGNATURE-----
 U1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAg1786WOT3o2uRw0TKWFo8G2MA3m
 TzlonZwOXgWrlMkhIAAAAIdml4LWdhdGUAAAAAAAAABnNoYTUxMgAAAFMAAAALc3NoLWVk
-MjU1MTkAAABAUv9q31yErVwlAKuYJR7TiJmfA4ukxRRo1Zu/VhJKXXmPEvFgzEzIwExobK
-4toHuJqPEWVYHd3KSiaiqboEtoDw==
+MjU1MTkAAABAVID3ofsK0uqPhBZYWA8BfrMI4gBBDg2iPxLX3c4Q8Ua9T/DVjFcJaeHr1c
+7o2DI56CdfL85loXa1VncPIBuwAg==
 -----END SSH SIGNATURE-----
