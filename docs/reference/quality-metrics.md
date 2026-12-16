@@ -32,7 +32,7 @@ Every other number (crates, tests, keys, allowlist entries) is exact.
 | Criterion benchmark files (`benches/`) | 16 |
 | Ignored tests (`#[ignore]`) | 10 (none in flaky quarantine) |
 | Lint suppressions in `src/` (`allow`/`expect` attributes) | 203 |
-| Translation keys (`crates/vix-i18n/locales/`) | 4,644 in 12 files |
+| Translation keys (`crates/vix-i18n/locales/`) | 4,645 in 12 files |
 | Requirements marked `Untested:` in specs (T920) | 2 |
 
 ## Code smells
@@ -66,38 +66,38 @@ each crate is listed in [Crate Layers](crate-layers.md).
 
 ## Translations
 
-4,644 keys; a locale missing a key falls back to `en`. Locales with only a
+4,645 keys; a locale missing a key falls back to `en`. Locales with only a
 few keys are deliberate partial catalogs.
 
 | Locale | Keys | Missing | Complete |
 |---|---|---|---|
-| `ar` | 4,644 | 0 | 100.0% |
-| `bn` | 4,644 | 0 | 100.0% |
-| `cy` | 4,644 | 0 | 100.0% |
-| `de` | 4,644 | 0 | 100.0% |
-| `en` | 4,644 | 0 | 100.0% |
-| `es` | 4,644 | 0 | 100.0% |
-| `fr` | 4,644 | 0 | 100.0% |
-| `ga` | 4,644 | 0 | 100.0% |
-| `gd` | 4,644 | 0 | 100.0% |
-| `hi` | 4,644 | 0 | 100.0% |
-| `ja` | 4,644 | 0 | 100.0% |
-| `pl` | 4,644 | 0 | 100.0% |
-| `pt` | 4,644 | 0 | 100.0% |
-| `ru` | 4,644 | 0 | 100.0% |
-| `zh` | 4,644 | 0 | 100.0% |
-| `tlh` | 21 | 4,623 | 0.4% |
-| `sjn` | 19 | 4,625 | 0.4% |
-| `el` | 16 | 4,628 | 0.3% |
-| `fa` | 16 | 4,628 | 0.3% |
-| `id` | 16 | 4,628 | 0.3% |
-| `it` | 16 | 4,628 | 0.3% |
-| `ko` | 16 | 4,628 | 0.3% |
-| `nl` | 16 | 4,628 | 0.3% |
-| `th` | 16 | 4,628 | 0.3% |
-| `tr` | 16 | 4,628 | 0.3% |
-| `uk` | 16 | 4,628 | 0.3% |
-| `vi` | 16 | 4,628 | 0.3% |
+| `ar` | 4,645 | 0 | 100.0% |
+| `bn` | 4,645 | 0 | 100.0% |
+| `cy` | 4,645 | 0 | 100.0% |
+| `de` | 4,645 | 0 | 100.0% |
+| `en` | 4,645 | 0 | 100.0% |
+| `es` | 4,645 | 0 | 100.0% |
+| `fr` | 4,645 | 0 | 100.0% |
+| `ga` | 4,645 | 0 | 100.0% |
+| `gd` | 4,645 | 0 | 100.0% |
+| `hi` | 4,645 | 0 | 100.0% |
+| `ja` | 4,645 | 0 | 100.0% |
+| `pl` | 4,645 | 0 | 100.0% |
+| `pt` | 4,645 | 0 | 100.0% |
+| `ru` | 4,645 | 0 | 100.0% |
+| `zh` | 4,645 | 0 | 100.0% |
+| `tlh` | 21 | 4,624 | 0.4% |
+| `sjn` | 19 | 4,626 | 0.4% |
+| `el` | 16 | 4,629 | 0.3% |
+| `fa` | 16 | 4,629 | 0.3% |
+| `id` | 16 | 4,629 | 0.3% |
+| `it` | 16 | 4,629 | 0.3% |
+| `ko` | 16 | 4,629 | 0.3% |
+| `nl` | 16 | 4,629 | 0.3% |
+| `th` | 16 | 4,629 | 0.3% |
+| `tr` | 16 | 4,629 | 0.3% |
+| `uk` | 16 | 4,629 | 0.3% |
+| `vi` | 16 | 4,629 | 0.3% |
 
 ## Allowlists
 
