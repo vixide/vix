@@ -949,6 +949,24 @@ Not adopted: TextMate grammars, Lua plugins, interface animations, a
 source-control provider interface for Jujutsu (an idea for later), and a
 control port on by default.
 
+## Lessons from Andesine (assessed 2026-12-16)
+
+[Andesine](https://github.com/vriteio/andesine) (formerly Vrite) is a web
+content workspace: knowledge base, headless CMS and docs (AGPL-3.0, about
+2,100 stars). It is not a file editor; its lessons are about agents: an
+agent's edit is a suggestion against a known version, reviewed where people
+already review, and installing its MCP server is one command in each client.
+Full study: [`spec/lessons/andesine`](spec/lessons/andesine/index.md).
+
+| Takeaway | Where it fits | Tasks |
+| --- | --- | --- |
+| MCP clients propose edits against a content hash; the person reviews them in Vix | `vix-mcp-server`, `vix-acp` review | T1053 |
+| One-command install of `vix --mcp` in Claude Code, Cursor, Gemini CLI, Claude Desktop | Agent users' first minute | T1054 |
+| Review comments anchored to quoted text, with outdated and orphaned states | `vix-review` | T1055 |
+
+Not adopted: a web CMS, hosted docs sites, two-way Git-host sync, cloud AI
+answers, and any AGPL or Elastic-licensed code.
+
 ## Sequencing & dependencies
 
 - Phase 0 first, in full — it is cheap (~days) and everything else leans on
