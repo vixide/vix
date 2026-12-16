@@ -116,9 +116,8 @@ pub struct Settings {
     /// Language-server completion behavior (T612).
     #[serde(flatten)]
     pub completion: CompletionSettings,
-    /// Channels for surfacing state changes outside the visible screen —
-    /// e.g. a terminal bell, for someone not looking at the screen when a
-    /// background command finishes (T557).
+    /// Channels for surfacing state changes off screen, e.g. a terminal bell
+    /// when a background command finishes for someone not looking (T557).
     #[serde(flatten)]
     pub accessibility: AccessibilitySettings,
     /// The grids: Table Editor, Column View, results grid (T1031).
