@@ -47,7 +47,7 @@ with `main`, and no file over 800 lines may grow. A line marked
 |---|---|
 | Files over 800 lines | 112 |
 | `.unwrap()` and `.expect(` calls | 29 |
-| `allow` and `expect` attributes | 154 |
+| `allow` and `expect` attributes | 152 |
 | `TODO` and `FIXME` without a task id | 4 |
 
 ## Crates per layer
@@ -106,7 +106,7 @@ count is worth a look.
 
 | Allowlist | Entries | Where |
 |---|---|---|
-| Files that may print | 4 (18 print macros) | `PRINT_ALLOWED` in `tui/tests/code_lints.rs` |
+| Files that may print | 5 (22 print macros) | `PRINT_ALLOWED` in `tui/tests/code_lints.rs` |
 | Untranslated message-sink literals | 0 | `SINK_ALLOWED` in `tui/tests/code_lints.rs` |
 | Files that may hold secret-shaped text | 0 | `allow` lines in `scripts/secret-patterns` |
 | Equivalent mutants | 14 | `exclude_re` in `.cargo/mutants.toml` |
@@ -248,7 +248,7 @@ file of the crate, property tests included.
 | `vix-system-information-panel` | 500 | 0 | 7 | 0 | 0 |
 | `vix-tags` | 500 | 0 | 14 | 1 | 0 |
 | `vix-tasks` | 9,600 | 600 | 193 | 10 | 0 |
-| `vix-terminal` | 2,200 | 0 | 38 | 0 | 0 |
+| `vix-terminal` | 3,100 | 0 | 46 | 0 | 0 |
 | `vix-test-runner` | 1,500 | 0 | 23 | 0 | 0 |
 | `vix-text-information-panel` | 300 | 0 | 6 | 0 | 0 |
 | `vix-textops` | 2,000 | 0 | 51 | 4 | 0 |

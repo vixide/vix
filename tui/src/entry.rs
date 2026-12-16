@@ -195,6 +195,7 @@ pub fn run() -> io::Result<()> {
     if run_early_modes(&cli) {
         return Ok(());
     }
+    crate::forward_cli::forward_or_continue(&cli); // T1048: may end the process
 
     // T891: the test-only planted unprompted connection (`network-canary`).
     #[cfg(feature = "network-canary")]
@@ -205,8 +206,7 @@ pub fn run() -> io::Result<()> {
     // in-memory clipboard instead, so running the tests cannot overwrite what
     // the user had on their pasteboard.
     crate::clipboard::use_system();
-    // Likewise the OS keyring for saved database passwords and AI provider
-    // API keys (T639, T790).
+    // Likewise the OS keyring for saved database passwords and AI provider API keys (T639, T790).
     crate::use_system_keyring();
 
     // T537 (Run H): `Settings::load()`'s own fallback silently discarded a

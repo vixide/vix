@@ -122,6 +122,8 @@ impl App {
         // PDF tabs (T803): finished opens, renders and text; renders to start.
         self.poll_pdf();
         self.poll_terminal();
+        // Files `vix` sent from a Vix terminal; waits whose tabs closed (T1048).
+        self.poll_forward();
         self.refresh_inline_blame();
         self.refresh_outline_dock();
         self.refresh_word_highlight();

@@ -1168,3 +1168,7 @@ vriteio
 ORCID
 anysphere
 deeplink
+# T1048: forwarding from Vix terminals (peer-credential APIs)
+forwardable
+PEERCRED
+getpeereid

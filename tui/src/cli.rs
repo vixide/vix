@@ -134,7 +134,8 @@ pub struct Cli {
 /// The id of `--notebook-text` in [`command`]'s matches.
 const NOTEBOOK_TEXT: &str = "notebook_text";
 
-/// The whole `vix` command: [`Cli`]'s flags plus `--notebook-text` (T804).
+/// The whole `vix` command: [`Cli`]'s flags, `--wait` and `--new-window`
+/// (T1048, `crate::forward_cli`), plus `--notebook-text` (T804).
 ///
 /// `--notebook-text` is added here and read by [`try_parse_from`] rather
 /// than being a [`Cli`] field, because `Cli` is public and can be built
@@ -142,7 +143,7 @@ const NOTEBOOK_TEXT: &str = "notebook_text";
 /// `vix-tui`. The binary and the man page both use this command.
 #[must_use]
 pub fn command() -> clap::Command {
-    <Cli as clap::CommandFactory>::command().arg(
+    crate::forward_cli::base_command().arg(
         clap::Arg::new(NOTEBOOK_TEXT)
             .long("notebook-text")
             .value_name("PATH")

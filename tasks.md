@@ -13604,7 +13604,7 @@ Source: [`spec/lessons/ttt`](spec/lessons/ttt/index.md), a read-only study
 of eugenioenko/ttt at `269f6fd`. Ideas only. Order: T1048, then T1049, then
 T1050; T1037 carries the harness lesson.
 
-- [ ] **T1048 — Open files in the Vix that owns the terminal.** Typing
+- [x] **T1048 — Open files in the Vix that owns the terminal.** Typing
   `vix FILE`, or running `git commit`, in Vix's built-in terminal starts a
   second Vix inside the first. Acceptance: each terminal Vix starts exports
   `VIX_FORWARD_SOCKET` naming an owner-only Unix socket (a named pipe on
@@ -13617,6 +13617,14 @@ T1050; T1037 carries the harness lesson.
   forwarded from outside Vix's terminals; tests cover forwarding, `--wait`,
   a dead socket and a refused one; the vix-terminal spec and `docs/cli`
   describe it.
+  Done: `vix_terminal::forward` (versioned line-delimited JSON, a Unix
+  socket `Server` with 0700/0600 modes and peer-credential checks, a
+  `Client`), `Terminal::open_command_env`, the App's `app/forward.rs`
+  (socket, `VIX_FORWARD_SOCKET`/`EDITOR`/`GIT_EDITOR` for local terminals,
+  requests handled in `App::tick`, `--wait` ending on tab close or quit),
+  `forward_cli.rs` (`--wait`, `--new-window`, fallback to a normal start),
+  the `terminal_forward` setting; Unix only, Windows starts normally (no
+  named pipe without a new dependency).
 
 - [ ] **T1049 — An audit-decisions ledger.** Acceptance:
   `spec/audit-decisions/index.md` lists behavior that is by design, items

@@ -80,11 +80,13 @@ impl App {
             return;
         }
         let untrusted = self.remote_untrusted();
+        // T1048: `vix` typed in it opens here (empty when that is off).
+        let env = self.forward_env();
         let cwd = (!untrusted).then_some(self.root.as_path());
         let scrollback = self.settings.terminal_scrollback;
         let opened = crate::authority::current()
             .terminal(&shell, cwd)
-            .and_then(|spec| open_terminal(&spec, rows, cols, scrollback));
+            .and_then(|spec| open_terminal(&spec, &env, rows, cols, scrollback));
         match opened {
             Ok(term) => {
                 self.terminals.push(term);
@@ -442,11 +444,12 @@ impl App {
 }
 
 /// Start `spec` (from `Authority::terminal`) on a new local PTY keeping
-/// `scrollback` lines. A spec without its own working directory (the SSH
+/// `scrollback` lines, with `env` set over Vix's environment (T1048). A spec without its own working directory (the SSH
 /// client's) starts in this process's directory, else the temp directory:
 /// either exists here, which the remote workspace root need not.
 fn open_terminal(
     spec: &crate::authority::ProcessSpec,
+    env: &[(std::ffi::OsString, std::ffi::OsString)],
     rows: u16,
     cols: u16,
     scrollback: usize,
@@ -463,7 +466,7 @@ fn open_terminal(
         || std::env::current_dir().unwrap_or_else(|_| std::env::temp_dir()),
         std::path::Path::to_path_buf,
     );
-    Terminal::open_command(spec.program(), &args, &dir, rows, cols, scrollback)
+    Terminal::open_command_env(spec.program(), &args, env, &dir, rows, cols, scrollback)
 }
 
 /// The message for a terminal whose `shell` cannot start on this machine
@@ -604,7 +607,7 @@ mod k4_terminal_tests {
 
         // open_terminal exercises Raw args and returns Err on nonexistent binary.
         let spec = crate::authority::ProcessSpec::new("/nonexistent-vix-test-shell").raw_arg("x");
-        let _ = super::open_terminal(&spec, 24, 80, 100);
+        let _ = super::open_terminal(&spec, &[], 24, 80, 100);
 
         // Cleanly close the terminal
         app.terminals.close_active();

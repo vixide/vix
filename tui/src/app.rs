@@ -18,6 +18,7 @@ mod shell;
 use shell::{shell_command, spawn_shell_on};
 #[cfg(any(feature = "git", feature = "jj", feature = "oc"))]
 mod argv;
+mod workspace_folders;
 #[cfg(any(feature = "git", feature = "jj", feature = "oc"))]
 use argv::{ProgramNotFound, missing_program_message, spawn_argv};
 #[cfg(feature = "ai")]
@@ -168,6 +169,8 @@ mod cov5;
 #[path = "app/tests_cov6.rs"]
 mod cov6;
 mod enclosing_symbol;
+#[cfg(feature = "terminal")]
+mod forward;
 mod large_file;
 mod lsp_dap;
 mod lsp_file_ops;
@@ -2537,6 +2540,9 @@ pub struct App {
     /// Integrated terminals (PTY shells, T631): tabs, the active one, and
     /// whether the overlay is shown. Hidden terminals keep running.
     pub(crate) terminals: crate::terminal::Tabs<crate::terminal::Terminal>,
+    /// What `vix` in those terminals forwards here (T1048, `app/forward.rs`).
+    #[cfg(feature = "terminal")]
+    pub(crate) forward: forward::Forward,
     /// AI diff-review overlay (accept/reject an Annotate/Improve transform), when open.
     ai_diff: Option<AiDiffState>,
     /// The edit plan of the coding agent's write the open `ai_diff` reviews
@@ -3552,6 +3558,8 @@ impl App {
             ai_cli_temp: std::sync::Weak::new(),
             ai_panel: None,
             terminals: crate::terminal::Tabs::default(),
+            #[cfg(feature = "terminal")]
+            forward: forward::Forward::default(),
             ai_diff: None,
             #[cfg(feature = "ai")]
             ai_diff_plan: None,
@@ -8334,25 +8342,6 @@ impl App {
         } else {
             t!("status.workspace_opened", path = path.display()).to_string()
         };
-    }
-
-    /// Add a folder to the current workspace so the finder/search span it too,
-    /// and tell every running LSP server that asked to hear about
-    /// workspace-folder changes (T123f) — a server that only just now spawns
-    /// gets the full, current folder list from its own `initialize` instead,
-    /// so it needs no separate notification.
-    fn workspace_add_folder(&mut self, path: &str) {
-        let folder = self.resolve(path.trim());
-        if !crate::authority::current().is_dir(&folder) {
-            self.status = t!("status.workspace_not_a_folder").to_string();
-            return;
-        }
-        if !self.workspace_folders.contains(&folder) {
-            self.workspace_folders.push(folder.clone());
-            self.lsp.add_workspace_folder(&folder);
-            self.build_file_index();
-        }
-        self.status = t!("status.workspace_folder_added", path = folder.display()).to_string();
     }
 
     /// Expand the Emmet abbreviation ending at the cursor (the contiguous
