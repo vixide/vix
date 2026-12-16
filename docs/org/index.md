@@ -121,6 +121,13 @@ sorting_children_reorders_the_subtree_under_the_cursor). -->
   (several sets separated by `;`). **Org → TODO Keywords** steps to
   the next or previous keyword across all the sets, or to the first keyword
   of the next or previous set, as Emacs's Shift and Ctrl+Shift arrows do.
+- State changes are logged as Org logs them. A keyword marked `!` in its
+  set, such as `NEXT(n!)`, adds a line `- State "NEXT" from "TODO" [now]`
+  under the headline when entered (`/!` when left). `#+STARTUP: logdone`
+  adds `CLOSED: [now]` when a task becomes done, and `#+STARTUP: logdrawer`
+  puts state lines in a `:LOGBOOK:` drawer. The `org_log_done` and
+  `org_log_into_drawer` settings do the same for files whose `#+STARTUP:`
+  does not say (`nologdone` and `nologdrawer` turn them off for one file).
 - **Org → Mark Done with Note…** asks for a *"Closing note (Alt+Enter =
   newline)"*, then marks the headline `DONE`, adds a `CLOSED: [now]` line
   and logs the note in the headline's `:LOGBOOK:` drawer.

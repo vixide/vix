@@ -286,20 +286,18 @@ pub struct Settings {
     pub org_deadline_warning_days: u32,
     /// Org TODO keyword sets for a file with no `#+TODO` line (Org's `org-todo-keywords`).
     pub org_todo_keywords: String,
+    /// Org: entering a done state stamps `CLOSED:` (`org-log-done`; `#+STARTUP: nologdone` wins).
+    pub org_log_done: bool,
+    /// Org: state-change lines go into `:LOGBOOK:` (`org-log-into-drawer`; `#+STARTUP` wins).
+    pub org_log_into_drawer: bool,
     /// Active time zone, an IANA name (`"UTC"`, `"America/New_York"`), from Tools → Time Zone….
     pub time_zone: String,
-    /// The day the calendar box's weeks start on (T797): `"monday"` (default)
-    /// through `"sunday"`, or a three-letter abbreviation, in any case. It is
-    /// independent of the UI language. Missing from older config files, it
-    /// keeps the Monday start; any other value behaves as `"monday"`.
+    /// The day the calendar box's weeks start on (T797): `"monday"` (default) through `"sunday"`,
+    /// or a three-letter abbreviation, in any case; any other value or none is `"monday"`.
     pub calendar_first_weekday: String,
-    /// The AI optional switch (T730): `"on"` (default) or `"off"`. Off hides
-    /// the AI menu and every AI palette entry and refuses every AI request at
-    /// run time — the AI menu's actions, the chat panel, the generated commit
-    /// message and the DB workbench assistant — so no prompt ever leaves Vix.
-    /// It needs no rebuild (the `ai` Cargo feature is the build-time switch).
-    /// Any value other than `"on"` counts as `"off"`, failing closed. See
-    /// [`Settings::ai_enabled`].
+    /// The AI switch (T730): `"on"` (default) or `"off"`, which hides the AI menu and palette
+    /// entries and refuses every AI request (menu, chat panel, commit message, DB assistant) at
+    /// run time, no rebuild needed; anything but `"on"` is off. See [`Settings::ai_enabled`].
     pub ai: String,
     /// Command template the **AI** menu runs over editor text. The placeholder
     /// `{prompt}` is replaced with the action's instruction; if the template also
@@ -1177,6 +1175,8 @@ impl Default for Settings {
             org_agenda_files: Vec::new(),
             org_deadline_warning_days: 14,
             org_todo_keywords: "TODO | DONE".to_string(),
+            org_log_done: false,
+            org_log_into_drawer: false,
             time_zone: "UTC".to_string(),
             calendar_first_weekday: "monday".to_string(),
             // Placeholders are quoted by `ai_command_line` (single-quoted on

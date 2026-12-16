@@ -40,8 +40,8 @@ pub use headline_nav::{
 mod todo_meta;
 pub use todo_meta::{
     close_headline, cycle_todo_at, has_checkbox, move_subtree_down, move_subtree_up, priority,
-    priority_down, priority_up, set_default_todo_keywords, set_priority, shift_todo_at,
-    switch_todo_set_at, toggle_checkbox, update_statistics,
+    priority_down, priority_up, set_default_logging, set_default_todo_keywords, set_priority,
+    shift_todo_at, switch_todo_set_at, toggle_checkbox, update_statistics,
 };
 use todo_meta::{headline_todo, strip_priority};
 

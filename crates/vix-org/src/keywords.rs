@@ -154,21 +154,47 @@ pub(crate) fn logs_change(sets: &[TodoSet], from: Option<&str>, to: Option<&str>
     to.is_some() && (flag(to, true) || flag(from, false))
 }
 
+thread_local! {
+    /// The host's `(org-log-done, org-log-into-drawer)` defaults on this
+    /// thread, for a file whose `#+STARTUP:` line does not say.
+    static DEFAULT_LOGGING: std::cell::Cell<(bool, bool)> = const { std::cell::Cell::new((false, false)) };
+}
+
+/// Set, on the calling thread, whether entering a done state stamps
+/// `CLOSED:` (`log_done`, Org's `org-log-done`) and whether state lines go
+/// into a `:LOGBOOK:` drawer (`into_drawer`, `org-log-into-drawer`) for a
+/// file whose `#+STARTUP:` does not say: its `logdone`/`nologdone` and
+/// `logdrawer`/`nologdrawer` words win. Both are off until set, as in Org.
+pub fn set_default_logging(log_done: bool, into_drawer: bool) {
+    DEFAULT_LOGGING.with(|d| d.set((log_done, into_drawer)));
+}
+
 /// Whether `text` turns on `org-log-done` with `#+STARTUP: logdone` (a later
-/// `nologdone` turns it off again).
+/// `nologdone` turns it off again), else the host's default.
 pub(crate) fn startup_logdone(text: &str) -> bool {
-    startup_flag(text, "logdone", "nologdone")
+    startup_flag(
+        text,
+        "logdone",
+        "nologdone",
+        DEFAULT_LOGGING.with(|d| d.get().0),
+    )
 }
 
 /// Whether `text` turns on `org-log-into-drawer` with `#+STARTUP: logdrawer`
-/// (a later `nologdrawer` turns it off again).
+/// (a later `nologdrawer` turns it off again), else the host's default.
 pub(crate) fn startup_logdrawer(text: &str) -> bool {
-    startup_flag(text, "logdrawer", "nologdrawer")
+    startup_flag(
+        text,
+        "logdrawer",
+        "nologdrawer",
+        DEFAULT_LOGGING.with(|d| d.get().1),
+    )
 }
 
-/// The last of `on` and `off` among the file's `#+STARTUP:` words.
-fn startup_flag(text: &str, on: &str, off: &str) -> bool {
-    let mut set = false;
+/// The last of `on` and `off` among the file's `#+STARTUP:` words, or
+/// `default` when it has neither.
+fn startup_flag(text: &str, on: &str, off: &str, default: bool) -> bool {
+    let mut set = default;
     for line in text.lines() {
         let t = line.trim_start();
         if t.get(..10)
@@ -345,6 +371,27 @@ pub(crate) fn cycle_todo(text: &str, line: usize) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The host's logging defaults apply until a `#+STARTUP:` word says
+    /// otherwise.
+    #[test]
+    fn logging_defaults_yield_to_startup_words() {
+        assert!(
+            !startup_logdone("* x\n") && !startup_logdrawer("* x\n"),
+            "off, as in Org"
+        );
+        set_default_logging(true, true);
+        assert!(startup_logdone("* x\n") && startup_logdrawer("* x\n"));
+        let off = "#+STARTUP: nologdone nologdrawer\n";
+        assert!(
+            !startup_logdone(off) && !startup_logdrawer(off),
+            "the file wins"
+        );
+        let done = crate::cycle_todo_at("* TODO x\n", 0, "2026-12-14 Mon 09:00").unwrap();
+        assert!(done.contains("CLOSED: [2026-12-14 Mon 09:00]"), "{done}");
+        set_default_logging(false, false);
+        assert!(!startup_logdone("* x\n"));
+    }
 
     /// A host's default set applies to a file without keyword lines, the
     /// file's own lines still win, and `None` restores `TODO | DONE`.
