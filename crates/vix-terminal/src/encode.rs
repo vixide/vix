@@ -7,7 +7,7 @@ use vix_input::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEventKind};
 /// Encode a mouse event at screen cell (`col`, `row`) for a child that set
 /// `mode` and `encoding` (xterm's protocol: the legacy bytes, UTF-8, or SGR).
 /// Empty when the mode does not report this kind of event.
-#[expect(
+#[expect( // SMELL(moved from lib.rs with encode_mouse; the RCA-EXC-2 proof below)
     clippy::arithmetic_side_effects,
     reason = "RCA-EXC-2: the button code is at most 67 plus the 28 of the modifier bits, and x and y are a u16 plus 1 in a u32, so no sum below leaves u32"
 )]

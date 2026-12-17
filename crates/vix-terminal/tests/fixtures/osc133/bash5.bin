@@ -1,0 +1,9 @@
+]7;file://host/home/user[?2004h]133;A$ echo hello
+[?2004l]133;Chello
+]133;D;0]7;file://host/home/user[?2004h]133;A$ [Kfalse
+[?2004l]133;C]133;D;1]7;file://host/home/user[?2004h]133;A$ printf 'a\nb\nc\n'
+[?2004l]133;Ca
+b
+c
+]133;D;0]7;file://host/home/user[?2004h]133;A$ [Kexit
+[?2004l]133;Cexit

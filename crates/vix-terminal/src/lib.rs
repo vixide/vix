@@ -10,6 +10,8 @@
 //! which [`Terminal::scroll_by`] pages through; a [`Selection`] copies text
 //! out of the visible view; [`encode_mouse`] forwards the mouse when the child
 //! asked for it; and [`Tabs`] holds several terminals at once (T631).
+//! [`ShellMarks`] reads the shell's OSC 133 command marks, and
+//! [`integration`] starts zsh, bash and fish so they print them (T1038).
 //!
 //! The pure parts (key and mouse encoding, scrolling a bare parser, selection
 //! text, the tab set) are unit-tested here without a PTY.
@@ -18,7 +20,8 @@
 //!
 //! Each [`Terminal`] has one detached reader thread (started in `spawn_pty`)
 //! that blocks on the PTY master, scans the bytes for OSC 7 working-directory
-//! announcements and then feeds them to the shared parser under its mutex.
+//! announcements and then feeds them to the shared parser under its mutex,
+//! through the terminal's [`ShellMarks`] (locked after the parser).
 //! The UI thread only ever *locks* the parser to read the screen
 //! ([`Terminal::lock`]); writes to the shell go straight to the PTY writer from
 //! the UI thread. The thread exits on EOF/error and clears
@@ -65,12 +68,20 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
-use vix_input::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEventKind};
+#[cfg(test)]
+use vix_input::{KeyCode, MouseButton};
+use vix_input::{KeyEvent, KeyModifiers, MouseEventKind};
 
+mod commands;
 mod encode;
+pub mod integration;
+mod marks;
 mod osc7;
 mod tabs;
 pub use encode::{encode_key, encode_mouse};
+pub use marks::{
+    Command, CommandStatus, MAX_COMMANDS, MIN_SCROLLBACK, PIECE, ShellMarks, lines_text,
+};
 pub use osc7::Osc7Scanner;
 #[cfg(test)]
 use osc7::{OSC7_MAX, find_sub};
@@ -174,6 +185,12 @@ pub struct Terminal {
     /// Whether the shell's exit has been reported (see
     /// [`Terminal::take_exit_notice`]).
     exit_noted: bool,
+    /// The commands the shell marked with OSC 133 (T1038), fed by the
+    /// reader thread with the parser; locked after the parser.
+    marks: Arc<Mutex<ShellMarks>>,
+    /// The prompt line of the command last jumped to (T1038); cleared when
+    /// the view moves otherwise.
+    command_at: Option<usize>,
 }
 
 /// The command a [`Terminal`] runs, kept for [`Terminal::restart`].
@@ -204,14 +221,15 @@ struct Pty {
 }
 
 /// Open a PTY of `rows`x`cols` running `spec`, with a reader thread feeding
-/// `parser` and tracking OSC 7 into `osc_cwd`.
+/// `parser`, tracking OSC 7 into `osc_cwd` and OSC 133 into `marks`.
 fn spawn_pty(
     spec: &SpawnSpec,
-    rows: u16,
-    cols: u16,
+    size: (u16, u16),
     parser: &Arc<Mutex<vt100::Parser>>,
     osc_cwd: &Arc<Mutex<Option<std::path::PathBuf>>>,
+    marks: &Arc<Mutex<ShellMarks>>,
 ) -> std::io::Result<Pty> {
+    let (rows, cols) = size;
     let pty = portable_pty::native_pty_system();
     let size = portable_pty::PtySize {
         rows,
@@ -255,6 +273,7 @@ fn spawn_pty(
     let reader_parser = Arc::clone(parser);
     let reader_alive = Arc::clone(&alive);
     let reader_cwd = Arc::clone(osc_cwd);
+    let reader_marks = Arc::clone(marks);
     std::thread::spawn(move || {
         let mut buf = [0u8; 8192];
         let mut osc = Osc7Scanner::default();
@@ -276,8 +295,12 @@ fn spawn_pty(
                     }
                     // `Ok` only: on a poisoned lock the output is dropped rather
                     // than panicking the reader and silently killing the terminal.
+                    // The marks go through the parser (T1038), under its lock.
                     if let Ok(mut p) = reader_parser.lock() {
-                        p.process(received);
+                        reader_marks
+                            .lock()
+                            .unwrap_or_else(std::sync::PoisonError::into_inner)
+                            .process(&mut p, received);
                     }
                 }
             }
@@ -422,7 +445,8 @@ impl Terminal {
             clamp_scrollback(scrollback),
         )));
         let osc_cwd = Arc::new(Mutex::new(None));
-        let pty = spawn_pty(&spec, rows, cols, &parser, &osc_cwd)?;
+        let marks = Arc::new(Mutex::new(ShellMarks::default()));
+        let pty = spawn_pty(&spec, (rows, cols), &parser, &osc_cwd, &marks)?;
         Ok(Terminal {
             parser,
             writer: pty.writer,
@@ -436,6 +460,8 @@ impl Terminal {
             osc_cwd,
             capture: true,
             exit_noted: false,
+            marks,
+            command_at: None,
         })
     }
 
@@ -455,13 +481,14 @@ impl Terminal {
         // cannot mark the new shell dead.
         let pty = spawn_pty(
             &self.spawn,
-            self.rows,
-            self.cols,
+            (self.rows, self.cols),
             &self.parser,
             &self.osc_cwd,
+            &self.marks,
         )?;
         stop_child(&self.child);
         self.selection = None;
+        self.command_at = None;
         {
             let mut parser = self.lock();
             parser.screen_mut().set_scrollback(0);
@@ -477,7 +504,16 @@ impl Terminal {
             let reset = "\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1006l\x1b[0m";
             // Strip control characters so `marker` cannot inject escape sequences.
             let line = marker.replace(['\r', '\n', '\x1b'], " ");
-            parser.process(format!("{leave_alt}{reset}\r\n{line}\r\n").as_bytes());
+            let mut marks = self
+                .marks
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            // The old shell's commands end with it (T1038).
+            marks.forget();
+            marks.process(
+                &mut parser,
+                format!("{leave_alt}{reset}\r\n{line}\r\n").as_bytes(),
+            );
         }
         self.writer = pty.writer;
         self.master = pty.master;
@@ -608,11 +644,13 @@ impl Terminal {
     /// which is in view coordinates. Returns the new offset.
     pub fn scroll_by(&mut self, delta: isize) -> usize {
         self.selection = None;
+        self.command_at = None;
         scroll_parser(&mut self.lock(), delta)
     }
 
     /// Back to the live screen (typing does this first).
     pub fn scroll_to_bottom(&mut self) {
+        self.command_at = None;
         if self.scroll_offset() > 0 {
             self.selection = None;
             self.lock().screen_mut().set_scrollback(0);
@@ -704,7 +742,11 @@ impl Terminal {
         // resized separately because `vt100` knows nothing about the PTY.
         let _ = self.master.resize(size);
         if let Ok(mut p) = self.parser.lock() {
-            p.screen_mut().set_size(nonzero(rows), nonzero(cols));
+            // Through the marks, which count the rows a resize moves (T1038).
+            self.marks
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .resize(&mut p, rows, cols);
         }
     }
 }

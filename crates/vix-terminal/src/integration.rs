@@ -82,7 +82,8 @@ pub fn prepare(shell: Shell, dir: &Path, zdotdir: Option<&OsStr>) -> std::io::Re
             }
             out.env.push(("ZDOTDIR".into(), zsh.into_os_string()));
             if let Some(user) = zdotdir {
-                out.env.push(("VIX_USER_ZDOTDIR".into(), user.to_os_string()));
+                out.env
+                    .push(("VIX_USER_ZDOTDIR".into(), user.to_os_string()));
             }
         }
         Shell::Bash => {
@@ -158,7 +159,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("vix-t1038-prepare-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let zsh = prepare(Shell::Zsh, &dir, Some(OsStr::new("/home/u/zdot"))).unwrap();
-        assert!(zsh.args.is_empty());
+        assert_eq!(zsh.args, Vec::<OsString>::new());
         assert_eq!(
             zsh.env,
             [
@@ -167,26 +168,44 @@ mod tests {
             ]
         );
         for (name, text) in ZSH {
-            assert_eq!(std::fs::read_to_string(dir.join("zsh").join(name)).unwrap(), *text);
+            assert_eq!(
+                std::fs::read_to_string(dir.join("zsh").join(name)).unwrap(),
+                *text
+            );
         }
         let plain = prepare(Shell::Zsh, &dir, None).unwrap();
         assert_eq!(plain.env.len(), 1, "no user ZDOTDIR to hand on");
 
         let bash = prepare(Shell::Bash, &dir, None).unwrap();
-        assert_eq!(bash.args.first().map(OsString::as_os_str), Some(OsStr::new("--init-file")));
-        assert!(bash.env.is_empty());
-        assert!(BASH.contains(". ~/.bashrc"), "the user's own rc file is still read");
+        assert_eq!(
+            bash.args.first().map(OsString::as_os_str),
+            Some(OsStr::new("--init-file"))
+        );
+        assert_eq!(bash.env, Vec::<(OsString, OsString)>::new());
+        assert!(
+            BASH.contains(". ~/.bashrc"),
+            "the user's own rc file is still read"
+        );
 
         let fish = prepare(Shell::Fish, &dir, None).unwrap();
-        assert_eq!(fish.args.first().map(OsString::as_os_str), Some(OsStr::new("-C")));
+        assert_eq!(
+            fish.args.first().map(OsString::as_os_str),
+            Some(OsStr::new("-C"))
+        );
         let source = fish.args.get(1).unwrap().to_string_lossy().into_owned();
-        assert!(source.starts_with("source '") && source.ends_with("integration.fish'"), "{source}");
+        assert!(
+            source.starts_with("source '") && source.ends_with("integration.fish'"),
+            "{source}"
+        );
         // Writing again changes nothing (the files are shared).
         prepare(Shell::Bash, &dir, None).unwrap();
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            let mode = std::fs::metadata(dir.join("zsh")).unwrap().permissions().mode();
+            let mode = std::fs::metadata(dir.join("zsh"))
+                .unwrap()
+                .permissions()
+                .mode();
             assert_eq!(mode & 0o077, 0, "owner-only");
         }
         let _ = std::fs::remove_dir_all(&dir);

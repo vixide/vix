@@ -3,8 +3,8 @@
 //! show whether a command succeeded, failed or still runs, jump between
 //! commands, and select or copy one command's output.
 //!
-//! The marks are the FinalTerm ones every shell integration prints (iTerm2,
-//! VS Code, Ghostty, WezTerm): `ESC ] 133 ; A` where a prompt starts, `B` where
+//! The marks are the `FinalTerm` ones every shell integration prints
+//! (`iTerm2`, VS Code, Ghostty, `WezTerm`): `ESC ] 133 ; A` where a prompt starts, `B` where
 //! the command line starts, `C` where the command's output starts and
 //! `D ; <exit code>` where it ended, each ended by BEL or `ESC \`.
 //!
@@ -27,6 +27,10 @@ pub const MAX_COMMANDS: usize = 1000;
 
 /// The most bytes parsed between two readings of the scroll count.
 pub const PIECE: usize = 256;
+
+/// The least scrollback marks are kept with: lines are counted by how far a
+/// view one line back moves, which needs a line to move into.
+pub const MIN_SCROLLBACK: usize = 2;
 
 /// The longest OSC body the scanner keeps (an OSC 133 body is a few bytes).
 const OSC_KEEP: usize = 64;
@@ -154,14 +158,21 @@ struct Scanner {
     osc: Vec<u8>,
     /// Whether the OSC body was longer than [`OSC_KEEP`] (so not a mark).
     overflow: bool,
-    /// Whether the control sequence has had any byte yet.
-    csi_seen: bool,
+    /// The control sequence being read.
+    csi: Csi,
+}
+
+/// What the scanner has read of a control sequence (`ESC [`).
+#[derive(Debug, Default, Clone, Copy)]
+struct Csi {
+    /// Whether it has had any byte yet.
+    seen: bool,
     /// Whether it is private (`?` first).
-    csi_private: bool,
+    private: bool,
     /// Its one numeric parameter so far.
-    csi_param: u16,
+    param: u16,
     /// Whether it has anything but one number (several parameters, intermediates).
-    csi_other: bool,
+    other: bool,
 }
 
 impl Scanner {
@@ -213,10 +224,7 @@ impl Scanner {
                 State::Osc
             }
             b'[' => {
-                self.csi_seen = false;
-                self.csi_private = false;
-                self.csi_param = 0;
-                self.csi_other = false;
+                self.csi = Csi::default();
                 State::Csi
             }
             b'c' => {
@@ -233,27 +241,29 @@ impl Scanner {
 
     /// A byte of a control sequence that started at `start`.
     fn in_csi(&mut self, b: u8, i: usize, start: usize, found: &mut Vec<(usize, Found)>) {
-        let first = !self.csi_seen;
-        self.csi_seen = true;
+        let first = !self.csi.seen;
+        self.csi.seen = true;
         match b {
             ESC => self.state = State::Esc,
             0x18 | 0x1a => self.state = State::Ground,
-            b'?' if first => self.csi_private = true,
+            b'?' if first => self.csi.private = true,
             b'0'..=b'9' => {
-                let digit = u16::from(b.checked_sub(b'0').unwrap_or_default());
-                match self.csi_param.checked_mul(10).and_then(|v| v.checked_add(digit)) {
-                    Some(v) => self.csi_param = v,
-                    None => self.csi_other = true,
+                let digit = char::from(b)
+                    .to_digit(10)
+                    .and_then(|d| u16::try_from(d).ok());
+                match digit.and_then(|d| self.csi.param.checked_mul(10)?.checked_add(d)) {
+                    Some(v) => self.csi.param = v,
+                    None => self.csi.other = true,
                 }
             }
-            0x20..=0x3f => self.csi_other = true,
+            0x20..=0x3f => self.csi.other = true,
             0x40..=0x7e => {
                 self.state = State::Ground;
                 let next = add_or(i, 1, usize::MAX);
-                if self.csi_private && matches!(b, b'h' | b'l') {
+                if self.csi.private && matches!(b, b'h' | b'l') {
                     found.push((next, Found::Mode(start)));
-                } else if !self.csi_private && !self.csi_other && b == b'J' {
-                    found.push((next, Found::Erase(self.csi_param, start)));
+                } else if !self.csi.private && !self.csi.other && b == b'J' {
+                    found.push((next, Found::Erase(self.csi.param, start)));
                 }
             }
             // C0 controls run inside a sequence without ending it.
@@ -362,7 +372,11 @@ impl ShellMarks {
         }
         if rows < old {
             // Rows are pushed only once the blank rows below the cursor are gone.
-            let below = sub_or(usize::from(old), add_or(usize::from(cursor), 1, usize::MAX), 0);
+            let below = sub_or(
+                usize::from(old),
+                add_or(usize::from(cursor), 1, usize::MAX),
+                0,
+            );
             let shrink = sub_or(usize::from(old), usize::from(rows), 0);
             self.scrolled = add_or(self.scrolled, sub_or(shrink, below, 0), usize::MAX);
         } else {
@@ -408,9 +422,14 @@ impl ShellMarks {
         (add_or(self.scrolled, usize::from(row), usize::MAX), col)
     }
 
-    /// Parse `piece` and count the lines it scrolled off the screen.
+    /// Parse `bytes` and count the lines they scrolled off the screen.
+    /// A piece is at most one byte fewer than the scrollback holds, so a
+    /// small scrollback still counts every line a newline scrolls.
     fn run(&mut self, parser: &mut vt100::Parser, bytes: &[u8]) {
-        for piece in bytes.chunks(PIECE) {
+        let size = PIECE
+            .min(sub_or(parser.screen().scrollback_capacity(), 1, 0))
+            .max(1);
+        for piece in bytes.chunks(size) {
             if parser.screen().alternate_screen() {
                 parser.process(piece);
                 continue;
@@ -429,7 +448,11 @@ impl ShellMarks {
                 after
             };
             self.scrolled = add_or(self.scrolled, moved, usize::MAX);
-            let back = if view == 0 { 0 } else { add_or(view, moved, usize::MAX) };
+            let back = if view == 0 {
+                0
+            } else {
+                add_or(view, moved, usize::MAX)
+            };
             parser.screen_mut().set_scrollback(back);
             self.held(parser);
         }
@@ -456,7 +479,7 @@ impl ShellMarks {
         let screen = parser.screen();
         // Marks are kept on the normal screen only, and need the scrollback
         // to count lines by.
-        if screen.alternate_screen() || screen.scrollback_capacity() == 0 {
+        if screen.alternate_screen() || screen.scrollback_capacity() < MIN_SCROLLBACK {
             return;
         }
         let here = self.cursor(screen);
@@ -517,7 +540,12 @@ impl ShellMarks {
 /// blanks trimmed; `scrolled` is [`ShellMarks::scrolled`]. The view is
 /// left where it was.
 #[must_use]
-pub fn lines_text(parser: &mut vt100::Parser, scrolled: usize, first: usize, last: usize) -> String {
+pub fn lines_text(
+    parser: &mut vt100::Parser,
+    scrolled: usize,
+    first: usize,
+    last: usize,
+) -> String {
     let view = parser.screen().scrollback();
     let mut out = String::new();
     for line in first..=last {
@@ -548,3 +576,6 @@ pub fn lines_text(parser: &mut vt100::Parser, scrolled: usize, first: usize, las
     parser.screen_mut().set_scrollback(view);
     out
 }
+
+#[cfg(test)]
+mod tests;
