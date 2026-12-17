@@ -56,6 +56,20 @@ small diff and `cargo test -p vix-tui --lib integration::<area>::` targets
 just that slice. The split is by rough topic, not a strict taxonomy; a test that doesn't
 obviously belong anywhere lands in `editing.rs`, the catch-all.
 
+Member crates with several integration-test files fold them the same way
+(T1057): `vix-authority`, `vix-cowork`, `vix-cowork-net`, `vix-editor`, `vix-editor-core`, `vix-git`, `vix-git-graph`, `vix-hl7`, `vix-http-client`, `vix-im-irc`, `vix-jupyter`, `vix-jupyter-core`, `vix-large-file`, `vix-oci`, `vix-script`, `vix-tasks` set `autotests = false` and declare one `[[test]]`,
+`crates/<crate>/tests/main.rs`, whose modules are the files in `tests/` (run one with
+`cargo test -p <crate> --test main <module>::`; `--exact` needs the module
+path, as in `ssh::a_real_host_conforms`). A file that only builds with a
+feature gets `#[cfg(feature = "…")]` on its `mod` line instead of
+`required-features`. A test that changes process-wide state keeps a binary of
+its own: `vix-editor`'s `untitled_locale` sets the global locale. Where
+several modules write and then run a script, the crate's
+`crates/<crate>/tests/support/script.rs` (the ETXTBSY-safe writer, T789) is declared once at
+the root and they `use crate::script`; in one binary every test thread that
+forks can inherit a write handle, so `vix-editor`, `vix-jupyter` and
+`vix-tasks` gained their own copy.
+
 ### A long corpus test splits its loop across scoped workers (T991)
 
 A unit test that checks a fixed corpus one case at a time, and dominates its
@@ -1279,7 +1293,7 @@ with `scripts/flaky-hunt`, fix it, or quarantine it.
 **Hunting.** `scripts/flaky-hunt` confirms or rules out a suspected flake:
 
 ```sh
-scripts/flaky-hunt -n 30 -l cpus -p vix-authority --test ssh_agent
+scripts/flaky-hunt -n 30 -l cpus -p vix-authority --test main -- ssh_agent::
 scripts/flaky-hunt -n 50 -l 8 -p vix-tui --test main -- e2e_tmux::
 scripts/flaky-hunt -n 10 -c 'cargo build -p vix-tui --target-dir /tmp/load' -p vix-db
 ```

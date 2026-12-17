@@ -13697,6 +13697,30 @@ taken. Order: T1054 (small), then T1053, then T1055.
   to an unrelated line; tests cover each status and the export; the
   vix-review spec describes it.
 
+- [x] **T1057 — Fold each member crate's integration tests into one binary.**
+  As T875 did for `vix-tui`: a crate with several files in `tests/` links
+  one test binary (`tests/main.rs`, `autotests = false`) instead of one per
+  file, with every current test still running exactly once, a test that
+  changes process-wide state kept apart, and every script, workflow, doc and
+  spec that names an old `--test` target updated.
+  (Done: `vix-authority`, `vix-cowork`, `vix-cowork-net`, `vix-editor`, `vix-editor-core`, `vix-git`, `vix-git-graph`, `vix-hl7`, `vix-http-client`, `vix-im-irc`, `vix-jupyter`, `vix-jupyter-core`, `vix-large-file`, `vix-oci`, `vix-script`, `vix-tasks`; `vix-matrix-protocol` left as it was. Feature-only files
+  get `#[cfg(feature = …)]` on their `mod` line instead of
+  `required-features`; `support/script.rs` is declared once at each root and
+  `use crate::script`d, and `vix-editor`, `vix-jupyter` and `vix-tasks`
+  now write their fake tools through their own copy of it, since one binary
+  forks from more threads. `vix-editor`'s `untitled_locale` (sets the global
+  locale) keeps its own `[[test]]`. No crate had insta snapshots, and no test
+  re-executes its own binary. `cargo test -p <crate> --test '*' -- --list`,
+  default and `--all-features`, on main and on the branch: the same names in
+  every crate modulo the module path (vix-authority 69/146, vix-cowork-net 24,
+  vix-cowork 16, vix-editor-core 10, vix-editor 73, vix-git-graph 5, vix-git 37,
+  vix-hl7 13/27, vix-http-client 12, vix-im-irc 7/12, vix-jupyter-core 39,
+  vix-jupyter 22, vix-large-file 35, vix-oci 11, vix-script 19/27, vix-tasks
+  17). `.github/workflows/ssh.yml`, `k8s.yml`, `scripts/flaky-hunt`,
+  `scripts/test-ssh-local`, `scripts/test-ssh-alpine`, `spec/test`,
+  `docs/remote-editing`, the vix-authority container spec and the
+  `ipykernel_smoke` doc comment name `--test main` and the module path.)
+
 ## Handoff — 2026-12-17
 
 Where work stood when this session ended (after the 033a485b landing). Each item says what is left and where it lives.

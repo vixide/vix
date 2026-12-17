@@ -115,4 +115,4 @@ echo "test-ssh-alpine: Alpine sshd up on 127.0.0.1:$port"
 
 cd "$root"
 PATH="$dir/bin:$PATH" VIX_TEST_SSH_ALPINE_HOST=vix-test-alpine VIX_TEST_STATIC_AGENTS="$dir/store" \
-	cargo test -p vix-authority --features ssh --test ssh -- --exact a_real_musl_host_takes_the_agent --nocapture
+	cargo test -p vix-authority --features ssh --test main -- --exact ssh::a_real_musl_host_takes_the_agent --nocapture
