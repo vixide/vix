@@ -1,0 +1,3 @@
+#!/bin/sh
+# Claude Desktop's MCPB launcher for Vix (T1054): run the installed vix.
+exec vix "$@"

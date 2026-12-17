@@ -618,11 +618,11 @@ fn commit_prompt_requires_staged_changes_or_smart_commit() {
                 assert_eq!(app.status, t!("status.git_nothing_staged").to_string());
                 app.git_panel_key(ch('c'));
                 app.git_confirm_key(ConfirmKind::StageAllAndCommit, ch('y'));
-                assert!(app.prompt.as_ref().unwrap().kind == PromptKind::GitCommit);
+                assert_eq!(app.prompt.as_ref().unwrap().kind, PromptKind::GitCommit);
                 assert!(app.git_status[0].is_staged());
             }
             _ => {
-                assert!(app.prompt.as_ref().unwrap().kind == PromptKind::GitCommit);
+                assert_eq!(app.prompt.as_ref().unwrap().kind, PromptKind::GitCommit);
                 assert!(app.git_status[0].is_staged());
                 assert!(app.git_panel.is_none());
             }
@@ -656,7 +656,7 @@ fn stage_all_failure_and_success_paths() {
     std::fs::write(d.join("a.txt"), "y\n").unwrap();
     app.refresh_git();
     app.git_stage_all_then_commit();
-    assert!(app.prompt.as_ref().unwrap().kind == PromptKind::GitCommit);
+    assert_eq!(app.prompt.as_ref().unwrap().kind, PromptKind::GitCommit);
     // Not a repo any more: `git add -A` fails and is reported.
     let plain = temp("stage-all-fail");
     let mut app2 = app_at(&plain);
@@ -694,7 +694,7 @@ fn amend_and_stash_run_through_git_op() {
 fn creating_and_switching_branches() {
     let (d, mut app) = app_with("branches", &[("a.txt", "x\n")]);
     app.run_git_action("git.new_branch");
-    assert!(app.prompt.as_ref().unwrap().kind == PromptKind::GitNewBranch);
+    assert_eq!(app.prompt.as_ref().unwrap().kind, PromptKind::GitNewBranch);
     app.git_create_branch("  ");
     assert_eq!(app.status, t!("status.git_empty_branch").to_string());
     app.git_create_branch("topic");
@@ -965,7 +965,10 @@ fn open_file_at_revision_prompts_and_opens_read_only() {
     std::fs::write(d.join("a.txt"), "new\n").unwrap();
     git(&d, &["commit", "-qam", "second"]);
     app.run_git_action("git.open_at_revision");
-    assert!(app.prompt.as_ref().unwrap().kind == PromptKind::GitOpenAtRevision);
+    assert_eq!(
+        app.prompt.as_ref().unwrap().kind,
+        PromptKind::GitOpenAtRevision
+    );
     app.git_open_at_revision("");
     app.git_open_at_revision("HEAD~1");
     let tab = app.editor.active_tab().unwrap();
@@ -986,7 +989,7 @@ fn open_file_at_revision_prompts_and_opens_read_only() {
 fn clone_prompt_and_validation() {
     let (_d, mut app) = app_with("clone", &[("a.txt", "x\n")]);
     app.run_git_action("git.clone");
-    assert!(app.prompt.as_ref().unwrap().kind == PromptKind::GitClone);
+    assert_eq!(app.prompt.as_ref().unwrap().kind, PromptKind::GitClone);
     app.git_clone("  ");
     assert_eq!(app.status, t!("status.git_empty_url").to_string());
     app.git_clone("--upload-pack=x");

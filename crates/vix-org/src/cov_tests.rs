@@ -110,12 +110,12 @@ fn cycling_keyword_only_headlines() {
 
 #[test]
 fn set_headline_keyword_replaces_inserts_and_ignores_non_headlines() {
-    assert_eq!(set_headline_keyword("plain", DONE), "plain");
-    assert_eq!(set_headline_keyword("* TODO x", DONE), "* DONE x");
-    assert_eq!(set_headline_keyword("* DONE x", TODO), "* TODO x");
-    assert_eq!(set_headline_keyword("* TODO", DONE), "* DONE");
-    assert_eq!(set_headline_keyword("* DONE", TODO), "* TODO");
-    assert_eq!(set_headline_keyword("* x", DONE), "* DONE x");
+    assert_eq!(set_headline_keyword("plain", "DONE"), "plain");
+    assert_eq!(set_headline_keyword("* TODO x", "DONE"), "* DONE x");
+    assert_eq!(set_headline_keyword("* DONE x", "TODO"), "* TODO x");
+    assert_eq!(set_headline_keyword("* TODO", "DONE"), "* DONE");
+    assert_eq!(set_headline_keyword("* DONE", "TODO"), "* TODO");
+    assert_eq!(set_headline_keyword("* x", "DONE"), "* DONE x");
 }
 
 #[test]
@@ -197,7 +197,7 @@ fn checkbox_toggle_and_detection() {
     assert!(has_checkbox("  - [ ] a"));
     assert!(has_checkbox("1. [X] b"));
     assert!(!has_checkbox("- plain"));
-    assert_eq!(toggle_checkbox("- [ ] a", 0).as_deref(), Some("- [x] a"));
+    assert_eq!(toggle_checkbox("- [ ] a", 0).as_deref(), Some("- [X] a"));
     assert_eq!(toggle_checkbox("- [X] a", 0).as_deref(), Some("- [ ] a"));
     assert_eq!(toggle_checkbox("- [-] a", 0).as_deref(), Some("- [ ] a"));
     assert_eq!(toggle_checkbox("- plain", 0), None);

@@ -13,7 +13,14 @@
 //! interprets key events itself (returning an [`Outcome`] telling the host
 //! when to close or save). The host (`App` in the root `vix` crate) only
 //! renders the grid, syncs the visible scroll window, and acts on the
-//! returned outcome.
+//! returned outcome, the copied text ([`Grid::take_copy`]) and the status
+//! note ([`Grid::take_status`]).
+//!
+//! Moving, paging, sorting, filtering, finding, column widths, copying and
+//! row selection use the key table every grid shares
+//! (`vix_data_grid::KEYS`, T1030, T1031). A sort and a filter change what
+//! is shown, not the stored order; saving writes the rows in the order
+//! shown, sort included, and a filter never drops a row.
 
 #![cfg_attr(
     not(test),
@@ -27,16 +34,14 @@
     )
 )]
 
-use std::cmp::Ordering;
-
 use vix_input::{KeyCode, KeyEvent, KeyModifiers};
 
 use vix_convert_tabular::{parse_csv, parse_tsv, write_csv, write_tsv};
+use vix_data_grid::{RowId, SortMark, View};
 
-/// The row and column of the cell at row-major index `idx` in a grid `cols` wide.
-fn cell_at(idx: usize, cols: usize) -> Option<(usize, usize)> {
-    Some((idx.checked_div(cols)?, idx.checked_rem(cols)?))
-}
+mod control;
+mod grid_keys;
+mod grid_source;
 
 /// The index of the last of `len` items; with none, 0.
 fn last_index(len: usize) -> usize {
@@ -75,8 +80,8 @@ enum Mode {
     Normal,
     /// Editing the current cell; keystrokes go to the edit buffer.
     Edit,
-    /// Typing a search query; keystrokes go to the find buffer.
-    Find,
+    /// Typing the filter after `/`; the rows shown follow each keystroke.
+    Filter,
 }
 
 /// A point-in-time snapshot of the grid for undo/redo.
@@ -84,6 +89,8 @@ enum Mode {
 struct Snapshot {
     /// The grid cells, row-major.
     rows: Vec<Vec<String>>,
+    /// Each row's id.
+    ids: Vec<RowId>,
     /// Cursor row.
     row: usize,
     /// Cursor column.
@@ -97,26 +104,43 @@ const HISTORY_CAP: usize = 200;
 pub struct Grid {
     /// Cells, rectangular (every row has the same length). Row 0 is the header.
     rows: Vec<Vec<String>>,
+    /// Each stored row's id, the header's included, kept through a sort, a
+    /// filter, an insert, a delete and an undo, so the row selection
+    /// follows its rows (T1031).
+    ids: Vec<RowId>,
+    /// The id the next new row gets.
+    next_id: RowId,
+    /// The data rows shown, in order: indices into `rows` counted after
+    /// the header (T1030).
+    order: Vec<usize>,
+    /// The filter typed after `/`; also what `n` and `N` find.
+    filter: String,
+    /// The sort keys shown, first deciding first (`s` cycles the first,
+    /// `S` and Shift+click on a header add more, T1034).
+    sorts: Vec<SortMark>,
+    /// Text the last copy key put up for the host's clipboard.
+    copied: Option<String>,
+    /// A note for the host's status line.
+    status: Option<String>,
     /// Whether the source was TSV (tab-separated); otherwise CSV.
     tsv: bool,
-    /// Selected row index, `0..rows.len()`.
+    /// The cursor's shown row: 0 is the header, `n` the `n`th shown data row.
     row: usize,
     /// Selected column index, `0..cols`.
     col: usize,
-    /// First visible row (vertical scroll), synced by [`Grid::ensure_row_visible`].
-    row_scroll: usize,
-    /// First visible column (horizontal scroll), synced by the host renderer.
-    col_scroll: usize,
+    /// What the grid shows: the remembered scroll offsets and column widths
+    /// (`vix-data-grid`, T1029). Its data rows are this grid's rows after the
+    /// header.
+    view: View,
+    /// Bumped on every change to a cell, row or column, so the view measures
+    /// the columns again.
+    revision: u64,
     /// Whether the grid has unsaved changes.
     dirty: bool,
     /// Current interaction mode.
     mode: Mode,
     /// Edit buffer, valid while editing a cell.
     edit_buf: String,
-    /// Find buffer, valid while typing a query.
-    find_buf: String,
-    /// The last committed search query, reused by "find next".
-    last_query: String,
     /// Undo history (most recent last).
     undo: Vec<Snapshot>,
     /// Redo history (most recent last).
@@ -136,27 +160,36 @@ impl Grid {
             parse_csv(text)
         };
         normalize(&mut rows);
-        Grid {
+        let count = RowId::try_from(rows.len()).unwrap_or(RowId::MAX);
+        let mut grid = Grid {
+            ids: (0..count).collect(),
+            next_id: count,
+            order: Vec::new(),
+            filter: String::new(),
+            sorts: Vec::new(),
+            copied: None,
+            status: None,
             rows,
             tsv,
             row: 0,
             col: 0,
-            row_scroll: 0,
-            col_scroll: 0,
+            view: View::new(),
+            revision: 0,
             dirty: false,
             mode: Mode::Normal,
             edit_buf: String::new(),
-            find_buf: String::new(),
-            last_query: String::new(),
             undo: Vec::new(),
             redo: Vec::new(),
-        }
+        };
+        grid.reorder(None);
+        grid
     }
 
-    /// Number of rows (including the header).
+    /// Number of rows shown, the header included (every row when no filter
+    /// is set).
     #[must_use]
     pub fn row_count(&self) -> usize {
-        self.rows.len()
+        add_or(self.order.len(), 1, usize::MAX)
     }
 
     /// Number of columns.
@@ -165,13 +198,55 @@ impl Grid {
         self.rows.first().map_or(0, Vec::len)
     }
 
-    /// The cell at `(r, c)`, or `""` when out of range.
+    /// The cell at shown row `r` (0 is the header) and column `c`, or `""`
+    /// when out of range.
     #[must_use]
     pub fn cell(&self, r: usize, c: usize) -> &str {
-        self.rows
-            .get(r)
+        self.stored(r)
+            .and_then(|s| self.rows.get(s))
             .and_then(|row| row.get(c))
             .map_or("", String::as_str)
+    }
+
+    /// The index into `rows` of shown row `r` (0 is the header).
+    fn stored(&self, r: usize) -> Option<usize> {
+        match r.checked_sub(1) {
+            None => Some(0),
+            Some(n) => self.order.get(n)?.checked_add(1),
+        }
+    }
+
+    /// Show the rows the filter keeps, in the sort's order, and put the
+    /// cursor back on the row with id `keep` when it is still shown.
+    fn reorder(&mut self, keep: Option<RowId>) {
+        let data = self.rows.get(1..).unwrap_or_default();
+        self.order = vix_data_grid::visible_rows_by(
+            data.len(),
+            self.col_count(),
+            &self.filter,
+            &self.sorts,
+            |r, c| {
+                std::borrow::Cow::Borrowed(
+                    data.get(r)
+                        .and_then(|row| row.get(c))
+                        .map_or("", String::as_str),
+                )
+            },
+        );
+        if let Some(id) = keep
+            && let Some(at) = self.ids.iter().position(|i| *i == id)
+            && let Some(n) = at.checked_sub(1)
+            && let Some(pos) = vix_data_grid::position_of(&self.order, n)
+        {
+            self.row = add_or(pos, 1, usize::MAX);
+        }
+        self.row = self.row.min(self.order.len());
+        self.col = self.col.min(last_index(self.col_count()));
+    }
+
+    /// The id of the cursor's row (the header's when on it).
+    fn cursor_id(&self) -> Option<RowId> {
+        self.stored(self.row).and_then(|s| self.ids.get(s)).copied()
     }
 
     /// The selected row index.
@@ -186,16 +261,22 @@ impl Grid {
         self.col
     }
 
-    /// The first visible row (vertical scroll offset).
+    /// The first visible row (vertical scroll offset), counted with the
+    /// header as row 0, so the body starts at row 1 or later.
     #[must_use]
     pub fn row_scroll(&self) -> usize {
-        self.row_scroll
+        let count = self.row_count();
+        if count <= 1 {
+            count
+        } else {
+            add_or(self.view.row_scroll(), 1, usize::MAX)
+        }
     }
 
     /// The first visible column (horizontal scroll offset).
     #[must_use]
     pub fn col_scroll(&self) -> usize {
-        self.col_scroll
+        self.view.col_scroll()
     }
 
     /// Whether the grid has unsaved edits.
@@ -210,10 +291,10 @@ impl Grid {
         matches!(self.mode, Mode::Edit)
     }
 
-    /// Whether a search query is currently being typed.
+    /// Whether the filter (`/`) is being typed.
     #[must_use]
     pub fn is_finding(&self) -> bool {
-        matches!(self.mode, Mode::Find)
+        matches!(self.mode, Mode::Filter)
     }
 
     /// The in-progress edit text (valid while [`Grid::is_editing`]).
@@ -222,19 +303,37 @@ impl Grid {
         &self.edit_buf
     }
 
-    /// The in-progress find text (valid while [`Grid::is_finding`]).
+    /// The filter text: what `/` is typing, or typed, and what `n` and
+    /// `N` find.
     #[must_use]
     pub fn find_buffer(&self) -> &str {
-        &self.find_buf
+        &self.filter
     }
 
-    /// Serialize the grid back to delimited text (TSV or CSV per the source).
+    /// Serialize the grid back to delimited text (TSV or CSV per the source),
+    /// its rows in the order shown: a sort applies, a filter drops nothing.
     #[must_use]
     pub fn to_text(&self) -> String {
-        if self.tsv {
-            write_tsv(&self.rows)
+        let rows = if self.sorts.is_empty() {
+            self.rows.clone()
         } else {
-            write_csv(&self.rows)
+            let data = self.rows.get(1..).unwrap_or_default();
+            let mut order: Vec<usize> = (0..data.len()).collect();
+            vix_data_grid::sort_rows_by(&mut order, &self.sorts, |r, c| {
+                std::borrow::Cow::Borrowed(
+                    data.get(r)
+                        .and_then(|row| row.get(c))
+                        .map_or("", String::as_str),
+                )
+            });
+            let mut out: Vec<Vec<String>> = self.rows.first().cloned().into_iter().collect();
+            out.extend(order.iter().filter_map(|&r| data.get(r).cloned()));
+            out
+        };
+        if self.tsv {
+            write_tsv(&rows)
+        } else {
+            write_csv(&rows)
         }
     }
 
@@ -247,33 +346,17 @@ impl Grid {
     /// window of `height` rows. Row 0 is a pinned header rendered separately, so
     /// the body always starts at row 1 or later. Called before drawing.
     pub fn ensure_row_visible(&mut self, height: usize) {
-        let height = height.max(1);
-        let count = self.row_count();
-        if count <= 1 {
-            self.row_scroll = count;
-            return;
-        }
-        if self.row >= 1 {
-            if self.row < self.row_scroll {
-                self.row_scroll = self.row;
-            } else if self.row >= add_or(self.row_scroll, height, usize::MAX) {
-                // The row just fits at the bottom of the window.
-                self.row_scroll = sub_or(add_or(self.row, 1, usize::MAX), height, 0);
-            }
-        }
-        // The body starts at row 1 and never scrolls past the last full window.
-        let max_scroll = sub_or(count, height, 0).max(1);
-        self.row_scroll = match self.row_scroll {
-            at if at < 1 => 1,
-            at if at > max_scroll => max_scroll,
-            at => at,
-        };
+        let data_rows = self.order.len();
+        // On the header the body keeps its place, held to the last full window.
+        let cursor = self.row.checked_sub(1).unwrap_or(self.view.row_scroll());
+        self.view.follow_row(cursor, height, data_rows);
     }
 
-    /// Set the horizontal scroll so the selected column is visible. The renderer
-    /// computes `first_visible` from the variable column widths and the viewport.
+    /// Set the horizontal scroll, never past the selected column. Drawing
+    /// moves it again when the selected column does not fit.
     pub fn set_col_scroll(&mut self, first_visible: usize) {
-        self.col_scroll = first_visible.min(self.col.min(last_index(self.col_count())));
+        self.view
+            .set_col_scroll(first_visible.min(self.col.min(last_index(self.col_count()))));
     }
 
     /// Interpret a key event, mutating the grid, and report what the host should
@@ -288,7 +371,7 @@ impl Grid {
         }
         match self.mode {
             Mode::Edit => self.edit_key(key),
-            Mode::Find => self.find_key(key),
+            Mode::Filter => self.filter_key(key),
             Mode::Normal => return self.normal_key(key, page),
         }
         Outcome::Consumed
@@ -314,26 +397,6 @@ impl Grid {
         }
     }
 
-    /// Handle a key while typing a search query.
-    fn find_key(&mut self, key: KeyEvent) {
-        match key.code {
-            KeyCode::Enter => {
-                self.last_query = std::mem::take(&mut self.find_buf);
-                self.mode = Mode::Normal;
-                self.find_from(self.row, self.col, true);
-            }
-            KeyCode::Esc => {
-                self.find_buf.clear();
-                self.mode = Mode::Normal;
-            }
-            KeyCode::Backspace => {
-                self.find_buf.pop();
-            }
-            KeyCode::Char(c) => self.find_buf.push(c),
-            _ => {}
-        }
-    }
-
     /// Handle a key in normal (navigation/command) mode.
     fn normal_key(&mut self, key: KeyEvent, page: usize) -> Outcome {
         let alt = key.modifiers.contains(KeyModifiers::ALT);
@@ -341,29 +404,13 @@ impl Grid {
             self.structural_key(key.code);
             return Outcome::Consumed;
         }
+        if let Some(command) = vix_data_grid::command(&key) {
+            self.grid_command(command, page);
+            return Outcome::Consumed;
+        }
         match key.code {
-            KeyCode::Up | KeyCode::Char('k') => self.move_up(),
-            KeyCode::Down | KeyCode::Char('j') => self.move_down(),
-            KeyCode::Left | KeyCode::Char('h') => self.move_left(),
-            KeyCode::Right | KeyCode::Char('l') => self.move_right(),
-            KeyCode::PageUp => self.row = sub_or(self.row, page.max(1), 0),
-            KeyCode::PageDown => {
-                self.row =
-                    add_or(self.row, page.max(1), usize::MAX).min(last_index(self.row_count()));
-            }
-            KeyCode::Home => self.col = 0,
-            KeyCode::End => self.col = last_index(self.col_count()),
-            KeyCode::Char('g') => self.row = 0,
-            KeyCode::Char('G') => self.row = last_index(self.row_count()),
             KeyCode::Enter | KeyCode::F(2) => self.begin_edit(),
             KeyCode::Delete => self.clear_cell(),
-            KeyCode::Char('s') => self.sort(true),
-            KeyCode::Char('S') => self.sort(false),
-            KeyCode::Char('/') => {
-                self.mode = Mode::Find;
-                self.find_buf.clear();
-            }
-            KeyCode::Char('n') => self.find_from(self.row, self.col, true),
             KeyCode::Char('u') => self.undo(),
             KeyCode::Char('r') if key.modifiers.contains(KeyModifiers::CONTROL) => self.redo(),
             KeyCode::Esc | KeyCode::Char('q') => return Outcome::Close,
@@ -375,8 +422,8 @@ impl Grid {
     /// Handle an Alt+key structural command (insert/delete rows and columns).
     fn structural_key(&mut self, code: KeyCode) {
         match code {
-            KeyCode::Up => self.insert_row(self.row),
-            KeyCode::Down => self.insert_row(add_or(self.row, 1, usize::MAX)),
+            KeyCode::Up => self.insert_row(false),
+            KeyCode::Down => self.insert_row(true),
             KeyCode::Left => self.insert_col(self.col),
             KeyCode::Right => self.insert_col(add_or(self.col, 1, usize::MAX)),
             KeyCode::Delete => self.delete_row(),
@@ -387,22 +434,12 @@ impl Grid {
 
     // ----- cursor movement --------------------------------------------------
 
-    /// Move the cursor up one row, stopping at the top.
-    fn move_up(&mut self) {
-        self.row = sub_or(self.row, 1, 0);
-    }
-
     /// Move the cursor down one row, stopping at the bottom.
     fn move_down(&mut self) {
         let next = add_or(self.row, 1, usize::MAX);
         if next < self.row_count() {
             self.row = next;
         }
-    }
-
-    /// Move the cursor left one column, stopping at the first.
-    fn move_left(&mut self) {
-        self.col = sub_or(self.col, 1, 0);
     }
 
     /// Move the cursor right one column, stopping at the last.
@@ -429,13 +466,15 @@ impl Grid {
             return;
         }
         self.push_undo();
+        let keep = self.cursor_id();
         if let Some(cell) = self
-            .rows
-            .get_mut(self.row)
+            .stored(self.row)
+            .and_then(|s| self.rows.get_mut(s))
             .and_then(|r| r.get_mut(self.col))
         {
             *cell = text;
-            self.dirty = true;
+            self.changed();
+            self.reorder(keep);
         }
     }
 
@@ -445,37 +484,55 @@ impl Grid {
             return;
         }
         self.push_undo();
+        let keep = self.cursor_id();
         if let Some(cell) = self
-            .rows
-            .get_mut(self.row)
+            .stored(self.row)
+            .and_then(|s| self.rows.get_mut(s))
             .and_then(|r| r.get_mut(self.col))
         {
             cell.clear();
-            self.dirty = true;
+            self.changed();
+            self.reorder(keep);
         }
     }
 
     // ----- structural edits -------------------------------------------------
 
-    /// Insert an empty row at index `at` (clamped), as one undo step.
-    fn insert_row(&mut self, at: usize) {
+    /// Insert an empty row above the cursor's row (`below` false) or below
+    /// it, as one undo step. The new row has a new id, and a filter is
+    /// cleared so it is shown.
+    fn insert_row(&mut self, below: bool) {
         self.push_undo();
         let cols = self.col_count().max(1);
-        let at = at.min(self.row_count());
+        let here = self.stored(self.row).unwrap_or(self.rows.len());
+        let at = (if below { add_or(here, 1, here) } else { here }).min(self.rows.len());
+        let id = self.next_id;
+        self.next_id = self.next_id.checked_add(1).unwrap_or(self.next_id);
         self.rows.insert(at, vec![String::new(); cols]);
-        self.row = at;
-        self.dirty = true;
+        self.ids.insert(at.min(self.ids.len()), id);
+        self.filter.clear();
+        self.changed();
+        if at == 0 {
+            self.row = 0;
+        }
+        self.reorder(Some(id));
     }
 
-    /// Delete the current row, keeping at least one row, as one undo step.
+    /// Delete the current row, keeping at least one row, as one undo step;
+    /// a selected row leaves the selection.
     fn delete_row(&mut self) {
-        if self.row_count() <= 1 {
+        let Some(at) = self.stored(self.row).filter(|_| self.rows.len() > 1) else {
             return;
-        }
+        };
         self.push_undo();
-        self.rows.remove(self.row);
-        self.row = self.row.min(last_index(self.row_count()));
-        self.dirty = true;
+        self.rows.remove(at);
+        if at < self.ids.len() {
+            self.ids.remove(at);
+        }
+        let ids = &self.ids;
+        self.view.selection_mut().retain(|id| ids.contains(&id));
+        self.changed();
+        self.reorder(None);
     }
 
     /// Insert an empty column at index `at` (clamped), as one undo step.
@@ -486,7 +543,9 @@ impl Grid {
             row.insert(at.min(row.len()), String::new());
         }
         self.col = at;
-        self.dirty = true;
+        self.changed();
+        self.sorts.clear();
+        self.reorder(self.cursor_id());
     }
 
     /// Delete the current column, keeping at least one column, as one undo step.
@@ -502,65 +561,9 @@ impl Grid {
             }
         }
         self.col = self.col.min(last_index(self.col_count()));
-        self.dirty = true;
-    }
-
-    // ----- sort -------------------------------------------------------------
-
-    /// Sort the data rows (keeping the header fixed) by the current column.
-    /// `ascending` selects the direction. Numeric cells compare numerically.
-    fn sort(&mut self, ascending: bool) {
-        if self.row_count() <= 2 {
-            return;
-        }
-        self.push_undo();
-        let c = self.col;
-        let header = self.rows.remove(0);
-        self.rows.sort_by(|a, b| {
-            let ord = cmp_cells(
-                a.get(c).map_or("", String::as_str),
-                b.get(c).map_or("", String::as_str),
-            );
-            if ascending { ord } else { ord.reverse() }
-        });
-        self.rows.insert(0, header);
-        self.dirty = true;
-    }
-
-    // ----- find -------------------------------------------------------------
-
-    /// Move the cursor to the next cell containing the last query (case
-    /// insensitive), scanning row-major from just after `(from_row, from_col)`
-    /// and wrapping. Does nothing if there is no query or no match.
-    fn find_from(&mut self, from_row: usize, from_col: usize, _forward: bool) {
-        if self.last_query.is_empty() {
-            return;
-        }
-        let needle = self.last_query.to_lowercase();
-        let cols = self.col_count();
-        let Some(total) = self.row_count().checked_mul(cols).filter(|t| *t > 0) else {
-            return;
-        };
-        let Some(start) = from_row
-            .checked_mul(cols)
-            .and_then(|n| n.checked_add(from_col))
-        else {
-            return;
-        };
-        for step in 1..=total {
-            let Some((r, c)) = start
-                .checked_add(step)
-                .and_then(|n| n.checked_rem(total))
-                .and_then(|idx| cell_at(idx, cols))
-            else {
-                return;
-            };
-            if self.cell(r, c).to_lowercase().contains(&needle) {
-                self.row = r;
-                self.col = c;
-                return;
-            }
-        }
+        self.changed();
+        self.sorts.clear();
+        self.reorder(self.cursor_id());
     }
 
     // ----- undo/redo --------------------------------------------------------
@@ -578,6 +581,7 @@ impl Grid {
     fn snapshot(&self) -> Snapshot {
         Snapshot {
             rows: self.rows.clone(),
+            ids: self.ids.clone(),
             row: self.row,
             col: self.col,
         }
@@ -587,9 +591,11 @@ impl Grid {
     fn restore(&mut self, snap: Snapshot) -> Snapshot {
         let prior = self.snapshot();
         self.rows = snap.rows;
-        self.row = snap.row.min(last_index(self.row_count()));
-        self.col = snap.col.min(last_index(self.col_count()));
-        self.dirty = true;
+        self.ids = snap.ids;
+        self.row = snap.row;
+        self.col = snap.col;
+        self.changed();
+        self.reorder(None);
         prior
     }
 
@@ -624,201 +630,5 @@ fn normalize(rows: &mut Vec<Vec<String>>) {
     }
 }
 
-/// Compare two cells: numerically when both parse as numbers, else as strings.
-fn cmp_cells(a: &str, b: &str) -> Ordering {
-    match (a.trim().parse::<f64>(), b.trim().parse::<f64>()) {
-        (Ok(x), Ok(y)) => x.partial_cmp(&y).unwrap_or(Ordering::Equal),
-        _ => a.cmp(b),
-    }
-}
-
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn key(c: char) -> KeyEvent {
-        KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE)
-    }
-
-    fn code(code: KeyCode) -> KeyEvent {
-        KeyEvent::new(code, KeyModifiers::NONE)
-    }
-
-    fn alt(code: KeyCode) -> KeyEvent {
-        KeyEvent::new(code, KeyModifiers::ALT)
-    }
-
-    fn ctrl(c: char) -> KeyEvent {
-        KeyEvent::new(KeyCode::Char(c), KeyModifiers::CONTROL)
-    }
-
-    fn grid() -> Grid {
-        Grid::from_text("a,b,c\n1,2,3\n4,5,6\n", false)
-    }
-
-    #[test]
-    fn parses_into_a_rectangle() {
-        let g = Grid::from_text("a,b,c\n1,2\n", false);
-        assert_eq!(g.row_count(), 2);
-        assert_eq!(g.col_count(), 3);
-        assert_eq!(g.cell(1, 2), "", "short row is padded");
-    }
-
-    #[test]
-    fn empty_input_has_one_cell() {
-        let g = Grid::from_text("", false);
-        assert_eq!(g.row_count(), 1);
-        assert_eq!(g.col_count(), 1);
-    }
-
-    #[test]
-    fn navigation_moves_and_clamps() {
-        let mut g = grid();
-        assert_eq!((g.row(), g.col()), (0, 0));
-        g.handle_key(code(KeyCode::Up), 1);
-        assert_eq!(g.row(), 0, "up at top stays");
-        g.handle_key(code(KeyCode::Down), 1);
-        g.handle_key(key('l'), 1);
-        assert_eq!((g.row(), g.col()), (1, 1));
-        g.handle_key(code(KeyCode::End), 1);
-        assert_eq!(g.col(), 2);
-        g.handle_key(key('G'), 1);
-        assert_eq!(g.row(), 2);
-        g.handle_key(code(KeyCode::Down), 1);
-        assert_eq!(g.row(), 2, "down at bottom stays");
-    }
-
-    #[test]
-    fn edits_a_cell() {
-        let mut g = grid();
-        g.handle_key(code(KeyCode::Down), 1); // row 1
-        g.handle_key(code(KeyCode::Enter), 1); // begin edit
-        assert!(g.is_editing());
-        assert_eq!(g.edit_buffer(), "1", "seeded with current value");
-        g.handle_key(code(KeyCode::Backspace), 1);
-        g.handle_key(key('9'), 1);
-        g.handle_key(code(KeyCode::Enter), 1); // commit, move down
-        assert!(!g.is_editing());
-        assert_eq!(g.cell(1, 0), "9");
-        assert!(g.is_dirty());
-        assert_eq!(g.row(), 2, "Enter commits and moves down");
-    }
-
-    #[test]
-    fn escape_cancels_an_edit() {
-        let mut g = grid();
-        g.handle_key(code(KeyCode::Enter), 1);
-        g.handle_key(key('z'), 1);
-        g.handle_key(code(KeyCode::Esc), 1);
-        assert_eq!(g.cell(0, 0), "a", "cell unchanged");
-        assert!(!g.is_dirty());
-    }
-
-    #[test]
-    fn inserts_and_deletes_rows() {
-        let mut g = grid();
-        let before = g.row_count();
-        g.handle_key(alt(KeyCode::Down), 1); // insert row below
-        assert_eq!(g.row_count(), before + 1);
-        g.handle_key(alt(KeyCode::Delete), 1); // delete it
-        assert_eq!(g.row_count(), before);
-    }
-
-    #[test]
-    fn inserts_and_deletes_columns() {
-        let mut g = grid();
-        let before = g.col_count();
-        g.handle_key(alt(KeyCode::Right), 1);
-        assert_eq!(g.col_count(), before + 1);
-        g.handle_key(alt(KeyCode::Backspace), 1);
-        assert_eq!(g.col_count(), before);
-    }
-
-    #[test]
-    fn keeps_at_least_one_row_and_column() {
-        let mut g = Grid::from_text("x", false);
-        g.handle_key(alt(KeyCode::Delete), 1);
-        g.handle_key(alt(KeyCode::Backspace), 1);
-        assert_eq!(g.row_count(), 1);
-        assert_eq!(g.col_count(), 1);
-    }
-
-    #[test]
-    fn sorts_by_column_keeping_header() {
-        let mut g = Grid::from_text("n\n3\n1\n2\n", false);
-        g.handle_key(key('s'), 1); // ascending
-        assert_eq!(g.cell(0, 0), "n", "header stays first");
-        assert_eq!(g.cell(1, 0), "1");
-        assert_eq!(g.cell(3, 0), "3");
-        g.handle_key(key('S'), 1); // descending
-        assert_eq!(g.cell(1, 0), "3");
-    }
-
-    #[test]
-    fn sort_is_numeric_when_possible() {
-        let mut g = Grid::from_text("n\n10\n9\n", false);
-        g.handle_key(key('s'), 1);
-        assert_eq!(g.cell(1, 0), "9", "9 < 10 numerically, not lexically");
-    }
-
-    #[test]
-    fn finds_a_cell() {
-        let mut g = grid();
-        g.handle_key(key('/'), 1);
-        for c in "5".chars() {
-            g.handle_key(key(c), 1);
-        }
-        g.handle_key(code(KeyCode::Enter), 1);
-        assert_eq!((g.row(), g.col()), (2, 1), "jumped to the cell holding 5");
-    }
-
-    #[test]
-    fn undo_and_redo_round_trip() {
-        let mut g = grid();
-        g.handle_key(code(KeyCode::Enter), 1);
-        g.handle_key(key('Z'), 1);
-        g.handle_key(code(KeyCode::Enter), 1); // commit -> cell becomes "aZ"? seeded "a"+"Z"
-        assert_eq!(g.cell(0, 0), "aZ");
-        g.handle_key(key('u'), 1);
-        assert_eq!(g.cell(0, 0), "a", "undo restores");
-        g.handle_key(ctrl('r'), 1);
-        assert_eq!(g.cell(0, 0), "aZ", "redo reapplies");
-    }
-
-    #[test]
-    fn round_trips_to_text() {
-        let g = grid();
-        assert_eq!(g.to_text(), "a,b,c\n1,2,3\n4,5,6\n");
-    }
-
-    #[test]
-    fn save_and_close_outcomes() {
-        let mut g = grid();
-        assert_eq!(g.handle_key(ctrl('s'), 1), Outcome::Save);
-        assert_eq!(g.handle_key(key('q'), 1), Outcome::Close);
-        assert_eq!(g.handle_key(code(KeyCode::Esc), 1), Outcome::Close);
-        // Esc while editing cancels rather than closing.
-        g.handle_key(code(KeyCode::Enter), 1);
-        assert_eq!(g.handle_key(code(KeyCode::Esc), 1), Outcome::Consumed);
-    }
-
-    #[test]
-    fn vertical_scroll_pins_the_header_and_follows_the_cursor() {
-        let mut g = Grid::from_text("h\n1\n2\n3\n4\n5\n6\n", false);
-        // Header selected: body starts at the first data row.
-        g.ensure_row_visible(3);
-        assert_eq!(g.row_scroll(), 1, "body never shows row 0 (pinned header)");
-        // Move to the last row; the window follows but stays >= 1.
-        g.handle_key(key('G'), 3);
-        g.ensure_row_visible(3);
-        assert!(g.row_scroll() >= 1);
-        assert!(g.row() < g.row_scroll() + 3 && g.row() >= g.row_scroll());
-    }
-
-    #[test]
-    fn tsv_round_trips_with_tabs() {
-        let g = Grid::from_text("a\tb\n1\t2\n", true);
-        assert_eq!(g.col_count(), 2);
-        assert_eq!(g.to_text(), "a\tb\n1\t2\n");
-    }
-}
+mod tests;

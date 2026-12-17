@@ -17,19 +17,28 @@ cargo fmt --all --check                                  # spec/rust-cargo-fmt
 cargo build --workspace --all-targets
 cargo clippy --workspace --all-targets -- -D warnings    # spec/rust-clippy-pedantic
 cargo test --workspace
-# T505: the headless examples must keep running, not just compiling
-cargo run --example list_commands && cargo run --example headless_edit \
-  && cargo run --example render_frame -- <file> && cargo run --example textops_pipeline -- <file> \
-  && cargo run --example query_search -- <dir> <pattern>
-# T828: the library-API examples, each asserting its own output (list in tui/examples/index.md)
-for e in scratch_undo action_catalog keymap_lookup syntax_highlight edit_plan_apply \
-  dependency_scan idle_frames theme_catalog structural_replace snippet_library \
-  editorconfig_resolve textops_transforms i18n_lookup; do cargo run --example "$e"; done
+# T505: the headless examples must keep running, not just compiling; T828: the
+# library-API examples each assert their own output (tui/examples/index.md).
+# T990: one build of all of them, then each executable in order.
+scripts/run-examples
 cargo doc --workspace --no-deps                          # RUSTDOCFLAGS=-D warnings
 cargo run --example list_commands -- --write && git diff --exit-code -- docs/reference/  # T305: generated reference current?
 cargo run --example generate_man && git diff --exit-code -- tui/man/          # T307: man page current?
 python3 scripts/check-docs                               # documentation integrity
 ```
+
+**The examples build once (T990).** `scripts/run-examples` holds the one list
+of example runs (`--list` prints it) for `scripts/check` and `scripts/ci
+examples`. It builds every example with one `cargo build`, reads each
+executable's path from cargo's JSON messages and runs them from the repository
+root in order, stopping at the first failure; a `cargo run --example` per run
+paid a cargo start-up and a workspace freshness check 20 times. Measured on
+an Apple silicon Mac, debug profile: 21 s to 13 s with nothing to rebuild, 37 s
+to 26 s after a change to `vix-tui`. With `CARGO_BUILD_TARGET` or a
+`CARGO_TARGET_<TRIPLE>_RUNNER` set it falls back to `cargo run` for each run,
+which applies the runner. `scripts/test-run-examples` tests it with a stub
+`cargo`. The macOS and Windows job in `ci.yml` keeps its own shorter list
+(no chaos monkey).
 
 `scripts/check` also takes `--tier fast|push|full` (T760, see
 [`spec/local-ci`](../local-ci/index.md)); the forges and a landing always mean
@@ -205,7 +214,7 @@ cost money or, on GitLab, are exhausted. Two tiers:
 - **Weekly schedule, version tags and `workflow_dispatch`:** everything else.
   The macOS and Windows test matrix, `cargo hack --each-feature` and the other
   feature combinations, semver, offline tests, coverage, MSRV, binary size,
-  the GUI matrix (`gui.yml`), mutation testing (`mutants.yml`), fuzzing (`fuzz.yml`) and the chaos
+  the GUI matrix (`gui.yml`), mutation testing (`mutants.yml`), fuzzing (`fuzz.yml`), the monthly beta toolchain (`beta.yml`) and the chaos
   monkey (`chaos.yml`, nightly) all run here. **No check was removed, only
   moved**: a regression they would catch surfaces on the next scheduled run or
   at the latest on the release tag.
@@ -246,7 +255,7 @@ does and exists on GitHub only; GitLab and Codeberg can call the same job.
   `test-secret-scan-history`, `test-identifier-scan`, `test-ci`, `test-check-linux`,
   `test-check-alpine`, `test-build-linux-packages`,
   `test-build-package-repos`, `test-release-local`, `test-verify-release`,
-  `test-desktop-apps`, `test-clean-room`, `test-check-groups`, `test-check-gui`, `test-publish`,
+  `test-desktop-apps`, `test-clean-room`, `test-check-groups`, `test-check-gui`, `test-run-examples`, `test-smell-ratchet`, `test-notes`, `test-publish`,
   `test-flaky-hunt`, `test-test-impact`, `test-bench-editors`,
   `test-bench-compare`, `test-bench-budgets`, `test-network-capture`; the
   bench ones run the benchmark harnesses on fixture programs and the budget
@@ -450,6 +459,23 @@ nightly with `cargo fuzz`. Unlike mutation testing it is not advisory: a target 
 invariants, so a failure is a real bug. The job fails and uploads the crashing input as
 `fuzz-<target>`, to be turned into a unit test in the owning crate (`fuzz/README.md`).
 
+### Beta toolchain (T1027)
+
+`.github/workflows/beta.yml` (GitHub only) builds the workspace with every target, runs
+`cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace` on Rust's
+**beta** channel (`RUSTUP_TOOLCHAIN=beta` over the pinned `rust-toolchain.toml`), on Linux, macOS
+and Windows, on the 3rd of each month and on manual dispatch. Beta becomes the next stable
+release about six weeks later, so a new lint, a changed inference or a standard-library change
+shows up before the pin is bumped. It never blocks a merge: it runs only on its schedule or by
+hand and no required check depends on it. A failing scheduled run opens a GitHub issue, *"Beta
+toolchain run failed"*, linking the run, unless one is already open, so the breakage becomes a
+task.
+
+Its first runs failed on Windows, not on beta: clippy had never run there (the per-push `check`
+job lints on Linux), and about forty warnings in code compiled only off Unix or only used by
+Unix tests had collected. They were fixed, and the weekly macOS and Windows `build + test` jobs
+in `ci.yml` now run `cargo clippy --workspace --all-targets -- -D warnings` too.
+
 ### Desktop GUIs (T641, T642, T647)
 
 `.github/workflows/gui.yml` (GitHub only) builds the desktop GUIs — `gui/`, a separate Cargo
@@ -497,8 +523,11 @@ replaces a file with a directory, deletes a directory; each write with a new mod
 time), then calls `App::check_file_changes` so clean buffers reload and dirty ones warn at
 once. The churn has its own generator, so a seed's input stream is the same with or without
 it. It also asserts, after every event, that the cursor, selections and extra
-carets lie inside the text. A failure prints the seed, Vix's own stack frames and the
-last events; `--seed N --iterations 1` replays it. It is not in the per-push gate;
+carets lie inside the text. A failure prints the seed, Vix's own stack frames, the
+last events and the command that replays it (`--seed N --iterations 1`, the same
+`--events` and the pass's flag). `--slow MS` prints each event that took MS
+milliseconds or more with its input and draw times, which finds the cause of a
+watchdog timeout that is slowness and not a hang (T977). It is not in the per-push gate;
 `scripts/check` (and `scripts/ci examples`) runs only a three-iteration fixed-seed smoke, and
 a two-iteration one with `--churn 1`, so the driver cannot rot.
 

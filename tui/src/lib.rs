@@ -62,6 +62,7 @@ pub mod capability;
 pub mod cli;
 pub mod crash;
 pub mod entry;
+pub mod forward_cli;
 pub mod frame_gate;
 pub mod frame_signal;
 pub(crate) mod geo;
@@ -70,6 +71,7 @@ pub(crate) mod graphics_probe;
 pub mod mcp;
 #[cfg(feature = "network-canary")]
 mod network_canary;
+pub mod playback;
 pub mod profile;
 pub mod remote;
 pub mod stall;

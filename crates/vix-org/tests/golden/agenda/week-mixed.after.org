@@ -1,0 +1,20 @@
+Week-agenda (W51):
+Monday     14 December 2026 W51
+  case:       Sched. 2x:  TODO Review
+  case:       Scheduled:  DONE Old
+  case:        4 d. ago:  TODO Overdue
+  case:       In   4 d.:  TODO Pay rent
+Tuesday    15 December 2026
+  case:       Scheduled:  TODO Water
+Wednesday  16 December 2026
+  case:       10:00-11:00 Meeting
+  case:       Scheduled:  TODO Water
+Thursday   17 December 2026
+  case:       Scheduled:  TODO Water
+Friday     18 December 2026
+  case:       Scheduled:  TODO Water
+  case:       Deadline:   TODO Pay rent
+Saturday   19 December 2026
+  case:       Scheduled:  TODO Water
+Sunday     20 December 2026
+  case:       Scheduled:  TODO Water

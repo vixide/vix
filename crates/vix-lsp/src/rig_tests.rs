@@ -31,6 +31,8 @@ pub(crate) fn file() -> PathBuf {
 /// A client wired to one scripted server.
 pub(crate) struct Rig {
     pub(crate) lsp: Lsp,
+    /// The language id (server key) of the scripted server.
+    lang: String,
     out: Receiver<Vec<u8>>,
     pub(crate) tx: Sender<Incoming>,
     decoder: frame::Decoder,
@@ -84,18 +86,28 @@ fn blank_server(wtx: Sender<Vec<u8>>, rx: Receiver<Incoming>, ready: bool) -> Se
 impl Rig {
     /// A rig whose server has (`ready`) or has not yet finished `initialize`.
     pub(crate) fn new(ready: bool) -> Self {
-        let config = ServerConfig {
-            language_id: LANG.into(),
-            extensions: vec!["rs".into()],
-            command: vec!["sleep".into(), "60".into()],
-        };
+        Rig::serving(
+            ServerConfig {
+                language_id: LANG.into(),
+                extensions: vec!["rs".into()],
+                command: vec!["sleep".into(), "60".into()],
+            },
+            ready,
+        )
+    }
+
+    /// A rig whose scripted server stands in for `config` (its command is
+    /// never run).
+    pub(crate) fn serving(config: ServerConfig, ready: bool) -> Self {
+        let lang = config.language_id.clone();
         let mut lsp = Lsp::new(true, vec![config], &[PathBuf::from("/proj")]);
         let (wtx, out) = channel();
         let (tx, rx) = channel();
         lsp.servers
-            .insert(LANG.into(), blank_server(wtx, rx, ready));
+            .insert(lang.clone(), blank_server(wtx, rx, ready));
         Rig {
             lsp,
+            lang,
             out,
             tx,
             decoder: frame::Decoder::new(),
@@ -112,7 +124,7 @@ impl Rig {
 
     /// The server under test.
     pub(crate) fn server(&mut self) -> &mut Server {
-        self.lsp.servers.get_mut(LANG).expect("rig server")
+        self.lsp.servers.get_mut(&self.lang).expect("rig server")
     }
 
     /// Everything written to the server since the last call.

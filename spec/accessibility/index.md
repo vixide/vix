@@ -121,6 +121,20 @@ The database browser's history and saved-query lists go back to the
 workbench on Esc when a connection is open; opened with none (straight
 from the editor), Esc closes the browser.
 
+**Hints name the active keymap's key** (T994). A message or hint that tells
+someone to press a key gets that key from the keymap in use
+(`vix_keybindings::key_hint`: `Alt+X` in Emacs, `Ctrl+Shift+P` in VS
+Code, a chord such as `Ctrl+X Ctrl+F`, a leader sequence such as
+`SPC f f`), never from text written for one keymap. Where the keymap
+binds no key to the action, the hint names its menu path instead
+(`vix_menu::menu_path`: `File → Save` in Vi), or is left out (the
+welcome's explorer hint in Emacs and Vi). A key an overlay reads in its
+own handler, before any keymap sees it (a structured editor's Ctrl+S, the
+terminal's Ctrl+]), is the same in every keymap and may be spelled.
+`tui/tests/key_hints.rs` fails on a catalog string that spells a modified
+key unless its `ALLOWED` list names the string and the handler that
+reads the key.
+
 ## 6. Messages are kept
 
 The status line shows only its latest message and never times out. In

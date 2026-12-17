@@ -750,28 +750,27 @@ pub(super) fn draw_git_log(app: &mut App, frame: &mut Frame, area: Rect) {
     app.layout.git_log = chunk(&chunks, 0);
 }
 
-/// Draw the right-click context menu from `CONTEXT_ITEMS`; `menu.separator`
-/// entries become blank rows.
+/// Draw the right-click context menu from the open menu's rows (the
+/// editor's `CONTEXT_ITEMS` or a grid's, T1033): separators become rules,
+/// an item that cannot apply is dimmed with its reason.
 pub(super) fn draw_context_menu(app: &mut App, frame: &mut Frame, area: Rect) {
-    use crate::app::CONTEXT_ITEMS;
     let Some(cm) = app.context_menu.as_ref() else {
         return;
     };
-    let labels: Vec<String> = CONTEXT_ITEMS
+    let entries = app.context_entries();
+    let labels: Vec<String> = entries
         .iter()
-        .map(|&(label, action)| {
-            if action == "menu.separator" {
-                String::new()
-            } else {
-                t!(label).to_string()
-            }
+        .map(|e| match (e.is_separator(), e.reason) {
+            (true, _) => String::new(),
+            (false, Some(reason)) => format!("{} ({})", t!(e.label), t!(reason)),
+            (false, None) => t!(e.label).to_string(),
         })
         .collect();
     let width = (u16::try_from(labels.iter().map(|l| l.chars().count()).max().unwrap_or(8))
         .unwrap_or(u16::MAX))
     .plus(4)
     .min(area.width);
-    let height = (u16::try_from(CONTEXT_ITEMS.len()).unwrap_or(u16::MAX))
+    let height = (u16::try_from(entries.len()).unwrap_or(u16::MAX))
         .plus(2)
         .min(area.height);
     // Clamp so the menu stays on screen near the click.
@@ -783,6 +782,25 @@ pub(super) fn draw_context_menu(app: &mut App, frame: &mut Frame, area: Rect) {
         width,
         height,
     };
+    let lines: Vec<Line> = entries
+        .iter()
+        .zip(&labels)
+        .enumerate()
+        .map(|(i, (e, label))| {
+            if e.is_separator() {
+                return Line::from(Span::styled(
+                    "─".repeat(usize::from(width.minus(2))),
+                    theme::dim(),
+                ));
+            }
+            let style = match (i == cm.selected, e.reason.is_some()) {
+                (true, _) => theme::selected(),
+                (false, true) => theme::dim(),
+                (false, false) => theme::base(),
+            };
+            Line::from(Span::styled(format!(" {label} "), style))
+        })
+        .collect();
     frame.render_widget(Clear, rect);
     let block = Block::default()
         .style(theme::base())
@@ -791,26 +809,6 @@ pub(super) fn draw_context_menu(app: &mut App, frame: &mut Frame, area: Rect) {
         .border_style(theme::title(true));
     let inner = block.inner(rect);
     frame.render_widget(block, rect);
-
-    let lines: Vec<Line> = CONTEXT_ITEMS
-        .iter()
-        .enumerate()
-        .map(|(i, (_, action))| {
-            if *action == "menu.separator" {
-                Line::from(Span::styled(
-                    "─".repeat(usize::from(inner.width)),
-                    theme::dim(),
-                ))
-            } else {
-                let text = format!(" {} ", labels.get(i).map_or("", String::as_str));
-                if i == cm.selected {
-                    Line::from(Span::styled(text, theme::selected()))
-                } else {
-                    Line::from(Span::raw(text))
-                }
-            }
-        })
-        .collect();
     frame.render_widget(Paragraph::new(lines), inner);
     app.layout.context_menu = rect;
 }

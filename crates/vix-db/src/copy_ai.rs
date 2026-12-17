@@ -143,7 +143,7 @@ impl Browser {
             return;
         }
         let types = self.result_column_types();
-        let order = self.grid.filtered();
+        let order = self.shown_rows();
         let start = self.grid.scroll.min(order.len());
         let rows: Vec<&Vec<String>> = order
             .iter()

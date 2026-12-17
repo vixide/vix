@@ -25,7 +25,7 @@ pub use columns::{
     ColumnDef, ColumnRow, ColumnsSpec, DblockFlags, DblockParams, apply_column_edit,
     build_column_table, columns_spec_anchor, parse_all_values, parse_columns_spec,
     parse_dblock_params, render_columnview_dblock, resolve_columns_spec, todo_keywords,
-    update_all_columnview_dblocks, update_columnview_dblock,
+    todo_keywords_in, update_all_columnview_dblocks, update_columnview_dblock,
 };
 
 #[cfg(test)]
@@ -34,33 +34,34 @@ mod headline_nav;
 use headline_nav::{governing, relevel};
 pub use headline_nav::{
     governing_subtree, headlines, nav_backward_same, nav_forward_same, nav_next, nav_parent,
-    nav_prev, new_heading, paste_subtree, refile, sort_children,
+    nav_prev, new_heading, paste_subtree, refile, sort_children, startup_folds,
 };
 
 mod todo_meta;
 pub use todo_meta::{
-    close_headline, has_checkbox, move_subtree_down, move_subtree_up, priority, priority_down,
-    priority_up, set_priority, toggle_checkbox, update_statistics,
+    close_headline, cycle_todo_at, has_checkbox, move_subtree_down, move_subtree_up, priority,
+    priority_down, priority_up, set_default_logging, set_default_todo_keywords, set_priority,
+    shift_todo_at, switch_todo_set_at, toggle_checkbox, update_statistics,
 };
-use todo_meta::{headline_todo, split_keyword, strip_priority};
+use todo_meta::{headline_todo, strip_priority};
 
 mod properties_and_dates;
-use properties_and_dates::{TAGS, line_of_char};
+use properties_and_dates::{TAGS, line_of_char, realign_tags};
 pub use properties_and_dates::{
-    archive_subtree, get_tags, plan, set_property, set_tags, shift_timestamp_at, timestamp_for,
-    toggle_tag,
+    archive_subtree, archive_subtree_in, get_tags, plan, set_property, set_tags,
+    shift_timestamp_at, timestamp_for, toggle_tag,
 };
 
 mod text_refs;
 pub use text_refs::{
-    column_view, footnote, id_location, link_at, link_pos, occur_folds, replace_src_body,
-    src_block_at, todo_tree_folds,
+    ProseCount, column_view, file_word_goal, footnote, heading_word_goal, id_location, link_at,
+    link_pos, occur_folds, prose_count, replace_src_body, src_block_at, todo_tree_folds,
 };
 
 mod agenda;
 pub use agenda::{
-    AgendaItem, agenda, agenda_items, clock_in, clock_out, render_agenda, render_list, search,
-    stuck_projects, tags_match, time_report, todo_list,
+    AgendaItem, agenda, agenda_items, agenda_view, agenda_view_mapped, clock_in, clock_out,
+    render_agenda, render_list, search, stuck_projects, tags_match, time_report, todo_list,
 };
 
 mod export;
@@ -88,11 +89,6 @@ pub(crate) fn next(from: usize) -> usize {
 pub(crate) fn line_at<'a>(lines: &[&'a str], i: usize) -> &'a str {
     lines.get(i).copied().unwrap_or("")
 }
-
-/// The TODO keywords Org cycles through (besides the empty state).
-const TODO: &str = "TODO";
-/// The terminal state of the TODO cycle.
-const DONE: &str = "DONE";
 
 /// The number of leading `*` of a headline (followed by a space), or `None` for
 /// a non-headline line.
@@ -219,63 +215,23 @@ fn reindent_subtree(text: &str, line: usize, deeper: bool) -> Option<String> {
     let mut out: Vec<String> = lines.iter().map(|s| (*s).to_string()).collect();
     for l in out.iter_mut().take(end).skip(start) {
         if headline_level(l).is_some() {
-            if deeper {
-                l.insert(0, '*');
-            } else {
-                l.remove(0);
-            }
+            let lead = if deeper { "**" } else { "" };
+            *l = realign_tags(&format!("{lead}{}", l.get(1..).unwrap_or_default()));
         }
     }
     Some(out.join("\n"))
 }
 
-/// Cycle the TODO state of the headline at `line`: none → `TODO` → `DONE` → none.
-/// `None` if `line` is not a headline.
+/// Cycle headline `line`'s keyword within its set (the file's `#+TODO` lines), as Org does.
 #[must_use]
 pub fn cycle_todo(text: &str, line: usize) -> Option<String> {
-    let mut lines: Vec<String> = text.split('\n').map(str::to_string).collect();
-    let target = lines.get(line)?;
-    let stars = headline_level(target)?;
-    let (prefix, rest) = target.split_at_checked(next(stars))?; // include the space
-    let new_rest = if let Some(after) = rest.strip_prefix(&format!("{TODO} ")) {
-        format!("{DONE} {after}")
-    } else if rest == TODO {
-        DONE.to_string()
-    } else if let Some(after) = rest.strip_prefix(&format!("{DONE} ")) {
-        after.to_string()
-    } else if rest == DONE {
-        String::new()
-    } else {
-        format!("{TODO} {rest}")
-    };
-    let rewritten = format!("{prefix}{new_rest}");
-    *lines.get_mut(line)? = rewritten;
-    Some(lines.join("\n"))
+    todo_meta::cycle_in_sets(text, line)
 }
 
-/// Rewrite `headline` so its TODO keyword is `keyword` (e.g. `DONE`), replacing
-/// any existing `TODO`/`DONE` keyword or inserting one before the title text.
-/// Returns the line unchanged if it is not a headline.
+/// `headline` with its keyword (by Org's default set) set to `keyword`.
+#[cfg(test)]
 fn set_headline_keyword(headline: &str, keyword: &str) -> String {
-    let Some(stars) = headline_level(headline) else {
-        return headline.to_string();
-    };
-    let Some((prefix, rest)) = headline.split_at_checked(next(stars)) else {
-        return headline.to_string();
-    }; // include the space
-    let body = rest
-        .strip_prefix(&format!("{TODO} "))
-        .or_else(|| rest.strip_prefix(&format!("{DONE} ")))
-        .unwrap_or(if rest == TODO || rest == DONE {
-            ""
-        } else {
-            rest
-        });
-    if body.is_empty() {
-        format!("{prefix}{keyword}")
-    } else {
-        format!("{prefix}{keyword} {body}")
-    }
+    todo_meta::keywords::set_keyword(&todo_meta::keywords::todo_sets(""), headline, keyword)
 }
 
 #[cfg(test)]
@@ -386,26 +342,26 @@ mod tests {
     fn tags_get_set_and_toggle() {
         assert_eq!(get_tags(DOC, 2).as_deref(), Some("old"));
         let text = set_tags(DOC, 2, "work urgent").expect("set");
-        assert!(text.contains("* One :work:urgent:"));
+        assert!(text.contains(&format!("* One{}:work:urgent:", " ".repeat(59))));
         let text = set_tags(&text, 2, "").expect("clear");
         assert!(text.contains("\n* One\n"));
         let text = toggle_tag(DOC, 1, "ARCHIVE").expect("toggle on");
         assert!(text.contains(":old:ARCHIVE:"));
         let text = toggle_tag(&text, 1, "ARCHIVE").expect("toggle off");
-        assert!(text.contains("* One :old:"));
+        assert!(text.contains(&format!("* One{}:old:", " ".repeat(67))));
     }
 
     #[test]
     fn set_property_creates_and_updates_drawer() {
         let text = set_property("* H\nbody", 0, "ID", "42").expect("create");
-        assert_eq!(text, "* H\n:PROPERTIES:\n:ID: 42\n:END:\nbody");
+        assert_eq!(text, "* H\n:PROPERTIES:\n:ID:       42\n:END:\nbody");
         let text = set_property(&text, 0, "id", "43").expect("update");
-        assert!(text.contains(":id: 43") && !text.contains(":ID: 42"));
+        assert!(text.contains(":id:       43") && !text.contains(":ID:"));
         // A planning line stays between headline and drawer.
         let text = set_property("* H\nSCHEDULED: <2026-01-01 Thu>", 0, "K", "v").expect("plan");
         assert_eq!(
             text,
-            "* H\nSCHEDULED: <2026-01-01 Thu>\n:PROPERTIES:\n:K: v\n:END:"
+            "* H\nSCHEDULED: <2026-01-01 Thu>\n:PROPERTIES:\n:K:        v\n:END:"
         );
     }
 
@@ -444,7 +400,7 @@ mod tests {
         let text = plan("* H\nbody", 0, "SCHEDULED", "<2026-08-05 Wed>").expect("insert");
         assert_eq!(text, "* H\nSCHEDULED: <2026-08-05 Wed>\nbody");
         let text = plan(&text, 0, "DEADLINE", "<2026-08-09 Sun>").expect("append");
-        assert!(text.contains("SCHEDULED: <2026-08-05 Wed> DEADLINE: <2026-08-09 Sun>"));
+        assert!(text.contains("DEADLINE: <2026-08-09 Sun> SCHEDULED: <2026-08-05 Wed>"));
         let text = plan(&text, 0, "DEADLINE", "<2026-08-10 Mon>").expect("replace");
         assert!(text.contains("DEADLINE: <2026-08-10 Mon>"));
         assert!(!text.contains("2026-08-09"));
@@ -909,7 +865,7 @@ mod tests {
 
     #[test]
     fn toggles_checkboxes() {
-        assert_eq!(toggle_checkbox("- [ ] a", 0).unwrap(), "- [x] a");
+        assert_eq!(toggle_checkbox("- [ ] a", 0).unwrap(), "- [X] a");
         assert_eq!(toggle_checkbox("- [x] a", 0).unwrap(), "- [ ] a");
         assert_eq!(toggle_checkbox("- [-] a", 0).unwrap(), "- [ ] a");
         assert_eq!(toggle_checkbox("plain", 0), None);

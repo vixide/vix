@@ -188,7 +188,7 @@ fn checkboxes_update_their_parents_and_ctrl_c_ctrl_c_picks_the_right_job() {
     let mut app = scratch("* Task [0/2]\n- [ ] one\n- [ ] two\n");
     goto(&mut app, 1);
     app.org_action("org.toggle_checkbox");
-    assert!(text(&app).contains("- [x] one"), "{}", text(&app));
+    assert!(text(&app).contains("- [X] one"), "{}", text(&app));
     assert!(text(&app).contains("[1/2]"), "{}", text(&app));
     // C-c C-c on a checkbox line toggles it back.
     app.org_action("org.ctrl_c_ctrl_c");
@@ -968,11 +968,12 @@ fn agenda_views_list_tasks_and_search() {
         assert!(app.agenda.is_some(), "{action}");
         assert!(app.editor.active_tab().unwrap().read_only, "{action}");
         let count = app.agenda.as_ref().unwrap().items.len();
-        assert_eq!(
-            app.status,
-            t!("status.org_agenda_view", count = count).to_string(),
-            "{action}"
-        );
+        let key = if action == "org.agenda" {
+            "status.org_agenda_span_keys" // a span agenda also names its keys
+        } else {
+            "status.org_agenda_view"
+        };
+        assert_eq!(app.status, t!(key, count = count).to_string(), "{action}");
     }
     app.org_action("org.agenda.todo");
     assert!(text(&app).contains("write docs"), "{}", text(&app));
@@ -1173,7 +1174,7 @@ fn archiving_into_a_file_without_a_trailing_newline_starts_a_fresh_line() {
     goto(&mut app, 1);
     app.org_action("org.archive.subtree");
     let archived = std::fs::read_to_string(d.join("n.org_archive")).unwrap();
-    assert!(archived.starts_with("* Old\n* Gone"), "{archived}");
+    assert!(archived.starts_with("* Old\n\n* Gone"), "{archived}");
     assert!(archived.ends_with('\n'));
 }
 

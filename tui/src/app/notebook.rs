@@ -334,8 +334,7 @@ impl View {
     }
 }
 
-/// An output's rows: its text (at most `OUTPUT_ROWS` lines), an image note,
-/// or a note that it cannot be shown.
+/// An output's rows: its text (at most `OUTPUT_ROWS` lines), an image note, or why it can't show.
 fn output_rows(output: &serde_json::Value, push: &mut dyn FnMut(RowKind, String)) {
     match notebook::shown(output) {
         Shown::Text {
@@ -390,26 +389,27 @@ fn output_rows(output: &serde_json::Value, push: &mut dyn FnMut(RowKind, String)
     }
 }
 
-/// A directory only this user can enter, removed with everything in it
-/// when dropped: where an output image is written to open it in a tab.
+/// A user-only directory, removed with its contents on drop, for an output image opened in a tab.
 #[cfg(feature = "image")]
 struct PrivateDir(PathBuf);
 
 #[cfg(feature = "image")]
 impl PrivateDir {
-    /// Create `vix-notebook-<pid>-<n>` in the temporary directory (mode
-    /// `0700` on Unix), never reusing an existing path.
+    /// Make `vix-notebook-<pid>-<n>` in the temp dir (`0700` on Unix), never reusing a path.
     fn create() -> std::io::Result<Self> {
         let base = vix_fileops::user_dirs::temp_dir();
         let mut last = None;
         for n in 0u32..16 {
             let path = base.join(format!("vix-notebook-{}-{n}", std::process::id()));
-            let mut builder = std::fs::DirBuilder::new();
             #[cfg(unix)]
-            {
+            let builder = {
                 use std::os::unix::fs::DirBuilderExt as _;
+                let mut builder = std::fs::DirBuilder::new();
                 builder.mode(0o700);
-            }
+                builder
+            };
+            #[cfg(not(unix))]
+            let builder = std::fs::DirBuilder::new();
             match builder.create(&path) {
                 Ok(()) => return Ok(Self(path)),
                 Err(e) => last = Some(e),

@@ -9,7 +9,9 @@
 //! open buffers, skipping every target whose text changed since the plan was
 //! made, and returns one outcome per file. The [`PlanMode`] is the source's
 //! policy for open buffers, kept exactly as each flow had it before the plan
-//! type existed.
+//! type existed. Every change a plan makes in [`PlanMode::Review`] or
+//! [`PlanMode::Lsp`] is recorded, with what it replaced, in the project's
+//! revert journal (T1046, `multi_edit_revert.rs`).
 
 #![cfg_attr(
     not(test),
@@ -27,10 +29,10 @@ use std::path::Path;
 use std::sync::Arc;
 
 use vix_authority::Authority;
-use vix_edit_plan::{Current, EditPlan, Outcome, Target, Wrote};
+use vix_edit_plan::{Current, EditPlan, Fingerprint, Outcome, Target, Wrote};
+use vix_undo_store::revert_journal::Step;
 
 use super::App;
-use super::workspace_edit::{Before, Changed};
 
 /// How a plan treats a file that is open in a tab.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -38,7 +40,7 @@ pub(crate) enum PlanMode {
     /// Replace in Files, Structural Replace, editable results: a read-only
     /// tab is refused; a dirty tab is changed in its buffer only and left
     /// dirty; anything else is written in the file's encoding and a clean tab
-    /// on it refreshed.
+    /// on it refreshed. Each change is recorded for a revert (T1046).
     Review,
     /// A language server's workspace edit: an open tab is changed in its
     /// buffer and marked dirty; a closed file is rewritten; a read-only tab,
@@ -71,11 +73,34 @@ struct AppTarget<'a> {
     mode: PlanMode,
     /// The file authority.
     auth: Arc<dyn Authority>,
-    /// What each change replaced ([`PlanMode::Lsp`] only), for a revert.
-    changed: Vec<Changed>,
+    /// What each change replaced, for a revert (not in an agent's mode).
+    changed: Vec<Step>,
+    /// A change whose earlier contents could not be read, so it cannot be
+    /// reverted: the file and why.
+    unrecordable: Option<(std::path::PathBuf, String)>,
 }
 
 impl AppTarget<'_> {
+    /// Whether this mode records its changes for a revert.
+    fn records(&self) -> bool {
+        matches!(self.mode, PlanMode::Review | PlanMode::Lsp)
+    }
+
+    /// Record that `path` held `before` (a file about to be replaced or
+    /// deleted), or that it could not be read.
+    fn record_deleted(&mut self, path: &Path) {
+        if !self.records() || !self.auth.exists(path) {
+            return;
+        }
+        match self.auth.read_to_string_guarded(path) {
+            Ok(before) => self.changed.push(Step::deleted(path, before)),
+            Err(e) => {
+                self.unrecordable
+                    .get_or_insert_with(|| (path.to_path_buf(), e.to_string()));
+            }
+        }
+    }
+
     /// The tab open on `path`: by its canonical path in [`PlanMode::Review`]
     /// (as tabs store it), and matching either raw or canonical path
     /// otherwise.
@@ -151,20 +176,31 @@ impl Target for AppTarget<'_> {
         match self.mode {
             PlanMode::Review => {
                 let tabs = &mut self.app.editor.tabs;
-                if let Some(tab) = idx.and_then(|i| tabs.get_mut(i))
-                    && tab.dirty
-                {
+                let in_buffer = idx
+                    .and_then(|i| tabs.get_mut(i))
+                    .is_some_and(|tab| tab.dirty);
+                if in_buffer && let Some(tab) = idx.and_then(|i| tabs.get_mut(i)) {
                     tab.editor.set_content(after);
-                    return Ok(Wrote::Buffer);
+                } else {
+                    self.auth
+                        .write_text_in_file_encoding(path, after)
+                        .map_err(|e| e.to_string())?;
+                    if let Some(tab) = idx.and_then(|i| tabs.get_mut(i)) {
+                        tab.editor.set_content(after);
+                        tab.dirty = false;
+                    }
                 }
-                self.auth
-                    .write_text_in_file_encoding(path, after)
-                    .map_err(|e| e.to_string())?;
-                if let Some(tab) = idx.and_then(|i| tabs.get_mut(i)) {
-                    tab.editor.set_content(after);
-                    tab.dirty = false;
-                }
-                Ok(Wrote::Disk)
+                self.changed.push(Step::edited(
+                    path,
+                    in_buffer,
+                    before,
+                    Fingerprint::of(after).value(),
+                ));
+                Ok(if in_buffer {
+                    Wrote::Buffer
+                } else {
+                    Wrote::Disk
+                })
             }
             PlanMode::Lsp => {
                 if let Some(tab) = idx.and_then(|i| self.app.editor.tabs.get_mut(i)) {
@@ -173,22 +209,22 @@ impl Target for AppTarget<'_> {
                     tab.editor.set_cursor(caret);
                     tab.dirty = true;
                     tab.preview = false;
-                    self.changed.push(Changed {
-                        path: path.to_path_buf(),
-                        before: Before::Buffer {
-                            text: before.to_string(),
-                        },
-                        after: after.to_string(),
-                    });
+                    self.changed.push(Step::edited(
+                        path,
+                        true,
+                        before,
+                        Fingerprint::of(after).value(),
+                    ));
                     return Ok(Wrote::Buffer);
                 }
                 write_in_file_encoding(self.auth.as_ref(), path, after)
                     .map_err(|e| e.to_string())?;
-                self.changed.push(Changed {
-                    path: path.to_path_buf(),
-                    before: Before::Disk(before.to_string()),
-                    after: after.to_string(),
-                });
+                self.changed.push(Step::edited(
+                    path,
+                    false,
+                    before,
+                    Fingerprint::of(after).value(),
+                ));
                 Ok(Wrote::Disk)
             }
             #[cfg(feature = "ai")]
@@ -211,13 +247,24 @@ impl Target for AppTarget<'_> {
         if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
             self.auth.create_dir_all(dir).map_err(|e| e.to_string())?;
         }
+        // An overwritten file is recorded as deleted, then created again.
+        self.record_deleted(path);
         self.auth
             .write_atomic(path, text.as_bytes())
-            .map_err(|e| e.to_string())
+            .map_err(|e| e.to_string())?;
+        if self.records() {
+            self.changed
+                .push(Step::created(path, Fingerprint::of(text).value()));
+        }
+        Ok(())
     }
 
     fn rename(&mut self, from: &Path, to: &Path) -> Result<(), String> {
+        self.record_deleted(to);
         self.auth.rename(from, to).map_err(|e| e.to_string())?;
+        if self.records() {
+            self.changed.push(Step::renamed(from, to));
+        }
         if let Some(tab) = self
             .tab_index(from)
             .and_then(|i| self.app.editor.tabs.get_mut(i))
@@ -228,6 +275,7 @@ impl Target for AppTarget<'_> {
     }
 
     fn remove(&mut self, path: &Path) -> Result<(), String> {
+        self.record_deleted(path);
         self.auth.remove_file(path).map_err(|e| e.to_string())
     }
 }
@@ -236,21 +284,40 @@ impl App {
     /// Apply `plan` with the open-buffer policy `mode`: every write goes
     /// through the current authority (or into an open buffer), a target whose
     /// text is no longer the text the plan was made from is skipped, and the
-    /// outcome has one entry per operation. Also returns, for
-    /// [`PlanMode::Lsp`], what each change replaced.
-    pub(super) fn apply_plan(
+    /// outcome has one entry per operation. Outside an agent's mode, what
+    /// the plan changed becomes the project's last multi-file change, for
+    /// `lsp.revert_workspace_edit` (T1046); it is also returned.
+    pub(super) fn apply_plan(&mut self, plan: &EditPlan, mode: PlanMode) -> (Outcome, Vec<Step>) {
+        self.apply_plan_after(plan, mode, Vec::new())
+    }
+
+    /// [`App::apply_plan`] after `done`: steps a flow already carried out
+    /// on its own (the renames an explorer move or Edit Directory made
+    /// before their links were updated, T1044). When the plan changes
+    /// something they are recorded ahead of its changes, so one revert
+    /// undoes both; the returned steps are the plan's own.
+    pub(super) fn apply_plan_after(
         &mut self,
         plan: &EditPlan,
         mode: PlanMode,
-    ) -> (Outcome, Vec<Changed>) {
+        done: Vec<Step>,
+    ) -> (Outcome, Vec<Step>) {
         let mut target = AppTarget {
             app: self,
             mode,
             auth: crate::authority::current(),
             changed: Vec::new(),
+            unrecordable: None,
         };
         let outcome = vix_edit_plan::apply(plan, &mut target);
-        (outcome, target.changed)
+        let records = target.records();
+        let (changed, unrecordable) = (target.changed, target.unrecordable);
+        if records && !changed.is_empty() {
+            let mut steps = done;
+            steps.extend(changed.iter().cloned());
+            self.record_multi_edit(steps, unrecordable);
+        }
+        (outcome, changed)
     }
 }
 

@@ -67,8 +67,13 @@ use std::time::Duration;
 
 use vix_input::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEventKind};
 
+mod osc7;
 mod tabs;
+pub use osc7::Osc7Scanner;
+#[cfg(test)]
+use osc7::{OSC7_MAX, find_sub};
 pub use tabs::Tabs;
+pub mod forward;
 
 /// Default scrollback, in lines, of a new terminal (the `terminal_scrollback`
 /// setting's default).
@@ -178,6 +183,8 @@ struct SpawnSpec {
     args: Vec<std::ffi::OsString>,
     /// Directory the process starts in; also the fallback for [`Terminal::cwd`].
     cwd: std::path::PathBuf,
+    /// Variables set on top of Vix's and the workspace's environment (T1048).
+    env: Vec<(std::ffi::OsString, std::ffi::OsString)>,
 }
 
 /// The live half of a terminal: the PTY and its child. Split out so
@@ -221,6 +228,9 @@ fn spawn_pty(
         Some(value) => cmd.env(key, value),
         None => cmd.env_remove(key),
     });
+    for (key, value) in &spec.env {
+        cmd.env(key, value);
+    }
     // Set after the project env so a venv/direnv `TERM` cannot downgrade what
     // `vt100` and `encode_key` are written against.
     cmd.env("TERM", "xterm-256color");
@@ -378,12 +388,31 @@ impl Terminal {
         cols: u16,
         scrollback: usize,
     ) -> std::io::Result<Terminal> {
+        Terminal::open_command_env(program, args, &[], cwd, rows, cols, scrollback)
+    }
+
+    /// [`Terminal::open_command`] with `env` set in the child's environment
+    /// over Vix's own and the workspace's (T1048: `VIX_FORWARD_SOCKET`,
+    /// `EDITOR`, `GIT_EDITOR`); [`Terminal::restart`] sets it again.
+    ///
+    /// # Errors
+    /// Returns an error if the PTY cannot be created or the program cannot spawn.
+    pub fn open_command_env<S: AsRef<std::ffi::OsStr>>(
+        program: impl AsRef<std::ffi::OsStr>,
+        args: &[S],
+        env: &[(std::ffi::OsString, std::ffi::OsString)],
+        cwd: &std::path::Path,
+        rows: u16,
+        cols: u16,
+        scrollback: usize,
+    ) -> std::io::Result<Terminal> {
         let rows = rows.max(1);
         let cols = cols.max(1);
         let spec = SpawnSpec {
             program: program.as_ref().to_os_string(),
             args: args.iter().map(|a| a.as_ref().to_os_string()).collect(),
             cwd: cwd.to_path_buf(),
+            env: env.to_vec(),
         };
         let parser = Arc::new(Mutex::new(vt100::Parser::new(
             nonzero(rows),
@@ -753,129 +782,6 @@ pub fn word_in(line: &str, col: usize) -> Option<String> {
     });
     let word = word.trim_end_matches('.');
     (!word.is_empty()).then(|| word.to_string())
-}
-
-/// Finds OSC 7 (`ESC ] 7 ; file://host/path` ended by BEL or `ESC \`) in the
-/// bytes a shell prints, across chunk boundaries: the way a shell tells its
-/// terminal where it is (T666). Everything else passes through untouched; the
-/// scanner only watches.
-#[derive(Debug, Default)]
-pub struct Osc7Scanner {
-    /// Unconsumed tail of the stream: a partial marker or an unterminated body,
-    /// kept so a sequence split across two reads is still recognised. Bounded
-    /// by [`OSC7_MAX`].
-    carry: Vec<u8>,
-}
-
-/// The start of an OSC 7 sequence.
-const OSC7: &[u8] = b"\x1b]7;";
-
-/// The longest OSC 7 body kept while waiting for its terminator.
-const OSC7_MAX: usize = 4096;
-
-impl Osc7Scanner {
-    /// Feed the next chunk of output; returns the last directory announced in
-    /// it (or completed by it), if any.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// let mut scan = vix_terminal::Osc7Scanner::default();
-    /// // The sequence arrives split across two reads.
-    /// assert_eq!(scan.feed(b"out\x1b]7;file://host/tm"), None);
-    /// let dir = scan.feed(b"p/x\x07more").unwrap();
-    /// assert_eq!(dir, std::path::PathBuf::from("/tmp/x"));
-    /// ```
-    pub fn feed(&mut self, bytes: &[u8]) -> Option<std::path::PathBuf> {
-        self.carry.extend_from_slice(bytes);
-        let mut found = None;
-        let mut pos = 0;
-        loop {
-            let rest = self.carry.get(pos..).unwrap_or(&[]);
-            let Some(at) = find_sub(rest, OSC7) else {
-                // Keep a possible start of the marker split across chunks (the
-                // longest proper prefix of `OSC7` that ends the data), discard the rest.
-                let keep = (1..OSC7.len())
-                    .rev()
-                    .find(|&k| OSC7.get(..k).is_some_and(|prefix| rest.ends_with(prefix)))
-                    .unwrap_or(0);
-                pos = sub_or(self.carry.len(), keep, 0);
-                break;
-            };
-            let body_at = add_or(add_or(pos, at, usize::MAX), OSC7.len(), usize::MAX);
-            let body = self.carry.get(body_at..).unwrap_or(&[]);
-            if let Some((len, term)) = osc_end(body) {
-                if let Some(dir) = body.get(..len).and_then(parse_file_uri) {
-                    found = Some(dir);
-                }
-                pos = add_or(add_or(body_at, len, usize::MAX), term, usize::MAX);
-            } else {
-                // Unterminated: wait for more, unless it is hopeless. Past
-                // `OSC7_MAX` the sequence is junk; drop it all so `carry` stays bounded.
-                pos = if body.len() > OSC7_MAX {
-                    self.carry.len()
-                } else {
-                    add_or(pos, at, usize::MAX)
-                };
-                break;
-            }
-        }
-        self.carry.drain(..pos);
-        found
-    }
-}
-
-/// Index of the first occurrence of `needle` in `hay`.
-fn find_sub(hay: &[u8], needle: &[u8]) -> Option<usize> {
-    // An empty needle has no windows to find.
-    if needle.is_empty() {
-        return None;
-    }
-    hay.windows(needle.len()).position(|w| w == needle)
-}
-
-/// Where an OSC body ends: (body length, terminator length), for BEL or `ESC \`.
-fn osc_end(body: &[u8]) -> Option<(usize, usize)> {
-    body.iter().enumerate().find_map(|(i, &b)| match b {
-        0x07 => Some((i, 1)),
-        0x1b if body.get(add_or(i, 1, usize::MAX)) == Some(&b'\\') => Some((i, 2)),
-        _ => None,
-    })
-}
-
-/// The directory a `file://host/path` URI names (host ignored, `%XX`
-/// decoded), or `None` for another scheme or a relative path.
-fn parse_file_uri(uri: &[u8]) -> Option<std::path::PathBuf> {
-    let uri = std::str::from_utf8(uri).ok()?;
-    let rest = uri.strip_prefix("file://")?;
-    // Everything before the first `/` after the scheme is the host; ignored,
-    // since the terminal is always local to this process.
-    let path = rest.get(rest.find('/')?..)?;
-    // Percent-decode into raw bytes first and validate UTF-8 once at the end, so
-    // multi-byte characters encoded as `%XX%XX` decode correctly.
-    let mut bytes = Vec::new();
-    let raw = path.as_bytes();
-    let mut i = 0;
-    while let Some(&byte) = raw.get(i) {
-        if byte == b'%'
-            && let Some(hex) = path.get(add_or(i, 1, usize::MAX)..add_or(i, 3, usize::MAX))
-            && let Ok(v) = u8::from_str_radix(hex, 16)
-        {
-            bytes.push(v);
-            i = add_or(i, 3, usize::MAX);
-        } else {
-            bytes.push(byte);
-            i = add_or(i, 1, usize::MAX);
-        }
-    }
-    let mut text = String::from_utf8(bytes).ok()?;
-    // `file:///C:/x` is the Windows path `C:/x`.
-    let mut b = text.bytes();
-    if matches!((b.next(), b.next(), b.next()), (Some(b'/'), Some(letter), Some(b':')) if letter.is_ascii_alphabetic())
-    {
-        text.remove(0);
-    }
-    Some(std::path::PathBuf::from(text))
 }
 
 /// Scroll `parser`'s view `delta` lines back (negative: forward), clamped to

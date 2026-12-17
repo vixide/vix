@@ -8,6 +8,7 @@ repository.workspace = true
 description = "Org-mode pipe-table editing: parsing, alignment, structural edits, and TBLFM formulas."
 
 [dependencies]
+unicode-width = { workspace = true }
 evalexpr = { workspace = true }
 
 [dev-dependencies]

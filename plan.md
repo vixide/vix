@@ -801,6 +801,172 @@ Lean proofs, and headline speedups ahead of the full table. A live image that
 keeps terminals and agent sessions across a restart is recorded as an idea,
 not a task. Romacs is GPL-3.0-or-later and partly GNU code: ideas only.
 
+## Lessons from Org Mode Zero (assessed 2026-12-11)
+
+[Org Mode Zero](https://github.com/ezjones/org-mode-zero) is a GPU desktop Org
+editor in Rust (v0.1.1, one author, public since 2026-12-10). It covers less
+of Org than Vix (no clocking, column view, archive, Babel or table formulas),
+but what it covers is checked against 600 cases produced by Emacs 30.2 itself,
+its commands change only the bytes they mean to, and it shares a folder safely
+with a running Emacs. Full study, evidence and ranking:
+[`spec/lessons/org-mode-zero`](spec/lessons/org-mode-zero/index.md), with its
+own [plan](spec/lessons/org-mode-zero/plan.md).
+
+| Takeaway | Where it fits | Tasks |
+| --- | --- | --- |
+| An honest Yes / Partial / No table of Org coverage | The vix-org spec and user docs | T1007 |
+| Org commands return edits, not a whole new buffer | Every Org command (`set_content` in `tui/src/app/org.rs` and `roam.rs`) | T1008 |
+| Emacs-generated Org goldens with a checked differences list | Shares the recorder with Run RX's T996 | T1009 |
+| Org depth for the daily loop: keyword sets and logging, repeaters, agenda dates | Core UX before breadth, for Org users | T1010, T1011, T1012 |
+| Coexist with Emacs; cross-file refile written target first | Safety of writes to files other than the active buffer | T1013, T1014 |
+| Narrowing, `#+STARTUP`, remembered folds; capture drafts and `vix capture`; word goals; a measured index | Comfort, after the above | T1015–T1018 |
+| A board view by TODO state | New surface: the maintainer decides | T1019 |
+
+Not adopted, with reasons in the study: a GPU-only front end, embedded Typst,
+DOCX and EPUB export, motion as a feature, a system-wide hotkey, bundled
+themes, and its parody branding. GPL-3.0-or-later: ideas only.
+
+## Lessons from Texist (assessed 2026-12-14)
+
+[Texist](https://github.com/Umukka/Texist) is a four-week-old Rust library
+(0.14.1, one author) of ropes, anchors and edit history for editors. It is not
+adopted as a dependency: young, breaking every minor version, and Ropey
+already holds Vix's text. Its lesson is a rule: anything that points into the
+text moves with the edit, by a written table. Vix breaks it today: a fold
+stays on its old line numbers when a line is inserted above it. Full study:
+[`spec/lessons/index/umukka/texist`](spec/lessons/index/umukka/texist/index.md).
+
+| Takeaway | Where it fits | Tasks |
+| --- | --- | --- |
+| One anchor layer in the buffer; folds, breakpoints, hints, lenses, marks and open-buffer bookmarks move with edits | Wrong output the user sees; T1008 (Org edits as splices) maps through it | T1021 |
+| Undo restores every caret | Multiple carets (T622) | T1022 |
+| Typed character and byte offsets at the boundaries | LSP, regex and Tree-sitter boundaries | T1023 |
+| A replayed editing-session benchmark with p99 per action | The performance work of T998 and T999 | T1024 |
+
+## Lessons from text-document (assessed 2026-12-14)
+
+[`text-document`](https://crates.io/crates/text-document) (1.16.2, MPL-2.0)
+is a Qt-style rich-text model over Ropey. Vix does not need its model, but
+its undo is shaped for people: typing joins into word-sized steps, and
+input-method composition is never recorded. Vix records one undo step per
+typed character outside the Vi keymap. Full study:
+[`spec/lessons/index/text-document`](spec/lessons/index/text-document/index.md).
+
+| Takeaway | Where it fits | Tasks |
+| --- | --- | --- |
+| Undo a word, not a letter; hosts can seal a step | Core UX before breadth: every non-Vi user meets it | T1025 |
+| Undo and redo tested for every editing action, from the catalog | The test suite (spec/test) | T1026 |
+| A monthly beta-toolchain run | CI | T1027 |
+
+Not adopted: the crate, rich-text frames and tables, DOCX/ODT/EPUB export, a
+generated architecture, and a Qt-style cursor API. Inline preedit drawn as an
+unrecorded layer is recorded as an idea for the GUIs.
+
+## vix-data-grid (assessed 2026-12-14)
+
+Vix has three grid views: the Table Editor for CSV and TSV, Org Column View,
+and the database results grid. Org tables are edited as text. Each draws
+itself with its own copy of the same layout code; they disagree on keys
+(sort, filter, find), width caps and scrolling; all three measure cells by
+character count, so CJK and emoji break column alignment; all three rescan
+every row on every frame; none handles the mouse. The maintainer asked for
+one `vix-data-grid` crate with a selection checkbox column, mouse row
+selection, a right-click menu on the selection, virtual scrolling for
+10,000+ rows, and resizable, sortable columns.
+
+| Takeaway | Where it fits | Tasks |
+| --- | --- | --- |
+| Cells measured by display width | Worldwide editing (Run X): a bug today | T1028 |
+| One `vix-data-grid` crate; only visible rows read; widths cached | The Table Editor, Column View and the database workbench | T1029 |
+| The same keys in every grid | First-hour UX: one set of habits | T1030 |
+| Checkbox column with select-all; mouse selection with drag, Shift and Ctrl | New: every mouse action also has a key | T1031, T1032 |
+| Right-click menu acting on the selection, from the surface that opened it | Generalizes the editor-only context menu | T1033 |
+| Resize and sort columns from the header | Mouse parity with the keys of T1030 | T1034 |
+| Large CSV, JSON, data frames and result sets as grids | New surfaces: the maintainer decides | T1035 |
+
+## Lessons from Kuana (assessed 2026-12-14)
+
+[Kuana](https://github.com/berkayakin/kuana-editor) is a two-month-old GPUI
+IDE in Rust (0.4.2, MIT or Apache-2.0) with much of Vix's breadth: language
+servers, a debugger, Git, databases, remote development, agents. Its most
+useful lesson is small: lines end where language servers, Git and
+Tree-sitter end them. Vix's rope also ends lines at form feeds, Unicode
+separators and NEL, so positions after one are a line off. Full study:
+[`spec/lessons/kuana-editor`](spec/lessons/kuana-editor/index.md).
+
+| Takeaway | Where it fits | Tasks |
+| --- | --- | --- |
+| One line-break rule, shared with LSP, Git and Tree-sitter | Wrong positions today | T1036 |
+| The real binaries play a script: demos and a release smoke on three systems | Release quality (the 2.0.0 gaps) and the demos | T1037 |
+| Terminal shell integration | The terminal | T1038 |
+| Restored tabs read on first view, if measured to matter | Startup with big sessions | T1039 |
+| Claude Code and Gemini CLI in the terminal talk to Vix | AI agents: the maintainer decides | T1040 |
+| A "Known limitations" list in the README | The first minute on the site | T1041 |
+
+Not adopted: a GPU-only front end, Zed's extension format through wasmtime
+(an idea for later), a self-updater, built-in linters for one ecosystem, and
+the visual effects.
+
+## Lessons from Lode (assessed 2026-12-15)
+
+[Lode](https://github.com/lode-notes/lode) is a new offline editor for
+folders of Markdown notes (Tauri and Svelte, AGPL-3.0-only, 1.2.1 beta),
+aimed at people leaving Obsidian. It is careful about what loses notes:
+links follow renames, broken ones are listed for repair, and a bulk change
+can be undone after a restart. Vix's notes features grew up around Org; a
+Markdown `[[link]]` in a fresh install is plain text. Full study:
+[`spec/lessons/lode-notes`](spec/lessons/lode-notes/index.md).
+
+| Takeaway | Where it fits | Tasks |
+| --- | --- | --- |
+| A built-in Markdown language server | Markdown notes, at once | T1042 |
+| What the server lacks: unlinked mentions, create on follow, block links | Notes, after T1042 | T1043 |
+| Renaming a note rewrites the links to it, after a preview | `vix-fileops` and `vix-edit-plan` | T1044 |
+| A notes health check: broken links, orphans, duplicate titles | Notes | T1045 |
+| Revert the last multi-file change of any kind, across a restart | Safety of bulk edits | T1046 |
+| Contributor guide: where to start and the closest check | Faster loops for people and agents | T1047 |
+
+Not adopted: semantic search through Ollama, a paid sync service, Bases,
+Dataview, Canvas and flashcards (for now), engines downloaded at run time, a
+WebView front end, and any code (AGPL).
+
+## Lessons from TTT (assessed 2026-12-15)
+
+[TTT](https://github.com/eugenioenko/ttt) is a Go terminal IDE (MIT, about
+1,300 stars) and Vix's closest peer: mouse-first menus, a palette, Git,
+language servers, a debugger, a terminal. Its lessons are about fitting into
+a terminal day and about being easy to drive. Full study:
+[`spec/lessons/ttt`](spec/lessons/ttt/index.md).
+
+| Takeaway | Where it fits | Tasks |
+| --- | --- | --- |
+| `vix FILE` in Vix's own terminal opens a tab there; `--wait` for `EDITOR` | The built-in terminal | T1048 |
+| An audit-decisions ledger with a test per won't-fix item | Audits and agents | T1049 |
+| Review a GitHub pull request from its URL | `vix-review` | T1050 |
+| A command set for driving the real binary: wait-for, screen text, a JSON state dump | Release smoke and agents | T1037 (extended) |
+
+Not adopted: TextMate grammars, Lua plugins, interface animations, a
+source-control provider interface for Jujutsu (an idea for later), and a
+control port on by default.
+
+## Lessons from Andesine (assessed 2026-12-16)
+
+[Andesine](https://github.com/vriteio/andesine) (formerly Vrite) is a web
+content workspace: knowledge base, headless CMS and docs (AGPL-3.0, about
+2,100 stars). It is not a file editor; its lessons are about agents: an
+agent's edit is a suggestion against a known version, reviewed where people
+already review, and installing its MCP server is one command in each client.
+Full study: [`spec/lessons/andesine`](spec/lessons/andesine/index.md).
+
+| Takeaway | Where it fits | Tasks |
+| --- | --- | --- |
+| MCP clients propose edits against a content hash; the person reviews them in Vix | `vix-mcp-server`, `vix-acp` review | T1053 |
+| One-command install of `vix --mcp` in Claude Code, Cursor, Gemini CLI, Claude Desktop | Agent users' first minute | T1054 |
+| Review comments anchored to quoted text, with outdated and orphaned states | `vix-review` | T1055 |
+
+Not adopted: a web CMS, hosted docs sites, two-way Git-host sync, cloud AI
+answers, and any AGPL or Elastic-licensed code.
+
 ## Sequencing & dependencies
 
 - Phase 0 first, in full — it is cheap (~days) and everything else leans on

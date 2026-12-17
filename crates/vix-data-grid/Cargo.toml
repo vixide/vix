@@ -1,0 +1,23 @@
+[package]
+name = "vix-data-grid"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "One row-and-column grid view for Vix's tables: display-width cell fitting, remembered scroll offsets, sampled column widths and virtual scrolling, drawn over a small trait each grid implements."
+
+[dependencies]
+ratatui-core = { workspace = true }
+rust-i18n = { workspace = true }
+vix-i18n = { workspace = true }
+vix-input = { workspace = true }
+unicode-segmentation = { workspace = true }
+unicode-width = { workspace = true }
+
+# `t!` expands to `rust_i18n` paths that machete cannot see.
+[package.metadata.cargo-machete]
+ignored = ["rust-i18n"]
+
+[lints]
+workspace = true

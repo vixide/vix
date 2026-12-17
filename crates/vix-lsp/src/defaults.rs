@@ -85,6 +85,13 @@ pub const BUILTINS: &[Builtin] = &[
         extensions: &["yaml", "yml"],
         candidates: &[&["yaml-language-server", "--stdio"]],
     },
+    // Wiki links (`[[Note]]`) and Markdown links in notes: completion, go to
+    // definition, references as backlinks (T1042).
+    Builtin {
+        language_id: "markdown",
+        extensions: &["md", "markdown"],
+        candidates: &[&["markdown-oxide"], &["marksman", "server"]],
+    },
 ];
 
 /// A server that runs beside a built-in language's main server, only in a
@@ -176,6 +183,14 @@ const INSTALL_HINTS: &[(&str, &str)] = &[
         "yaml-language-server",
         "npm install -g yaml-language-server",
     ),
+    (
+        "markdown-oxide",
+        "cargo install --locked --git https://github.com/Feel-ix-343/markdown-oxide.git markdown-oxide",
+    ),
+    #[cfg(windows)]
+    ("marksman", "scoop install marksman"),
+    #[cfg(not(windows))]
+    ("marksman", "brew install marksman"),
     ("ruff", "pip install ruff"),
     ("biome", "npm install -g @biomejs/biome"),
 ];
@@ -641,6 +656,19 @@ mod tests {
         assert_eq!(python.suggested_program(None), "pyright-langserver");
         assert_eq!(python.suggested_program(Some("pylsp")), "pylsp");
         assert_eq!(python.suggested_program(Some("jedi")), "pyright-langserver");
+    }
+
+    #[test]
+    fn markdown_has_two_alternatives() {
+        let markdown = for_extension("MD").next().unwrap();
+        assert_eq!(markdown.language_id, "markdown");
+        assert!(markdown.handles("markdown"));
+        assert_eq!(markdown.choose(None, |_| true).unwrap(), ["markdown-oxide"]);
+        let marksman = markdown.choose(None, |p| p == "marksman").unwrap();
+        assert_eq!(marksman, ["marksman", "server"]);
+        assert_eq!(markdown.suggested_program(None), "markdown-oxide");
+        assert!(install_hint("markdown-oxide").is_some_and(|h| h.starts_with("cargo install")));
+        assert!(install_hint("marksman").is_some_and(|h| h.ends_with("install marksman")));
     }
 
     #[test]

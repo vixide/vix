@@ -11,7 +11,17 @@ GitHub Release is always the maintainer's decision** ([`AI_STATEMENT.md`](../../
 ## The normal path: a tag on `main`
 
 1. Cut the changelog: `CHANGELOG.md` needs a `## [2.0.2]` section (not just
-   `[Unreleased]`) and the workspace version must match.
+   `[Unreleased]`) and the workspace version must match. Review the
+   README's "Known limitations" while there: drop what the release fixed,
+   add what users now ask for most (`tui/tests/known_limitations.rs` fails
+   on an item whose task is ticked). The agent-client manifests carry the
+   version too: `.claude-plugin/marketplace.json`,
+   `.cursor-plugin/marketplace.json`, `gemini-extension.json`,
+   `plugins/vix/.claude-plugin/plugin.json`,
+   `plugins/vix/.cursor-plugin/plugin.json` and
+   `plugins/vix/mcpb/manifest.json` (`tui/tests/agent_client_manifests.rs` fails
+   until each equals the workspace version; T1054,
+   [`spec/mcp-server`](../../spec/mcp-server/index.md#installing-in-agent-clients-t1054)).
 2. Attest the commit to release with `scripts/attest` (see
    [Contributing](../contributing-workflow.md)) on a machine with
    `cargo-hack`, `cargo-semver-checks` 0.51 or newer and CSpell installed,

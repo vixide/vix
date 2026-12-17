@@ -6888,6 +6888,7 @@ dependencies = [
  "cfg-if",
  "cfg_aliases 0.2.2",
  "libc",
+ "memoffset",
 ]
 
 [[package]]
@@ -7726,9 +7727,9 @@ checksum = "1a80800c0488c3a21695ea981a54918fbb37abf04f4d0720c453632255e2ff0e"
 
 [[package]]
 name = "owned_ttf_parser"
-version = "0.25.1"
+version = "0.25.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "36820e9051aca1014ddc75770aab4d68bc1e9e632f0f5627c4086bc216fb583b"
+checksum = "9940e65afd456f5d960fb31337ddc19f3ab0d29683527145bde9b68d6a1cf17f"
 dependencies = [
  "ttf-parser",
 ]
@@ -9663,9 +9664,9 @@ dependencies = [
 
 [[package]]
 name = "serde"
-version = "1.0.229"
+version = "1.0.230"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4148590afebada386688f18773da617792bf2ef03ffc1e4cbd2b1d45b023e0ba"
+checksum = "8437a8b4601ee770ce0c773480d21c760ee62f8fd64acfa662c4ab70a984f7a9"
 dependencies = [
  "serde_core",
  "serde_derive",
@@ -9700,18 +9701,18 @@ dependencies = [
 
 [[package]]
 name = "serde_core"
-version = "1.0.229"
+version = "1.0.230"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "67dca2c9c51e58a4791a4b1ed58308b39c64224d349a935ab5039aa360942a48"
+checksum = "10d1b8f4d9b0d838d1d99669695e4f1624eee663c864b8082bf19e9ee97d9d28"
 dependencies = [
  "serde_derive",
 ]
 
 [[package]]
 name = "serde_derive"
-version = "1.0.229"
+version = "1.0.230"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e7a5d71263a5a7d47b41f6b3f06ba276f10cc18b0931f1799f710578e2309348"
+checksum = "b0ae7ca74a3d1f19b1f0505dd53c9be96d8f4b54175516764124da7422cfb85e"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -9731,9 +9732,9 @@ dependencies = [
 
 [[package]]
 name = "serde_json"
-version = "1.0.154"
+version = "1.0.157"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e7e9cc8b1b85264074fbcc02a88680c4096b1e47df8f739dceb03bf482f04bd6"
+checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
 dependencies = [
  "foldhash 0.2.0",
  "indexmap",
@@ -12112,7 +12113,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "vix"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "mimalloc",
  "vix-bui",
@@ -12127,7 +12128,7 @@ dependencies = [
 
 [[package]]
 name = "vix-acp"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "nix 0.32.0",
  "serde_json",
@@ -12135,15 +12136,15 @@ dependencies = [
 
 [[package]]
 name = "vix-action-catalog"
-version = "3.2.0"
+version = "3.3.0"
 
 [[package]]
 name = "vix-affix"
-version = "3.2.0"
+version = "3.3.0"
 
 [[package]]
 name = "vix-ai-agents"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -12153,7 +12154,7 @@ dependencies = [
 
 [[package]]
 name = "vix-ai-core"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "keyring-core",
  "rustls",
@@ -12163,32 +12164,32 @@ dependencies = [
 
 [[package]]
 name = "vix-ai-diff"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "similar",
 ]
 
 [[package]]
 name = "vix-ai-panel"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "vix-greedy-wrap",
 ]
 
 [[package]]
 name = "vix-align"
-version = "3.2.0"
+version = "3.3.0"
 
 [[package]]
 name = "vix-ascii-character-picker"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "vix-list-state",
 ]
 
 [[package]]
 name = "vix-authority"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "dunce",
  "ignore",
@@ -12198,11 +12199,11 @@ dependencies = [
 
 [[package]]
 name = "vix-base-tool"
-version = "3.2.0"
+version = "3.3.0"
 
 [[package]]
 name = "vix-base16"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "vix-hex-rgb",
  "vix-theme-model",
@@ -12210,18 +12211,18 @@ dependencies = [
 
 [[package]]
 name = "vix-base64-tool"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "base64 0.23.1",
 ]
 
 [[package]]
 name = "vix-bottom-dock"
-version = "3.2.0"
+version = "3.3.0"
 
 [[package]]
 name = "vix-bui"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "blenderui",
  "clap",
@@ -12239,18 +12240,18 @@ dependencies = [
 
 [[package]]
 name = "vix-byte-size"
-version = "3.2.0"
+version = "3.3.0"
 
 [[package]]
 name = "vix-calculator-tool"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "evalexpr",
 ]
 
 [[package]]
 name = "vix-calendar-panel"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "jiff",
  "rust-i18n",
@@ -12259,15 +12260,15 @@ dependencies = [
 
 [[package]]
 name = "vix-capped-stack"
-version = "3.2.0"
+version = "3.3.0"
 
 [[package]]
 name = "vix-case"
-version = "3.2.0"
+version = "3.3.0"
 
 [[package]]
 name = "vix-checksum-tool"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "crc32fast",
  "md-5 0.11.0",
@@ -12276,18 +12277,18 @@ dependencies = [
 
 [[package]]
 name = "vix-choice-list"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "vix-list-state",
 ]
 
 [[package]]
 name = "vix-civil-date"
-version = "3.2.0"
+version = "3.3.0"
 
 [[package]]
 name = "vix-clipboard"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "anyhow",
  "arboard",
@@ -12296,7 +12297,7 @@ dependencies = [
 
 [[package]]
 name = "vix-clock-panel"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "jiff",
  "vix-time-zone-model",
@@ -12304,19 +12305,20 @@ dependencies = [
 
 [[package]]
 name = "vix-color-converter-tool"
-version = "3.2.0"
+version = "3.3.0"
 
 [[package]]
 name = "vix-column-view"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
+ "vix-data-grid",
  "vix-input",
  "vix-org",
 ]
 
 [[package]]
 name = "vix-conflict-tool"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "similar",
  "vix-list-state",
@@ -12324,28 +12326,28 @@ dependencies = [
 
 [[package]]
 name = "vix-contact-panel"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "vix-list-state",
 ]
 
 [[package]]
 name = "vix-convert-from-csv-into-json-tool"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "vix-convert-tabular",
 ]
 
 [[package]]
 name = "vix-convert-from-csv-into-tsv-tool"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "vix-convert-tabular",
 ]
 
 [[package]]
 name = "vix-convert-from-html-into-markdown-tool"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "htmd",
  "vix-convert-tabular",
@@ -12353,14 +12355,14 @@ dependencies = [
 
 [[package]]
 name = "vix-convert-from-json-into-csv-tool"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "vix-convert-tabular",
 ]
 
 [[package]]
 name = "vix-convert-from-json-into-toml-tool"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "serde_json",
  "toml 1.2.3+spec-1.1.0",
@@ -12369,14 +12371,14 @@ dependencies = [
 
 [[package]]
 name = "vix-convert-from-json-into-tsv-tool"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "vix-convert-tabular",
 ]
 
 [[package]]
 name = "vix-convert-from-json-into-yaml-tool"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "serde_json",
  "serde_norway",
@@ -12385,7 +12387,7 @@ dependencies = [
 
 [[package]]
 name = "vix-convert-from-markdown-into-html-tool"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "pulldown-cmark",
  "vix-convert-tabular",
@@ -12393,7 +12395,7 @@ dependencies = [
 
 [[package]]
 name = "vix-convert-from-toml-into-json-tool"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "serde_json",
  "toml 1.2.3+spec-1.1.0",
@@ -12402,21 +12404,21 @@ dependencies = [
 
 [[package]]
 name = "vix-convert-from-tsv-into-csv-tool"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "vix-convert-tabular",
 ]
 
 [[package]]
 name = "vix-convert-from-tsv-into-json-tool"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "vix-convert-tabular",
 ]
 
 [[package]]
 name = "vix-convert-from-yaml-into-json-tool"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "serde_json",
  "serde_norway",
@@ -12425,14 +12427,14 @@ dependencies = [
 
 [[package]]
 name = "vix-convert-tabular"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "vix-coverage"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "regex",
  "vix-authority",
@@ -12440,7 +12442,7 @@ dependencies = [
 
 [[package]]
 name = "vix-dap"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "bitflags 2.13.2",
  "serde_json",
@@ -12450,8 +12452,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "vix-data-grid"
+version = "3.3.0"
+dependencies = [
+ "ratatui-core",
+ "rust-i18n",
+ "unicode-segmentation",
+ "unicode-width",
+ "vix-i18n",
+ "vix-input",
+]
+
+[[package]]
 name = "vix-db"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "confy",
  "futures-util",
@@ -12464,6 +12478,7 @@ dependencies = [
  "sqlx",
  "tokio",
  "vix-clipboard",
+ "vix-data-grid",
  "vix-fileops",
  "vix-i18n",
  "vix-input",
@@ -12474,14 +12489,14 @@ dependencies = [
 
 [[package]]
 name = "vix-diff-view"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "similar",
 ]
 
 [[package]]
 name = "vix-doctor"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "rust-i18n",
  "vix-i18n",
@@ -12491,7 +12506,7 @@ dependencies = [
 
 [[package]]
 name = "vix-edit-bytes"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "vix-capped-stack",
  "vix-input",
@@ -12500,7 +12515,7 @@ dependencies = [
 
 [[package]]
 name = "vix-edit-outline"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "vix-capped-stack",
  "vix-input",
@@ -12509,11 +12524,11 @@ dependencies = [
 
 [[package]]
 name = "vix-edit-plan"
-version = "3.2.0"
+version = "3.3.0"
 
 [[package]]
 name = "vix-edit-sql"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "vix-capped-stack",
  "vix-input",
@@ -12522,16 +12537,17 @@ dependencies = [
 
 [[package]]
 name = "vix-edit-table"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "vix-capped-stack",
  "vix-convert-tabular",
+ "vix-data-grid",
  "vix-input",
 ]
 
 [[package]]
 name = "vix-edit-value"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -12543,7 +12559,7 @@ dependencies = [
 
 [[package]]
 name = "vix-editor"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "bitflags 2.13.2",
  "image",
@@ -12563,7 +12579,7 @@ dependencies = [
 
 [[package]]
 name = "vix-editor-core"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "anyhow",
  "bitflags 2.13.2",
@@ -12572,7 +12588,6 @@ dependencies = [
  "ropey 1.6.1",
  "rust-embed",
  "serde",
- "serde_json",
  "streaming-iterator",
  "tree-sitter",
  "tree-sitter-json",
@@ -12588,7 +12603,7 @@ dependencies = [
 
 [[package]]
 name = "vix-editorconfig"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "regex",
  "vix-authority",
@@ -12596,7 +12611,7 @@ dependencies = [
 
 [[package]]
 name = "vix-egui"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "clap",
  "eframe",
@@ -12613,11 +12628,11 @@ dependencies = [
 
 [[package]]
 name = "vix-emmet"
-version = "3.2.0"
+version = "3.3.0"
 
 [[package]]
 name = "vix-encoding"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "chardetng",
  "encoding_rs",
@@ -12625,7 +12640,7 @@ dependencies = [
 
 [[package]]
 name = "vix-fhir"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -12635,7 +12650,7 @@ dependencies = [
 
 [[package]]
 name = "vix-file-browser-panel"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "vix-authority",
  "vix-list-state",
@@ -12644,7 +12659,7 @@ dependencies = [
 
 [[package]]
 name = "vix-file-information-panel"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "rust-i18n",
  "vix-byte-size",
@@ -12655,7 +12670,7 @@ dependencies = [
 
 [[package]]
 name = "vix-fileops"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "confy",
  "dunce",
@@ -12670,7 +12685,7 @@ dependencies = [
 
 [[package]]
 name = "vix-find-panel"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "bitflags 2.13.2",
  "regex",
@@ -12678,7 +12693,7 @@ dependencies = [
 
 [[package]]
 name = "vix-format-tool"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "serde_json",
  "serde_norway",
@@ -12688,7 +12703,7 @@ dependencies = [
 
 [[package]]
 name = "vix-git"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "similar",
  "vix-authority",
@@ -12698,7 +12713,7 @@ dependencies = [
 
 [[package]]
 name = "vix-git-graph"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "vix-authority",
  "vix-list-state",
@@ -12706,7 +12721,7 @@ dependencies = [
 
 [[package]]
 name = "vix-gpui"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "clap",
  "gpui-kit",
@@ -12720,11 +12735,11 @@ dependencies = [
 
 [[package]]
 name = "vix-greedy-wrap"
-version = "3.2.0"
+version = "3.3.0"
 
 [[package]]
 name = "vix-gtk4"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "cairo-rs",
  "clap",
@@ -12739,11 +12754,11 @@ dependencies = [
 
 [[package]]
 name = "vix-hex-rgb"
-version = "3.2.0"
+version = "3.3.0"
 
 [[package]]
 name = "vix-hl7"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "rustls",
  "sha2 0.11.1",
@@ -12753,14 +12768,14 @@ dependencies = [
 
 [[package]]
 name = "vix-html-character-picker"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "vix-list-state",
 ]
 
 [[package]]
 name = "vix-http-client"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "base64 0.23.1",
  "getrandom 0.4.3",
@@ -12774,7 +12789,7 @@ dependencies = [
 
 [[package]]
 name = "vix-i18n"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "rust-i18n",
  "rust-i18n-support",
@@ -12783,7 +12798,7 @@ dependencies = [
 
 [[package]]
 name = "vix-iced"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "clap",
  "iced",
@@ -12799,7 +12814,7 @@ dependencies = [
 
 [[package]]
 name = "vix-im"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -12807,7 +12822,7 @@ dependencies = [
 
 [[package]]
 name = "vix-im-irc"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "base64 0.23.1",
  "rustls",
@@ -12818,7 +12833,7 @@ dependencies = [
 
 [[package]]
 name = "vix-im-panel"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "vix-im",
  "vix-input",
@@ -12827,7 +12842,7 @@ dependencies = [
 
 [[package]]
 name = "vix-input"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "bitflags 2.13.2",
  "crossterm",
@@ -12835,7 +12850,7 @@ dependencies = [
 
 [[package]]
 name = "vix-jupyter-core"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "base64 0.23.1",
  "hmac 0.13.0",
@@ -12846,7 +12861,7 @@ dependencies = [
 
 [[package]]
 name = "vix-jwt-tool"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "base64 0.23.1",
  "serde_json",
@@ -12854,11 +12869,11 @@ dependencies = [
 
 [[package]]
 name = "vix-keybinding-editor-panel"
-version = "3.2.0"
+version = "3.3.0"
 
 [[package]]
 name = "vix-keybindings"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "serde",
  "toml 1.2.3+spec-1.1.0",
@@ -12866,15 +12881,15 @@ dependencies = [
 
 [[package]]
 name = "vix-keyboard-shortcut-panel"
-version = "3.2.0"
+version = "3.3.0"
 
 [[package]]
 name = "vix-keymap-model"
-version = "3.2.0"
+version = "3.3.0"
 
 [[package]]
 name = "vix-large-file"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "memchr",
  "unicode-width",
@@ -12883,7 +12898,7 @@ dependencies = [
 
 [[package]]
 name = "vix-left-dock"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "regex",
  "vix-authority",
@@ -12892,22 +12907,22 @@ dependencies = [
 
 [[package]]
 name = "vix-list-state"
-version = "3.2.0"
+version = "3.3.0"
 
 [[package]]
 name = "vix-locale-model"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "unicode-bidi",
 ]
 
 [[package]]
 name = "vix-lorem"
-version = "3.2.0"
+version = "3.3.0"
 
 [[package]]
 name = "vix-lsp"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "dunce",
  "serde_json",
@@ -12919,7 +12934,7 @@ dependencies = [
 
 [[package]]
 name = "vix-lsp-core"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "globset",
  "serde_json",
@@ -12927,7 +12942,7 @@ dependencies = [
 
 [[package]]
 name = "vix-macros"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "serde",
  "toml 1.2.3+spec-1.1.0",
@@ -12937,7 +12952,7 @@ dependencies = [
 
 [[package]]
 name = "vix-markdown-preview"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "pulldown-cmark",
  "vix-outline-panel",
@@ -12945,7 +12960,7 @@ dependencies = [
 
 [[package]]
 name = "vix-mcp-server"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "pulldown-cmark",
  "serde_json",
@@ -12957,25 +12972,24 @@ dependencies = [
 
 [[package]]
 name = "vix-media-type"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "vix-list-state",
 ]
 
 [[package]]
 name = "vix-menu"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "rust-i18n",
  "vix-i18n",
- "vix-keymap-model",
  "vix-locale-model",
  "vix-time-zone-model",
 ]
 
 [[package]]
 name = "vix-modal"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "ropey 1.6.1",
  "unicode-segmentation",
@@ -12985,11 +12999,11 @@ dependencies = [
 
 [[package]]
 name = "vix-nerd-font-picker"
-version = "3.2.0"
+version = "3.3.0"
 
 [[package]]
 name = "vix-oci"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "serde_json",
  "vix-civil-date",
@@ -12997,7 +13011,7 @@ dependencies = [
 
 [[package]]
 name = "vix-oci-panel"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "vix-input",
  "vix-list-state",
@@ -13006,41 +13020,43 @@ dependencies = [
 
 [[package]]
 name = "vix-org"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "bitflags 2.13.2",
  "regex",
+ "unicode-width",
  "vix-civil-date",
 ]
 
 [[package]]
 name = "vix-org-capture"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "vix-settings",
 ]
 
 [[package]]
 name = "vix-org-contacts"
-version = "3.2.0"
+version = "3.3.0"
 
 [[package]]
 name = "vix-org-table"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "evalexpr",
+ "unicode-width",
 ]
 
 [[package]]
 name = "vix-outline-panel"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "vix-list-state",
 ]
 
 [[package]]
 name = "vix-palette"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "rust-i18n",
  "vix-i18n",
@@ -13049,11 +13065,11 @@ dependencies = [
 
 [[package]]
 name = "vix-pomodoro-tool"
-version = "3.2.0"
+version = "3.3.0"
 
 [[package]]
 name = "vix-project-env"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -13062,21 +13078,21 @@ dependencies = [
 
 [[package]]
 name = "vix-qr-tool"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "qrcode",
 ]
 
 [[package]]
 name = "vix-regex-tool"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "regex",
 ]
 
 [[package]]
 name = "vix-review"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -13086,18 +13102,18 @@ dependencies = [
 
 [[package]]
 name = "vix-right-dock"
-version = "3.2.0"
+version = "3.3.0"
 
 [[package]]
 name = "vix-roam"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "regex",
 ]
 
 [[package]]
 name = "vix-script"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "jiff",
  "rhai",
@@ -13110,7 +13126,7 @@ dependencies = [
 
 [[package]]
 name = "vix-session"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "confy",
  "serde",
@@ -13120,7 +13136,7 @@ dependencies = [
 
 [[package]]
 name = "vix-settings"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "confy",
  "serde",
@@ -13130,7 +13146,7 @@ dependencies = [
 
 [[package]]
 name = "vix-settings-bundle"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -13141,7 +13157,7 @@ dependencies = [
 
 [[package]]
 name = "vix-slint"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "clap",
  "image",
@@ -13157,14 +13173,14 @@ dependencies = [
 
 [[package]]
 name = "vix-snippet-tool"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "regex",
 ]
 
 [[package]]
 name = "vix-snippets"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "serde_json",
  "vix-list-state",
@@ -13174,22 +13190,22 @@ dependencies = [
 
 [[package]]
 name = "vix-spellcheck"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "spellbook",
 ]
 
 [[package]]
 name = "vix-status-bar-panel"
-version = "3.2.0"
+version = "3.3.0"
 
 [[package]]
 name = "vix-structural-replace"
-version = "3.2.0"
+version = "3.3.0"
 
 [[package]]
 name = "vix-system-information-panel"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "rust-i18n",
  "sysinfo 0.40.5",
@@ -13200,11 +13216,11 @@ dependencies = [
 
 [[package]]
 name = "vix-tags"
-version = "3.2.0"
+version = "3.3.0"
 
 [[package]]
 name = "vix-tasks"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "regex",
  "serde",
@@ -13216,10 +13232,13 @@ dependencies = [
 
 [[package]]
 name = "vix-terminal"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "anyhow",
+ "nix 0.32.0",
  "portable-pty",
+ "serde",
+ "serde_json",
  "vix-input",
  "vix-project-env",
  "vt100",
@@ -13227,11 +13246,11 @@ dependencies = [
 
 [[package]]
 name = "vix-test-runner"
-version = "3.2.0"
+version = "3.3.0"
 
 [[package]]
 name = "vix-text-information-panel"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "rust-i18n",
  "vix-i18n",
@@ -13239,14 +13258,14 @@ dependencies = [
 
 [[package]]
 name = "vix-textops"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "regex",
 ]
 
 [[package]]
 name = "vix-theme"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "ratatui",
  "vix-theme-model",
@@ -13254,7 +13273,7 @@ dependencies = [
 
 [[package]]
 name = "vix-theme-editor-panel"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "vix-list-state",
  "vix-theme-model",
@@ -13262,7 +13281,7 @@ dependencies = [
 
 [[package]]
 name = "vix-theme-model"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "ratatui",
  "serde",
@@ -13271,11 +13290,11 @@ dependencies = [
 
 [[package]]
 name = "vix-time-zone-model"
-version = "3.2.0"
+version = "3.3.0"
 
 [[package]]
 name = "vix-todo-tree"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "vix-list-state",
  "vix-textops",
@@ -13283,7 +13302,7 @@ dependencies = [
 
 [[package]]
 name = "vix-tui"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "apple-native-keyring-store",
  "bitflags 2.13.2",
@@ -13328,6 +13347,7 @@ dependencies = [
  "vix-case",
  "vix-checksum-tool",
  "vix-choice-list",
+ "vix-civil-date",
  "vix-clipboard",
  "vix-clock-panel",
  "vix-color-converter-tool",
@@ -13349,6 +13369,7 @@ dependencies = [
  "vix-convert-tabular",
  "vix-coverage",
  "vix-dap",
+ "vix-data-grid",
  "vix-db",
  "vix-diff-view",
  "vix-doctor",
@@ -13455,11 +13476,11 @@ dependencies = [
 
 [[package]]
 name = "vix-tutor"
-version = "3.2.0"
+version = "3.3.0"
 
 [[package]]
 name = "vix-undo-store"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -13472,32 +13493,32 @@ dependencies = [
 
 [[package]]
 name = "vix-undo-tree-panel"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "vix-list-state",
 ]
 
 [[package]]
 name = "vix-unit-converter-tool"
-version = "3.2.0"
+version = "3.3.0"
 
 [[package]]
 name = "vix-url-tool"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "percent-encoding",
 ]
 
 [[package]]
 name = "vix-uuid-tool"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "uuid",
 ]
 
 [[package]]
 name = "vix-vcard-panel"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "vix-list-state",
  "vix-vcard-parser",
@@ -13505,18 +13526,18 @@ dependencies = [
 
 [[package]]
 name = "vix-vcard-parser"
-version = "3.2.0"
+version = "3.3.0"
 
 [[package]]
 name = "vix-welcome-panel"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "vix-greedy-wrap",
 ]
 
 [[package]]
 name = "vix-workspace"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "serde",
  "toml 1.2.3+spec-1.1.0",
@@ -13525,11 +13546,11 @@ dependencies = [
 
 [[package]]
 name = "vix-workspace-dashboard-panel"
-version = "3.2.0"
+version = "3.3.0"
 
 [[package]]
 name = "vix-workspace-search"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "bitflags 2.13.2",
  "regex",
@@ -13541,14 +13562,14 @@ dependencies = [
 
 [[package]]
 name = "vix-x11-color-picker"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "vix-list-state",
 ]
 
 [[package]]
 name = "vix-zgui"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "clap",
  "ratatui",
@@ -13562,7 +13583,7 @@ dependencies = [
 
 [[package]]
 name = "vix-zid-tool"
-version = "3.2.0"
+version = "3.3.0"
 dependencies = [
  "getrandom 0.4.3",
 ]

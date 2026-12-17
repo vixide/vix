@@ -699,3 +699,86 @@ fn type_hierarchy_walks_supertypes_and_subtypes() {
     rig.lsp.request_supertypes(&gone);
     rig.quiet("");
 }
+
+// ----- the Markdown built-in (T1042) ----------------------------------------
+
+/// T1042: the Markdown built-in, against a scripted server standing in for
+/// markdown-oxide (or Marksman): typing `[[` asks for completion, go to
+/// definition follows a wiki link, and references on a note's title are its
+/// backlinks.
+#[test]
+fn the_markdown_builtin_completes_follows_and_finds_backlinks_of_wiki_links() {
+    let markdown = crate::defaults::for_extension("md")
+        .next()
+        .expect("a Markdown built-in");
+    let config = markdown.resolve(&[], |_| true).expect("installed");
+    assert_eq!(config.command, ["markdown-oxide"]);
+    let mut rig = Rig::serving(config, false);
+    let today = PathBuf::from("/proj/notes/today.md");
+    let ideas = PathBuf::from("/proj/notes/ideas.md");
+    rig.lsp.did_open(&today, "See [[");
+    rig.lsp.did_open(&ideas, "# Ideas\n");
+    rig.initialize(json!({"capabilities": {
+        "completionProvider": {"triggerCharacters": ["["]},
+        "definitionProvider": true,
+        "referencesProvider": true
+    }}));
+    let sent = rig.sent();
+    let opened: Vec<&Value> = sent
+        .iter()
+        .filter(|m| m["method"] == "textDocument/didOpen")
+        .collect();
+    assert_eq!(opened.len(), 2);
+    assert!(
+        opened
+            .iter()
+            .all(|m| m["params"]["textDocument"]["languageId"] == "markdown")
+    );
+
+    // `[[`: the second `[` is a trigger character, so completion is asked.
+    assert!(rig.lsp.is_completion_trigger(&today, '['));
+    rig.lsp
+        .request_completion_with(&today, 0, 6, Some('['), false);
+    let (id, msg) = rig.one_request("textDocument/completion");
+    assert_eq!(msg["params"]["textDocument"]["uri"], path_to_uri(&today));
+    assert_eq!(
+        msg["params"]["context"],
+        json!({"triggerKind": 2, "triggerCharacter": "["})
+    );
+    let events = rig.answer(id, json!([{"label": "Ideas", "insertText": "Ideas]]"}]));
+    let [LspEvent::Completion(list)] = events.as_slice() else {
+        panic!("expected a completion list");
+    };
+    assert_eq!(list.items.len(), 1);
+    assert_eq!(list.items[0].label, "Ideas");
+    assert_eq!(list.items[0].insert_text, "Ideas]]");
+
+    // Go to definition on `[[Ideas]]` opens the note.
+    rig.lsp.did_change(&today, "See [[Ideas]]");
+    rig.sent();
+    rig.lsp.request_definition(&today, 0, 8);
+    let (id, _) = rig.one_request("textDocument/definition");
+    let events = rig.answer(id, loc("notes/ideas.md", 0, 0));
+    assert!(matches!(
+        events.as_slice(),
+        [LspEvent::Definition { path, line: 0, character: 0 }] if path == &ideas
+    ));
+
+    // References on the note's title: the notes that link to it.
+    rig.lsp.request_references(&ideas, 0, 2);
+    let (id, _) = rig.one_request("textDocument/references");
+    let events = rig.answer(
+        id,
+        json!([loc("notes/today.md", 0, 4), loc("notes/later.md", 3, 0)]),
+    );
+    let [LspEvent::References(backlinks)] = events.as_slice() else {
+        panic!("expected references");
+    };
+    assert_eq!(
+        backlinks,
+        &[
+            (today.clone(), 0, 4),
+            (PathBuf::from("/proj/notes/later.md"), 3, 0)
+        ]
+    );
+}

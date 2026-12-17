@@ -292,9 +292,9 @@ impl SshTransport {
         cmd.arg(envelope(b"exit 0\n"));
         let out = if interactive {
             cmd.stdin(Stdio::inherit()).stderr(Stdio::inherit());
-            cmd.output()?
+            super::output::run(&mut cmd)?
         } else {
-            cmd.stdin(Stdio::null()).output()?
+            super::output::run(cmd.stdin(Stdio::null()).stderr(Stdio::piped()))?
         };
         finish(self, &out).map(|_| ())
     }
@@ -410,9 +410,9 @@ impl ShellAuthority<SshTransport> {
         cmd.arg(envelope(super::stat::PROBE.as_bytes()));
         let out = if interactive {
             cmd.stdin(Stdio::inherit()).stderr(Stdio::inherit());
-            cmd.output()?
+            super::output::run(&mut cmd)?
         } else {
-            cmd.stdin(Stdio::null()).output()?
+            super::output::run(cmd.stdin(Stdio::null()).stderr(Stdio::piped()))?
         };
         let reply = finish(&self.transport, &out)?;
         self.finish_connect(&reply)
@@ -579,7 +579,7 @@ impl<T: Transport> ShellAuthority<T> {
                     let _ = io::Write::write_all(&mut w, data);
                 });
             }
-            child.wait_with_output()
+            super::output::wait_capped(child)
         })?;
         finish(&self.transport, &out)
     }
@@ -950,7 +950,7 @@ fn own_uid() -> io::Result<u32> {
 
 #[cfg(not(unix))]
 fn own_uid() -> io::Result<u32> {
-    Ok(0)
+    Err(io::ErrorKind::Unsupported.into()) // no user ids; multiplexing is Unix-only
 }
 
 /// Create `dir` as 0700, or check that the existing one is a real directory
@@ -989,7 +989,7 @@ fn private_dir(dir: &Path) -> io::Result<()> {
 
 #[cfg(not(unix))]
 fn private_dir(_dir: &Path) -> io::Result<()> {
-    Ok(())
+    Err(io::ErrorKind::Unsupported.into()) // never reached: multiplexing is Unix-only
 }
 
 /// `ControlPath=<dir>/%C`, or `None` (no sharing) when the directory's name

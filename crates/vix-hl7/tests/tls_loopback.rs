@@ -236,10 +236,16 @@ fn a_server_requiring_a_client_certificate_refuses_a_client_without_one() {
     let pki = Pki::new();
     let (ep, server) = serve(&pki.leaf(&["127.0.0.1"]), Some(&pki));
     let err = send_tls(&ep, MESSAGE, &fast(), &policy(&trusting(&pki))).unwrap_err();
+    // How the refusal reaches the client depends on the platform: Unix sees
+    // a TLS alert or a clean close, Windows often an aborted or reset read.
     assert!(
         matches!(
             err,
-            SendError::Tls(TlsFailure::Refused | TlsFailure::Handshake) | SendError::Closed
+            SendError::Tls(TlsFailure::Refused | TlsFailure::Handshake)
+                | SendError::Closed
+                | SendError::Read(
+                    std::io::ErrorKind::ConnectionAborted | std::io::ErrorKind::ConnectionReset
+                )
         ),
         "{err:?}"
     );

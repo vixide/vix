@@ -1,0 +1,6 @@
+#+STARTUP: logdrawer
+#+TODO: TODO NEXT(!) | DONE
+* TODO Task
+:LOGBOOK:
+CLOCK: [2026-12-13 Sun 10:00]--[2026-12-13 Sun 11:00] =>  1:00
+:END:

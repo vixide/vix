@@ -23,6 +23,8 @@ mimalloc
 serde
 jiff
 toml
+tomllib
+rundll
 rustfmt
 musl
 axodotdev
@@ -405,6 +407,8 @@ coverprofile
 CPCM
 CRDT
 datetree
+datetrees
+clocktable
 Datetree
 dblock
 Dblock
@@ -1125,3 +1129,48 @@ reroot
 # spec/lessons/romacs (Romacs research, T994–T1001)
 romacs
 Romacs
+# Org Mode Zero lessons (spec/lessons/org-mode-zero)
+ezjones
+Typst
+pandoc
+logdone
+nologrepeat
+Sched
+showall
+showeverything
+# spec/lessons/index/umukka/texist and spec/lessons/index/text-document (T1021–T1027)
+Texist
+texist
+Umukka
+umukka
+ferntech
+Qleany
+qleany
+unyk
+Fenwick
+OLPATH
+ITAGS
+# spec/lessons/kuana-editor (T1036–T1041)
+Kuana
+kuana
+KUANA
+berkayakin
+minisign
+logdrawer
+nologdone
+nologdrawer
+Dataview
+linksto
+nofold
+MCPB
+Vrite
+vriteio
+ORCID
+anysphere
+deeplink
+# T1048: forwarding from Vix terminals (peer-credential APIs)
+forwardable
+PEERCRED
+getpeereid
+multisort
+guicore

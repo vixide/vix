@@ -399,20 +399,18 @@ pub struct Pages {
 pub struct Browser {
     /// Saved connections (mirrors the persisted setting).
     pub connections: Vec<connect::Connection>,
-    /// Each saved connection's environment, by connection name (mirrors the
-    /// persisted `db_environments` setting; a missing name is `local`). The
-    /// host fills it with [`Browser::set_environments`] and collects changes
-    /// with [`Browser::take_dirty_environments`] (T781).
+    /// Each saved connection's environment, by connection name (mirrors the persisted
+    /// `db_environments` setting; a missing name is `local`). The host fills it with
+    /// [`Browser::set_environments`], collects changes with [`Browser::take_dirty_environments`] (T781).
     environments: std::collections::BTreeMap<String, connect::Environment>,
     /// The environments as last handed to or collected by the host; a
     /// difference from `environments` is what makes them dirty.
     saved_environments: std::collections::BTreeMap<String, connect::Environment>,
     /// The environment picked on the add/edit form's environment row.
     pub form_environment: connect::Environment,
-    /// The names of the saved connections `vix --mcp` shares with MCP
-    /// clients (mirrors the persisted `db_mcp_shared` setting, T783). The
-    /// host fills it with [`Browser::set_mcp_shared`] and collects changes
-    /// with [`Browser::take_dirty_mcp_shared`].
+    /// The names of the saved connections `vix --mcp` shares with MCP clients (mirrors
+    /// the persisted `db_mcp_shared` setting, T783). The host fills it with
+    /// [`Browser::set_mcp_shared`] and collects changes with [`Browser::take_dirty_mcp_shared`].
     mcp_shared: std::collections::BTreeSet<String>,
     /// The shared names as last handed to or collected by the host.
     saved_mcp_shared: std::collections::BTreeSet<String>,
@@ -421,10 +419,9 @@ pub struct Browser {
     /// A password taken from a connection string pasted into the open form,
     /// until the form is saved or cancelled. Never persisted.
     form_password: Option<String>,
-    /// Passwords from pasted connection strings, by connection name, waiting
-    /// for that connection's next connect, where they are used like a typed
-    /// password (and saved to the keyring only if the connection opts in).
-    /// Memory only.
+    /// Passwords from pasted connection strings, by connection name, waiting for that
+    /// connection's next connect, where they are used like a typed password (and saved
+    /// to the keyring only if the connection opts in). Memory only.
     held_passwords: std::collections::HashMap<String, String>,
     /// The statement behind the current grid and, for a table preview, its
     /// `(schema, table)`; read by Copy for AI (T782).
@@ -546,8 +543,7 @@ pub struct Browser {
     server_filter: Option<String>,
     /// A user query running asynchronously on the worker thread, if any.
     pending_query: Option<execute::Pending>,
-    /// The active SSH tunnel, kept alive for the connection's lifetime (drop
-    /// kills `ssh`).
+    /// The active SSH tunnel, kept alive for the connection's lifetime (drop kills `ssh`).
     tunnel: Option<tunnel::Tunnel>,
     /// A connect (or password-prompted reconnect) running on a background
     /// thread, awaited by [`Browser::poll_connect`] (Run H, T531). `None`
@@ -557,8 +553,7 @@ pub struct Browser {
     /// by [`Browser::poll_reconnect`] (Run H, T531/T532). `None` once
     /// resolved either way.
     pending_reconnect: Option<execute::PendingReconnect>,
-    /// Tables marked in the tree (`m`) for a table export, as
-    /// `(schema, table)` (T784).
+    /// Tables marked in the tree (`m`) for a table export, as `(schema, table)` (T784).
     pub export_marks: std::collections::BTreeSet<(String, String)>,
     /// The table-export dialog, while [`View::Export`] exports whole tables
     /// rather than the results grid (T784).
@@ -568,9 +563,12 @@ pub struct Browser {
     /// What the [`View::Import`] path prompt does with its file: import
     /// CSV/TSV, or load and run a `.sql` file (T786).
     import_target: panels::PathTarget,
-    /// The schema compare (T785), a modal layer over the workbench while
-    /// open; see [`Browser::compare`].
+    /// The schema compare (T785), a modal layer over the workbench; see [`Browser::compare`].
     compare: Option<compare::review::Compare>,
+    /// How the results grid is shown (scroll offsets, sampled column widths).
+    grid_view: vix_data_grid::View,
+    /// The results grid's sort keys; the first is `grid.sort` (`results::sort`).
+    sort_keys: Vec<vix_data_grid::SortMark>,
 }
 
 /// State for the bind-parameter prompt: the SQL and its `:name` placeholders,
@@ -683,6 +681,8 @@ impl Browser {
             pending_export: None,
             import_target: panels::PathTarget::Import,
             compare: None,
+            grid_view: vix_data_grid::View::new(),
+            sort_keys: Vec::new(),
         }
     }
 
@@ -911,7 +911,7 @@ impl Browser {
             KeyCode::Char('s' | 'S') => self.open_save_name(),
             KeyCode::Char('l' | 'L') => self.open_log(),
             KeyCode::Char('e' | 'E') => self.generate_erd(),
-            KeyCode::Char('a' | 'A') => self.open_ask(),
+            KeyCode::Char('a' | 'A') if self.focus != Pane::Results => self.open_ask(),
             KeyCode::Char('o' | 'O') => self.optimize_current(),
             KeyCode::Char('f' | 'F') => self.fix_error(),
             KeyCode::Char('k' | 'K') => self.explain_query(),

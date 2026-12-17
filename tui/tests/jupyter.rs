@@ -618,6 +618,14 @@ fn a_missing_kernel_program_is_reported_not_run() {
     app.run_action("jupyter.run");
     assert_eq!(app.jupyter_kernels().len(), 0);
     assert_eq!(app.messages.items.len(), before + 1);
+    // T997: the message names the kernel program, not "No such file".
+    let text = app
+        .messages
+        .items
+        .last()
+        .map_or_else(String::new, |m| m.text.clone());
+    assert!(text.contains("vix-test-no-such-kernel"), "{text}");
+    assert!(!text.contains("os error"), "{text}");
 }
 
 #[test]

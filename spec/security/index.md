@@ -174,6 +174,42 @@ and `scripts/network-capture --canary` reports the attempt and exits 1.
 
 **Result**: measured 2026-12-03 on macOS 27.2.1, Apple M4 Max, 1-minute load 23–31, a debug build of this change: `scripts/network-capture` with the default 600 s saw 8 processes in the tree (`vix` and the `git` processes it started) and no socket of any kind: pass, exit 0. `scripts/network-capture --canary --seconds 30` saw one `SynSent` flow from `vix` to `192.0.2.1:9`: fail, exit 1. On Linux (Debian 12 in the `vix-check-linux` container under Podman, `strace` observer), the same 600 s saw 9 processes and no connect, send or bind beyond loopback: pass, exit 0; `--canary --seconds 30` saw `connect` to `192.0.2.1:9` (`EINPROGRESS`): fail, exit 1. The `ss` fallback has run only on canned output.
 
+## Local IPC: files sent from Vix's terminal (T1048)
+
+The one place Vix listens for another process: a Unix domain socket, made
+when the first local terminal opens, so that `vix FILE` typed in that
+terminal opens in this Vix. It is not a network listener (no port, no
+address), so "No network without the user" above is unchanged.
+
+- **Who can reach it.** The socket is `<pid>.sock` (mode 0600) in a
+  directory of mode 0700 that must belong to this user
+  (`$XDG_RUNTIME_DIR/vix`, else `<data dir>/run`). Connections are also
+  checked by peer credentials (`SO_PEERCRED` on Linux and Android,
+  `getpeereid` on macOS and the BSDs); another user's connection is dropped
+  unanswered. On other Unixes the file modes are the only check. Windows has
+  no socket at all.
+- **What it can make Vix do.** Open files and add folders to the workspace,
+  through the same paths as **File → Open** and **Add Folder to Workspace**
+  (so the size, binary and FIFO guards, and the workspace trust prompts,
+  apply), and hold a connection until those tabs close. Nothing is run,
+  saved, written or trusted. A process that can reach the socket already runs
+  as the user and could start its own Vix on the same files, so this grants
+  nothing new; it is a convenience boundary, not a privilege one.
+- **Input.** One line of at most 64 KiB, read for at most 2 seconds by the
+  socket's own thread, must be version-1 JSON naming 1 to 256 absolute paths
+  without NUL; anything else is answered with an error and dropped before it
+  reaches the App. The App acts on requests only on its main loop.
+- **Who is told the path.** Vix sets `VIX_FORWARD_SOCKET` only in its own
+  local terminals (not in tasks, language servers or other children, and not
+  in a remote or container shell); with the `terminal_forward` setting off,
+  or no socket, it sets it empty there, so a variable inherited from an
+  outer Vix's terminal is not passed on. The client side refuses a socket
+  owned by another user.
+- **Leftovers.** The socket is removed when Vix exits; one left by a crash
+  answers nobody, and a `vix` that finds it starts normally.
+
+See `crates/vix-terminal/spec/index.md`, "Opening files in this Vix".
+
 ## See also
 
 - [`spec/ci`](../ci/index.md): `cargo deny`, the mutation-testing run.

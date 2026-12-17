@@ -111,6 +111,8 @@ impl App {
         // Problems matched in task output, inline on the active buffer (T632).
         self.refresh_task_problem_texts();
         self.poll_editor_drag();
+        self.poll_grid_drag();
+        self.sync_grid_widths();
         self.poll_ai_replace();
         self.poll_acp();
         #[cfg(feature = "ai-agents")]
@@ -120,6 +122,8 @@ impl App {
         // PDF tabs (T803): finished opens, renders and text; renders to start.
         self.poll_pdf();
         self.poll_terminal();
+        // Files `vix` sent from a Vix terminal; waits whose tabs closed (T1048).
+        self.poll_forward();
         self.refresh_inline_blame();
         self.refresh_outline_dock();
         self.refresh_word_highlight();
@@ -210,6 +214,7 @@ impl App {
             || self.db_connect_running()
             || self.db_reconnect_running()
             || self.editor_drag_active()
+            || self.grid_drag_active()
             || self.im_connected()
             || self.jupyter_busy()
             || self.large_file_busy()

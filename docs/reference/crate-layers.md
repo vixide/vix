@@ -16,7 +16,7 @@ enforced by `tui/tests/crate_layering.rs`.
 | 5 | 1 |
 | 4 | 2 |
 | 3 | 19 |
-| 2 | 9 |
+| 2 | 10 |
 | 1 | 54 |
 | 0 | 65 |
 
@@ -24,7 +24,7 @@ enforced by `tui/tests/crate_layering.rs`.
 
 | Crate | Layer | Direct workspace dependencies | Dependents |
 |---|---|---|---|
-| `vix-tui` | 5 | `vix-acp`, `vix-action-catalog`, `vix-affix`, `vix-ai-agents`, `vix-ai-core`, `vix-ai-diff`, `vix-ai-panel`, `vix-align`, `vix-ascii-character-picker`, `vix-authority`, `vix-base-tool`, `vix-base16`, `vix-base64-tool`, `vix-bottom-dock`, `vix-byte-size`, `vix-calculator-tool`, `vix-calendar-panel`, `vix-case`, `vix-checksum-tool`, `vix-choice-list`, `vix-clipboard`, `vix-clock-panel`, `vix-color-converter-tool`, `vix-column-view`, `vix-conflict-tool`, `vix-contact-panel`, `vix-convert-from-csv-into-json-tool`, `vix-convert-from-csv-into-tsv-tool`, `vix-convert-from-html-into-markdown-tool`, `vix-convert-from-json-into-csv-tool`, `vix-convert-from-json-into-toml-tool`, `vix-convert-from-json-into-tsv-tool`, `vix-convert-from-json-into-yaml-tool`, `vix-convert-from-markdown-into-html-tool`, `vix-convert-from-toml-into-json-tool`, `vix-convert-from-tsv-into-csv-tool`, `vix-convert-from-tsv-into-json-tool`, `vix-convert-from-yaml-into-json-tool`, `vix-convert-tabular`, `vix-coverage`, `vix-cowork`, `vix-cowork-net`, `vix-dap`, `vix-db`, `vix-diff-view`, `vix-doctor`, `vix-edit-bytes`, `vix-edit-outline`, `vix-edit-plan`, `vix-edit-sql`, `vix-edit-table`, `vix-edit-value`, `vix-editor`, `vix-editor-core`, `vix-editorconfig`, `vix-emmet`, `vix-encoding`, `vix-fhir`, `vix-file-browser-panel`, `vix-file-information-panel`, `vix-fileops`, `vix-find-panel`, `vix-format-tool`, `vix-git`, `vix-git-graph`, `vix-hl7`, `vix-html-character-picker`, `vix-http-client`, `vix-i18n`, `vix-im`, `vix-im-irc`, `vix-im-panel`, `vix-input`, `vix-jupyter`, `vix-jupyter-core`, `vix-jwt-tool`, `vix-keybinding-editor-panel`, `vix-keybindings`, `vix-keyboard-shortcut-panel`, `vix-keymap-model`, `vix-large-file`, `vix-left-dock`, `vix-list-state`, `vix-locale-model`, `vix-lorem`, `vix-lsp`, `vix-lsp-core`, `vix-macros`, `vix-markdown-preview`, `vix-matrix-protocol`, `vix-mcp-server`, `vix-media-type`, `vix-menu`, `vix-modal`, `vix-nerd-font-picker`, `vix-oci`, `vix-oci-panel`, `vix-org`, `vix-org-capture`, `vix-org-contacts`, `vix-org-table`, `vix-outline-panel`, `vix-palette`, `vix-pomodoro-tool`, `vix-project-env`, `vix-qr-tool`, `vix-regex-tool`, `vix-review`, `vix-right-dock`, `vix-roam`, `vix-script`, `vix-session`, `vix-settings`, `vix-settings-bundle`, `vix-snippet-tool`, `vix-snippets`, `vix-spellcheck`, `vix-status-bar-panel`, `vix-structural-replace`, `vix-system-information-panel`, `vix-tags`, `vix-tasks`, `vix-terminal`, `vix-test-runner`, `vix-text-information-panel`, `vix-textops`, `vix-theme`, `vix-theme-editor-panel`, `vix-theme-model`, `vix-time-zone-model`, `vix-todo-tree`, `vix-tutor`, `vix-undo-store`, `vix-undo-tree-panel`, `vix-unit-converter-tool`, `vix-url-tool`, `vix-uuid-tool`, `vix-vcard-panel`, `vix-vcard-parser`, `vix-welcome-panel`, `vix-workspace`, `vix-workspace-dashboard-panel`, `vix-workspace-search`, `vix-x11-color-picker`, `vix-zid-tool` | 0 |
+| `vix-tui` | 5 | `vix-acp`, `vix-action-catalog`, `vix-affix`, `vix-ai-agents`, `vix-ai-core`, `vix-ai-diff`, `vix-ai-panel`, `vix-align`, `vix-ascii-character-picker`, `vix-authority`, `vix-base-tool`, `vix-base16`, `vix-base64-tool`, `vix-bottom-dock`, `vix-byte-size`, `vix-calculator-tool`, `vix-calendar-panel`, `vix-case`, `vix-checksum-tool`, `vix-choice-list`, `vix-civil-date`, `vix-clipboard`, `vix-clock-panel`, `vix-color-converter-tool`, `vix-column-view`, `vix-conflict-tool`, `vix-contact-panel`, `vix-convert-from-csv-into-json-tool`, `vix-convert-from-csv-into-tsv-tool`, `vix-convert-from-html-into-markdown-tool`, `vix-convert-from-json-into-csv-tool`, `vix-convert-from-json-into-toml-tool`, `vix-convert-from-json-into-tsv-tool`, `vix-convert-from-json-into-yaml-tool`, `vix-convert-from-markdown-into-html-tool`, `vix-convert-from-toml-into-json-tool`, `vix-convert-from-tsv-into-csv-tool`, `vix-convert-from-tsv-into-json-tool`, `vix-convert-from-yaml-into-json-tool`, `vix-convert-tabular`, `vix-coverage`, `vix-cowork`, `vix-cowork-net`, `vix-dap`, `vix-data-grid`, `vix-db`, `vix-diff-view`, `vix-doctor`, `vix-edit-bytes`, `vix-edit-outline`, `vix-edit-plan`, `vix-edit-sql`, `vix-edit-table`, `vix-edit-value`, `vix-editor`, `vix-editor-core`, `vix-editorconfig`, `vix-emmet`, `vix-encoding`, `vix-fhir`, `vix-file-browser-panel`, `vix-file-information-panel`, `vix-fileops`, `vix-find-panel`, `vix-format-tool`, `vix-git`, `vix-git-graph`, `vix-hl7`, `vix-html-character-picker`, `vix-http-client`, `vix-i18n`, `vix-im`, `vix-im-irc`, `vix-im-panel`, `vix-input`, `vix-jupyter`, `vix-jupyter-core`, `vix-jwt-tool`, `vix-keybinding-editor-panel`, `vix-keybindings`, `vix-keyboard-shortcut-panel`, `vix-keymap-model`, `vix-large-file`, `vix-left-dock`, `vix-list-state`, `vix-locale-model`, `vix-lorem`, `vix-lsp`, `vix-lsp-core`, `vix-macros`, `vix-markdown-preview`, `vix-matrix-protocol`, `vix-mcp-server`, `vix-media-type`, `vix-menu`, `vix-modal`, `vix-nerd-font-picker`, `vix-oci`, `vix-oci-panel`, `vix-org`, `vix-org-capture`, `vix-org-contacts`, `vix-org-table`, `vix-outline-panel`, `vix-palette`, `vix-pomodoro-tool`, `vix-project-env`, `vix-qr-tool`, `vix-regex-tool`, `vix-review`, `vix-right-dock`, `vix-roam`, `vix-script`, `vix-session`, `vix-settings`, `vix-settings-bundle`, `vix-snippet-tool`, `vix-snippets`, `vix-spellcheck`, `vix-status-bar-panel`, `vix-structural-replace`, `vix-system-information-panel`, `vix-tags`, `vix-tasks`, `vix-terminal`, `vix-test-runner`, `vix-text-information-panel`, `vix-textops`, `vix-theme`, `vix-theme-editor-panel`, `vix-theme-model`, `vix-time-zone-model`, `vix-todo-tree`, `vix-tutor`, `vix-undo-store`, `vix-undo-tree-panel`, `vix-unit-converter-tool`, `vix-url-tool`, `vix-uuid-tool`, `vix-vcard-panel`, `vix-vcard-parser`, `vix-welcome-panel`, `vix-workspace`, `vix-workspace-dashboard-panel`, `vix-workspace-search`, `vix-x11-color-picker`, `vix-zid-tool` | 0 |
 
 ## Layer 4 (2 crates)
 
@@ -39,7 +39,7 @@ enforced by `tui/tests/crate_layering.rs`.
 |---|---|---|---|
 | `vix-coverage` | 3 | `vix-authority` | 1 |
 | `vix-dap` | 3 | `vix-authority`, `vix-lsp-core`, `vix-settings` | 1 |
-| `vix-db` | 3 | `vix-clipboard`, `vix-fileops`, `vix-i18n`, `vix-input`, `vix-list-state`, `vix-settings`, `vix-theme` | 1 |
+| `vix-db` | 3 | `vix-clipboard`, `vix-data-grid`, `vix-fileops`, `vix-i18n`, `vix-input`, `vix-list-state`, `vix-settings`, `vix-theme` | 1 |
 | `vix-doctor` | 3 | `vix-i18n`, `vix-settings`, `vix-spellcheck` | 1 |
 | `vix-editor` | 3 | `vix-authority`, `vix-editor-core`, `vix-encoding`, `vix-fileops`, `vix-i18n`, `vix-textops`, `vix-theme` | 1 |
 | `vix-editorconfig` | 3 | `vix-authority` | 1 |
@@ -57,13 +57,14 @@ enforced by `tui/tests/crate_layering.rs`.
 | `vix-undo-store` | 3 | `vix-editor-core`, `vix-fileops`, `vix-settings` | 1 |
 | `vix-workspace` | 3 | `vix-authority` | 1 |
 
-## Layer 2 (9 crates)
+## Layer 2 (10 crates)
 
 | Crate | Layer | Direct workspace dependencies | Dependents |
 |---|---|---|---|
 | `vix-ai-agents` | 2 | `vix-fileops` | 1 |
 | `vix-authority` | 2 | `vix-fileops` | 14 |
-| `vix-column-view` | 2 | `vix-input`, `vix-org` | 1 |
+| `vix-column-view` | 2 | `vix-data-grid`, `vix-input`, `vix-org` | 1 |
+| `vix-edit-table` | 2 | `vix-capped-stack`, `vix-convert-tabular`, `vix-data-grid`, `vix-input` | 1 |
 | `vix-macros` | 2 | `vix-fileops`, `vix-input` | 2 |
 | `vix-markdown-preview` | 2 | `vix-outline-panel` | 1 |
 | `vix-mcp-server` | 2 | `vix-conflict-tool`, `vix-lsp-core`, `vix-org`, `vix-textops` | 1 |
@@ -96,10 +97,10 @@ enforced by `tui/tests/crate_layering.rs`.
 | `vix-convert-from-tsv-into-json-tool` | 1 | `vix-convert-tabular` | 1 |
 | `vix-convert-from-yaml-into-json-tool` | 1 | `vix-convert-tabular` | 1 |
 | `vix-cowork-net` | 1 | `vix-cowork` | 1 |
+| `vix-data-grid` | 1 | `vix-i18n`, `vix-input` | 4 |
 | `vix-edit-bytes` | 1 | `vix-capped-stack`, `vix-input`, `vix-list-state` | 1 |
 | `vix-edit-outline` | 1 | `vix-capped-stack`, `vix-input`, `vix-list-state` | 1 |
 | `vix-edit-sql` | 1 | `vix-capped-stack`, `vix-input`, `vix-list-state` | 1 |
-| `vix-edit-table` | 1 | `vix-capped-stack`, `vix-convert-tabular`, `vix-input` | 1 |
 | `vix-edit-value` | 1 | `vix-capped-stack`, `vix-input`, `vix-list-state` | 1 |
 | `vix-editor-core` | 1 | `vix-clipboard`, `vix-hex-rgb`, `vix-input` | 3 |
 | `vix-file-information-panel` | 1 | `vix-byte-size`, `vix-civil-date`, `vix-i18n`, `vix-list-state` | 1 |
@@ -111,7 +112,7 @@ enforced by `tui/tests/crate_layering.rs`.
 | `vix-jupyter` | 1 | `vix-jupyter-core` | 1 |
 | `vix-large-file` | 1 | `vix-input` | 1 |
 | `vix-media-type` | 1 | `vix-list-state` | 1 |
-| `vix-menu` | 1 | `vix-i18n`, `vix-keymap-model`, `vix-locale-model`, `vix-time-zone-model` | 1 |
+| `vix-menu` | 1 | `vix-i18n`, `vix-locale-model`, `vix-time-zone-model` | 1 |
 | `vix-modal` | 1 | `vix-textops` | 1 |
 | `vix-oci` | 1 | `vix-civil-date` | 2 |
 | `vix-org` | 1 | `vix-civil-date` | 3 |
@@ -148,7 +149,7 @@ enforced by `tui/tests/crate_layering.rs`.
 | `vix-capped-stack` | 0 | none | 5 |
 | `vix-case` | 0 | none | 1 |
 | `vix-checksum-tool` | 0 | none | 1 |
-| `vix-civil-date` | 0 | none | 5 |
+| `vix-civil-date` | 0 | none | 6 |
 | `vix-clipboard` | 0 | none | 3 |
 | `vix-color-converter-tool` | 0 | none | 1 |
 | `vix-convert-tabular` | 0 | none | 14 |
@@ -160,15 +161,15 @@ enforced by `tui/tests/crate_layering.rs`.
 | `vix-find-panel` | 0 | none | 2 |
 | `vix-greedy-wrap` | 0 | none | 2 |
 | `vix-hex-rgb` | 0 | none | 2 |
-| `vix-i18n` | 0 | none | 11 |
+| `vix-i18n` | 0 | none | 12 |
 | `vix-im` | 0 | none | 2 |
-| `vix-input` | 0 | none | 14 |
+| `vix-input` | 0 | none | 15 |
 | `vix-jupyter-core` | 0 | none | 2 |
 | `vix-jwt-tool` | 0 | none | 1 |
 | `vix-keybinding-editor-panel` | 0 | none | 1 |
 | `vix-keybindings` | 0 | none | 1 |
 | `vix-keyboard-shortcut-panel` | 0 | none | 1 |
-| `vix-keymap-model` | 0 | none | 2 |
+| `vix-keymap-model` | 0 | none | 1 |
 | `vix-list-state` | 0 | none | 29 |
 | `vix-locale-model` | 0 | none | 2 |
 | `vix-lorem` | 0 | none | 1 |

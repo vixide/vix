@@ -377,8 +377,8 @@ impl App {
         }
         session.set_workspace(ws);
         self.store_session(&session)?;
-        // Bookmarks are a key beside the sessions (T936).
-        self.store_bookmarks()
+        self.store_bookmarks()?; // keys beside the sessions (T936, T1034)
+        self.store_grid_widths()
     }
 
     /// Load this workspace root's persisted project command cache, history,
@@ -633,13 +633,13 @@ impl App {
         }
     }
 
-    /// Install `new` as the live settings and re-resolve what was derived
-    /// from them at startup (T626): theme, keymap, locale and time zone, each
-    /// only when its setting changed from `old` (theme and locale are
-    /// process-global), the editor's open-size limit (`large_file_mb`) and
-    /// read-only path globs, then rebuild the menus.
+    /// Install `new` as the live settings and re-resolve what was derived from them at startup
+    /// (T626): theme, keymap, locale and time zone, each only when its setting changed from `old`
+    /// (theme and locale are process-global), the open-size limit (`large_file_mb`), read-only
+    /// path globs and the Org TODO keywords, then rebuild the menus.
     pub(super) fn apply_settings(&mut self, old: &Settings, new: Settings) {
         self.settings = new;
+        self.org_apply_settings();
         // The editor keeps its own copies of these two (T847).
         self.editor.max_text_bytes = Self::max_text_bytes(&self.settings, self.open_thresholds);
         if old.editor_behavior.read_only_paths != self.settings.editor_behavior.read_only_paths {
