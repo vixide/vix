@@ -85,6 +85,7 @@ The **Org** menu (`Alt+O`):
 | Show/Hide → Show All | `editor.unfold_all` | Unfold everything (also clears a sparse tree). |
 | Show/Hide → Sparse TODO Tree | `org.sparse.todo` | Fold every subtree containing no `TODO` headline down to its headline (Org `C-c / t`). Single-line subtrees keep their headline visible — the fold engine hides bodies, not headers. |
 | Show/Hide → Sparse Tree Match… | `org.sparse.match` | Prompt for text; fold every subtree not containing it, case-insensitive (Org's occur view). |
+| Show/Hide → Sparse Tree by Tags… | `org.sparse.tags` | Prompt for a tag query (`work`, `+work-boss`, as the agenda's tag match); fold every subtree with no headline whose own tags match (Org `C-c / m`, without tag inheritance; `tags_tree_folds`). |
 | New Heading | `org.new_heading` | Insert a sibling headline below the cursor line (same level as the governing headline; level 1 outside any subtree), cursor after the stars. |
 | Navigate Headings → Up to Parent | `org.nav.up` | From a body, the governing headline; from a headline, its parent. |
 | Navigate Headings → Previous/Next Heading | `org.nav.previous` / `org.nav.next` | The adjacent headline at any level. |
@@ -684,7 +685,7 @@ row in the same commit.
 | Column view | Partial | The interactive overlay, `COLUMNS` specs, summary types, write-back and the `columnview` dynamic block ([Column view](#column-view)); none in the agenda. `tui/src/app/org_table/tests.rs::column_view_opens_handles_keys_and_closes` |
 | Babel | Partial | Edit a block in its own tab; evaluation in a Jupyter kernel (the opt-in `jupyter` build) with Org's `#+RESULTS:` forms; no other languages' backends, no tangling, no noweb. `org::org_edit_src_round_trips_a_block_body`, `jupyter::org_results_insert_replace_append_and_silent`, `jupyter::org_eval_never_refuses_and_query_always_asks` |
 | Export | Partial | Markdown, HTML, LaTeX and iCalendar into a new tab ([Export mapping](#export-mapping-pragmatic)); no `#+OPTIONS:`, no ODT or PDF, no publishing. `tui/src/app/org/tests.rs::exports_open_a_new_tab_with_the_converted_text`, `org::org_menu_edits_headlines_and_exports` |
-| Search and sparse trees | Partial | A sparse tree of `TODO`s or of a text match; no sparse tree by tag, property or regular expression. `tui/src/app/org/tests.rs::sparse_trees_fold_and_prompt` |
+| Search and sparse trees | Partial | A sparse tree of `TODO`s, of a text match or of a tag query (own tags, not inherited); no sparse tree by property or regular expression. `tui/src/app/org/tests.rs::sparse_trees_fold_and_prompt`, `tui/src/app/org/sparse_tags.rs::a_tag_query_folds_the_rest_of_the_buffer` |
 | Roam | Partial | Nodes, `id:` links, backlinks, dailies, tags, aliases, refs, a graph and org-node's subtree nodes, by rescanning the files; no database, no node capture templates. `crates/vix-roam/src/lib.rs::backlinks_separate_linked_and_unlinked`, `crates/vix-roam/src/lib.rs::nodeify_adds_id_drawer`, `org::org_node_nodeify_extract_and_dead_links` |
 
 ## Writing statistics (T1017)

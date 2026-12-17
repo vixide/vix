@@ -112,6 +112,21 @@ pub fn occur_folds(text: &str, query: &str) -> Vec<(usize, usize)> {
     sparse_folds(text, |l| l.to_lowercase().contains(&q))
 }
 
+/// Sparse-tree folds showing only headlines whose own tags match `query` (Org
+/// `C-c / m`, without tag inheritance): `+tag` or a bare `tag` required,
+/// `-tag` excluded, case-insensitive; an empty query keeps every tagged one.
+#[must_use]
+pub fn tags_tree_folds(text: &str, query: &str) -> Vec<(usize, usize)> {
+    let (required, excluded) = crate::agenda::parse_tag_query(query);
+    sparse_folds(text, |l| {
+        let tags = crate::agenda::headline_tags(l);
+        crate::headline_level(l).is_some()
+            && !tags.is_empty()
+            && required.iter().all(|r| tags.contains(r))
+            && !excluded.iter().any(|e| tags.contains(e))
+    })
+}
+
 // ----- Footnotes -------------------------------------------------------------
 
 /// A `[fn:LABEL]` footnote token.
@@ -350,6 +365,25 @@ pub use words::{ProseCount, file_word_goal, heading_word_goal, prose_count};
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A tag-match sparse tree keeps the matching headlines and their
+    /// ancestors, and folds every other subtree to its headline.
+    #[test]
+    fn tags_tree_folds_keep_only_matching_headlines() {
+        let text = "* Work :work:\nbody\n* Home\n** Chore :boss:\nmore\n* Boss :work:boss:\nx\n";
+        // "* Home" holds "** Chore :boss:", so only it is descended into.
+        assert_eq!(tags_tree_folds(text, "work"), vec![(2, 4)]);
+        assert_eq!(tags_tree_folds(text, "+work-boss"), vec![(2, 4), (5, 7)]);
+        assert_eq!(
+            tags_tree_folds(text, "BOSS"),
+            vec![(0, 1)],
+            "case-insensitive"
+        );
+        assert!(
+            tags_tree_folds(text, "").is_empty(),
+            "no query keeps every tagged one"
+        );
+    }
 
     // T559: `id_location`/`src_begin` used to check byte *length* before
     // slicing at a fixed byte offset, not that the offset was actually a
