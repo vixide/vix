@@ -33,7 +33,7 @@ comparison, the desktop GUIs, and the open-source/licensing facts.
 an honest "not in 2.0 yet" list, drawn only from `CHANGELOG.md` and `tasks.md`.
 A version is labelled as not released until it is; 2.0 shipped on
 2026-11-06 and 3.3.0 is the current release (on crates.io; the installers
-and packages are still 3.2.0 until they are built for it). `/features/` is the grouped feature list with an on-page contents nav, a
+and packages are still 3.1.0, the latest binary release, until one is built). `/features/` is the grouped feature list with an on-page contents nav, a
 "New in 2.0" section, a theme gallery, six demos beside the features they
 show (command palette, find and replace, language server, Git hunk staging,
 database workbench, IM share) and the rest in a Demos section; `/demos/`

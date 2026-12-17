@@ -21,7 +21,7 @@
 
   // The eight front ends, vix-tui first, then alphabetically: the same
   // two sentences as the main repo's README ("TUI & GUI capabilities").
-  // `brew` is whether vixide/homebrew-tap has a formula for it.
+  // `brew` is whether the vixide/tap Homebrew tap has a cask for it.
   const frontends = [
     { name: 'vix-tui', brew: true, what: 'The terminal editor, the vix command, and the App every other front end wraps.', why: 'Start here for the most complete and most tested Vix: it runs in any terminal on macOS, Windows and Linux, over SSH and inside tmux.' },
     { name: 'vix-bui', brew: false, what: 'Vix in a native window drawn by BUI, Blender’s user-interface toolkit used as a library.', why: 'Try it if you like Blender’s dense, flat look; it is GPL-3.0-only and needs CMake to build.' },
@@ -114,7 +114,7 @@
   <h1 id="hero-heading">{t('hero.title')}</h1>
   <p class="site-hero-tagline"><Rich text={t('hero.tagline')} /></p>
   <div class="site-hero-install">
-    <CopyCommand command="brew install vixide/homebrew-tap/vix-tui" label={t('hero.copyBrew')} />
+    <CopyCommand command="brew install vixide/tap/vix" label={t('hero.copyBrew')} />
     <p class="site-hero-install-note"><Rich text={t('hero.installNote')} href="/install/" /></p>
   </div>
   <div class="button-row">
@@ -210,7 +210,7 @@
       </ul>
       <p class="small-print">
         3.3.0 is on crates.io (<code>cargo install vix</code>); the installers and
-        packages are still 3.2.0 until they are built for 3.3.0.
+        packages (Homebrew, npm, the installers) are still 3.1.0, the latest binary release.
         The <a href="https://github.com/vixide/vix/blob/main/CHANGELOG.md">changelog</a> lists every change.
       </p>
     {/if}
@@ -370,7 +370,7 @@
         <h3 id={`fe-${fe.name}`}><a href={`https://crates.io/crates/${fe.name}`}>{fe.name}</a></h3>
         <p>{fe.what} {fe.why}</p>
         {#if fe.brew}
-          <CopyCommand command={`brew install vixide/homebrew-tap/${fe.name}`} label={`Copy the ${fe.name} Homebrew install command`} />
+          <CopyCommand command={`brew install --cask vixide/tap/${fe.name}`} label={`Copy the ${fe.name} Homebrew install command`} />
         {/if}
         <CopyCommand command={`cargo install --locked ${fe.name}`} label={`Copy the ${fe.name} cargo install command`} />
       </article>
@@ -414,7 +414,7 @@
 <section class="section cta" aria-labelledby="cta-heading">
   <h2 id="cta-heading">{t('cta.title')}</h2>
   <div class="prose centered">
-    <CopyCommand command="brew install vixide/homebrew-tap/vix-tui" label={t('hero.copyBrew')} />
+    <CopyCommand command="brew install vixide/tap/vix" label={t('hero.copyBrew')} />
     <p class="small-print"><Rich text={t('cta.note')} /></p>
   </div>
   <div class="button-row">
