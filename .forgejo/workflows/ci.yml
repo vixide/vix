@@ -74,8 +74,8 @@ jobs:
         uses: https://code.forgejo.org/actions/checkout@v4
 
       - name: Install build dependencies
-        # Tree-sitter grammars, mimalloc, and image codecs are vendored C, so a
-        # working C toolchain is required.
+        # Tree-sitter grammars and image codecs (and jemalloc, on MUSL) are
+        # vendored C, so a working C toolchain is required.
         run: |
           apt-get update
           apt-get install --yes --no-install-recommends build-essential pkg-config
