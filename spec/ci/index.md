@@ -625,7 +625,7 @@ with three differences that shape these files:
   (`ghcr.io/catthehacker/ubuntu:act-latest`) carries Node — needed by
   JavaScript actions — but no Rust, so the workflows install the pinned
   toolchain with `rustup` and the C toolchain with `apt-get` (the Tree-sitter
-  grammars, mimalloc, and image codecs are vendored C).
+  grammars, jemalloc on the MUSL target, and image codecs are vendored C).
 
 Codeberg's runners are a donated, shared resource, so CI is a **single job**
 that runs the whole gate rather than several jobs that each recompile the

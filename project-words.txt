@@ -20,6 +20,11 @@ confy
 hunspell
 spellbook
 mimalloc
+jemalloc
+jemallocator
+Jemalloc
+tikv
+mallctl
 serde
 jiff
 toml
@@ -452,7 +457,6 @@ invariantly
 Kakoune
 keypresses
 langserver
-libmimalloc
 libsqlite
 libyaml
 linewise

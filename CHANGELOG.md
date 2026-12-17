@@ -6,6 +6,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Changed: the static Linux MUSL build now uses jemalloc (the `tikv-jemallocator` crate) as its memory allocator instead of mimalloc, and `vix --doctor` (Help → Run Diagnostics) has a new **allocator** row: on that build, jemalloc's allocated and resident memory; elsewhere, the system allocator (T1002). [main.rs and lib.rs boilerplate](spec/main-rs-and-lib-rs-boilerplate/index.md#the-musl-allocator-jemalloc-t1002).
 - Fixed: interactive Query Replace and Replace Once no longer loop or repeat on zero-width matches such as `$` or `(?m)^` (T985); buffer Replace All no longer marks a clean tab dirty or clears its preview/undo state on zero or no-op replacements, and switching Find to Replace with `Alt+H` respects **View → Read Only** (T989). [Find and replace](spec/find-and-replace/index.md).
 - Fixed: **Replace in Files** now discovers matches added on disk for an open clean tab (T986) and matches multiline regular expressions consistently across files during candidate discovery (T987). [Find and replace](spec/find-and-replace/index.md#workspace-wide-search--replace).
 - Fixed: **LSP → Revert Last Multi-File Edit** now restores a closed-edited file even after opening it in a clean writable tab, as long as neither the tab nor the file changed afterward (T988). [LSP spec](crates/vix-lsp/spec/index.md).
