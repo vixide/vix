@@ -164,7 +164,7 @@ file of the crate, property tests included.
 | `vix-convert-tabular` | 500 | 0 | 15 | 3 | 0 |
 | `vix-coverage` | 500 | 0 | 11 | 0 | 0 |
 | `vix-cowork` | 5,000 | 900 | 100 | 7 | 0 |
-| `vix-cowork-net` | 1,700 | 700 | 39 | 0 | 0 |
+| `vix-cowork-net` | 1,700 | 800 | 39 | 0 | 0 |
 | `vix-dap` | 3,100 | 700 | 30 | 0 | 0 |
 | `vix-data-grid` | 4,000 | 0 | 38 | 0 | 0 |
 | `vix-db` | 33,900 | 0 | 583 | 0 | 0 |
@@ -176,7 +176,7 @@ file of the crate, property tests included.
 | `vix-edit-sql` | 1,100 | 100 | 29 | 3 | 0 |
 | `vix-edit-table` | 1,500 | 300 | 32 | 0 | 0 |
 | `vix-edit-value` | 2,000 | 0 | 51 | 4 | 0 |
-| `vix-editor` | 4,700 | 1,800 | 114 | 4 | 0 |
+| `vix-editor` | 4,700 | 1,900 | 114 | 4 | 0 |
 | `vix-editor-core` | 19,000 | 400 | 387 | 10 | 0 |
 | `vix-editorconfig` | 900 | 200 | 36 | 4 | 0 |
 | `vix-emmet` | 400 | 0 | 10 | 2 | 0 |
@@ -199,7 +199,7 @@ file of the crate, property tests included.
 | `vix-im-irc` | 3,300 | 400 | 69 | 7 | 0 |
 | `vix-im-panel` | 700 | 0 | 7 | 0 | 0 |
 | `vix-input` | 600 | 0 | 7 | 0 | 0 |
-| `vix-jupyter` | 1,900 | 1,600 | 51 | 0 | 0 |
+| `vix-jupyter` | 1,900 | 1,700 | 51 | 0 | 0 |
 | `vix-jupyter-core` | 4,500 | 1,100 | 109 | 5 | 0 |
 | `vix-jwt-tool` | 200 | 0 | 6 | 2 | 0 |
 | `vix-keybinding-editor-panel` | 400 | 0 | 6 | 0 | 0 |
@@ -236,7 +236,7 @@ file of the crate, property tests included.
 | `vix-review` | 2,500 | 0 | 31 | 0 | 0 |
 | `vix-right-dock` | 200 | 0 | 2 | 0 | 0 |
 | `vix-roam` | 2,900 | 0 | 36 | 0 | 0 |
-| `vix-script` | 2,200 | 1,100 | 52 | 0 | 0 |
+| `vix-script` | 2,200 | 1,200 | 52 | 0 | 0 |
 | `vix-session` | 1,500 | 0 | 22 | 0 | 0 |
 | `vix-settings` | 2,800 | 0 | 30 | 0 | 0 |
 | `vix-settings-bundle` | 800 | 0 | 17 | 0 | 0 |
@@ -247,7 +247,7 @@ file of the crate, property tests included.
 | `vix-structural-replace` | 800 | 0 | 16 | 0 | 0 |
 | `vix-system-information-panel` | 500 | 0 | 7 | 0 | 0 |
 | `vix-tags` | 500 | 0 | 14 | 1 | 0 |
-| `vix-tasks` | 9,600 | 600 | 193 | 10 | 0 |
+| `vix-tasks` | 9,600 | 700 | 193 | 10 | 0 |
 | `vix-terminal` | 3,100 | 0 | 46 | 0 | 0 |
 | `vix-test-runner` | 1,500 | 0 | 23 | 0 | 0 |
 | `vix-text-information-panel` | 300 | 0 | 6 | 0 | 0 |
