@@ -1,0 +1,35 @@
+#+TITLE: Why plain text lasts
+#+WORD_GOAL: 300
+#+STARTUP: content
+
+This is a draft with word goals. Open Tools -> File Information to see its
+prose words against the file's goal, its reading time, and the words of the
+heading the cursor is in against that heading's own goal.
+
+* Plain text outlives its tools
+:PROPERTIES:
+:WORD_GOAL: 120
+:END:
+
+A file written in plain text can be read by any editor, today or in thirty
+years. The tools change; the words stay. See [[https://orgmode.org][the Org manual]]
+for how Org keeps structure in plain text.
+
+# A comment is not prose, so it is not counted.
+
+* What is not counted
+:PROPERTIES:
+:WORD_GOAL: 80
+:END:
+
+Keyword lines, drawers, comments, tables and source blocks are left out, so
+the count is what a reader reads.
+
+| Part     | Counted |
+|----------+---------|
+| Headline | yes     |
+| Table    | no      |
+
+#+begin_src sh
+echo "code is not prose"
+#+end_src
