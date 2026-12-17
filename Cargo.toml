@@ -93,7 +93,7 @@ zeroize = "1"
 # bump without replacing the calculator's evaluator — `cargo deny` fails on it.
 evalexpr = "11"
 getrandom = "0.4"
-htmd = "0.6"
+htmd = "0.7"
 jiff = "1.0"
 # XML for the REST Client's `{{name.response.body.//xpath}}` (MIT OR Apache-2.0,
 # no unsafe, no DTD/entity expansion by default).
@@ -123,7 +123,10 @@ anyhow = "1.0"
 arboard = { version = "3.7", default-features = false }
 rhai = "1.27"
 ratatui-core = "0.1"
-ropey = "1.6"
+# Lines end at LF, CRLF and a lone CR, as the LSP specification counts them
+# (T1036): without `unicode_lines` a form feed, VT, NEL, U+2028 and U+2029
+# are text, as they are to language servers, Git and Tree-sitter.
+ropey = { version = "1.6", default-features = false, features = ["cr_lines", "simd"] }
 rust-embed = { version = "8.14", features = ["include-exclude"] }
 streaming-iterator = "0.1"
 tree-sitter = "0.27"

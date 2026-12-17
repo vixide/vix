@@ -73,6 +73,15 @@ mod tests {
 
     const NOW: &str = "2026-12-14 Mon 09:00";
 
+    /// A tag two ancestors share is inherited once, in the order it first
+    /// appears from the top.
+    #[test]
+    fn inherited_tags_are_listed_once() {
+        let doc = "* A :x:\n** B :y:x:\n*** C\nbody\n";
+        let (_, entry) = archive_subtree_in(doc, 2, NOW, "~/t.org").unwrap();
+        assert!(entry.contains(":ARCHIVE_ITAGS: x y\n"), "{entry}");
+    }
+
     /// The entries Org 9.8.7 wrote to the archive file in Emacs 31.1 (batch,
     /// clock fixed at 2026-12-14 09:00 UTC).
     #[test]

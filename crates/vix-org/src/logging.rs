@@ -62,10 +62,8 @@ pub(crate) fn log_change(text: &str, cycled: &str, line: usize, now: &str) -> St
             at = next(at);
         }
         if line_at_owned(&lines, at).trim() == ":PROPERTIES:" {
-            while at < lines.len() && line_at_owned(&lines, at).trim() != ":END:" {
-                at = next(at);
-            }
-            at = next(at);
+            let end = lines.iter().skip(at).position(|l| l.trim() == ":END:");
+            at = next(end.map_or(lines.len(), |p| at.saturating_add(p)));
         }
         let state = format!(
             "{indent}- State {:<12} from {:<12} [{now}]",
@@ -117,6 +115,19 @@ fn without_closed(planning: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// With `logdone`, going from one done state to another keeps the
+    /// `CLOSED:` stamp it has rather than stamping a new one.
+    #[test]
+    fn a_done_to_done_change_keeps_closed() {
+        let text = "#+STARTUP: logdone\n#+TODO: TODO | DONE CANCELLED\n* DONE x\nCLOSED: [2026-12-01 Tue 10:00]\n";
+        let out = crate::shift_todo_at(text, 2, "2026-12-14 Mon 09:00", true).unwrap();
+        assert!(
+            out.contains("* CANCELLED x\nCLOSED: [2026-12-01 Tue 10:00]\n"),
+            "{out}"
+        );
+        assert!(!out.contains("2026-12-14"), "{out}");
+    }
 
     #[test]
     fn closed_comes_off_the_planning_line() {

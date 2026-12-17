@@ -89,6 +89,23 @@ fuzz_target!(|data: &[u8]| {
                 assert!(vix_org::headline_level(after[line]).is_some());
             }
         }
+        // Sparse trees (TODO, text match and tag match, the queries taken from
+        // the input's second line) fold whole subtrees: each fold starts on a
+        // headline, stays inside the buffer, and comes after the previous one.
+        let query = s.lines().nth(1).unwrap_or_default();
+        for folds in [
+            vix_org::todo_tree_folds(s),
+            vix_org::occur_folds(s, query),
+            vix_org::tags_tree_folds(s, query),
+        ] {
+            let mut end = None;
+            for (first, last) in folds {
+                assert!(first <= last && last < split.len(), "({first}, {last})");
+                assert!(vix_org::headline_level(split[first]).is_some());
+                assert!(end.is_none_or(|e| first > e), "folds overlap");
+                end = Some(last);
+            }
+        }
         // Prose (T1017) is never longer than the text (a link's description
         // is inside it), and a word goal from the file or a heading never
         // panics.

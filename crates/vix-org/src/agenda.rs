@@ -203,7 +203,7 @@ pub fn todo_list(files: &[(String, String)]) -> Vec<AgendaItem> {
 }
 
 /// The trailing `:a:b:c:` tags of a headline, lower-cased, or empty.
-fn headline_tags(line: &str) -> Vec<String> {
+pub(crate) fn headline_tags(line: &str) -> Vec<String> {
     let trimmed = line.trim_end();
     let Some(sp) = trimmed.rfind(char::is_whitespace) else {
         return Vec::new();
@@ -230,7 +230,7 @@ fn headline_tags(line: &str) -> Vec<String> {
 /// Tokens are separated by whitespace or `+`/`-`; a `-` marks the following tag
 /// as excluded, `+` (or nothing) as required (e.g. `work+urgent-boss`). Tags are
 /// lower-cased for case-insensitive matching.
-fn parse_tag_query(query: &str) -> (Vec<String>, Vec<String>) {
+pub(crate) fn parse_tag_query(query: &str) -> (Vec<String>, Vec<String>) {
     let mut required = Vec::new();
     let mut excluded = Vec::new();
     let mut sign = '+';

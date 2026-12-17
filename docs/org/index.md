@@ -70,6 +70,9 @@ level.
 - **Org → Show/Hide → Sparse TODO Tree** folds every subtree that has no
   `TODO` headline; **Sparse Tree Match…** asks *"Sparse tree: show subtrees
   containing"* and folds every subtree without that text (case-insensitive).
+  **Sparse Tree by Tags…** asks for a tag query, as the agenda's tag match
+  takes it (`work`, `+work-boss`), and keeps only the headlines whose own
+  tags match it (tags are not inherited from parents, unlike Emacs).
   The status line reports *"Sparse tree: N subtree(s) folded"*.
 
 Folding never edits the text, and it needs no language server: the ranges come
@@ -103,7 +106,7 @@ description is underlined and its brackets and target are dimmed; the full
 highlighting, Drawer folding, Menu); crates/vix-menu/src/lib.rs (the Show/Hide,
 Navigate Headings and Edit Structure submenus); crates/vix-i18n/locales/status.yml
 (status.org_sparse, org_subtree_copied, org_no_subtree_clip, org_refiled);
-crates/vix-i18n/locales/prompt.yml (prompt.org_sparse_match);
+crates/vix-i18n/locales/prompt.yml (prompt.org_sparse_match, prompt.org_sparse_tags);
 tui/tests/integration/org.rs (tab_folds_an_org_headline_without_a_language_server,
 org_tab_folds_drawer_under_cursor, org_subtree_copy_cut_and_paste,
 org_menu_edits_headlines_and_exports); tui/src/app/org/tests.rs
