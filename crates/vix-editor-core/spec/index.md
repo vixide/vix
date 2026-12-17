@@ -277,7 +277,9 @@ edit.
   (an optional `carets` field of the undo-tree state,
   `crates/vix-editor-core/src/history/carets.rs`),
   not in `EditState`: that is a public struct anyone may build, so a new
-  field there would break the public API. A one-caret step records nothing
+  field there would break the public API. A whole-buffer edit that keeps
+  every caret on its text (`set_content`, `delete_ranges_and_append`)
+  records the carets the same way. A one-caret step records nothing
   extra; its Undo and Redo drop any carets added since and restore the
   primary from the step's `EditState`, as before. Persisted histories
   (`vix-undo-store`, JSON) carry the field only on multi-caret steps:

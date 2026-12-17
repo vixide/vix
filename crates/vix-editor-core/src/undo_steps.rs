@@ -197,6 +197,52 @@ mod tests {
         );
     }
 
+    /// An edit that keeps every caret on its text (trimming trailing white
+    /// space) puts all of them back on Undo and Redo, too.
+    #[test]
+    fn a_buffer_wide_edit_keeps_every_caret_through_undo() {
+        let mut e = ed("a  \nb  \nc");
+        e.set_cursor(1);
+        e.add_caret_at(5);
+        let before = e.caret_anchors();
+        assert_eq!(before.len(), 2);
+        e.delete_ranges_and_append(&[(1, 3), (5, 7)], "");
+        assert_eq!(e.get_content(), "a\nb\nc");
+        let after = e.caret_anchors();
+        e.undo();
+        assert_eq!(e.get_content(), "a  \nb  \nc");
+        assert_eq!(e.caret_anchors(), before);
+        e.redo();
+        assert_eq!(e.caret_anchors(), after);
+    }
+
+    /// A new multi-caret edit after an Undo starts a branch: Undo of it
+    /// puts the carets back, and Redo follows the new branch's carets.
+    #[test]
+    fn redo_after_a_new_edit_restores_that_edits_carets() {
+        let mut e = ed("a\nb\nc");
+        e.set_cursor(1);
+        e.add_caret_below();
+        e.add_caret_below();
+        let start = e.caret_anchors();
+        e.multi_insert("1");
+        e.undo();
+        assert_eq!(e.caret_anchors(), start);
+        e.multi_insert("22");
+        let after = e.caret_anchors();
+        assert_eq!(e.get_content(), "a22\nb22\nc22");
+        e.undo();
+        assert_eq!(
+            (e.get_content().as_str(), e.caret_anchors()),
+            ("a\nb\nc", start)
+        );
+        e.redo();
+        assert_eq!(
+            (e.get_content().as_str(), e.caret_anchors()),
+            ("a22\nb22\nc22", after)
+        );
+    }
+
     /// The `{...}` value of the one `"carets"` field in `json`.
     fn carets_json(json: &str) -> &str {
         let start = json.find("\"carets\":").unwrap() + "\"carets\":".len();

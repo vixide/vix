@@ -801,8 +801,11 @@ impl Editor {
 
     /// Replace the entire buffer contents with `content` as a single undo step.
     pub fn set_content(&mut self, content: &str) {
+        let carets = self.gather();
         self.code.tx();
         self.code.set_state_before(self.cursor, self.selection);
+        // Extra carets stay, so Undo and Redo put them back too (T1022).
+        self.code.set_carets_before(carets);
         self.code.remove(0, self.code.len());
         self.code.insert(0, content);
         // The new text can be shorter than the old (Replace All with an empty
@@ -816,6 +819,8 @@ impl Editor {
             caret.anchor = caret.anchor.map(|a| a.min(len));
         }
         self.code.set_state_after(self.cursor, self.selection);
+        let carets = self.gather();
+        self.code.set_carets_after(carets);
         self.code.commit();
         self.reset_highlight_cache();
     }
@@ -843,8 +848,12 @@ impl Editor {
             });
             pos.saturating_sub(gone)
         };
+        let carets = self.gather();
         self.code.tx();
         self.code.set_state_before(self.cursor, self.selection);
+        // The carets stay on their text, so Undo and Redo put every one of
+        // them back (T1022).
+        self.code.set_carets_before(carets);
         for &(start, end) in ranges.iter().rev() {
             self.code.remove(start, end);
         }
@@ -861,6 +870,8 @@ impl Editor {
             caret.anchor = caret.anchor.map(moved);
         }
         self.code.set_state_after(self.cursor, self.selection);
+        let carets = self.gather();
+        self.code.set_carets_after(carets);
         self.code.commit();
         self.reset_highlight_cache();
     }
