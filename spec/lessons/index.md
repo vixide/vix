@@ -15,3 +15,10 @@ For feature-by-feature comparisons of one Vix area with one product, see
 | [OpenIDEA](https://github.com/l0ng-ai/openidea) (IntelliJ-style IDE, Tauri over a Rust core) | 2026-12-02 | [openidea](openidea/index.md) | Run AB, T900–T907 |
 | [IntelliJ Community](https://github.com/JetBrains/intellij-community) (the IntelliJ Platform; ideas only, no code) | 2026-12-02 | [intellij](intellij/index.md) | Run IJ, T920–T929 |
 | [Romacs](https://github.com/romacs-org/romacs) (GNU Emacs rebuilt as a Lisp machine in Rust; ideas only, no code) | 2026-12-09 | [romacs](romacs/index.md) | Run RX, T994–T1001 |
+| [Org Mode Zero](https://github.com/ezjones/org-mode-zero) (Org mode without Emacs, a GPUI desktop editor; ideas only, no code) | 2026-12-11 | [org-mode-zero](org-mode-zero/index.md) | Run OMZ, T1007–T1019 ([plan](org-mode-zero/plan.md), [tasks](org-mode-zero/tasks.md)) |
+| [Texist](https://github.com/Umukka/Texist) (a Rust library of ropes, anchors and edit history for editors) | 2026-12-14 | [index/umukka/texist](index/umukka/texist/index.md) | Run TX, T1021–T1024 |
+| [text-document](https://crates.io/crates/text-document) (a Qt-style rich-text document model crate) | 2026-12-14 | [index/text-document](index/text-document/index.md) | Run TD, T1025–T1027 |
+| [Kuana](https://github.com/berkayakin/kuana-editor) (a GPUI IDE in Rust, JetBrains-style) | 2026-12-14 | [kuana-editor](kuana-editor/index.md) | Run KU, T1036–T1041 |
+| [Lode](https://github.com/lode-notes/lode) (offline Markdown notes, Tauri and Svelte; ideas only, no code) | 2026-12-15 | [lode-notes](lode-notes/index.md) | Run LODE, T1042–T1047 |
+| [TTT](https://github.com/eugenioenko/ttt) (a Go terminal IDE, Vix's closest peer) | 2026-12-15 | [ttt](ttt/index.md) | Run TTT, T1048–T1050 (and T1037) |
+| [Andesine](https://github.com/vriteio/andesine) (a web knowledge base, CMS and docs workspace; ideas only, no code) | 2026-12-16 | [andesine](andesine/index.md) | Run AND, T1053–T1055 |

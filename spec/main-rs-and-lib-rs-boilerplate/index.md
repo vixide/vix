@@ -13,10 +13,10 @@ comprehensive rustdoc comments. The lint policy (`unsafe_code`, `missing_docs`,
 static GLOBAL: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
 ```
 
-## The MUSL allocator: jemalloc (T1002)
+## The MUSL allocator: jemalloc (T1056)
 
 musl's own `malloc` is slow, so the static MUSL build replaces it with
-jemalloc, through the tikv crates (it was mimalloc until T1002; the
+jemalloc, through the tikv crates (it was mimalloc until T1056; the
 maintainer's rule is that a project using mimalloc switches to the tikv
 jemalloc crates):
 

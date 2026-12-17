@@ -290,7 +290,7 @@ impl Browser {
                 if let Some(kind) = self.conn.as_ref().map(|c| c.kind) {
                     let wrapped = catalog::explain_sql(kind, &sql, false);
                     if let Ok((headers, rows)) = self.run_catalog(&wrapped) {
-                        self.grid.set(headers, rows);
+                        self.set_results(headers, rows);
                         self.grid_source = Some((wrapped, None));
                         self.focus = Pane::Results;
                         self.set_uneditable();

@@ -224,7 +224,32 @@ pub fn render(
             out.push('\n');
         }
     }
+    out.push_str(&grid_keys());
     let key_count: usize = keys.values().map(Vec::len).sum();
     let _ = writeln!(out, "**{} commands, {key_count} keys.**", keys.len());
+    out
+}
+
+/// The "Grid keys" section (T1030): the one key table every grid uses
+/// (`vix_data_grid::KEYS`), whatever the keymap.
+#[must_use]
+pub fn grid_keys() -> String {
+    let mut out = String::from(
+        "## Grid keys\n\n\
+         The Table Editor, Org Column View and the database results grid share \
+         these keys while one has focus, whatever the keymap \
+         (`vix_data_grid::KEYS`, T1030).\n\n\
+         | Keys | Does |\n| --- | --- |\n",
+    );
+    for row in vix_data_grid::KEYS {
+        let keys: Vec<String> = row.keys.iter().map(vix_data_grid::Binding::token).collect();
+        let _ = writeln!(
+            out,
+            "| {} | {} |",
+            key_list(&keys),
+            cell(&english(row.label))
+        );
+    }
+    out.push('\n');
     out
 }

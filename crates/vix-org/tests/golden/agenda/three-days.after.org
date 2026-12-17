@@ -1,0 +1,7 @@
+3 days-agenda (W51):
+Monday     14 December 2026 W51
+  case:       In   2 d.:  TODO B
+Tuesday    15 December 2026
+  case:       Scheduled:  TODO A
+Wednesday  16 December 2026
+  case:       Deadline:   TODO B

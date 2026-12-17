@@ -133,6 +133,42 @@ Focus: Use Ctrl+E to switch focus between the file explorer and editor.
 
 Navigation: Use the arrow keys to move up and down the file tree.
 
+## Links follow moved notes (T1044)
+
+When a Markdown note, or a folder holding notes, is renamed with **File →
+Rename**, moved with the explorer's cut and paste, or renamed in **Edit
+Directory**, Vix looks for links that would break: wiki links (`[[Name]]`,
+with a heading, block reference or label, and embeds) and relative Markdown
+links (`[text]` then `(path.md)`) across the project, the moved notes' own relative
+links included, as `vix_roam::markdown_links` finds and rewrites them
+([vix-roam](../../vix-roam/spec/index.md#markdown-links)). Links in code
+spans and fenced code are left alone. Save As is not a move and offers
+nothing.
+
+When some need rewriting, the Replace in Files preview opens, titled "Update
+N links in M files?", one row per note. The project is walked with the file
+index's rules; an unsaved tab's text is used for its note, and notes over
+2 MB that are not open are skipped.
+
+- **File → Rename** asks before renaming: `y`/Enter renames and updates the
+  links as one edit plan whose first operation is the rename; `n` renames
+  without updating; Escape cancels the rename. If the new name is taken by
+  then, nothing happens; if the rename itself fails, the link edits are
+  taken back at once.
+- **Explorer moves and Edit Directory** keep their own conflict prompts,
+  trash and swap handling, so the moves are made first and the preview
+  follows (after the whole paste, or after the listing is applied): `y`
+  updates the links, `n`/Escape leaves them. The renames the flow made
+  (Edit Directory's temporary names included) are recorded ahead of the
+  edits.
+
+Either way the change is recorded for **Revert Last Multi-File Edit**
+([vix-edit-plan](../../vix-edit-plan/spec/index.md#reverting-the-last-change-t1046)),
+which undoes the link edits and puts the notes back where they were, tabs on
+files in a moved folder following. Edit Directory's creates and deletes are
+not part of it. Code: `tui/src/app/note_links.rs`; tests
+`tui/src/app/note_links/tests.rs`.
+
 ## Opening Files
 
 Enter opens the selected file and focuses the editor.
@@ -414,3 +450,5 @@ The crate follows the `rust-checked-arithmetic` spec and, outside tests, denies 
 `user_dirs` is the one place that resolves where Vix keeps the user's configuration (`<config dir>/<app>/<name>.toml`, `~/.config/vix/` on Linux and macOS) and data (`<data dir>/<app>`): `config_file`, `data_dir`, and `load` and `store` for the TOML files. Settings, the saved session, the DB history and saved queries, and everything derived from the settings path (undo, local history, hot-exit backups, snippets, scripts, plugins, themes, crash reports, IM history) go through it.
 
 The `isolated-user-dirs` feature swaps the real directories for a per-process directory `vix-isolated-home/<pid>` under the system temporary directory; `is_isolated` reports it. The process holds an exclusive lock on the root's owner file (`.vix-owner.lock`, created locked under a staging name and renamed into place) for as long as it runs, and its first use of the root removes every other root under `vix-isolated-home/` whose owner lock it can take, because that process has ended; a root without an owner file is left alone. So test runs never pile up: each leaves at most its own root, which the next run removes. `temp_dir` is the directory for temporary files: the system temporary directory, or with the feature (and in this crate's own tests) the `tmp` directory inside the isolated root, so a test's scratch files go away with the root; `write_private_temp` writes there, and tests and the App make their temporary files and directories there rather than in `std::env::temp_dir()` (spec/test, "Scratch files go away"). Only dev-dependencies enable the feature (every crate whose tests can reach those directories declares it), so a normal build never has it and a test build can never read or write the real configuration. A test that writes configuration checks `is_isolated` first.
+
+`set_root(DIR)` (`vix --config-dir DIR` or `VIX_CONFIG_DIR`, T1037) makes `DIR` the process's user folder for the rest of its life, ahead of both the real folders and the isolated root: configuration under `DIR/config/<app>`, data under `DIR/data/<app>`, and `state_dir` (with the recovery and revert folders under it) at `DIR/state/vix`; `root` reports it. It is set once, before anything is read, so a scripted session or an agent's run never reads or writes the user's configuration, session, recent files or history. Programs Vix starts (git, language servers, the terminal's shell) still read their own configuration from the environment. `temp_dir` is unchanged. Tested by the `set_root` doctest and `script_smoke::the_smoke_script_passes_headless`.

@@ -63,11 +63,17 @@ impl App {
             "org.promote" => self.org_rewrite_line(crate::org::promote),
             "org.demote" => self.org_rewrite_line(crate::org::demote),
             "org.cycle_todo" => {
-                self.org_rewrite_line(crate::org::cycle_todo);
+                self.org_rewrite_line(Self::cycle_todo_now);
                 self.org_refresh_statistics();
             }
             "org.priority.up" => self.org_priority(true),
             "org.priority.down" => self.org_priority(false),
+            a @ ("org.todo.next"
+            | "org.todo.previous"
+            | "org.todo.next_set"
+            | "org.todo.previous_set") => {
+                self.org_todo_step(a);
+            }
             "org.toggle_checkbox" => {
                 self.org_rewrite_line(crate::org::toggle_checkbox);
                 self.org_refresh_statistics();
@@ -120,6 +126,10 @@ impl App {
             "org.cycle_todo",
             "org.priority.up",
             "org.priority.down",
+            "org.todo.next",
+            "org.todo.previous",
+            "org.todo.next_set",
+            "org.todo.previous_set",
             "org.toggle_checkbox",
             "org.ctrl_c_ctrl_c",
             "org.close_note",
@@ -239,33 +249,6 @@ impl App {
         let line = tab.editor.cursor_line();
         let text = tab.editor.get_content();
         if let Some(new) = f(&text, line) {
-            tab.editor.set_content(&new);
-            tab.editor.set_cursor_line(line);
-            tab.dirty = true;
-        } else {
-            self.status = t!("status.org_not_headline").to_string();
-        }
-    }
-
-    /// Move the headline at the cursor's `[#X]` priority cookie one step
-    /// toward `highest` (`up`) or `lowest`, using the
-    /// `org_priority_highest`/`_lowest`/`_default` settings
-    /// (`org.priority.up` / `org.priority.down`).
-    fn org_priority(&mut self, up: bool) {
-        let highest = self.settings.org_priority_highest;
-        let lowest = self.settings.org_priority_lowest;
-        let default = self.settings.org_priority_default;
-        let Some(tab) = self.editor.active_tab_mut() else {
-            return;
-        };
-        let line = tab.editor.cursor_line();
-        let text = tab.editor.get_content();
-        let result = if up {
-            crate::org::priority_up(&text, line, highest, lowest, default)
-        } else {
-            crate::org::priority_down(&text, line, highest, lowest, default)
-        };
-        if let Some(new) = result {
             tab.editor.set_content(&new);
             tab.editor.set_cursor_line(line);
             tab.dirty = true;
@@ -731,47 +714,6 @@ impl App {
             }
         }
         self.status = t!("status.org_no_link_target").to_string();
-    }
-
-    /// Move the subtree at the cursor into the sibling `<file>_archive` file
-    /// (Org's default archive location), stamped with `:ARCHIVE_TIME:`.
-    fn org_archive_subtree(&mut self) {
-        let Some(tab) = self.editor.active_tab_mut() else {
-            self.status = t!("status.org_archive_unsaved").to_string();
-            return;
-        };
-        let Some(path) = tab.path.clone() else {
-            self.status = t!("status.org_archive_unsaved").to_string();
-            return;
-        };
-        let now = Self::org_timestamp();
-        let line = tab.editor.cursor_line();
-        let text = tab.editor.get_content();
-        let Some((rest, block)) = crate::org::archive_subtree(&text, line, &now) else {
-            self.status = t!("status.org_not_headline").to_string();
-            return;
-        };
-        let mut archive = path.into_os_string();
-        archive.push("_archive");
-        let archive = PathBuf::from(archive);
-        let mut existing = crate::authority::current()
-            .read_to_string(&archive)
-            .unwrap_or_default();
-        if !existing.is_empty() && !existing.ends_with('\n') {
-            existing.push('\n');
-        }
-        existing.push_str(&block);
-        existing.push('\n');
-        if let Err(e) = crate::authority::current().write(&archive, existing.as_bytes()) {
-            self.messages
-                .error(t!("msg.save_failed", error = e).to_string());
-            return;
-        }
-        let target = line.min(rest.split('\n').count().minus(1));
-        tab.editor.set_content(&rest);
-        tab.editor.set_cursor_line(target);
-        tab.dirty = true;
-        self.status = t!("status.org_archived", path = archive.display()).to_string();
     }
 
     /// Open the Set Tags… prompt seeded with the governing headline's tags.
@@ -1456,7 +1398,7 @@ impl App {
     }
 
     /// The current local time as an Org timestamp (`YYYY-MM-DD Day HH:MM`).
-    fn org_timestamp() -> String {
+    pub(super) fn org_timestamp() -> String {
         jiff::ZonedDateTime::now()
             .strftime("%Y-%m-%d %a %H:%M")
             .to_string()
@@ -1529,11 +1471,7 @@ impl App {
             .map(|(_, n, c)| (n.clone(), c.clone()))
             .collect();
         let (items, text, line_map) = match kind {
-            AgendaKind::Weekly => {
-                let items = crate::org::agenda_items(&files);
-                let (text, map) = crate::org::render_agenda(&items);
-                (items, text, map)
-            }
+            AgendaKind::Weekly { start, days } => return self.span_view(*start, *days),
             AgendaKind::Todo => {
                 Self::list_view(&t!("agenda.todo.title"), crate::org::todo_list(&files))
             }
@@ -1597,11 +1535,6 @@ impl App {
         self.status = t!("status.org_agenda_view", count = count).to_string();
     }
 
-    /// Weekly/daily agenda (Org agenda `a`).
-    fn org_agenda(&mut self) {
-        self.open_view(&AgendaKind::Weekly);
-    }
-
     /// Rebuild the open agenda buffer in place after a task changed, keeping the
     /// cursor on `cursor_line` and preserving which view is shown.
     fn rebuild_agenda(&mut self, cursor_line: usize) {
@@ -1634,6 +1567,12 @@ impl App {
             return true;
         }
         if plain && key.code == KeyCode::Char('t') && self.agenda_todo_at_cursor() {
+            return true;
+        }
+        if plain
+            && let KeyCode::Char(c) = key.code
+            && self.agenda_span_key(c)
+        {
             return true;
         }
         false
@@ -1670,14 +1609,12 @@ impl App {
             self.status = t!("status.org_agenda_error").to_string();
             return true;
         };
-        let Some(new) = crate::org::cycle_todo(&content, src_line) else {
+        let Some(new) = Self::cycle_todo_now(&content, src_line) else {
             self.status = t!("status.org_not_headline").to_string();
             return true;
         };
-        if crate::authority::current()
-            .write(&path, new.as_bytes())
-            .is_err()
-        {
+        if let Err(e) = Self::org_write(&path, new.as_bytes()) {
+            self.messages.error(e.to_string());
             self.status = t!("status.org_agenda_error").to_string();
             return true;
         }
@@ -1748,7 +1685,7 @@ impl App {
     }
 
     /// Mutable active tab when its path has an `.org` extension.
-    fn active_org_tab_mut(&mut self) -> Option<&mut crate::editor::Tab> {
+    pub(in crate::app) fn active_org_tab_mut(&mut self) -> Option<&mut crate::editor::Tab> {
         self.editor.active_tab_mut().filter(|t| {
             t.path
                 .as_deref()
@@ -1802,8 +1739,7 @@ impl App {
         true
     }
 
-    /// Org `S-Tab`: fold every headline and drawer (an overview), or unfold
-    /// everything when something is folded. Returns `true` in an `.org` buffer.
+    /// Org `S-Tab`: fold all headlines and drawers, or unfold all if any is folded; `true` in Org.
     fn org_cycle_global(&mut self) -> bool {
         let Some(t) = self.active_org_tab_mut() else {
             return false;
@@ -1910,6 +1846,11 @@ impl App {
         }
     }
 }
+
+mod agenda_span;
+mod archive;
+mod startup;
+mod todo_keys;
 
 #[cfg(test)]
 mod tests;

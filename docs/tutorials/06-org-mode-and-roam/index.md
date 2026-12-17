@@ -198,8 +198,11 @@ each headline's text indented by level and `TODO` showing `TODO` where set.
 Inside the overlay:
 
 - `↑`/`↓`/`←`/`→` moves the selected cell.
-- `n` / `p` (or `Shift+→` / `Shift+←`) cycles the `TODO` cell through the
+- `Shift+→` / `Shift+←` (or `p` backwards) cycles the `TODO` cell through the
   keyword list, or any other cell through its column's allowed-value list.
+- `s` sorts by the current column, `/` filters the rows and `n` / `N` find
+  the filter text: the same keys as the Table Editor and the database results
+  grid.
 - `e` edits a cell's raw text; `Enter` commits.
 - `v` shows a cell's full value on the status line (useful for a cell
   narrower than its content).

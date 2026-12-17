@@ -1,0 +1,6 @@
+* DONE Paid
+DEADLINE: <2026-12-14 Mon>
+* DONE Reviewed
+SCHEDULED: <2026-12-10 Thu>
+* DONE Future
+DEADLINE: <2026-12-17 Thu>

@@ -41,6 +41,7 @@
 )]
 
 mod results;
+mod start;
 
 use crate::geo::Geo;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -751,14 +752,7 @@ impl App {
                 Some(self.jupyter.kernels.len().minus(1))
             }
             Err(e) => {
-                self.messages.error(
-                    t!(
-                        "msg.jupyter_start_failed",
-                        name = spec.display_name,
-                        error = e
-                    )
-                    .to_string(),
-                );
+                self.messages.error(start::failed(&spec, &e));
                 None
             }
         }

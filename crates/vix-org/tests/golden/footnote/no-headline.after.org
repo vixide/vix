@@ -1,0 +1,5 @@
+Plain text[fn:1].
+
+* Footnotes
+
+[fn:1] 

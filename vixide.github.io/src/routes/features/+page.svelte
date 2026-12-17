@@ -64,9 +64,9 @@
     feature. The <a href={docs}>documentation</a> covers each one in detail.
   </p>
   <p>
-    This page describes Vix as of the current release, 2.0.2. The features
+    This page describes Vix as of the current release, 3.3.0. The features
     under <a href="#new">New in 2.0</a> are new since 1.8, and anything
-    marked as not released yet is on <code>main</code> but not in 2.0.2; the
+    marked as new in 3.3.0 arrived in that release; the
     <a href="https://github.com/vixide/vix/blob/main/CHANGELOG.md">changelog</a>
     has the details. The generated reference lists every one of the 801
     <a href={`${docs}reference/actions.html`}>actions</a> and 101
@@ -198,7 +198,7 @@
         transactions; <code>:name</code> parameters; staged cell edits; CSV/TSV
         import; a Mermaid ER diagram; SSH tunnels; credentials from the OS keyring;
         and an optional natural-language-to-SQL assistant that sees only the schema.
-        Not released yet (on <code>main</code>, after 2.0.2): schema compare
+        New since 2.0.2: schema compare
         with a generated migration, connection environments such as
         production that confirm every write, a table's relations, row search
         run on the server, and whole-table export to CSV, JSON or SQL.
@@ -222,6 +222,18 @@
       table editor with <code>TBLFM</code> formulas, an interactive Column View,
       contacts with vCard export, and Org-roam: linked notes with link
       completion, a dailies calendar, and a live backlinks panel.
+    </p>
+    <p>
+      <em>New in 3.3.0:</em> Org commands write what Emacs Org writes, so
+      a file reads the same in both — checked against Org 9.8.7 with 202
+      cases recorded in Emacs (158 Org, 44 tables), each replayed in Vix's
+      tests. A file can declare its own TODO keywords
+      (<code>#+TODO: TODO NEXT | DONE CANCELLED</code>), with state-change
+      logging, <code>#+STARTUP: logdone</code> and <code>logdrawer</code>,
+      and Org → TODO Keywords to step through them. The agenda is laid out
+      as Org lays it out — deadline warnings, overdue and repeating tasks —
+      with day, week and month spans, and a file opens folded as its
+      <code>#+STARTUP:</code> line asks.
     </p>
   </div>
 </section>

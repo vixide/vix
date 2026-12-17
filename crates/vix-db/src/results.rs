@@ -17,7 +17,13 @@
 //! empty string are indistinguishable at this layer. Owning spec:
 //! `crates/vix-db/spec/index.md` ("Results Display").
 
-use std::cmp::Ordering;
+use std::borrow::Cow;
+
+use vix_data_grid::SortMark;
+
+mod control;
+mod keys;
+mod sort;
 
 /// `a - b`, or the declared `fallback` when it would go below zero. The
 /// fallback is a parameter so each call names the declaration it comes from;
@@ -51,7 +57,8 @@ pub struct Grid {
     pub col_off: usize,
     /// The selected column (sort target, cell-viewer/yank source).
     pub cur_col: usize,
-    /// Active sort: `(column, ascending)`. `None` keeps arrival order.
+    /// Active sort: `(column, ascending)`. `None` keeps arrival order. With
+    /// several keys this is the first ([`crate::Browser::results_sort_keys`]).
     pub sort: Option<(usize, bool)>,
     /// Case-insensitive substring the rows are filtered by.
     pub filter: String,
@@ -110,26 +117,40 @@ impl Grid {
     /// to the result.
     #[must_use]
     pub fn filtered(&self) -> Vec<usize> {
-        let needle = self.filter.to_lowercase();
-        let mut out: Vec<usize> = (0..self.rows.len())
-            .filter(|&i| {
-                needle.is_empty()
-                    || self.rows.get(i).is_some_and(|row| {
-                        row.iter().any(|cell| cell.to_lowercase().contains(&needle))
-                    })
-            })
-            .collect();
-        if let Some((col, asc)) = self.sort {
-            out.sort_by(|&a, &b| {
-                let (a, b) = (
-                    self.rows.get(a).map_or("", |row| cell(row, col)),
-                    self.rows.get(b).map_or("", |row| cell(row, col)),
-                );
-                let ord = compare_cells(a, b);
-                if asc { ord } else { ord.reverse() }
-            });
-        }
-        out
+        let sort = self
+            .sort
+            .map(|(col, ascending)| SortMark { col, ascending });
+        self.filtered_by(sort.as_slice())
+    }
+
+    /// [`Grid::filtered`] sorted by several keys, the first deciding first
+    /// and each later one only among rows equal on those before it. Each key
+    /// compares as the single sort does: numbers as numbers, then text, empty
+    /// cells (SQL `NULL`) last in either direction. Stable; with no keys the
+    /// rows keep arrival order. [`crate::Browser::shown_rows`] passes the
+    /// workbench's keys.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use vix_data_grid::SortMark;
+    /// use vix_db::results::Grid;
+    /// let mut g = Grid::default();
+    /// let row = |a: &str, b: &str| vec![a.to_string(), b.to_string()];
+    /// g.set(vec!["k".into(), "n".into()], vec![row("x", "1"), row("y", "2"), row("x", "3")]);
+    /// let keys = [
+    ///     SortMark { col: 0, ascending: true },
+    ///     SortMark { col: 1, ascending: false },
+    /// ];
+    /// assert_eq!(g.filtered_by(&keys), vec![2, 0, 1]);
+    /// ```
+    #[must_use]
+    pub fn filtered_by(&self, keys: &[SortMark]) -> Vec<usize> {
+        // The comparison and filter every grid shares (`vix-data-grid`, T1030).
+        let cols = self.rows.iter().map(Vec::len).max().unwrap_or(0);
+        vix_data_grid::visible_rows_by(self.rows.len(), cols, &self.filter, keys, |r, c| {
+            Cow::Borrowed(self.rows.get(r).map_or("", |row| cell(row, c)))
+        })
     }
 
     /// The selected cell's content, if the grid has one.
@@ -175,13 +196,13 @@ impl Grid {
     }
 
     /// Cycle the sort on the selected column: ascending → descending → off.
-    /// Selecting a different column starts a fresh ascending sort.
+    /// Selecting a different column starts a fresh ascending sort (the rule
+    /// every grid shares, `vix_data_grid::cycle_sort`).
     pub fn cycle_sort(&mut self) {
-        self.sort = match self.sort {
-            Some((col, true)) if col == self.cur_col => Some((col, false)),
-            Some((col, false)) if col == self.cur_col => None,
-            _ => Some((self.cur_col, true)),
-        };
+        let sort = self
+            .sort
+            .map(|(col, ascending)| SortMark { col, ascending });
+        self.sort = vix_data_grid::cycle_sort(sort, self.cur_col).map(|s| (s.col, s.ascending));
     }
 
     /// Move the selection `n` filtered rows up or down, clamped.
@@ -220,20 +241,24 @@ impl Grid {
     }
 }
 
-/// The cell at `col`, empty when the row is short.
-fn cell(row: &[String], col: usize) -> &str {
-    row.get(col).map_or("", String::as_str)
+impl crate::Browser {
+    /// How the results grid is shown: its remembered scroll offsets and column
+    /// widths (`vix-data-grid`, T1029). The grid's own `scroll` and `col_off`
+    /// mirror the offsets for callers that read them.
+    #[must_use]
+    pub fn grid_view(&self) -> &vix_data_grid::View {
+        &self.grid_view
+    }
+
+    /// The results grid's view, for the host to draw it.
+    pub fn grid_view_mut(&mut self) -> &mut vix_data_grid::View {
+        &mut self.grid_view
+    }
 }
 
-/// Numeric-aware cell ordering: two numbers compare numerically, everything
-/// else lexicographically. A numeric cell therefore does not sort strictly
-/// consistently against a non-numeric one in mixed columns (the comparison
-/// switches between the two orders), which is acceptable for display sorting.
-fn compare_cells(a: &str, b: &str) -> Ordering {
-    match (a.parse::<f64>(), b.parse::<f64>()) {
-        (Ok(x), Ok(y)) => x.partial_cmp(&y).unwrap_or(Ordering::Equal),
-        _ => a.cmp(b),
-    }
+/// The cell at `col`, empty when the row is short.
+pub(crate) fn cell(row: &[String], col: usize) -> &str {
+    row.get(col).map_or("", String::as_str)
 }
 
 #[cfg(test)]

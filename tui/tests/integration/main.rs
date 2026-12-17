@@ -95,5 +95,5 @@ mod undo_tree;
 mod vim_exercise;
 mod vim_parity;
 mod workspace;
-#[cfg(feature = "lsp")]
+#[cfg(all(feature = "lsp", unix))] // its one test needs a Unix file mode
 mod workspace_edit;

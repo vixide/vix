@@ -7,7 +7,11 @@ implements it. Cross-cutting / app-level specs live at the repo-root `spec/`.
 ## The loop
 
 1. **Read the spec.** Find the owning crate's `spec/index.md` (or the relevant
-   root `spec/` topic — see the map below). If the change alters intended
+   root `spec/` topic — see the map below). `scripts/notes <paths>` prints the
+   `## Traps` and `## Tests` sections of the specs that own the paths you
+   mean to change, and with no argument those of the files the branch has
+   changed (T1000). When something bites you that the spec did not warn of,
+   add it to that spec's `## Traps`: one list item with the task or commit. If the change alters intended
    behavior, edit the spec first so it stays authoritative.
 2. **Check for an existing owner** (T927) before you add a new crate, a new
    module or a new responsibility to an existing one. Search for code that
@@ -40,7 +44,10 @@ implements it. Cross-cutting / app-level specs live at the repo-root `spec/`.
 7. **Verify**: run the whole `scripts/check` gate (fmt, build, clippy at
    pedantic with `-D warnings`, tests, feature combinations, headless
    examples, `cargo doc` with warnings denied, generated reference docs and
-   man page current, semver, `scripts/check-docs` with CSpell, per-binary
+   man page current, the code-smell ratchet (T995: no long file grows, no
+   new `unwrap()`, `#[allow]` or untracked `TODO` outside tests, or a
+   `SMELL(reason)` on the line; [`spec/test`](../spec/test/index.md#the-smell-ratchet-t995)),
+   semver, `scripts/check-docs` with CSpell, per-binary
    licenses). It ends with `OK (scope changed, …)` by default, because locally
    `cargo doc` and semver cover only the crates changed since `main` plus their
    dependents (a root, toolchain or lint file change widens this to the whole
@@ -71,6 +78,28 @@ the full pass line. Run all of it right before
    its reason. The gate, the hooks and CI run it too, but an agent runs it
    itself, hooks or not. See
    [`spec/private-identifiers`](../spec/private-identifiers/index.md).
+
+## Where to start and the closest check
+
+While you work, run the narrowest check that covers what you changed (T1047);
+it answers in seconds or minutes where the gate takes much longer. **It is
+not the landing gate:** the whole `scripts/check` gate still runs before
+every commit you intend to land (step 7 of the loop above). `scripts/check-docs`
+checks that every command in the last column exists: each `scripts/` file is
+there and executable (or run with `sh` or `python3`), each `-p` names a workspace package, each `--test`,
+`--example` and test-module filter names one that package has.
+
+| Kind of change | Where to start | Closest check |
+| --- | --- | --- |
+| A crate's logic | `crates/<crate>/spec/index.md`, then its `src/`; `scripts/notes <paths>` prints the traps | `cargo test -p <crate>`, `cargo clippy -p <crate> --all-targets -- -D warnings` |
+| The App shell (`tui/src/`) | `spec/index.md` and the topic spec in the map below; new App code goes in a module under `tui/src/app/` | `cargo test -p vix-tui --lib <module>`, `cargo clippy -p vix-tui --all-targets -- -D warnings`, `scripts/smell-ratchet` |
+| An action and its menu | `crates/vix-menu/spec/index.md`, `crates/vix-action-catalog/spec/index.md`, then the one `run_action` arm | `cargo test -p vix-tui --test main action_catalog::`, `cargo test -p vix-tui --lib integration::menu`, `cargo test -p vix-tui --lib integration::palette`, `cargo run -q --example list_commands -p vix-tui -- --write` (then read the diff under docs/reference) |
+| A key binding, keymap or setting | `crates/vix-keymap-model/spec/index.md` | `cargo test -p vix-tui --lib integration::keybindings`, `cargo test -p vix-tui --test main keymaps_reference::`, `cargo run -q --example list_commands -p vix-tui -- --write` |
+| User-facing text (i18n) | the right `crates/vix-i18n/locales/*.yml` file, rendered with `t!` | `cargo test -p vix-tui --test main i18n_keys::`, `cargo test -p vix-tui --test main menu_bar_locale::` |
+| A desktop GUI | `gui/spec/index.md`, then `gui/<front end>/` | `scripts/check-gui` |
+| Docs, specs and agent guides | the page itself; `docs/SUMMARY.md` for the book | `scripts/check-docs`, `scripts/identifier-scan` |
+| CI and the forge workflows | `spec/ci/index.md`, then `scripts/ci` | `scripts/test-ci`, `scripts/ci list` |
+| The gate itself | `spec/local-ci/index.md`, then `scripts/check` | `sh scripts/test-check-groups`, `scripts/check --tier fast` |
 
 ## Landing a change
 
@@ -110,8 +139,10 @@ When one session hands a task to another agent in its own worktree, the
 brief is the task, then a fixed contract (T889, after the "port crew" brief of
 [VSRustium](../spec/lessons/vsrustium/index.md)). The task part names each
 task id with its acceptance criteria as `tasks.md` gives them, the owning
-specs, the narrowest checks that prove the work, and the files or crates
-other agents are changing at the same time. Then the contract, verbatim, with
+specs, the narrowest checks that prove the work, the files or crates
+other agents are changing at the same time, and the traps of the code it
+will touch: the output of `scripts/notes <paths>` (T1000), which prints the
+`## Traps` and `## Tests` sections of the specs that own those paths. Then the contract, verbatim, with
 every placeholder filled:
 
 ```text
@@ -246,6 +277,7 @@ the repo-root `spec/`. Notable ones:
 | `spec/dependabot`                       | Dependabot: security updates + scheduled PRs  |
 | `spec/comparisons`, `spec/emacs-menus`  | Editor comparisons; Emacs menu parity         |
 | `spec/cargo-features`                   | Capability features (`full`, `net`, opt-in `cowork`) |
+| `spec/external-programs`               | The contract for every outside program Vix starts, one row per family (T997) |
 | `spec/remote-editing`, `crates/vix-authority/spec` | Remote editing over SSH; the authority slot |
 | `spec/cowork`, `spec/instant-message`   | Real-time co-editing; the IM menu             |
 | `spec/mcp-server`, `spec/jupyter`       | `vix --mcp`; the Jupyter design (spike only)  |

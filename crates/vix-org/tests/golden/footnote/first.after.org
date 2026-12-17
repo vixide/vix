@@ -1,0 +1,6 @@
+* Notes
+Some text here[fn:1].
+
+* Footnotes
+
+[fn:1] 

@@ -82,6 +82,10 @@ The overlay's screens and keys:
   waited for, even when writing its stdin fails: a helper that closed its
   stdin (a broken pipe) is reaped rather than left a zombie, and since it
   did not read the secret, the store counts as failed even on a zero exit.
+  A helper is stopped after 120 seconds (time to answer a passphrase
+  prompt) and at most 64 KiB of its output is read; the secret is written
+  on its own thread, so a helper that neither reads nor ends cannot block
+  past that (T1003, T1004).
 - **Workbench** — `Tab`/`Shift+Tab` cycle the tree / editor / results panes;
   `Ctrl+Enter` or `F5` executes the statement at the cursor; `Alt+Shift+F`
   formats it; `Esc` returns to the connections list. `F8` toggles write mode
@@ -217,11 +221,35 @@ TUI), fitted to Vix's persistent sqlx session (`db::session`):
 - **Table preview** — `p` on a tree table/view runs `SELECT * … LIMIT 200`
   with engine-correct identifier quoting.
 - **Tree search** — `/` filters the schema tree live, ignoring collapse state.
-- **Results grid** — `←`/`→` select a column, `s` cycles a numeric-aware sort
-  (▲/▼ in the header), `y`/`Y` yank the cell/row (TSV) to the clipboard, `v`
+- **Results grid** — the shared grid keys of
+  [`vix-data-grid`](../../vix-data-grid/spec/index.md) (T1030): arrows and
+  `h`/`j`/`k`/`l` move, `g`/`G` the first and last row, `Home`/`End` the first
+  and last column, `s` cycles the shared sort (numbers as numbers, then
+  text, empty last; ▲/▼ in the header), `/` filters, `n`/`N` find, `<`/`>`
+  narrow and widen a column, `y` copies the cell and `Y` the selected rows
+  (or the cursor's row) as TSV. A checkbox column selects rows by their
+  place in the result (T1031): `Space` or a click on a box toggles a row,
+  `Ctrl+A` or a click on the header box every shown row; the pane title
+  shows "N of M selected", and a new result clears the selection. The
+  mouse selects rows (click, drag, Shift and Ctrl clicks; T1032), a header
+  click sorts and a header border resizes (T1034); `S` or Shift+click adds
+  a further sort key, numbered in the header (`▲1`, `▼2`), as in the
+  Table Editor (T1051: the public `Grid::sort` stays the first key for
+  existing callers, `Browser::results_sort_keys` gives every key,
+  `Browser::shown_rows` the rows in that order and `Grid::filtered_by`
+  sorts by a list; `crates/vix-db/src/results/sort.rs`; `Browser::results_table`
+  names the previewed table for Export Selected Rows, T1052), and a right click, `Menu` or `Shift+F10` opens the grid
+  menu (T1033) with Copy as SQL INSERT (in the connection's dialect, empty
+  cells `NULL`) and Delete Rows, which stages deletes for `W` and is
+  refused on a read-only result (`crates/vix-db/src/results/control.rs`). A hand width is
+  kept for the same query in the session. `v`
   opens a full-content cell viewer with a JSON pretty-print toggle (`p`), and
   `e` exports the filtered+sorted view as CSV, TSV, JSON, NDJSON, Markdown,
-  or SQL `INSERT`s to a file or the clipboard (module `db::export`).
+  or SQL `INSERT`s to a file or the clipboard (module `db::export`). The
+  grid is drawn by the shared grid view ([`vix-data-grid`](../../vix-data-grid/spec/index.md),
+  T1028, T1029): cells measured and cut by display width, only the visible
+  rows read per frame, the scroll kept in `Browser::grid_view` and mirrored
+  in `Grid::scroll` and `Grid::col_off`.
 
 SSH tunnels, keyring credential waterfalls, streaming pagination, query
 cancellation, and staged cell edits (M2–M7) are all done too — transactions

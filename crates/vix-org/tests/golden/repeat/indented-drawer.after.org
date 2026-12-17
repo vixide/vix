@@ -1,0 +1,7 @@
+** TODO Deep
+   SCHEDULED: <2026-12-17 Thu +1w>
+   :PROPERTIES:
+   :ID: x
+   :LAST_REPEAT: [2026-12-14 Mon 09:00]
+   :END:
+   - State "DONE"       from "TODO"       [2026-12-14 Mon 09:00]

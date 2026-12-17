@@ -65,13 +65,20 @@ impl App {
     }
 
     /// Run a `jj` command in the workspace, streaming its output into the bottom
-    /// dock, but only when the workspace is a jj repo.
+    /// dock, but only when the workspace is a jj repo. `cmd` is fixed words
+    /// (no quoting), run as an argv with no shell, so a missing `jj` is named
+    /// with how to get it rather than reported as a failed shell (T997).
     pub(super) fn jj_command(&mut self, cmd: &str) {
         if !self.jj_is_repo() {
             self.status = t!("status.jj_not_repo").into();
             return;
         }
-        self.run_command(cmd);
+        let mut words = cmd.split_whitespace();
+        let Some(program) = words.next() else {
+            return;
+        };
+        let args: Vec<&str> = words.collect();
+        self.run_argv(program, &args);
     }
 
     /// Open a single-line prompt (of `kind`, titled by i18n key `title`) for a jj

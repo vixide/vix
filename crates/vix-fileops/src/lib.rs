@@ -300,6 +300,7 @@ pub fn trash_path(path: &Path) -> io::Result<()> {
 /// kept, the file itself is not writable, the disk is full), with the atomic
 /// attempt's error in the message.
 pub fn write_atomic(path: &Path, data: &[u8]) -> io::Result<()> {
+    #[cfg(unix)]
     refuse_foreign_sticky_symlink(path)?;
     write_with_fallback(path, &mut |w| w.write_all(data), false)
 }
@@ -577,19 +578,14 @@ enum AtomicFailure {
 /// user who owns `/tmp/notes` could swap it for `/tmp/notes -> ~/.bashrc`
 /// between your open and your save, and the save would replace `~/.bashrc`.
 ///
+/// Unix only (elsewhere there is no such rule and the callers skip it).
+///
 /// # Errors
 ///
-/// `PermissionDenied` naming the link. Always `Ok` off Unix.
+/// `PermissionDenied` naming the link.
+#[cfg(unix)]
 fn refuse_foreign_sticky_symlink(path: &Path) -> io::Result<()> {
-    #[cfg(unix)]
-    {
-        refuse_foreign_sticky_symlink_for(path, nix::unistd::geteuid().as_raw())
-    }
-    #[cfg(not(unix))]
-    {
-        let _ = path;
-        Ok(())
-    }
+    refuse_foreign_sticky_symlink_for(path, nix::unistd::geteuid().as_raw())
 }
 
 /// Core check for [`refuse_foreign_sticky_symlink`] with an explicit uid `me`
@@ -665,28 +661,10 @@ fn rename_would_change_identity(_target: &Path, _tmp: &fs::File) -> bool {
     false
 }
 
-/// Vix's state directory: `$XDG_STATE_HOME/vix`, else `~/.local/state/vix`.
-/// `None` when no home directory is known. With the `isolated-user-dirs`
-/// feature (tests only) it is under the per-process stand-in home instead,
-/// so a test never writes to the real one.
+/// Vix's state directory; see [`user_dirs::state_dir`].
 #[must_use]
 pub fn state_dir() -> Option<PathBuf> {
-    #[cfg(any(test, feature = "isolated-user-dirs"))]
-    {
-        Some(user_dirs::isolated_root().join("state").join("vix"))
-    }
-    #[cfg(not(any(test, feature = "isolated-user-dirs")))]
-    {
-        let base = std::env::var_os("XDG_STATE_HOME")
-            .filter(|v| !v.is_empty())
-            .map(PathBuf::from)
-            .or_else(|| {
-                std::env::var_os("HOME")
-                    .filter(|v| !v.is_empty())
-                    .map(|h| PathBuf::from(h).join(".local").join("state"))
-            })?;
-        Some(base.join("vix"))
-    }
+    user_dirs::state_dir()
 }
 
 /// The directory holding pre-save copies of files that were written in place:
@@ -1113,6 +1091,7 @@ fn combine_errors(atomic_err: &io::Error, fallback_err: &io::Error) -> io::Error
 /// Returns an error only if both the atomic write and the in-place fallback
 /// fail (e.g. the file itself is not writable, or the disk is full).
 pub fn write_atomic_private(path: &Path, data: &[u8]) -> io::Result<()> {
+    #[cfg(unix)]
     refuse_foreign_sticky_symlink(path)?;
     write_with_fallback(path, &mut |w| w.write_all(data), true)
 }
@@ -1136,6 +1115,7 @@ pub fn write_atomic_private_with<F>(path: &Path, mut fill: F) -> io::Result<()>
 where
     F: FnMut(&mut dyn io::Write) -> io::Result<()>,
 {
+    #[cfg(unix)]
     refuse_foreign_sticky_symlink(path)?;
     write_with_fallback(path, &mut fill, true)
 }

@@ -1101,7 +1101,7 @@ fn staged_inserts_deletes_pickers_and_expressions_commit_together() {
     assert!(b.message.is_some());
 
     // Row 1: name becomes a server-computed expression, size is picked.
-    key(&mut b, KeyCode::Home);
+    key(&mut b, KeyCode::Char('g'));
     for _ in 0..3 {
         key(&mut b, KeyCode::Left);
     }

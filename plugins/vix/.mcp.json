@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "vix": {
+      "command": "vix",
+      "args": [
+        "--mcp",
+        "${CLAUDE_PROJECT_DIR}"
+      ]
+    }
+  }
+}

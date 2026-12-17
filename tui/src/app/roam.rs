@@ -2,7 +2,8 @@
 //! random-node jump, live backlinks, dailies (open/capture a daily note),
 //! the node graph, database sync, and the `node.*` transforms (nodeify,
 //! extract subtree, insert transclusion, rename by title, dead-links,
-//! reset).
+//! reset). It also dispatches the Markdown notes actions (`notes.*`,
+//! T1043/T1045), implemented beside the link updates in `note_links`.
 //!
 //! Moved out of `app.rs` verbatim (T141, slice 7 -- the first of several
 //! planned sub-slices of the much larger "org" area, which turned out
@@ -114,6 +115,9 @@ impl App {
             "node.dead_links" => self.node_dead_links(),
             "node.reset" => self.node_reset(),
             "roam.link_complete" => self.open_node_link_completion(),
+            "notes.health_check" => self.notes_health_check(),
+            "notes.backlinks" => self.notes_backlinks(),
+            "notes.link_mention" => self.notes_link_mention(),
             _ => return false,
         }
         true
@@ -170,7 +174,7 @@ impl App {
                 .error(t!("msg.save_failed", error = e).to_string());
             return false;
         }
-        if let Err(e) = crate::authority::current().write(path, content.as_bytes()) {
+        if let Err(e) = Self::org_write(path, content.as_bytes()) {
             self.messages
                 .error(t!("msg.save_failed", error = e).to_string());
             return false;

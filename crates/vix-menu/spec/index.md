@@ -346,6 +346,7 @@ Actions are `run.*`.
 | ASCII Characters…  | Open the ASCII reference table (`crates/vix-ascii-character-picker/spec/index.md`) |
 | X11 Colors…        | Open the X11 color picker; inserts the chosen hex (`crates/vix-x11-color-picker/spec/index.md`) |
 | HTML Characters…   | Open the HTML character picker; click a cell to insert it (`crates/vix-html-character-picker/spec/index.md`) |
+| Notes ▸            | Views over the project's Markdown notes: Note Backlinks (`notes.backlinks`), Link This Mention (`notes.link_mention`), Notes Health Check (`notes.health_check`); `crates/vix-roam/spec/index.md`, "Markdown notes" |
 | *— separator —*    |                                                   |
 | Language Server ▸  | Submenu of LSP actions (below); see `lsp.md`      |
 
@@ -526,6 +527,14 @@ lifecycle leaf's shortcut column shows its `C-c p c …` chord.
 | Item               | Action                            |
 | ------------------ | --------------------------------- |
 | Keyboard Shortcuts | Open the help overlay (also `F1`) |
+
+## Menu paths in text (T994)
+
+`menu_path(action)` is where an action sits in the menu bar, as a person
+follows it: the localized menu and item labels joined by ` → `, with no
+trailing ellipsis (`File → Open`), or `None` when no item runs the action.
+A hint names it when the active keymap binds no key to the action (the
+welcome panel in Vi says `File → Save`).
 
 ## For all menu items
 

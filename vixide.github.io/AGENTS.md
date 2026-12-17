@@ -123,6 +123,12 @@ covers how this subproject publishes.
   `svelte.config.js` fails the build on an unreachable route or broken link)
   before pushing to `main` — that's also what the deploy workflow runs.
 - Run `pnpm run check` (svelte-check) before committing changes to `src/`.
+- **Structured data**: the Schema.org JSON-LD (`src/lib/jsonld.ts`, see
+  "Structured data" in [index.md](index.md)) states only facts the main repo
+  states, never an email address; when the current release changes, update
+  `currentRelease` in `src/lib/site.ts` with the home page. The `/faq/`
+  answers (`src/lib/faq.ts`) are plain text, each linked to its source page,
+  and feed both the page and its FAQPage, so edit them in one place.
 
 ---
 

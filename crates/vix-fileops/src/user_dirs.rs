@@ -24,6 +24,38 @@ use serde::de::DeserializeOwned;
 #[cfg(feature = "isolated-user-dirs")]
 use etcetera as _;
 
+/// The folder set by [`set_root`] (`--config-dir`, T1037), if any.
+static OVERRIDE_ROOT: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+
+/// Make `dir` this process's user folder for the rest of its life
+/// (`vix --config-dir DIR`, T1037): configuration goes under
+/// `DIR/config/<app>`, data under `DIR/data/<app>` and state under
+/// `DIR/state/vix` ([`crate::state_dir`]), instead of the user's own
+/// folders, or the per-process stand-in of a test build. Call it once, before
+/// anything is read; a later call changes nothing and returns `false`.
+///
+/// # Examples
+///
+/// ```
+/// let dir = std::env::temp_dir().join("vix-doc-root");
+/// assert!(vix_fileops::user_dirs::set_root(dir.clone()));
+/// assert_eq!(vix_fileops::user_dirs::root(), Some(dir.clone()));
+/// assert_eq!(
+///     vix_fileops::user_dirs::config_file("vix", "config"),
+///     Some(dir.join("config").join("vix").join("config.toml"))
+/// );
+/// assert!(!vix_fileops::user_dirs::set_root(std::env::temp_dir()), "set once");
+/// ```
+pub fn set_root(dir: PathBuf) -> bool {
+    OVERRIDE_ROOT.set(dir).is_ok()
+}
+
+/// The folder [`set_root`] set, if any.
+#[must_use]
+pub fn root() -> Option<PathBuf> {
+    OVERRIDE_ROOT.get().cloned()
+}
+
 /// Whether the user directories are isolated from the real home (the
 /// `isolated-user-dirs` feature). Tests that write configuration check this
 /// before they do.
@@ -135,7 +167,8 @@ pub fn temp_dir() -> PathBuf {
 }
 
 /// The configuration file `<config dir>/<app>/<name>.toml`, or `None` when the
-/// platform has no configuration directory.
+/// platform has no configuration directory. Under [`set_root`]'s folder when
+/// one is set.
 ///
 /// # Examples
 ///
@@ -145,6 +178,9 @@ pub fn temp_dir() -> PathBuf {
 /// ```
 #[must_use]
 pub fn config_file(app: &str, name: &str) -> Option<PathBuf> {
+    if let Some(root) = OVERRIDE_ROOT.get() {
+        return Some(root.join("config").join(app).join(format!("{name}.toml")));
+    }
     #[cfg(feature = "isolated-user-dirs")]
     {
         Some(
@@ -161,7 +197,8 @@ pub fn config_file(app: &str, name: &str) -> Option<PathBuf> {
 }
 
 /// The data directory for `app` (`~/.local/share/<app>` on Linux and macOS), or
-/// `None` when the home directory cannot be found.
+/// `None` when the home directory cannot be found. Under [`set_root`]'s
+/// folder when one is set.
 ///
 /// # Examples
 ///
@@ -171,6 +208,9 @@ pub fn config_file(app: &str, name: &str) -> Option<PathBuf> {
 /// ```
 #[must_use]
 pub fn data_dir(app: &str) -> Option<PathBuf> {
+    if let Some(root) = OVERRIDE_ROOT.get() {
+        return Some(root.join("data").join(app));
+    }
     #[cfg(feature = "isolated-user-dirs")]
     {
         Some(isolated_root().join("data").join(app))
@@ -181,6 +221,34 @@ pub fn data_dir(app: &str) -> Option<PathBuf> {
         etcetera::choose_base_strategy()
             .ok()
             .map(|s| s.data_dir().join(app))
+    }
+}
+
+/// Vix's state directory: `$XDG_STATE_HOME/vix`, else `~/.local/state/vix`.
+/// `None` when no home directory is known. With the `isolated-user-dirs`
+/// feature (tests only) it is under the per-process stand-in home instead,
+/// so a test never writes to the real one. Under
+/// [`set_root`]'s folder (`DIR/state/vix`) when one is set.
+#[must_use]
+pub fn state_dir() -> Option<PathBuf> {
+    if let Some(root) = OVERRIDE_ROOT.get() {
+        return Some(root.join("state").join("vix"));
+    }
+    #[cfg(any(test, feature = "isolated-user-dirs"))]
+    {
+        Some(isolated_root().join("state").join("vix"))
+    }
+    #[cfg(not(any(test, feature = "isolated-user-dirs")))]
+    {
+        let base = std::env::var_os("XDG_STATE_HOME")
+            .filter(|v| !v.is_empty())
+            .map(PathBuf::from)
+            .or_else(|| {
+                std::env::var_os("HOME")
+                    .filter(|v| !v.is_empty())
+                    .map(|h| PathBuf::from(h).join(".local").join("state"))
+            })?;
+        Some(base.join("vix"))
     }
 }
 

@@ -228,9 +228,8 @@ fn refresh_copy(dir: &Path, index: &Path) -> Option<Refreshed> {
         &["update-index", "-q", "--refresh", "--force-write-index"],
         &[("GIT_INDEX_FILE", copy.to_str()?)],
     )
-    .ok()?
-    .output()
-    .ok()?;
+    .ok()
+    .and_then(|cmd| crate::program::output(cmd).ok())?;
     if !out.status.success() {
         return None;
     }

@@ -4,6 +4,12 @@ use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|data: &[u8]| {
     if let Ok(s) = std::str::from_utf8(data) {
+        // The host's Org settings (T1010) come from the input too: its first
+        // line is the default keyword sets, its length picks the logging
+        // defaults, so every invariant below holds under any of them.
+        let first = s.lines().next().unwrap_or_default();
+        vix_org::set_default_todo_keywords(Some(first));
+        vix_org::set_default_logging(first.len() % 2 == 0, first.len() % 3 == 0);
         let lines: Vec<&str> = s.lines().collect();
         // Fold ranges are inside the buffer and span at least two lines.
         for (first, last) in vix_org::fold_ranges(&lines) {
@@ -14,6 +20,11 @@ fuzz_target!(|data: &[u8]| {
             );
         }
         let split: Vec<&str> = s.split('\n').collect();
+        // #+STARTUP folds (T1015) are folds the buffer offers.
+        let offered = vix_org::fold_ranges(&split);
+        for fold in vix_org::startup_folds(s) {
+            assert!(offered.contains(&fold), "{fold:?} is a fold range");
+        }
         for line in 0..lines.len().min(16) {
             if let Some((start, end)) = vix_org::subtree_range(&lines, line) {
                 assert!(start == line && end > start && end <= lines.len());
@@ -32,10 +43,39 @@ fuzz_target!(|data: &[u8]| {
                     vix_org::headline_level(split[line])
                 );
             }
-            // Demoting keeps the subtree's boundaries, so promoting undoes it.
+            // Demoting keeps the subtree's boundaries, so promoting undoes it:
+            // every line's level comes back and text that is not a headline is
+            // untouched. (Headlines can differ in their tags' alignment, which
+            // both realign, as Org does.)
             if let Some(d) = vix_org::demote(s, line) {
                 assert_eq!(d.split('\n').count(), split.len());
-                assert_eq!(vix_org::promote(&d, line).as_deref(), Some(s));
+                let back = vix_org::promote(&d, line).expect("a demoted subtree promotes");
+                for (a, b) in split.iter().zip(back.split('\n')) {
+                    let level = vix_org::headline_level(a);
+                    assert_eq!(level, vix_org::headline_level(b));
+                    if level.is_none() {
+                        assert_eq!(*a, b);
+                    }
+                }
+            }
+            // A keyword step (T1010: S- and C-S-arrows, with repeats and
+            // logging) keeps the headline a headline and never removes lines.
+            for forward in [true, false] {
+                let now = "2026-12-14 Mon 09:00";
+                for stepped in [
+                    vix_org::shift_todo_at(s, line, now, forward),
+                    vix_org::switch_todo_set_at(s, line, now, forward),
+                ]
+                .into_iter()
+                .flatten()
+                {
+                    let after: Vec<&str> = stepped.split('\n').collect();
+                    assert!(
+                        after.len() >= split.len(),
+                        "a keyword step never removes lines"
+                    );
+                    assert!(vix_org::headline_level(after[line]).is_some());
+                }
             }
             // Cycling a TODO state rewrites that one line only.
             if let Some(c) = vix_org::cycle_todo(s, line) {
@@ -48,6 +88,16 @@ fuzz_target!(|data: &[u8]| {
                 }
                 assert!(vix_org::headline_level(after[line]).is_some());
             }
+        }
+        // Prose (T1017) is never longer than the text (a link's description
+        // is inside it), and a word goal from the file or a heading never
+        // panics.
+        let prose = vix_org::prose_count(s);
+        assert!(prose.chars <= s.chars().count());
+        assert!(prose.words == 0 || prose.chars >= prose.words);
+        let _ = vix_org::file_word_goal(s);
+        for line in 0..split.len().min(32) {
+            let _ = vix_org::heading_word_goal(s, line);
         }
     }
 });

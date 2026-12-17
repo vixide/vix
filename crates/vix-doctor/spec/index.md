@@ -44,7 +44,7 @@ to report).
   (`truecolor`, `256` or `16`, see `crates/vix-theme/spec/index.md`) and the
   `COLORTERM`, `TERM` and `TERM_PROGRAM` values it was chosen from.
 - **Allocator** (added by the App shell, `vix::allocator::doctor_check`,
-  T1002). Always a pass: on the static MUSL build, `jemalloc` with the bytes
+  T1056). Always a pass: on the static MUSL build, `jemalloc` with the bytes
   allocated and resident that `tikv-jemalloc-ctl` reads (after an `epoch`
   advance), or why they could not be read; on every other build, the
   system allocator. See `spec/main-rs-and-lib-rs-boilerplate`.

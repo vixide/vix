@@ -512,7 +512,7 @@ impl Browser {
             };
             match chunk {
                 session::Chunk::Head(headers) => {
-                    self.grid.set(headers, Vec::new());
+                    self.set_results(headers, Vec::new());
                     self.grid_source = Some((pending_sql.clone(), None));
                     self.focus = Pane::Results;
                 }
@@ -733,7 +733,7 @@ impl Browser {
             .join("\n");
         let plan = crate::plan::parse_json(&text).or_else(|| crate::plan::parse_yaml(&text))?;
         let (headers, rows, marks) = crate::plan::grid(&plan);
-        self.grid.set(headers, rows.clone());
+        self.set_results(headers, rows.clone());
         self.plan_marks = Some((rows, marks));
         Some(plan)
     }
@@ -890,7 +890,7 @@ impl Browser {
             }
         }
         let (headers, rows) = last;
-        self.grid.set(headers, rows);
+        self.set_results(headers, rows);
         self.grid_source = stmts.last().map(|s| (s.clone(), None));
         self.focus = Pane::Results;
         self.set_uneditable();

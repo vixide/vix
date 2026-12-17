@@ -199,6 +199,11 @@ pub fn sort_children(text: &str, line: usize) -> Option<String> {
 /// is not a headline or the target lies inside the source subtree.
 #[must_use]
 pub fn refile(text: &str, line: usize, target_line: usize) -> Option<(String, usize)> {
+    // The newline that ends the buffer is not a line of the last subtree: set
+    // it aside so it cannot travel with a refiled block (T1009, as Org does).
+    if let Some(body) = text.strip_suffix('\n') {
+        return refile(body, line, target_line).map(|(t, at)| (format!("{t}\n"), at));
+    }
     let lines: Vec<&str> = text.split('\n').collect();
     let src = governing(&lines, line)?;
     let (ss, se) = subtree_range(&lines, src)?;
@@ -250,6 +255,13 @@ pub fn paste_subtree(text: &str, line: usize, clip: &str) -> Option<(String, usi
         }
         None => (next(line).min(lines.len()), 1),
     };
+    // The newline that ends the buffer is not a line of the last subtree:
+    // paste before it, as Org does (T1009), not after it.
+    let at = if at == lines.len() && lines.len() > 1 && lines.last() == Some(&"") {
+        at.saturating_sub(1)
+    } else {
+        at
+    };
     let delta = i64::try_from(target_level)
         .ok()?
         .checked_sub(i64::try_from(clip_level).ok()?)?;
@@ -260,6 +272,10 @@ pub fn paste_subtree(text: &str, line: usize, clip: &str) -> Option<(String, usi
     Some((out.join("\n"), at))
 }
 
+#[path = "startup.rs"]
+mod startup;
+pub use startup::startup_folds;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -269,5 +285,21 @@ mod tests {
         let (out, pos) = refile("* First\n* Second", 1, 0).unwrap();
         assert_eq!(out, "* First\n** Second");
         assert_eq!(pos, 1);
+    }
+
+    #[test]
+    fn refiling_keeps_the_final_newline_last() {
+        let (out, at) = refile("* Task\nbody\n* Target\n", 0, 2).unwrap();
+        assert_eq!(out, "* Target\n** Task\nbody\n");
+        assert_eq!(at, 1);
+    }
+
+    #[test]
+    fn pasting_after_the_last_subtree_keeps_the_final_newline_last() {
+        let (out, pos) = paste_subtree("* One\n* Two\n", 1, "*** Deep\nx\n").unwrap();
+        assert_eq!(out, "* One\n* Two\n* Deep\nx\n");
+        assert_eq!(pos, 2);
+        let (out, _) = paste_subtree("* One\n* Two", 1, "* New").unwrap();
+        assert_eq!(out, "* One\n* Two\n* New");
     }
 }

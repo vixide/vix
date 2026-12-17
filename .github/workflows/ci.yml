@@ -272,6 +272,9 @@ jobs:
             scripts/test-clean-room \
             scripts/test-check-groups \
             scripts/test-check-gui \
+            scripts/test-run-examples \
+            scripts/test-smell-ratchet \
+            scripts/test-notes \
             scripts/test-publish \
             scripts/test-flaky-hunt \
             scripts/test-test-impact \
@@ -360,7 +363,7 @@ jobs:
       - name: cargo semver-checks
         # A crate with no crates.io release yet has no baseline to compare
         # against: add `--exclude <crate>` until its first publish.
-        run: cargo semver-checks --workspace --exclude vix-edit-plan
+        run: cargo semver-checks --workspace --exclude vix-edit-plan --exclude vix-data-grid
 
   # Broken-link gate for the docs (T002, spec/ci/index.md). The offline pass
   # only walks local files (deterministic, no network) and is part of the
@@ -447,6 +450,12 @@ jobs:
           key: ${{ matrix.os }}
       - name: cargo build --all-targets
         run: cargo build --workspace --all-targets
+      # The per-push `check` job lints on Linux only, so code compiled only
+      # on macOS or Windows (cfg(not(unix)) stubs, Unix-only test helpers left
+      # unused) was never linted there until the beta run found 40-odd
+      # warnings (T1027).
+      - name: cargo clippy -D warnings
+        run: scripts/ci clippy
       - name: cargo test
         # fetch: post_quantum.rs reads every target's dependency tree offline.
         run: cargo fetch --locked && cargo test --workspace --no-fail-fast

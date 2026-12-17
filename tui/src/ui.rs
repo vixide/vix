@@ -284,8 +284,7 @@ pub fn draw(app: &mut App, frame: &mut Frame) {
     app.layout.menu = chunk(&rows, 0);
     let status_row = rows.get(2).copied();
 
-    // The bottom dock (when shown) takes a fixed-height strip at the bottom of the
-    // body; the rest is the main body (explorer | center | messages).
+    // The bottom dock (when shown) takes a fixed-height strip at the bottom of the body; the rest is the main body (explorer | center | messages).
     let (body, bottom_dock_rect) = if app.visible.contains(crate::app::Visible::BOTTOM_DOCK) {
         // Height is user-adjustable (drag the dock's top edge); keep at least 3
         // rows for the main body above it.
@@ -553,6 +552,7 @@ fn draw_overlay(app: &mut App, frame: &mut Frame, area: Rect, menu_bar: Rect, id
         OverlayId::Unsaved => draw_unsaved(app, frame, area),
         OverlayId::SpellSuggest => draw_spell_suggest(app, frame, area),
         OverlayId::ContextMenu => draw_context_menu(app, frame, area),
+        OverlayId::GridQuestion => edit_surfaces::data_grid::draw_grid_question(app, frame, area),
         OverlayId::GitPanel => draw_git_panel(app, frame, area),
         OverlayId::BranchChooser => draw_branch_chooser(app, frame, area),
         OverlayId::TaskChooser => draw_task_chooser(app, frame, area),

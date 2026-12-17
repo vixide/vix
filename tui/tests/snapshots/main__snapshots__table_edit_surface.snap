@@ -3,9 +3,9 @@ source: tests/snapshots.rs
 expression: screen
 ---
 ╭  Edit Table ────────────────────────────────────────────────────────────────────────────────────╮
-│name  role                                                                                        │
-│Ada   Engineer                                                                                    │
-│Grace Admiral                                                                                     │
+│[ ] name  role                                                                                    │
+│[ ] Ada   Engineer                                                                                │
+│[ ] Grace Admiral                                                                                 │
 │                                                                                                  │
 │                                                                                                  │
 │                                                                                                  │
@@ -30,5 +30,5 @@ expression: screen
 │                                                                                                  │
 │                                                                                                  │
 │                                                                                                  │
-│ r1/3 c1/2  ↑↓←→ move   Enter edit   Alt+↑↓ row   Alt+←→ col   s sort   / find   ^S save   q close│
+│ r1/3 c1/2  ↑↓←→ move   Enter edit   Alt+↑↓ row   Alt+←→ col   s sort   / filter   n/N find   Spac│
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯

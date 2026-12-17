@@ -4,6 +4,7 @@
   import PickerBar from '@lilydesignsystem/svelte-picker-bar';
   import type { ShareTarget } from '@lilydesignsystem/svelte-share-picker';
   import { setLocale } from '#lib/i18n/index.svelte.ts';
+  import { jsonLdScript, siteGraph } from '#lib/jsonld.ts';
 
   let { children } = $props();
 
@@ -23,7 +24,8 @@
     { href: '/features/', label: 'Features' },
     { href: '/demos/', label: 'Demos' },
     { href: '/whats-new/', label: 'What’s new' },
-    { href: '/install/', label: 'Install' }
+    { href: '/install/', label: 'Install' },
+    { href: '/faq/', label: 'FAQ' }
   ];
 
   // The link picker lists every page, plus the docs and the repository.
@@ -69,6 +71,11 @@
   // Social cards need an absolute URL. The card is the main repo's
   // docs/demos/social-card.png, copied verbatim.
   const socialImage = 'https://vixide.github.io/assets/social-card.png';
+  // Schema.org JSON-LD for every page (see "Structured data" in index.md):
+  // the site, its publisher, the author, and Vix as software and as source
+  // code. Serialized with every "<" escaped, so it is safe inside {@html}.
+  const structuredData = jsonLdScript(siteGraph());
+
   const socialImageAlt =
     'Vix, a keyboard-friendly terminal text editor and IDE: a real screenshot of Vix with a menu bar, a file explorer, a Rust file open in the editor, and a status bar.';
 
@@ -136,6 +143,7 @@
   <meta name="twitter:description" content={pageDescription} />
   <meta name="twitter:image" content={socialImage} />
   <meta name="twitter:image:alt" content={socialImageAlt} />
+  {@html structuredData}
 </svelte:head>
 
 <a class="skip-link" href="#main">Skip to main content</a>
@@ -228,6 +236,7 @@
       <a href="/demos/">Demos</a>
       <a href="/whats-new/">What’s new</a>
       <a href="/install/">Install</a>
+      <a href="/faq/">FAQ</a>
     </nav>
   </div>
 </footer>

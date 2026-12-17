@@ -1,5 +1,5 @@
 //! The `--doctor` / Help → Run Diagnostics row naming the global allocator
-//! (T1002; spec/main-rs-and-lib-rs-boilerplate).
+//! (T1056; spec/main-rs-and-lib-rs-boilerplate).
 //!
 //! The static MUSL build replaces musl's slow malloc with jemalloc
 //! (`tikv-jemallocator`, declared in the binary). This row says which

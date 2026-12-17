@@ -187,6 +187,7 @@ vix-convert-from-tsv-into-json-tool = { workspace = true }
 # Debug Adapter Protocol (DAP) client: drive a debug adapter over stdio.
 vix-dap = { workspace = true }
 # DB workbench: connection management, schema browsing, and SQL queries.
+vix-data-grid = { workspace = true }
 vix-db = { workspace = true, optional = true }
 # Editor host: the `CodeEditor` widget wrapper and the pane tree.
 vix-editor = { workspace = true }
@@ -374,6 +375,7 @@ vix-modal = { workspace = true }
 # A curated set of Nerd Font glyphs and the character-picker grid state.
 vix-nerd-font-picker = { workspace = true }
 # Basic Org-mode operations: headline structure editing and lightweight export.
+vix-civil-date = { workspace = true }
 vix-org = { workspace = true }
 # Org-capture: template-driven capture with placeholders and targets.
 vix-org-capture = { workspace = true }
@@ -511,6 +513,8 @@ tokio = { workspace = true }
 rcgen = { workspace = true }
 rustls = { workspace = true }
 zeromq = { workspace = true }
+# The 1-minute load the slope probes refuse to time above (T999, T886).
+sysinfo = { workspace = true }
 
 # Benchmarks run with Criterion's own harness, not libtest's.
 [[bench]]
@@ -542,7 +546,7 @@ name = "render_ops"
 harness = false
 
 # Faster allocator for the MUSL static target (glibc's allocator is fine, but
-# musl's is slow): jemalloc, through the tikv crates (T1002). `tikv-jemallocator`
+# musl's is slow): jemalloc, through the tikv crates (T1056). `tikv-jemallocator`
 # is the global allocator in main.rs; `tikv-jemalloc-ctl` reads its statistics
 # for the `--doctor` allocator row (capability.rs). Both sit under the same cfg,
 # so they are only pulled in, and jemalloc's C code only built, for musl builds.

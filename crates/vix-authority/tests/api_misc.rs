@@ -327,6 +327,7 @@ fn the_slot_hands_back_what_it_replaced() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+#[cfg(unix)] // symlinks need Unix here
 #[test]
 fn the_fake_refuses_symlinks_that_leave_its_namespace() {
     let dir = scratch("confine");

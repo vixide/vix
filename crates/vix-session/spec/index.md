@@ -199,8 +199,19 @@ reads them back at startup and on a workspace switch
 leaves the saved ones alone. Tests:
 `tests::bookmarks_round_trip_per_workspace_and_survive_other_writes` and
 `tests::the_user_file_version_and_bookmarks_round_trip_in_the_isolated_config_dir`
-in `crates/vix-session/src/lib.rs`, and
+in `crates/vix-session/src/tests.rs`, and
 `tui/src/app/bookmarks/tests.rs::bookmarks_and_mnemonics_survive_a_session_save_and_restart`.
+
+The top-level key `grid_widths` (`GRID_WIDTHS_KEY`, T1034) keeps the
+column widths set by hand in the data grids, per workspace `root`, as
+`GridWidthsRecord`s: a `key` naming the grid (`table:` or `columns:` and a
+path, or `query:` and a statement) and its `widths` (`0` for a column
+that measures itself). `Session::grid_widths(root)` /
+`grid_widths_from(path, root)` read them and
+`record_grid_widths(root, records)` / `record_grid_widths_to(path, root,
+records)` replace that workspace's, as for bookmarks. The host saves them
+with the bookmarks (`App::save_session`). Test:
+`crates/vix-session/src/grid_widths.rs::grid_widths_round_trip_per_workspace_beside_the_bookmarks`.
 
 Jumping to a bookmark whose file no longer opens reports the failure and moves
 no cursor (T965). The same holds for every other "open, then go to a line"
@@ -228,7 +239,7 @@ The host writes the lists each time they change and reads them back when the
 changes panel or a changelist action first needs them in a workspace
 (`App::ensure_changelists`). Tests:
 `tests::changelists_round_trip_per_workspace_and_survive_other_writes` in
-`crates/vix-session/src/lib.rs` and
+`crates/vix-session/src/tests.rs` and
 `tui/src/app/changelists/tests.rs::changelists_group_the_panel_move_files_and_survive_a_restart`.
 
 ## Roadmap

@@ -153,6 +153,13 @@ fn dialogs() -> Vec<ByHand> {
 /// Rows for the panels and pickers.
 fn panels() -> Vec<ByHand> {
     vec![
+        by_hand(OverlayId::GridQuestion, |a| {
+            a.confirm = Some(crate::app::Confirm {
+                message: String::new(),
+                paths: Vec::new(),
+                kind: crate::app::ConfirmKind::GridExportOverwrite,
+            });
+        }),
         by_hand(OverlayId::CoworkConfirm, |a| {
             a.confirm = Some(crate::app::Confirm {
                 message: String::new(),

@@ -4,7 +4,7 @@ Cross-compiling to the Linux MUSL static target (`x86_64-unknown-linux-musl`)
 from macOS needs a real cross-toolchain, not the host's own `musl-gcc`
 wrapper (which targets the host and can't produce Linux objects — vendored C
 dependencies like `tikv-jemalloc-sys` (jemalloc, the MUSL global allocator,
-T1002), the tree-sitter grammars, and image codecs fail to compile without
+T1056), the tree-sitter grammars, and image codecs fail to compile without
 one). jemalloc is built by its own `configure` and `make`, which take the
 compiler from the `CC_x86_64-unknown-linux-musl` setting below, so the build
 host also needs `make`. Install it via Homebrew:

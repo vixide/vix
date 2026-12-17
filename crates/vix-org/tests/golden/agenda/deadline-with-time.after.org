@@ -1,0 +1,11 @@
+Week-agenda (W51):
+Monday     14 December 2026 W51
+  case:        8:30...... Deadline:   TODO Today timed
+  case:       In   2 d.:  TODO Submit
+Tuesday    15 December 2026
+Wednesday  16 December 2026
+  case:       17:00...... Deadline:   TODO Submit
+Thursday   17 December 2026
+Friday     18 December 2026
+Saturday   19 December 2026
+Sunday     20 December 2026

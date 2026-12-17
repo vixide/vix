@@ -762,6 +762,23 @@ other row reuses an existing Vix action id (`edit.undo`, `nav.goto_definition`,
 `file.open`, …). The F1 overlay shows all four contexts (`table_rows_for`),
 and the which-key popup lists a pending prefix's context.
 
+## Naming an action's key in text (T994)
+
+UI text names an action and asks this crate for its key in the active
+keymap, so a hint is never another keymap's key:
+
+- `key_for(keymap, action)` is the key token at the keymap's top level, else
+  in the `SHARED` table (`A-x` for the palette in Emacs, `F1` everywhere).
+- `key_label(token)` reads a token as people say it (`C-S-p` is
+  `Ctrl+Shift+P`).
+- `key_hint(keymap, action)` is the label to show: the top-level key, else a
+  shared key, else a chord or leader sequence from a named context
+  (`Ctrl+X Ctrl+F` in Emacs, `Space f` in Helix). Spacemacs's top level is
+  its `SPC` leader's sequences, so they are named with the leader
+  (`SPC f f`, `SPC SPC`), not as the bare letters. `None` when the keymap
+  binds no key to the action; the caller then names the menu path
+  (`vix_menu::menu_path`) or leaves the hint out.
+
 ## What's deliberately not in scope here
 
 - **Rewriting Vim/Spacemacs's operator/motion grammar.** `vix-modal`

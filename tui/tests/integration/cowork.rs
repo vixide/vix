@@ -59,7 +59,7 @@ fn connected(tag: &str, level: &str) -> (App, App, PathBuf) {
     host.editor.open(&file, false).unwrap();
 
     host.run_action("cowork.host");
-    assert!(host.prompt.as_ref().unwrap().kind == PromptKind::CoworkHost);
+    assert_eq!(host.prompt.as_ref().unwrap().kind, PromptKind::CoworkHost);
     enter(&mut host);
     let invite = host.dialog.take().expect("an invite dialog").body;
     assert!(invite.starts_with("vix-cowork:1:"), "{invite}");
@@ -275,7 +275,7 @@ fn follow_tracks_the_host_until_a_local_key() {
     let (mut host, mut guest, _file) = connected("follow", "view");
     guest.run_action("cowork.follow");
     let prompt = guest.prompt.as_ref().expect("a follow prompt");
-    assert!(prompt.kind == PromptKind::CoworkFollow);
+    assert_eq!(prompt.kind, PromptKind::CoworkFollow);
     assert_eq!(prompt.input, "1", "the host is offered first");
     enter(&mut guest);
     host.on_key(keycode(KeyCode::Right));
@@ -618,7 +618,7 @@ fn the_host_mutes_and_removes_a_guest() {
     let (mut host, mut guest, _file) = connected("mute", "edit");
     let quiet = system_lines(&guest);
     host.run_action("cowork.mute");
-    assert!(host.prompt.as_ref().unwrap().kind == PromptKind::CoworkMute);
+    assert_eq!(host.prompt.as_ref().unwrap().kind, PromptKind::CoworkMute);
     host.prompt.as_mut().unwrap().input = "2".to_string();
     enter(&mut host);
     pump(&mut host, &mut guest, |_, g| system_lines(g) > quiet);
@@ -638,7 +638,7 @@ fn the_host_mutes_and_removes_a_guest() {
     pump(&mut host, &mut guest, |h, _| heard(h, "back again"));
 
     host.run_action("cowork.remove");
-    assert!(host.prompt.as_ref().unwrap().kind == PromptKind::CoworkRemove);
+    assert_eq!(host.prompt.as_ref().unwrap().kind, PromptKind::CoworkRemove);
     host.prompt.as_mut().unwrap().input = "2".to_string();
     enter(&mut host);
     pump(&mut host, &mut guest, |_, g| !g.cowork_active());

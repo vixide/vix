@@ -53,9 +53,49 @@ pub fn set_tags(text: &str, line: usize, tags: &str) -> Option<String> {
     *out.get_mut(h)? = if list.is_empty() {
         head
     } else {
-        format!("{head} :{}:", list.join(":"))
+        align_tags(&head, &format!(":{}:", list.join(":")))
     };
     Some(out.join("\n"))
+}
+
+/// Org's default `org-tags-column`: tags end at this display column.
+const TAGS_COLUMN: usize = 77;
+
+/// `head` with `tags` placed as Org places them (checked against Org 9.8.7,
+/// T1009): right-aligned to end at [`TAGS_COLUMN`], or one space after a
+/// heading too long for that. Widths are display widths, as Emacs counts.
+fn align_tags(head: &str, tags: &str) -> String {
+    use unicode_width::UnicodeWidthStr;
+    let pad = TAGS_COLUMN
+        .saturating_sub(head.width())
+        .saturating_sub(tags.width())
+        .max(1);
+    format!("{head}{}{tags}", " ".repeat(pad))
+}
+
+/// `headline` with its tags (if any) aligned again, as Org does whenever it
+/// rewrites a headline: a TODO change, a priority change, promote and demote
+/// (checked against Org 9.8.7, T1009).
+pub(crate) fn realign_tags(headline: &str) -> String {
+    match TAGS.captures(headline).and_then(|c| c.get(1)) {
+        Some(tags) => align_tags(TAGS.replace(headline, "").trim_end(), tags.as_str()),
+        None => headline.to_string(),
+    }
+}
+
+/// `text` with the tags of the headline at `line` aligned again.
+pub(crate) fn realign_at(text: &str, line: usize) -> String {
+    text.split('\n')
+        .enumerate()
+        .map(|(i, l)| {
+            if i == line {
+                realign_tags(l)
+            } else {
+                l.to_string()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 /// Add `tag` to the governing headline, or remove it when already present
@@ -93,7 +133,18 @@ pub fn set_property(text: &str, line: usize, name: &str, value: &str) -> Option<
         at = next(at);
     }
     let mut out: Vec<String> = lines.iter().map(|s| (*s).to_string()).collect();
-    let entry = format!(":{name}: {value}");
+    // As Org writes it (checked against Org 9.8.7): at the drawer's (or the
+    // planning line's) indentation, the name padded to 10 (`%-10s %s`).
+    let near = if at > next(h) {
+        line_at(&lines, next(h))
+    } else {
+        line_at(&lines, at)
+    };
+    let indent: String = near
+        .chars()
+        .take_while(|c| *c == ' ' || *c == '\t')
+        .collect();
+    let entry = format!("{indent}{:<10} {value}", format!(":{name}:"));
     let needle = format!(":{}:", name.to_ascii_lowercase());
     if at < lines.len()
         && line_at(&lines, at)
@@ -114,7 +165,11 @@ pub fn set_property(text: &str, line: usize, name: &str, value: &str) -> Option<
     } else {
         out.splice(
             at..at,
-            [":PROPERTIES:".to_string(), entry, ":END:".to_string()],
+            [
+                format!("{indent}:PROPERTIES:"),
+                entry,
+                format!("{indent}:END:"),
+            ],
         );
     }
     Some(out.join("\n"))
@@ -147,10 +202,14 @@ pub fn archive_subtree(text: &str, line: usize, time: &str) -> Option<(String, S
     Some((rest.join("\n"), block))
 }
 
+#[path = "archive.rs"]
+mod archive;
+pub use archive::archive_subtree_in;
+
 // ----- Dates & scheduling ----------------------------------------------------
 
 /// Parse `YYYY-MM-DD` into `(year, month, day)`.
-fn parse_ymd(s: &str) -> Option<(i64, i64, i64)> {
+pub(crate) fn parse_ymd(s: &str) -> Option<(i64, i64, i64)> {
     let bytes = s.as_bytes();
     if s.len() != 10 || bytes.get(4) != Some(&b'-') || bytes.get(7) != Some(&b'-') {
         return None;
@@ -172,7 +231,7 @@ fn civil_from_days(z: i64) -> Option<(i64, i64, i64)> {
 
 /// Weekday abbreviation for a day count since 1970-01-01 (a Thursday, hence the
 /// table starting at `Thu`); `rem_euclid` keeps pre-1970 dates correct.
-fn weekday_name(days: i64) -> &'static str {
+pub(crate) fn weekday_name(days: i64) -> &'static str {
     match days.rem_euclid(7) {
         0 => "Thu",
         1 => "Fri",
@@ -272,8 +331,9 @@ pub fn shift_timestamp_at(text: &str, cursor: usize, delta_days: i64) -> Option<
 
 /// Set the `SCHEDULED:`/`DEADLINE:` (`keyword`) entry of the headline governing
 /// `line` to `stamp` (a full `<…>` timestamp): replace it on an existing
-/// planning line, append it there, or insert a new planning line after the
-/// headline (Org `C-c C-s` / `C-c C-d`).
+/// planning line, put it at the front of that line (where Org 9.8.7 puts it,
+/// T1009), or insert a new planning line after the headline (Org `C-c C-s` /
+/// `C-c C-d`).
 #[must_use]
 pub fn plan(text: &str, line: usize, keyword: &str, stamp: &str) -> Option<String> {
     let lines: Vec<&str> = text.split('\n').collect();
@@ -287,10 +347,33 @@ pub fn plan(text: &str, line: usize, keyword: &str, stamp: &str) -> Option<Strin
             re.replace(planning, format!("{keyword}: {stamp}").as_str())
                 .into_owned()
         } else {
-            format!("{} {keyword}: {stamp}", planning.trim_end())
+            let rest = planning.trim_start();
+            let indent: String = planning.chars().take_while(|c| c.is_whitespace()).collect();
+            format!("{indent}{keyword}: {stamp} {}", rest.trim_end())
         };
     } else {
         out.insert(pl, format!("{keyword}: {stamp}"));
     }
     Some(out.join("\n"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// T1009: tags end at column 77, as Org places them, counting display
+    /// width; a heading too long for that keeps one space before them.
+    #[test]
+    fn tags_are_aligned_as_org_aligns_them() {
+        assert_eq!(
+            align_tags("* Task", ":a:"),
+            format!("* Task{}:a:", " ".repeat(68))
+        );
+        assert_eq!(
+            align_tags("* 日本", ":a:"),
+            format!("* 日本{}:a:", " ".repeat(68))
+        );
+        let long = format!("* {}", "w".repeat(80));
+        assert_eq!(set_tags(&long, 0, "t"), Some(format!("{long} :t:")));
+    }
 }

@@ -28,8 +28,9 @@ local workspace, the **built-in servers** below for languages your
 `basedpyright-langserver --stdio` and `pylsp` (`py`, `pyi`),
 `typescript-language-server --stdio` (`ts`, `tsx`, `js`, `jsx`, `mjs`, `cjs`),
 `clangd` (C and C++), `zls` (`zig`), `lua-language-server` (`lua`),
-`bash-language-server start` (`sh`, `bash`), `taplo lsp stdio` (`toml`) and
-`yaml-language-server --stdio` (`yaml`, `yml`). `defaults::available` adds
+`bash-language-server start` (`sh`, `bash`), `taplo lsp stdio` (`toml`),
+`yaml-language-server --stdio` (`yaml`, `yml`) and the first of
+`markdown-oxide` and `marksman server` (`md`, `markdown`). `defaults::available` adds
 one per language whose extensions no `lsp_servers` entry handles, using its
 first candidate on `PATH`, so your own entries always win.
 
@@ -41,6 +42,22 @@ installed, otherwise the first installed alternative does; a program that is
 not one of that language's alternatives is ignored (`Builtin::choose`,
 `Builtin::resolve_preferring`, `defaults::program_for_preferring`, which the
 trust prompt uses to name the server).
+
+**Markdown (T1042).** The `markdown` built-in serves notes: markdown-oxide
+(written for Obsidian-style vaults) is preferred, Marksman is its
+alternative (`lsp_preferred`: `markdown = "marksman"`). Either completes
+wiki links after `[[` (`[` is a trigger character the server declares, so
+typing it asks with `triggerKind` 2), goes to the note a `[[Note]]` or
+Markdown link names (`textDocument/definition`), and answers
+`textDocument/references` on a note's title or a link to it with the notes
+that link there: **Find References is the backlinks view for Markdown
+notes** (the References list), as Vix has no other Markdown backlink pane
+(Org roam's backlinks are `vix-roam`'s). Documents are sent with
+`languageId` `markdown`. Test (a scripted server, none started):
+`rig_requests_tests::the_markdown_builtin_completes_follows_and_finds_backlinks_of_wiki_links`,
+`defaults::tests::markdown_has_two_alternatives`. The server's start-up cost
+on a notes folder is still to be measured with `scripts/bench-compare`
+([performance](../../../docs/performance/index.md#language-server-opt-in-not-measured-here)).
 
 `defaults::ADDITIONS` are servers that run *beside* a language's main server,
 only in a project that uses them: `ruff server` beside the Python server when
@@ -58,8 +75,10 @@ which also lets your own `lsp_servers` run a second server for one language.
 Every program the built-ins and additions name has an install command
 (`defaults::install_hint`: `rustup component add rust-analyzer`,
 `go install golang.org/x/tools/gopls@latest`, `npm install -g pyright`,
-`pip install ruff`, …; `clangd`, `zls` and `lua-language-server` use
-Homebrew, or `winget`/`scoop` on Windows). When a language's lookup finds
+`pip install ruff`, `cargo install --locked --git
+https://github.com/Feel-ix-343/markdown-oxide.git markdown-oxide`, …;
+`clangd`, `zls`, `lua-language-server` and `marksman` use Homebrew, or
+`winget`/`scoop` on Windows). When a language's lookup finds
 none of its alternatives installed (the preferred one, else the first, is
 suggested), or the project uses an addition that is not installed, Messages
 gets one warning per lookup with that command (`msg.lsp_builtin_missing`),
@@ -747,15 +766,20 @@ byte-order mark and encoding are kept, and the mark is not column 0 (T959). The 
   changed and the files skipped; the Messages panel gets one line per skipped
   file with the reason. Nothing is rolled back automatically.
 - **Recovery:** LSP → Revert Last Multi-File Edit (`lsp.revert_workspace_edit`,
-  `tui/src/app/workspace_edit.rs::revert_workspace_edit`)
-  undoes the last multi-file edit that changed anything: each buffer gets back
+  `tui/src/app/multi_edit_revert.rs::revert_workspace_edit`)
+  undoes the last multi-file change that changed anything, of any source
+  (Replace in Files and the other edit plans too) and after a restart, from
+  the project's revert journal (T1046,
+  [`vix-edit-plan`](../../vix-edit-plan/spec/index.md#reverting-the-last-change-t1046)).
+  Every file is checked first; if any changed or was locked since the edit,
+  nothing is reverted and those files are named. Otherwise each buffer gets back
   its text from just before the edit (so unsaved work that was there
   survives) and is unsaved exactly when that text differs from the file now,
   which it does if the edit was saved in between (T961); each closed file
   gets its old contents, including when that file was opened in a clean,
   writable tab after the edit while both disk and buffer still hold the
   post-edit text (the file is restored in its encoding and the tab updated
-  cleanly). A file changed again or locked since the edit is left alone and named.
+  cleanly).
 
 **Preview before applying.** `p` in the code-action chooser opens the
 highlighted action's edit as a unified diff in a read-only tab and keeps the

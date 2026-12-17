@@ -26,7 +26,7 @@
 /// The process-wide allocator for static MUSL builds, whose default malloc is
 /// slow. Declared here (not in the library) so it applies exactly once to the
 /// whole program; a second `#[global_allocator]` would fail to link. jemalloc,
-/// through `tikv-jemallocator` (T1002); `--doctor` reports its statistics.
+/// through `tikv-jemallocator` (T1056); `--doctor` reports its statistics.
 static GLOBAL: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
 
 /// Binary entry point: everything happens in [`vix::entry::run`].

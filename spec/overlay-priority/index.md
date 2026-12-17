@@ -45,6 +45,12 @@ Adding an overlay is: add its row at the height it should stack, add its
 `ui::draw_overlay`. A layer with no key policy does not compile.
 
 
+Export Selected Rows' path prompt and overwrite question (`GridQuestion`,
+T1052) have their own row above the grids they are asked from (the Table
+Editor, Column View, the database workbench and the context menu), since
+`Prompt` and `Confirm` stack below those; it hands keys to the prompt or
+the confirm and draws them over the grid.
+
 The workspace-trust question (`ScriptTrust`) is the topmost row, above even
 the first-run welcome: it guards project scripts, settings, environments and
 built-in language servers, so it must never sit hidden under another layer.
