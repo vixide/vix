@@ -6,6 +6,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Contributors: the weekly macOS and Windows CI jobs run clippy with `-D warnings`, so code compiled only on those platforms is linted there too; the beta-toolchain run now passes on all three platforms (T1027).
 - Contributors: clippy with `-D warnings` is clean on Windows for `vix-tui` too (Unix-only test helpers and imports, including the action sweep's fake `docker`, compiled only on Unix), and the HL7 test of a server that refuses a client without a certificate accepts Windows's aborted or reset read as the refusal, and for the crates the first beta-toolchain run reached (`vix-fileops`, `vix-settings`, `vix-authority`, `vix-acp`, `vix-git`, `vix-large-file`, `vix-jupyter`): code and tests only Unix uses are compiled only there, and the off-Unix stubs that are never reached say so instead of returning success.
 - Contributors: a monthly CI run on Rust's beta toolchain (`.github/workflows/beta.yml`) builds, lints with `-D warnings` and tests the workspace on Linux, macOS and Windows; it never blocks a merge, and a failing run opens an issue (T1027).
 - Added: the `org_log_done` and `org_log_into_drawer` settings (both off, as in Emacs): marking an Org task done adds `CLOSED: [now]`, and state-change lines go into a `:LOGBOOK:` drawer, for files whose `#+STARTUP:` does not say; `nologdone` and `nologdrawer` turn them off for one file (T1010).

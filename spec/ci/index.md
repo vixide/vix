@@ -471,6 +471,11 @@ hand and no required check depends on it. A failing scheduled run opens a GitHub
 toolchain run failed"*, linking the run, unless one is already open, so the breakage becomes a
 task.
 
+Its first runs failed on Windows, not on beta: clippy had never run there (the per-push `check`
+job lints on Linux), and about forty warnings in code compiled only off Unix or only used by
+Unix tests had collected. They were fixed, and the weekly macOS and Windows `build + test` jobs
+in `ci.yml` now run `cargo clippy --workspace --all-targets -- -D warnings` too.
+
 ### Desktop GUIs (T641, T642, T647)
 
 `.github/workflows/gui.yml` (GitHub only) builds the desktop GUIs — `gui/`, a separate Cargo
