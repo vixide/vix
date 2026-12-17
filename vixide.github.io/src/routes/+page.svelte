@@ -21,7 +21,7 @@
 
   // The eight front ends, vix-tui first, then alphabetically: the same
   // two sentences as the main repo's README ("TUI & GUI capabilities").
-  // `brew` is whether vixide/homebrew-tap has a formula for it.
+  // `brew` is whether the vixide/tap Homebrew tap has a cask for it.
   const frontends = [
     { name: 'vix-tui', brew: true, what: 'The terminal editor, the vix command, and the App every other front end wraps.', why: 'Start here for the most complete and most tested Vix: it runs in any terminal on macOS, Windows and Linux, over SSH and inside tmux.' },
     { name: 'vix-bui', brew: false, what: 'Vix in a native window drawn by BUI, Blender’s user-interface toolkit used as a library.', why: 'Try it if you like Blender’s dense, flat look; it is GPL-3.0-only and needs CMake to build.' },
@@ -47,7 +47,7 @@
   // On main since the latest release, from CHANGELOG.md's [Unreleased]
   // section; labelled as not released (index.md, "Audience and content").
   // Empty this list when a release ships them.
-  const notReleased = [
+  const newIn33 = [
     { title: 'Missing tools named', text: 'when git, jj, ssh, a container engine, your shell, a Jupyter kernel or a language server you configured is not installed, the message says which one and, for the menus’ tools, where to get it; Git actions no longer say “not a Git repository” when it is git that is missing.' },
     { title: 'Find and replace', text: 'Query Replace no longer loops on empty matches such as $, Replace All leaves a file with nothing to replace unmodified, and Replace in Files finds matches added on disk to an open file.' },
     { title: 'Long Markdown paragraphs', text: 'a file that is one paragraph of thousands of lines redraws in milliseconds after each key, not hundreds.' },
@@ -56,6 +56,13 @@
     { title: 'Works beside Emacs', text: 'saving a file Emacs is editing asks first and says who holds its lock; Org commands that write another file, such as archiving and capture, leave a file Emacs has locked alone; Vix never creates or removes an Emacs lock.' },
     { title: 'Long sessions stay fast', text: 'typing after an undo no longer slows once the undo history is full, the Messages panel draws only the messages on screen however many a session collects, and a click there picks the message under the pointer after the list scrolls.' },
     { title: 'Your keymap’s keys', text: 'the welcome screen and hints name the keys of the keymap you chose (Ctrl+X Ctrl+F to open a file in Emacs, SPC f f in Spacemacs), or the menu item where it has none, instead of one keymap’s keys everywhere.' }
+  ];
+
+  // On main since 3.3.0, from the changelog's [Unreleased] section.
+  const notReleased = [
+    { title: 'Org settings as in Emacs', text: 'org_todo_keywords sets the TODO keywords of every file without a #+TODO: line, and org_log_done and org_log_into_drawer stamp CLOSED: and keep state changes in a :LOGBOOK: drawer; a file’s own lines still win.' },
+    { title: 'Agenda keys named', text: 'the Org agenda’s status line lists its keys: d, w and m for a day, week or month, f and b to move, . for today and t to change a task’s state.' },
+    { title: 'Sparse tree by tags', text: 'Org → Show/Hide → Sparse Tree by Tags… keeps only the headlines tagged as you ask, such as +work-boss, and folds the rest, as Org’s C-c / m does.' }
   ];
 
   // Their copy is in the message catalog (who.N.heading / who.N.text).
@@ -108,7 +115,7 @@
   <h1 id="hero-heading">{t('hero.title')}</h1>
   <p class="site-hero-tagline"><Rich text={t('hero.tagline')} /></p>
   <div class="site-hero-install">
-    <CopyCommand command="brew install vixide/homebrew-tap/vix-tui" label={t('hero.copyBrew')} />
+    <CopyCommand command="brew install vixide/tap/vix" label={t('hero.copyBrew')} />
     <p class="site-hero-install-note"><Rich text={t('hero.installNote')} href="/install/" /></p>
   </div>
   <div class="button-row">
@@ -191,10 +198,23 @@
       {/each}
     </ul>
     <p class="small-print">
-      The current release is 3.2.0.
+      The current release is 3.3.0.
       <a href="/whats-new/">What’s new in 2.0</a>, or
       <a href="/features/#new">the complete list</a>.
     </p>
+    {#if newIn33.length > 0}
+      <h3 id="new-in-33-heading">New in 3.3.0</h3>
+      <ul aria-labelledby="new-in-33-heading">
+        {#each newIn33 as item (item.title)}
+          <li><strong>{item.title}</strong> — {item.text}</li>
+        {/each}
+      </ul>
+      <p class="small-print">
+        3.3.0 is on crates.io (<code>cargo install vix</code>); the installers and
+        packages (Homebrew, npm, the installers) are still 3.1.0, the latest binary release.
+        The <a href="https://github.com/vixide/vix/blob/main/CHANGELOG.md">changelog</a> lists every change.
+      </p>
+    {/if}
     {#if notReleased.length > 0}
       <h3 id="not-released-heading">On main, not released yet</h3>
       <ul aria-labelledby="not-released-heading">
@@ -203,8 +223,7 @@
         {/each}
       </ul>
       <p class="small-print">
-        These are in the main branch and will ship in the next release; 3.2.0 does not have them.
-        The <a href="https://github.com/vixide/vix/blob/main/CHANGELOG.md">changelog</a> lists every change.
+        These are in the main branch and will ship in the next release; 3.3.0 does not have them.
       </p>
     {/if}
   </div>
@@ -352,7 +371,7 @@
         <h3 id={`fe-${fe.name}`}><a href={`https://crates.io/crates/${fe.name}`}>{fe.name}</a></h3>
         <p>{fe.what} {fe.why}</p>
         {#if fe.brew}
-          <CopyCommand command={`brew install vixide/homebrew-tap/${fe.name}`} label={`Copy the ${fe.name} Homebrew install command`} />
+          <CopyCommand command={`brew install --cask vixide/tap/${fe.name}`} label={`Copy the ${fe.name} Homebrew install command`} />
         {/if}
         <CopyCommand command={`cargo install --locked ${fe.name}`} label={`Copy the ${fe.name} cargo install command`} />
       </article>
@@ -396,7 +415,7 @@
 <section class="section cta" aria-labelledby="cta-heading">
   <h2 id="cta-heading">{t('cta.title')}</h2>
   <div class="prose centered">
-    <CopyCommand command="brew install vixide/homebrew-tap/vix-tui" label={t('hero.copyBrew')} />
+    <CopyCommand command="brew install vixide/tap/vix" label={t('hero.copyBrew')} />
     <p class="small-print"><Rich text={t('cta.note')} /></p>
   </div>
   <div class="button-row">

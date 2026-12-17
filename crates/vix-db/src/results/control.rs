@@ -1,8 +1,8 @@
 //! The results grid under the pointer and the context menu
-//! (`vix_data_grid::GridControl`, T1032 to T1034). It sorts by one column
-//! (`Grid::sort` is a public single key), so a second key is refused with a
-//! note; deleting rows stages their deletion (T777), only in an editable
-//! table preview; copying as SQL `INSERT`s quotes for the connection.
+//! (`vix_data_grid::GridControl`, T1032 to T1034). It sorts by several
+//! columns as the Table Editor does (`results::sort`); deleting rows stages
+//! their deletion (T777), only in an editable table preview; copying as SQL
+//! `INSERT`s quotes for the connection.
 
 use vix_data_grid::{GridAction, GridControl, RowId, Surface, View};
 
@@ -15,7 +15,7 @@ impl Browser {
     /// The arrival indices of the rows the context menu acts on: the
     /// selected ones in the order shown (hidden ones after), or the cursor's.
     fn picked_indices(&self) -> Vec<usize> {
-        let shown = self.grid.filtered();
+        let shown = self.shown_rows();
         let selection = self.grid_view.selection();
         if selection.is_empty() {
             return shown.get(self.grid.sel).copied().into_iter().collect();
@@ -37,6 +37,14 @@ impl Browser {
     pub fn results_statement(&self) -> Option<&str> {
         self.grid_source.as_ref().map(|(sql, _)| sql.as_str())
     }
+
+    /// The table the results grid previews, when it shows one (`p` on a
+    /// table), which names an export of its rows (T1052).
+    #[must_use]
+    pub fn results_table(&self) -> Option<&str> {
+        let (_, table) = self.grid_source.as_ref()?;
+        table.as_ref().map(|(_, name)| name.as_str())
+    }
 }
 
 impl GridControl for Browser {
@@ -53,11 +61,11 @@ impl GridControl for Browser {
     }
 
     fn shown_ids(&self) -> Vec<RowId> {
-        ids_of(&self.grid.filtered())
+        ids_of(&self.shown_rows())
     }
 
     fn cursor_row(&self) -> Option<usize> {
-        (self.grid.sel < self.grid.filtered().len()).then_some(self.grid.sel)
+        (self.grid.sel < self.shown_rows().len()).then_some(self.grid.sel)
     }
 
     fn set_cursor_row(&mut self, row: usize) {
@@ -69,11 +77,7 @@ impl GridControl for Browser {
     }
 
     fn sort_by(&mut self, col: usize, add: bool) -> Option<String> {
-        if add && self.grid.sort.is_some_and(|(c, _)| c != col) {
-            return Some(vix_data_grid::one_sort_key());
-        }
-        self.grid.cur_col = col.min(self.grid.headers.len().checked_sub(1).unwrap_or(col));
-        self.grid.cycle_sort();
+        self.sort_results(col, add);
         None
     }
 
@@ -149,10 +153,18 @@ mod tests {
     use vix_data_grid::{ActionOutcome, GridAction, GridControl, refusal, run};
 
     use crate::Pane;
-    use crate::test_support::workbench;
+    use crate::test_support::{family, preview, workbench};
 
     #[test]
-    fn copies_as_inserts_and_refuses_a_second_sort_key_and_a_read_only_delete() {
+    fn a_previewed_table_names_the_results_and_a_query_does_not() {
+        let mut b = family(false);
+        assert_eq!(b.results_table(), None);
+        preview(&mut b, "parent");
+        assert_eq!(b.results_table(), Some("parent"));
+    }
+
+    #[test]
+    fn copies_as_inserts_sorts_by_several_keys_and_refuses_a_read_only_delete() {
         let mut b = workbench(false, &[]);
         b.focus = Pane::Results;
         b.set_results(
@@ -180,8 +192,9 @@ mod tests {
             Some("ui.grid_reason_table_editor_only")
         );
         assert_eq!(b.sort_by(0, false), None);
-        assert!(b.sort_by(1, true).is_some(), "one sort key");
-        assert_eq!(b.sort_by(0, true), None, "the same key cycles");
+        assert_eq!(b.sort_by(1, true), None, "a second key");
+        assert_eq!(b.sort_by(0, true), None, "the first key cycles");
         assert_eq!(b.grid.sort, Some((0, false)));
+        assert_eq!(b.results_sort_keys().len(), 2);
     }
 }

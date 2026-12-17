@@ -399,20 +399,18 @@ pub struct Pages {
 pub struct Browser {
     /// Saved connections (mirrors the persisted setting).
     pub connections: Vec<connect::Connection>,
-    /// Each saved connection's environment, by connection name (mirrors the
-    /// persisted `db_environments` setting; a missing name is `local`). The
-    /// host fills it with [`Browser::set_environments`] and collects changes
-    /// with [`Browser::take_dirty_environments`] (T781).
+    /// Each saved connection's environment, by connection name (mirrors the persisted
+    /// `db_environments` setting; a missing name is `local`). The host fills it with
+    /// [`Browser::set_environments`], collects changes with [`Browser::take_dirty_environments`] (T781).
     environments: std::collections::BTreeMap<String, connect::Environment>,
     /// The environments as last handed to or collected by the host; a
     /// difference from `environments` is what makes them dirty.
     saved_environments: std::collections::BTreeMap<String, connect::Environment>,
     /// The environment picked on the add/edit form's environment row.
     pub form_environment: connect::Environment,
-    /// The names of the saved connections `vix --mcp` shares with MCP
-    /// clients (mirrors the persisted `db_mcp_shared` setting, T783). The
-    /// host fills it with [`Browser::set_mcp_shared`] and collects changes
-    /// with [`Browser::take_dirty_mcp_shared`].
+    /// The names of the saved connections `vix --mcp` shares with MCP clients (mirrors
+    /// the persisted `db_mcp_shared` setting, T783). The host fills it with
+    /// [`Browser::set_mcp_shared`] and collects changes with [`Browser::take_dirty_mcp_shared`].
     mcp_shared: std::collections::BTreeSet<String>,
     /// The shared names as last handed to or collected by the host.
     saved_mcp_shared: std::collections::BTreeSet<String>,
@@ -421,10 +419,9 @@ pub struct Browser {
     /// A password taken from a connection string pasted into the open form,
     /// until the form is saved or cancelled. Never persisted.
     form_password: Option<String>,
-    /// Passwords from pasted connection strings, by connection name, waiting
-    /// for that connection's next connect, where they are used like a typed
-    /// password (and saved to the keyring only if the connection opts in).
-    /// Memory only.
+    /// Passwords from pasted connection strings, by connection name, waiting for that
+    /// connection's next connect, where they are used like a typed password (and saved
+    /// to the keyring only if the connection opts in). Memory only.
     held_passwords: std::collections::HashMap<String, String>,
     /// The statement behind the current grid and, for a table preview, its
     /// `(schema, table)`; read by Copy for AI (T782).
@@ -570,6 +567,8 @@ pub struct Browser {
     compare: Option<compare::review::Compare>,
     /// How the results grid is shown (scroll offsets, sampled column widths).
     grid_view: vix_data_grid::View,
+    /// The results grid's sort keys; the first is `grid.sort` (`results::sort`).
+    sort_keys: Vec<vix_data_grid::SortMark>,
 }
 
 /// State for the bind-parameter prompt: the SQL and its `:name` placeholders,
@@ -683,6 +682,7 @@ impl Browser {
             import_target: panels::PathTarget::Import,
             compare: None,
             grid_view: vix_data_grid::View::new(),
+            sort_keys: Vec::new(),
         }
     }
 

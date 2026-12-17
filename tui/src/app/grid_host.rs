@@ -30,6 +30,8 @@ pub(crate) struct GridHost {
     loaded_for: Option<String>,
     /// The key of the grid whose kept widths were last applied.
     shown: Option<String>,
+    /// The rows Export Selected Rows is asking where to write (T1052).
+    pub(super) export: Option<super::grid_export::PendingExport>,
 }
 
 impl App {
@@ -195,7 +197,11 @@ impl App {
             "grid.copy_sql_insert" => GridAction::CopySqlInsert,
             "grid.delete_rows" => GridAction::DeleteRows,
             "grid.duplicate_rows" => GridAction::DuplicateRows,
-            "grid.export_rows" => GridAction::ExportRows,
+            "grid.export_rows" => {
+                self.ask_grid_export();
+                return true;
+            }
+            "grid.export_rows_tab" => GridAction::ExportRowsToTab,
             "grid.select_all" => GridAction::SelectAll,
             "grid.clear_selection" => GridAction::ClearSelection,
             _ => return false,

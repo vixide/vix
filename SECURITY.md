@@ -195,6 +195,11 @@ never read, trusted or not. See
 - **ACP agents** get no permission by default: every request they make
   defaults to deny, and every file they write becomes a diff you accept or
   reject.
+- **Files sent from Vix's terminal** (`vix FILE` typed there, T1048) arrive
+  over a Unix socket only this user can reach (0700 directory, 0600 socket,
+  peer credentials checked where the OS offers them). They can only be
+  opened, or added as workspace folders, as if you had opened them; nothing
+  is run. The `terminal_forward` setting turns it off.
 - **User scripts** (Rhai) have no file, network or process access at all.
   They can only read and edit the active buffer and register commands and
   keys. See [`crates/vix-script/spec`](https://github.com/vixide/vix/blob/main/crates/vix-script/spec/index.md).

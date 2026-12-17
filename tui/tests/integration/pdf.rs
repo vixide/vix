@@ -130,7 +130,10 @@ fn a_pdf_opens_at_page_one_and_pages_zoom_and_text_work() {
 
     // g asks for a page; one out of range says so.
     app.on_key(key('g'));
-    assert!(app.prompt.as_ref().map(|p| p.kind) == Some(PromptKind::PdfGoToPage));
+    assert_eq!(
+        app.prompt.as_ref().map(|p| p.kind),
+        Some(PromptKind::PdfGoToPage)
+    );
     app.on_key(key('9'));
     app.on_key(keycode(KeyCode::Enter));
     assert!(

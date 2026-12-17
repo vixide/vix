@@ -102,7 +102,7 @@ impl Source {
         self.file.try_clone()
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     pub(crate) fn from_raw_for_test(file: File, len: u64) -> Self {
         Self { file, len }
     }
