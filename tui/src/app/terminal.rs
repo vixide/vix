@@ -33,6 +33,10 @@ impl App {
             "terminal.send_selection" => self.terminal_send_selection(),
             "terminal.restart" => self.terminal_restart(),
             "terminal.toggle_capture" => self.terminal_toggle_capture(),
+            "terminal.prev_command" => self.terminal_jump_command(false),
+            "terminal.next_command" => self.terminal_jump_command(true),
+            "terminal.select_output" => self.terminal_select_output(),
+            "terminal.copy_output" => self.terminal_copy_output(),
             _ => return false,
         }
         true
@@ -81,12 +85,20 @@ impl App {
         }
         let untrusted = self.remote_untrusted();
         // T1048: `vix` typed in it opens here (empty when that is off).
-        let env = self.forward_env();
+        let mut env = self.forward_env();
         let cwd = (!untrusted).then_some(self.root.as_path());
         let scrollback = self.settings.terminal_scrollback;
         let opened = crate::authority::current()
             .terminal(&shell, cwd)
-            .and_then(|spec| open_terminal(&spec, &env, rows, cols, scrollback));
+            .and_then(|spec| {
+                // T1038: zsh, bash and fish start with Vix's integration.
+                let integration = self.shell_integration(spec.program());
+                let pre: &[std::ffi::OsString] = integration.as_ref().map_or(&[], |i| &i.args);
+                if let Some(i) = &integration {
+                    env.extend(i.env.iter().cloned());
+                }
+                open_terminal(&spec, pre, &env, rows, cols, scrollback)
+            });
         match opened {
             Ok(term) => {
                 self.terminals.push(term);
@@ -140,14 +152,96 @@ impl App {
             self.status = t!("status.terminal_none").to_string();
             return;
         };
+        if self.terminal_clipboard(&text) {
+            self.status = t!("status.terminal_copied").to_string();
+        }
+    }
+
+    /// Put terminal text on the clipboard, through the open buffer's
+    /// fallback-aware copy when there is one; `false` (and a warning) when
+    /// it could not be copied.
+    fn terminal_clipboard(&mut self, text: &str) -> bool {
         if let Some(tab) = self.editor.active_tab_mut() {
-            tab.editor.copy_to_clipboard(&text);
-        } else if crate::clipboard::set(&text).is_err() {
+            tab.editor.copy_to_clipboard(text);
+        } else if crate::clipboard::set(text).is_err() {
             self.messages
                 .warn(t!("msg.terminal_copy_failed").to_string());
-            return;
+            return false;
         }
-        self.status = t!("status.terminal_copied").to_string();
+        true
+    }
+
+    /// What zsh, bash or fish needs to start with Vix's shell integration
+    /// (T1038): its scripts written under Vix's state directory, and the
+    /// startup options and environment that run them. `None` with the
+    /// `terminal_shell_integration` setting off, in a remote workspace (the
+    /// shell runs elsewhere), for any other program, or when the scripts
+    /// cannot be written (said once in Messages).
+    fn shell_integration(
+        &mut self,
+        program: &std::ffi::OsStr,
+    ) -> Option<vix_terminal::integration::Integration> {
+        if !self.settings.terminal.terminal_shell_integration
+            || !crate::authority::current().is_local()
+        {
+            return None;
+        }
+        let shell = vix_terminal::integration::Shell::of(program)?;
+        let dir = vix_fileops::state_dir()?.join("shell-integration");
+        let zdotdir = std::env::var_os("ZDOTDIR");
+        match vix_terminal::integration::prepare(shell, &dir, zdotdir.as_deref()) {
+            Ok(integration) => Some(integration),
+            Err(e) => {
+                self.messages
+                    .warn(t!("msg.terminal_integration_failed", error = e).to_string());
+                None
+            }
+        }
+    }
+
+    /// Scroll the active terminal to its previous or next command (T1038).
+    fn terminal_jump_command(&mut self, forward: bool) {
+        let Some(term) = self.terminals.active_mut() else {
+            self.status = t!("status.terminal_none").to_string();
+            return;
+        };
+        let had = !term.commands().is_empty();
+        if !term.jump_command(forward) && !had {
+            self.status = t!("status.terminal_no_commands").to_string();
+        }
+        self.terminals.set_shown(true);
+    }
+
+    /// Select the output of the active terminal's command jumped to last,
+    /// else its last command (T1038).
+    fn terminal_select_output(&mut self) {
+        let Some(term) = self.terminals.active_mut() else {
+            self.status = t!("status.terminal_none").to_string();
+            return;
+        };
+        self.status = if term.select_output() {
+            t!("status.terminal_output_selected")
+        } else {
+            t!("status.terminal_no_output")
+        }
+        .to_string();
+        self.terminals.set_shown(true);
+    }
+
+    /// Copy the whole output of the active terminal's command jumped to
+    /// last, else its last command (T1038).
+    fn terminal_copy_output(&mut self) {
+        let Some(term) = self.terminals.active() else {
+            self.status = t!("status.terminal_none").to_string();
+            return;
+        };
+        let Some(text) = term.copy_output() else {
+            self.status = t!("status.terminal_no_output").to_string();
+            return;
+        };
+        if self.terminal_clipboard(&text) {
+            self.status = t!("status.terminal_output_copied").to_string();
+        }
     }
 
     /// Handle a key while the terminal overlay is shown; `false` when it is
@@ -171,6 +265,11 @@ impl App {
         }
         if ctrl && matches!(key.code, KeyCode::PageUp | KeyCode::PageDown) {
             self.switch_terminal(key.code == KeyCode::PageDown);
+            return true;
+        }
+        // T1038: the previous and next command, as VS Code's terminal.
+        if ctrl && matches!(key.code, KeyCode::Up | KeyCode::Down) {
+            self.terminal_jump_command(key.code == KeyCode::Down);
             return true;
         }
         let Some(term) = self.terminals.active_mut() else {
@@ -444,23 +543,26 @@ impl App {
 }
 
 /// Start `spec` (from `Authority::terminal`) on a new local PTY keeping
-/// `scrollback` lines, with `env` set over Vix's environment (T1048). A spec without its own working directory (the SSH
+/// `scrollback` lines, with `pre` before its arguments (the shell
+/// integration's startup options, T1038) and `env` set over Vix's
+/// environment (T1048). A spec without its own working directory (the SSH
 /// client's) starts in this process's directory, else the temp directory:
 /// either exists here, which the remote workspace root need not.
 fn open_terminal(
     spec: &crate::authority::ProcessSpec,
+    pre: &[std::ffi::OsString],
     env: &[(std::ffi::OsString, std::ffi::OsString)],
     rows: u16,
     cols: u16,
     scrollback: usize,
 ) -> std::io::Result<Terminal> {
-    let args: Vec<&std::ffi::OsStr> = spec
-        .get_args()
+    let args: Vec<&std::ffi::OsStr> = pre
         .iter()
-        .filter_map(|arg| match arg {
+        .map(std::ffi::OsString::as_os_str)
+        .chain(spec.get_args().iter().filter_map(|arg| match arg {
             crate::authority::Arg::Plain(a) | crate::authority::Arg::Raw(a) => Some(a.as_os_str()),
             _ => None,
-        })
+        }))
         .collect();
     let dir = spec.cwd().map_or_else(
         || std::env::current_dir().unwrap_or_else(|_| std::env::temp_dir()),
@@ -608,7 +710,7 @@ mod k4_terminal_tests {
 
         // open_terminal exercises Raw args and returns Err on nonexistent binary.
         let spec = crate::authority::ProcessSpec::new("/nonexistent-vix-test-shell").raw_arg("x");
-        let _ = super::open_terminal(&spec, &[], 24, 80, 100);
+        let _ = super::open_terminal(&spec, &[], &[], 24, 80, 100);
 
         // Cleanly close the terminal
         app.terminals.close_active();
