@@ -13717,7 +13717,7 @@ Where work stood when this session ended (after the 033a485b landing). Each item
   - `../vix-wt-loop-c2` (`feat/T1022-T1025-undo`): one commit, T1022 (Undo and Redo restore every caret).
   - `../vix-wt-loop-c3` (`feat/T1038-shell-integration`): uncommitted new modules in `vix-terminal` (`encode`, `integration`, `marks`, `shell/`).
 - **Maintainer decisions still open:** T1035 (more grid views) and T1040 (Claude Code and Gemini CLI in Vix's terminal).
-- **Outward, the maintainer's to do:** publish the site (`make publish-github-pages`; the Schema.org JSON-LD and FAQ page, b48638da, are not live yet). The GitHub Releases page still marks 3.1.0 as Latest; the README says `brew install vixide/tap/vix` while the site says `vixide/homebrew-tap/vix-tui`; the site's `AGENTS.md` still says 3.1.0 is current.
+- **Outward, the maintainer's to do:** the GitHub Releases page still marks 3.1.0 as Latest (no binary release for 3.2.0 or 3.3.0; the Homebrew formula is 3.1.0). Done since: the site is published (the JSON-LD and FAQ page are live), it uses `brew install vixide/tap/vix` and `brew install --cask vixide/tap/<gui>` as the README and `spec/brew` do, and its `AGENTS.md` and home page say 3.3.0 is on crates.io while the installers serve 3.1.0.
 - **Older worktrees from earlier sessions**, not looked at in this one: `../vix-wt-guicore`, `../vix-wt-omz-int`, `../vix-wt-update` and six under `.claude/worktrees/`.
 
 ## Ideas backlog (unscoped)

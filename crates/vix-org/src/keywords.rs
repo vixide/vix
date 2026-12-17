@@ -262,7 +262,7 @@ pub(crate) fn keyword_of<'a>(sets: &[TodoSet], line: &'a str) -> Option<&'a str>
 /// trailing space (`""` when there is none) and the text after it.
 pub(crate) fn split_spaced<'a>(sets: &[TodoSet], rest: &'a str) -> (&'a str, &'a str) {
     match split(sets, rest) {
-        (Some(k), body) if body.is_empty() && rest == k => (rest, ""),
+        // A bare keyword (`rest == k`) has no space after it: `get` fails, so `rest`.
         (Some(k), body) => (rest.get(..=k.len()).unwrap_or(rest), body),
         (None, body) => ("", body),
     }
@@ -391,6 +391,19 @@ mod tests {
         assert!(done.contains("CLOSED: [2026-12-14 Mon 09:00]"), "{done}");
         set_default_logging(false, false);
         assert!(!startup_logdone("* x\n"));
+    }
+
+    /// Every keyword of every set, set by set; and the spaced split of a
+    /// headline that is only a keyword, or a keyword and its text.
+    #[test]
+    fn all_states_and_the_spaced_split() {
+        let text = "#+TODO: A B | C\n#+TYP_TODO: X | Y\n";
+        assert_eq!(all_states(text), ["A", "B", "C", "X", "Y"]);
+        assert_eq!(all_states(""), ["TODO", "DONE"]);
+        let sets = todo_sets(text);
+        assert_eq!(split_spaced(&sets, "B"), ("B", ""));
+        assert_eq!(split_spaced(&sets, "B task"), ("B ", "task"));
+        assert_eq!(split_spaced(&sets, "Bee task"), ("", "Bee task"));
     }
 
     /// A host's default set applies to a file without keyword lines, the
