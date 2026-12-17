@@ -18,7 +18,7 @@ no sleeps, no screen scraping.
 | **Action sweep** | `tui/tests/action_sweep.rs` | Every action id the dispatch scan finds (`vix_action_catalog::dispatch_scan`) runs once on a fresh `App`, its frame drawn wide and narrow, then any prompt it opened answered (`sweep`, Enter), then poked (hover, click and scroll over a grid of points, the navigation keys), then Enter on whatever is highlighted and Esc pressed twice — no panic, no hang. Runs in a sandbox like the chaos monkey (a `PATH` holding only a link to `git` and a fake `docker` that prints canned JSON listings with shell built-ins, a throwaway `HOME` and git config, no `SHELL`) over a workspace that is a throwaway repository with history, a branch, a stash and a change but no remote, re-executing its own test binary, killed after 10 minutes with the action it was on named. It is the cheapest way to draw every overlay under test and coverage | `cargo test` |
 | **Keymap sweep** | `tui/tests/action_sweep.rs` | Every keymap (`vix_keymap_model::KEYMAPS`) fed `C-x` and `C-c` with each letter (plain and Ctrl), the Space leader with each letter, plain letters in normal mode and a few Vim `:` commands, drawing after each; same sandbox, a fresh `App` after a quit | `cargo test` |
 | **End to end** | `tui/tests/e2e_tmux.rs` | The real `vix` binary in a real terminal: a detached tmux session on a private server socket (`tmux -L`, never a person's own sessions), a throwaway `HOME`, keys sent with `send-keys` and the screen read with `capture-pane`. Every wait is on Vix's frame signal, never on time (see [End-to-end tests wait on a signal](#end-to-end-tests-wait-on-a-signal-t928)). Covers what in-process tests cannot: terminal setup, the event loop, input decoding, teardown and the command line. Skipped without tmux; Unix only | `cargo test` |
-| **Scripted session** | `scripts/smoke.script`, `tui/tests/script_smoke.rs` | The real `vix` binary playing a script headless (`--script`, `--size`, `--config-dir`): keys, typed text, actions, waits on screen text, screenshots, state dumps and file checks, failing with the script line (see [Scripted sessions](#scripted-sessions-t1037)). No terminal needed | `cargo test` |
+| **Scripted session** | `scripts/smoke.script`, `scripts/smoke-terminal.script`, `tui/tests/script_smoke.rs` | The real `vix` binary playing a script headless (`--script`, `--size`, `--config-dir`): keys, typed text, actions, waits on screen text, screenshots, state dumps and file checks, failing with the script line (see [Scripted sessions](#scripted-sessions-t1037)). No terminal needed | `cargo test` |
 | **Smoke** | `tui/tests/db_smoke.rs`, `tui/tests/lsp_smoke.rs` | Subsystems with an external dependency, skipped when it is absent | `cargo test` |
 | **Language smoke** | `tui/tests/integration/lang_smoke.rs`, `tui/tests/fixtures/language-tools.toml` | Real language servers and debug adapters, pinned, against the demo workspace's apps: completion, hover, definition, references, a quick fix, rename, format, run, tests, rerun failed, breakpoints, frames, variables, evaluate, step, resume (T902, T903; [`crates/vix-lsp/spec`](../../crates/vix-lsp/spec/index.md), [`crates/vix-dap/spec`](../../crates/vix-dap/spec/index.md)). Ignored; a missing or differently versioned tool is a `SKIP` line | `scripts/language-smoke` |
 | **Fuzz** | `fuzz/fuzz_targets/` | Parsers and text transforms against input nobody thought of | `cargo +nightly fuzz run <target>` |
@@ -191,16 +191,21 @@ are only ever added, and a change of meaning bumps `version`;
 covers the first-hour flows: the welcome screen, typing into an untitled
 buffer and saving it with Save As, closing, opening by path, editing and
 saving, reopening from the recent files, going to a file with the palette's
-file finder, Find, a palette command (Split Vertically), the integrated
-terminal (it waits for the shell's answer to `echo vix-smoke-$((6*7))`,
-which only a running shell prints) and quitting, and checks the saved
-file's bytes twice. It is run from a copy in a fresh folder that is also the
+file finder, Find, a palette command (Split Vertically) and quitting, and
+checks the saved file's bytes twice. It needs no optional feature.
+[`scripts/smoke-terminal.script`](../../scripts/smoke-terminal.script)
+covers the integrated terminal (it waits for the shell's answer to
+`echo vix-smoke-$((6*7))`, which only a running shell prints); a build
+without the `terminal` feature has no Tools → Terminal, so there
+`action tools.terminal` is an unknown action and the script is not run. Each is run from a copy in a fresh folder that is also the
 workspace, with `--locale en` (its waits read English text), an isolated
 `--config-dir` and `SHELL=/bin/sh`.
 `script_smoke::the_smoke_script_passes_headless` does exactly that with the
 built binary and also checks the state dumps (two panes after the split,
 the saved tab clean) and that the session was written inside the isolated
-folder and nothing in the home. `script_smoke::a_wait_that_times_out_fails_with_its_line_and_the_screen`,
+folder and nothing in the home; `script_smoke::the_terminal_smoke_script_passes_headless`
+plays the terminal script (with the `terminal` feature) and checks the
+shell's answer on the screen and one terminal in the state. `script_smoke::a_wait_that_times_out_fails_with_its_line_and_the_screen`,
 `script_smoke::a_failed_file_assertion_fails_with_its_line`,
 `script_smoke::an_unknown_action_fails_and_a_bad_script_exits_2` and
 `script_smoke::the_environment_names_a_script_and_size_needs_one` check the

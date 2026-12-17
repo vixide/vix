@@ -3,8 +3,9 @@
 //! `--script`, `--size` and an isolated `--config-dir`, plus the exit
 //! status and `FILE:LINE: message` report of a script that fails. No
 //! terminal is involved, so these run everywhere `cargo test` does; the
-//! smoke script itself types POSIX shell syntax into the integrated
-//! terminal, so it runs on Unix.
+//! smoke scripts run on Unix, and `scripts/smoke-terminal.script`, which
+//! types POSIX shell syntax into the integrated terminal, only in a build
+//! with the `terminal` feature (the others have no Tools → Terminal).
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -59,25 +60,29 @@ fn stderr(out: &Output) -> String {
     String::from_utf8_lossy(&out.stderr).into_owned()
 }
 
+/// Copy `scripts/NAME` into a fresh workspace and play it there at 120x40
+/// with an isolated user folder and English text: the folder and output.
+#[cfg(unix)]
+fn play_repo_script(name: &str) -> (PathBuf, Output) {
+    let dir = workspace(name.trim_end_matches(".script"));
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    std::fs::copy(root.join("scripts").join(name), dir.join(name)).unwrap();
+    let args = [
+        "--locale",
+        "en",
+        "--config-dir",
+        ".vix-home",
+        "--size",
+        "120x40",
+    ];
+    let out = vix(&dir, &[&args[..], &["--script", name]].concat());
+    (dir, out)
+}
+
 #[cfg(unix)]
 #[test]
 fn the_smoke_script_passes_headless() {
-    let dir = workspace("smoke");
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-    std::fs::copy(root.join("scripts/smoke.script"), dir.join("smoke.script")).unwrap();
-    let out = vix(
-        &dir,
-        &[
-            "--locale",
-            "en",
-            "--config-dir",
-            ".vix-home",
-            "--size",
-            "120x40",
-            "--script",
-            "smoke.script",
-        ],
-    );
+    let (dir, out) = play_repo_script("smoke.script");
     assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
     assert_eq!(
         std::fs::read(dir.join("notes.txt")).unwrap(),
@@ -94,18 +99,30 @@ fn the_smoke_script_passes_headless() {
             .unwrap();
     assert_eq!(last["tabs"][0]["path"], "notes.txt");
     assert_eq!(last["tabs"][0]["dirty"], false);
-    assert_eq!(last["terminals"], 1);
-    let terminal = std::fs::read_to_string(dir.join("smoke-out/terminal.txt")).unwrap();
-    assert!(
-        terminal.lines().any(|l| l.contains("vix-smoke-42")),
-        "{terminal}"
-    );
     // Everything Vix keeps went into the isolated folder, the session included.
     assert!(dir.join(".vix-home/config/vix/session.toml").is_file());
     assert!(
         !dir.join(".home").exists(),
         "nothing was written to the home"
     );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[cfg(all(unix, feature = "terminal"))]
+#[test]
+fn the_terminal_smoke_script_passes_headless() {
+    let (dir, out) = play_repo_script("smoke-terminal.script");
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    let terminal = std::fs::read_to_string(dir.join("smoke-out/terminal.txt")).unwrap();
+    assert!(
+        terminal.lines().any(|l| l.contains("vix-smoke-42")),
+        "{terminal}"
+    );
+    let state: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(dir.join("smoke-out/terminal.json")).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(state["terminals"], 1);
     let _ = std::fs::remove_dir_all(&dir);
 }
 

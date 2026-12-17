@@ -9,8 +9,9 @@
 #       --script smoke.script
 #
 # Paths below are relative to this file's folder, which is also the
-# workspace. tui/tests/script_smoke.rs runs it under cargo test. The
-# terminal step types POSIX shell syntax, so SHELL must be a POSIX shell.
+# workspace. tui/tests/script_smoke.rs runs it under cargo test. It needs
+# no optional feature; the integrated terminal, which a build without the
+# `terminal` feature does not have, is in smoke-terminal.script.
 
 # A fresh user folder shows the welcome screen first.
 wait-for "Welcome to Vix"
@@ -63,13 +64,6 @@ type ">Split Vertically"
 wait-for "> Split Vertically"
 key enter
 state smoke-out/split.json
-
-# The integrated terminal: the shell's answer, not the typed line, has 42.
-action tools.terminal
-type "echo vix-smoke-$((6*7))\n"
-wait-for vix-smoke-42 timeout=20000
-screenshot smoke-out/terminal.txt
-action tools.terminal
 
 # The saved bytes, once more, and a last look before quitting.
 assert-file notes.txt "second line\nhello from the smoke script\n"
