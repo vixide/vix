@@ -24,7 +24,6 @@ vix-list-state = { workspace = true }
 [dev-dependencies]
 proptest = { workspace = true }
 
-# The repository tests drive the real `git` through the `process` feature.
 [lints]
 workspace = true
 

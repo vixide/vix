@@ -6,6 +6,7 @@
 #[path = "support/script.rs"]
 mod script;
 
+// The fake-engine tests run a stand-in engine through the `process` runner.
 #[cfg(feature = "process")]
 mod fake_engine;
 mod parse;

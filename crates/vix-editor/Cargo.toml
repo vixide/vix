@@ -57,3 +57,9 @@ workspace = true
 [[test]]
 name = "main"
 path = "tests/main.rs"
+
+# Sets the process-wide locale (`rust_i18n::set_locale`), which would race
+# every test in `main` that reads translated text, so it stays on its own.
+[[test]]
+name = "untitled_locale"
+path = "tests/untitled_locale.rs"
