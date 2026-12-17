@@ -96,7 +96,13 @@ impl App {
                 )
                 .is_some_and(|v| !v.is_empty())
         };
-        terminal_env(&socket, std::env::current_exe().ok().as_deref(), user_set)
+        let root = self.root.clone();
+        terminal_env(
+            &socket,
+            std::env::current_exe().ok().as_deref(),
+            user_set,
+            || git_core_editor_set(&root),
+        )
     }
 
     /// The socket's path, making the socket the first time.
@@ -262,14 +268,16 @@ fn runtime_dir() -> Option<PathBuf> {
 /// The variables for a terminal whose `vix` forwards to `socket`:
 /// [`fwd::ENV_SOCKET`] always; with the executable `exe` known, `EDITOR`
 /// unless the user set `EDITOR` or `VISUAL`, and `GIT_EDITOR` unless the
-/// user set any of `GIT_EDITOR`, `VISUAL` or `EDITOR` (git's own order is
-/// `GIT_EDITOR`, `core.editor`, `VISUAL`, `EDITOR`, so an editor the user
-/// chose through the environment still wins). `VISUAL` is never set.
-/// `user_set` says whether a variable has a non-empty value.
+/// user set any of `GIT_EDITOR`, `VISUAL` or `EDITOR` or git's
+/// `core.editor` (git's own order is `GIT_EDITOR`, `core.editor`, `VISUAL`,
+/// `EDITOR`, so an editor the user chose still wins). `VISUAL` is never set.
+/// `user_set` says whether a variable has a non-empty value;
+/// `core_editor` whether git has a `core.editor`, asked only when it decides.
 pub(super) fn terminal_env(
     socket: &Path,
     exe: Option<&Path>,
     user_set: impl Fn(&str) -> bool,
+    core_editor: impl FnOnce() -> bool,
 ) -> Vec<(OsString, OsString)> {
     let mut env = vec![(
         OsString::from(vix_terminal::forward::ENV_SOCKET),
@@ -282,10 +290,22 @@ pub(super) fn terminal_env(
     if !chose(&["EDITOR", "VISUAL"]) {
         env.push(("EDITOR".into(), editor.clone().into()));
     }
-    if !chose(&["GIT_EDITOR", "VISUAL", "EDITOR"]) {
+    if !chose(&["GIT_EDITOR", "VISUAL", "EDITOR"]) && !core_editor() {
         env.push(("GIT_EDITOR".into(), editor.into()));
     }
     env
+}
+
+/// Whether git, run in `root`, has a non-empty `core.editor` (the user's,
+/// system or repository config). No git, or no value, is `false`.
+fn git_core_editor_set(root: &Path) -> bool {
+    std::process::Command::new("git")
+        .args(["config", "--get", "core.editor"])
+        .current_dir(root)
+        .stdin(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .output()
+        .is_ok_and(|o| o.status.success() && !o.stdout.trim_ascii().is_empty())
 }
 
 /// `<exe> --wait` as a shell command line (git and most tools run `$EDITOR`
