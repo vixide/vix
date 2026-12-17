@@ -56,10 +56,8 @@ vix: sent 1 path(s) to the Vix running in /home/me/src/app (pid 4242)
   executable), so `git commit`, `git rebase -i` and `crontab -e` open in Vix
   and carry on when you close the tab. Your own choice wins: `EDITOR` is left
   alone when you set `EDITOR` or `VISUAL`, and `GIT_EDITOR` when you set
-  `GIT_EDITOR`, `VISUAL` or `EDITOR`. Git ranks `GIT_EDITOR` above
-  `core.editor`, so with no editor in your environment Vix's `GIT_EDITOR` wins
-  over a `core.editor` in your git config inside Vix's terminal; set
-  `GIT_EDITOR` (or `EDITOR`) yourself to keep yours.
+  `GIT_EDITOR`, `VISUAL` or `EDITOR`, or set `core.editor` in your git
+  config (checked in the workspace when the terminal opens).
 - **`--new-window`** starts a new Vix right there instead.
 - Only a plain open of files and folders is sent: `vix -`, `--diff`,
   `--tutor`, a remote target and the modes that print and exit (`--version`,

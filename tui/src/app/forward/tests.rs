@@ -15,7 +15,7 @@ fn the_terminal_gets_the_socket_and_an_editor_only_where_the_user_chose_none() {
             .collect::<Vec<_>>()
     };
     assert_eq!(
-        names(&terminal_env(socket, Some(exe), |_| false)),
+        names(&terminal_env(socket, Some(exe), |_| false, || false)),
         [
             "VIX_FORWARD_SOCKET=/run/vix/1.sock",
             "EDITOR=/opt/vix/bin/vix --wait",
@@ -24,23 +24,52 @@ fn the_terminal_gets_the_socket_and_an_editor_only_where_the_user_chose_none() {
     );
     // An EDITOR of the user's own is left alone, and so is git's.
     assert_eq!(
-        names(&terminal_env(socket, Some(exe), |n| n == "EDITOR")),
+        names(&terminal_env(
+            socket,
+            Some(exe),
+            |n| n == "EDITOR",
+            || false
+        )),
         ["VIX_FORWARD_SOCKET=/run/vix/1.sock"]
     );
     // VISUAL outranks EDITOR for git and most tools: neither is set.
     assert_eq!(
-        names(&terminal_env(socket, Some(exe), |n| n == "VISUAL")).len(),
+        names(&terminal_env(
+            socket,
+            Some(exe),
+            |n| n == "VISUAL",
+            || false
+        ))
+        .len(),
         1
     );
     // Only GIT_EDITOR set: EDITOR still comes from Vix, GIT_EDITOR does not.
     assert_eq!(
-        names(&terminal_env(socket, Some(exe), |n| n == "GIT_EDITOR")),
+        names(&terminal_env(
+            socket,
+            Some(exe),
+            |n| n == "GIT_EDITOR",
+            || false
+        )),
         [
             "VIX_FORWARD_SOCKET=/run/vix/1.sock",
             "EDITOR=/opt/vix/bin/vix --wait",
         ]
     );
-    assert_eq!(names(&terminal_env(socket, None, |_| false)).len(), 1);
+    // git's core.editor outranks VISUAL and EDITOR: GIT_EDITOR is left to it.
+    assert_eq!(
+        names(&terminal_env(socket, Some(exe), |_| false, || true)),
+        [
+            "VIX_FORWARD_SOCKET=/run/vix/1.sock",
+            "EDITOR=/opt/vix/bin/vix --wait",
+        ]
+    );
+    // core.editor is not asked about when the environment already decided.
+    let _ = terminal_env(socket, Some(exe), |n| n == "EDITOR", || unreachable!());
+    assert_eq!(
+        names(&terminal_env(socket, None, |_| false, || false)).len(),
+        1
+    );
 }
 
 #[test]
