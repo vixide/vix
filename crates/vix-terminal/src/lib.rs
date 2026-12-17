@@ -73,7 +73,6 @@ pub use osc7::Osc7Scanner;
 #[cfg(test)]
 use osc7::{OSC7_MAX, find_sub};
 pub use tabs::Tabs;
-/// Opening files in the Vix that owns the terminal (T1048).
 pub mod forward;
 
 /// Default scrollback, in lines, of a new terminal (the `terminal_scrollback`

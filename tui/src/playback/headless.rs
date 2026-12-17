@@ -337,15 +337,12 @@ mod tests {
 
     #[test]
     fn only_known_action_ids_run() {
-        for id in [
-            "file.save",
-            "tools.palette",
-            "hsplit",
-            "view.theme:Dark",
-            "terminal.new",
-        ] {
+        for id in ["file.save", "tools.palette", "hsplit", "view.theme:Dark"] {
             assert!(known_action(id), "{id}");
         }
+        // Tools → Terminal is filtered out of the menus without the feature.
+        #[cfg(feature = "terminal")]
+        assert!(known_action("terminal.new"));
         for id in ["", "no.such", "view.theme:", "file.save "] {
             assert!(!known_action(id), "{id:?}");
         }
