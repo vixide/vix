@@ -13,6 +13,14 @@
 )]
 
 mod accessibility;
+mod shell;
+#[cfg(feature = "tasks")]
+use shell::{shell_command, spawn_shell_on};
+#[cfg(any(feature = "git", feature = "jj", feature = "oc"))]
+mod argv;
+mod workspace_folders;
+#[cfg(any(feature = "git", feature = "jj", feature = "oc"))]
+use argv::{ProgramNotFound, missing_program_message, spawn_argv};
 #[cfg(feature = "ai")]
 mod acp;
 #[cfg(feature = "ai")]
@@ -26,13 +34,18 @@ mod command_palette;
 #[cfg(feature = "git")]
 mod commit_cleanup;
 mod compare;
+mod confirm_kind;
+mod org_repeat;
+pub use confirm_kind::{Confirm, ConfirmKind};
 mod completion;
+mod context_menu;
 mod coverage;
 #[cfg(feature = "cowork")]
 mod cowork;
 #[cfg(not(feature = "cowork"))]
 mod cowork_off;
 mod crash_report;
+mod data_grid;
 #[cfg(feature = "sql")]
 mod db;
 #[cfg(not(feature = "sql"))]
@@ -41,6 +54,7 @@ mod diff_tool;
 mod dir_edit;
 mod doc_links;
 mod edit_plan;
+mod emacs_lock;
 mod event_loop;
 mod ex_substitute;
 mod fhir;
@@ -52,6 +66,8 @@ mod file_index;
 mod focus;
 mod ghost;
 mod git_refresh;
+mod grid_export;
+mod grid_host;
 #[cfg(feature = "ai-agents")]
 mod native_agents;
 #[cfg(test)]
@@ -153,18 +169,23 @@ mod cov5;
 #[path = "app/tests_cov6.rs"]
 mod cov6;
 mod enclosing_symbol;
+#[cfg(feature = "terminal")]
+mod forward;
 mod large_file;
 mod lsp_dap;
 mod lsp_file_ops;
 mod lsp_status;
 mod modal;
 mod multi_cursor;
+mod multi_edit_revert;
+mod note_links;
 #[cfg(feature = "oc")]
 mod oc;
 #[cfg(not(feature = "oc"))]
 mod oc_off;
 mod org;
 mod org_table;
+mod overwrite;
 pub(crate) mod pdf;
 mod picker_panels;
 mod pipe;
@@ -177,6 +198,7 @@ mod remote_search;
 mod remote_session;
 mod replace_guard;
 mod roam;
+pub mod script_state;
 #[cfg(feature = "script")]
 mod scripts;
 #[cfg(not(feature = "script"))]
@@ -197,6 +219,7 @@ mod textobjects;
 mod trust;
 mod tutor;
 mod undo_tree;
+mod welcome;
 mod whats_new;
 mod workspace_edit;
 
@@ -296,7 +319,7 @@ pub enum Focus {
 }
 
 /// Which kind of single-line prompt is open.
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[non_exhaustive]
 pub enum PromptKind {
     /// Open-file prompt.
@@ -554,6 +577,10 @@ pub enum PromptKind {
     /// Enter the name of a new changelist (T941). Last, so no earlier
     /// variant's discriminant moves.
     GitChangelistNew,
+    /// Create the Markdown note a followed link names (seeded with its path, T1043).
+    NoteCreate,
+    /// The file Export Selected Rows writes, seeded `<stem>-rows.csv` (T1052).
+    GridExport,
 }
 
 /// A single-line input prompt (open / save-as).
@@ -776,9 +803,9 @@ USING GIN ((
 /// carrying any query so `t` can rebuild the *same* view after a task changes.
 #[derive(Clone)]
 enum AgendaKind {
-    /// Weekly/daily agenda (`org.agenda`): dated planning lines + unscheduled
-    /// TODOs.
-    Weekly,
+    /// The agenda (`org.agenda`) as Org lays it out: `days` days from `start`
+    /// (year, month, day); `d`/`w`/`m`, `f`/`b` and `.` change them (T1012).
+    Weekly { start: (i64, i64, i64), days: usize },
     /// Global TODO list (`org.agenda.todo`).
     Todo,
     /// Stuck projects (`org.agenda.stuck`).
@@ -947,73 +974,6 @@ pub struct PasteOp {
     pub conflict: Option<PathBuf>,
 }
 
-/// What a [`Confirm`] does when answered yes.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum ConfirmKind {
-    /// Delete [`Confirm::paths`] (explorer Delete).
-    #[default]
-    Delete,
-    /// `git add -A`, then open the commit prompt (T577).
-    StageAllAndCommit,
-    /// Open [`Confirm::paths`] (one file) although it is above `large_file_mb` (T571).
-    OpenLarge,
-    /// Open [`Confirm::paths`] (one file) in the byte editor: it is binary (T571).
-    OpenBinary,
-    /// Open [`Confirm::paths`] (one file) in the Large File Viewer. Since T830
-    /// a file past the 1 GiB ceiling opens there without asking, so Vix no
-    /// longer raises this prompt; the variant stays (and still works if raised)
-    /// so the published enum keeps its variants and order.
-    OpenLargeViewer,
-    /// Discard the unstaged changes to [`Confirm::paths`] (one root-relative
-    /// file) from the Git panel (T657).
-    GitDiscard,
-    /// Share the integrated terminal with the Cowork session's guests
-    /// (T697); the message warns that everything it shows is visible.
-    CoworkShareTerminal,
-    /// Let Cowork guests with terminal permission type in the shared
-    /// terminal (T697).
-    CoworkTerminalInput,
-    /// A save found [`Confirm::paths`] (one file) changed on disk since the
-    /// buffer last read or wrote it (T713): overwrite, compare, or cancel.
-    SaveConflict,
-    /// Trust the open remote workspace to run its own code (T714).
-    TrustRemote,
-    /// Build and start the workspace's dev container with the
-    /// `devcontainer` CLI, then open it (T718). [`Confirm::paths`] holds the
-    /// `devcontainer.json`.
-    DevcontainerUp,
-    /// Run an Org source block in a Jupyter kernel although the workspace
-    /// is not trusted (T734c/d, `spec/jupyter`).
-    JupyterRunBlock,
-    /// Offer back a hot-exit backup of unsaved text (T629): recover, show
-    /// the diff, discard, or decide later.
-    RecoverBackup,
-    /// Drop a stash (T634); [`Confirm::paths`] holds its `stash@{N}`.
-    GitStashDrop,
-    /// Remove a linked worktree (T634); [`Confirm::paths`] holds its path.
-    GitWorktreeRemove,
-    /// Undo one hunk of the open review in the working tree (T665);
-    /// [`Confirm::paths`] holds its file.
-    GitReviewDiscard,
-    /// Undo every text hunk of the open review in the working tree (T665);
-    /// the confirmation names how many hunks and files.
-    GitReviewDiscardAll,
-    /// Undo only the selected changed lines of a review hunk in the working
-    /// tree (T665); [`Confirm::paths`] holds the file.
-    GitReviewDiscardLines,
-    /// Open a prefilled GitHub issue for the crash report in
-    /// [`Confirm::paths`] in the browser (`spec/crash-reports`).
-    ReportCrash,
-    /// Send an HTTP request that uses secret variables (`$processEnv`,
-    /// `$dotenv`, `$aadToken`) after showing it masked (T848);
-    /// [`Confirm::paths`] holds the `.http` file, when it has one.
-    HttpSendSecrets,
-    /// Send a FHIR write (create, update, delete) after showing its
-    /// operation, destination and any `If-Match` version (T807).
-    FhirWrite,
-}
-
 /// What a consent to send secret variables covers (T848): the `.http` file
 /// (none for an unsaved buffer) and the request's origin.
 #[cfg(feature = "http")]
@@ -1023,16 +983,6 @@ pub(crate) struct HttpConsentKey {
     pub(crate) file: Option<PathBuf>,
     /// `scheme://host[:port]`, lower-cased.
     pub(crate) origin: String,
-}
-
-/// A yes/no confirmation (explorer delete, smart commit).
-pub struct Confirm {
-    /// Prompt text.
-    pub message: String,
-    /// Paths the confirmed action will act on.
-    pub paths: Vec<PathBuf>,
-    /// What "yes" does.
-    pub kind: ConfirmKind,
 }
 
 /// A pending "trust this workspace?" decision (T132, T627), shown once per
@@ -1156,7 +1106,8 @@ pub const CONTEXT_ITEMS: &[ContextItem] = &[
 
 /// Right-click context-menu overlay state: where it is and which row is selected.
 pub struct ContextMenu {
-    /// Highlighted row index into [`CONTEXT_ITEMS`].
+    /// Highlighted row index into the open menu's rows (the editor's are
+    /// [`CONTEXT_ITEMS`]).
     pub selected: usize,
     /// Top-left screen position (clamped on render).
     pub x: u16,
@@ -2385,8 +2336,13 @@ pub struct App {
     unsaved_discarded: Vec<usize>,
     /// Spell-suggestion popup (Ctrl+;), when open.
     pub(crate) spell_suggest: Option<SpellSuggest>,
-    /// Editor right-click context menu, when open.
+    /// The right-click context menu, when open; its rows are
+    /// `context_entries`, from the surface it opened on (T1033).
     pub(crate) context_menu: Option<ContextMenu>,
+    /// The open context menu's rows.
+    context_entries: Vec<context_menu::ContextEntry>,
+    /// The pointer on the open grid and the grid widths set by hand (T1032, T1034).
+    grid_host: grid_host::GridHost,
     /// Git changes panel (stage/unstage/commit), when open.
     pub(crate) git_panel: Option<GitPanel>,
     /// Which rows the Git changes panel lists (T800d): the whole repository
@@ -2585,6 +2541,9 @@ pub struct App {
     /// Integrated terminals (PTY shells, T631): tabs, the active one, and
     /// whether the overlay is shown. Hidden terminals keep running.
     pub(crate) terminals: crate::terminal::Tabs<crate::terminal::Terminal>,
+    /// What `vix` in those terminals forwards here (T1048, `app/forward.rs`).
+    #[cfg(feature = "terminal")]
+    pub(crate) forward: forward::Forward,
     /// AI diff-review overlay (accept/reject an Annotate/Improve transform), when open.
     ai_diff: Option<AiDiffState>,
     /// The edit plan of the coding agent's write the open `ai_diff` reviews
@@ -2720,9 +2679,10 @@ pub struct App {
     /// A previewed code action's edit, waiting behind its diff tab to be
     /// applied or cancelled (T819).
     pub(crate) pending_preview: Option<workspace_edit::PendingPreview>,
-    /// The files the last multi-file edit changed, with their state before
-    /// it, for `lsp.revert_workspace_edit` (T819).
-    last_workspace_edit: Option<Vec<workspace_edit::Changed>>,
+    /// The last multi-file change, for `lsp.revert_workspace_edit` (T1046).
+    pub(crate) multi_edit: multi_edit_revert::RevertState,
+    /// Moves the explorer made in the paste under way, for T1044's links.
+    moved_notes: Vec<(PathBuf, PathBuf)>,
     /// Code lenses per file (T726): server and local lenses, refresh
     /// debounce and pending resolves. See `app/code_lens.rs`.
     pub(crate) code_lenses: code_lens::LensMap,
@@ -2750,6 +2710,8 @@ pub struct App {
     /// When format-on-save triggered an async LSP format, the path to re-save once
     /// the formatting edits land.
     format_save_pending: Option<PathBuf>,
+    /// The file the user chose to save although Emacs holds its lock (T1013).
+    emacs_lock_ack: Option<PathBuf>,
     /// Throttle anchor for interval auto-save; `None` until the first tick.
     last_auto_save: Option<std::time::Instant>,
     /// Bumped by background answers the frame stamp cannot see otherwise
@@ -2924,8 +2886,8 @@ pub struct App {
     pub(crate) bottom_hscroll: usize,
     /// Horizontal scroll offset (chars) of the file explorer.
     pub(crate) explorer_hscroll: usize,
-    /// Horizontal scroll offset (chars) of the message drawer.
-    pub(crate) messages_hscroll: usize,
+    /// Horizontal scroll offset and first row of the message drawer.
+    pub(crate) messages_view: crate::messages::MessagesView,
     /// Month navigation state for the calendar box.
     pub(crate) calendar: crate::calendar::Calendar,
     /// Row-selection state for the clock box.
@@ -3258,8 +3220,7 @@ impl App {
                 .set_relative_line_numbers(settings.gutter.relative_line_numbers);
         }
         let mut messages = Messages::default();
-        messages.advice(t!("msg.welcome").to_string());
-        messages.info(t!("msg.welcome_hint").to_string());
+        welcome::greet(&mut messages, &settings.keymap);
 
         let lsp = crate::lsp::Lsp::new(
             settings.subsystems.lsp_enabled,
@@ -3275,11 +3236,9 @@ impl App {
     /// (see `main`); the theme is (re)applied here so the first buffer is styled
     /// correctly, and the welcome messages are produced in the current locale.
     #[must_use]
-    // The App struct has ~160 fields; this constructor is one irreducible struct
-    // literal that rustfmt lays out one field per line, so it necessarily exceeds
-    // the pedantic 100-line limit. Splitting it would require grouping fields into
-    // sub-structs, rippling `self.field` accesses across the whole crate. A single
-    // targeted expect keeps the rest of the pedantic gate intact.
+    // The App struct has ~160 fields; this constructor is one irreducible struct literal that
+    // rustfmt lays out one field per line, so it exceeds the pedantic 100-line limit. Splitting
+    // it would mean sub-structs, rippling `self.field` accesses across the whole crate.
     #[expect(
         clippy::too_many_lines,
         reason = "irreducible ~160-field struct initializer"
@@ -3339,6 +3298,8 @@ impl App {
             unsaved_discarded: Vec::new(),
             spell_suggest: None,
             context_menu: None,
+            context_entries: Vec::new(),
+            grid_host: grid_host::GridHost::default(),
             git_panel: None,
             git_panel_scope: crate::git::PathScope::Repository,
             #[cfg(feature = "git")]
@@ -3473,7 +3434,8 @@ impl App {
             regex_tester: None,
             code_actions: None,
             pending_preview: None,
-            last_workspace_edit: None,
+            multi_edit: multi_edit_revert::RevertState::default(),
+            moved_notes: Vec::new(),
             code_lenses: code_lens::LensMap::new(),
             doc_extras: doc_links::DocExtrasMap::new(),
             pomodoro: None,
@@ -3485,6 +3447,7 @@ impl App {
             remote: remote_session::RemoteState::default(),
             last_disk_poll: None,
             format_save_pending: None,
+            emacs_lock_ack: None,
             last_auto_save: None,
             frame_requests: 0,
             word_highlight_key: None,
@@ -3540,7 +3503,7 @@ impl App {
             bottom_dock: crate::bottom_dock::BottomDock::with_scrollback(settings.scrollback),
             bottom_hscroll: 0,
             explorer_hscroll: 0,
-            messages_hscroll: 0,
+            messages_view: crate::messages::MessagesView::default(),
             calendar: crate::calendar::Calendar::new(),
             clock: crate::clock::Clock::new(),
             help: None,
@@ -3596,6 +3559,8 @@ impl App {
             ai_cli_temp: std::sync::Weak::new(),
             ai_panel: None,
             terminals: crate::terminal::Tabs::default(),
+            #[cfg(feature = "terminal")]
+            forward: forward::Forward::default(),
             ai_diff: None,
             #[cfg(feature = "ai")]
             ai_diff_plan: None,
@@ -3639,6 +3604,7 @@ impl App {
             helix: helix::HelixState::default(),
         };
         app.validate_keymap();
+        app.org_apply_settings();
         app
     }
 
@@ -3693,7 +3659,7 @@ impl App {
     /// build a clean, overlay-free app.
     pub fn maybe_show_welcome(&mut self) {
         if self.settings.startup.show_welcome_dialog {
-            self.welcome = Some(WelcomePanel::open(Self::welcome_lines()));
+            self.welcome = Some(WelcomePanel::open(self.welcome_lines()));
             self.settings.startup.show_welcome_dialog = false;
             self.store_settings_or_warn();
         }
@@ -3889,12 +3855,12 @@ impl App {
         if self.remote_trust_blocks(action) {
             return;
         }
-        // Go-menu navigation and Org → Contacts live in their own dispatchers
-        // (keeps this function within the line limit).
+        // Go-menu, Contacts, … have their own dispatchers (keeps this short).
         if self.go_action(action)
             || self.contacts_action(action)
             || self.run_remote_action(action)
             || self.run_textobject_action(action)
+            || self.run_grid_action(action)
         {
             return;
         }
@@ -5176,7 +5142,7 @@ impl App {
     /// overwrite / compare / cancel question; a lost remote connection
     /// refuses the save and keeps the buffer as it is.
     fn write_active_to_disk_with(&mut self, overwrite: bool) -> bool {
-        if self.remote_save_blocked() {
+        if self.remote_save_blocked() || self.emacs_lock_asks() {
             return false;
         }
         let opts = self.save_options();
@@ -6398,89 +6364,6 @@ impl App {
         }
         self.status = t!("status.spell_ignored", word = p.word).to_string();
         self.refresh_spellcheck();
-    }
-
-    // ----- right-click context menu ---------------------------------------
-
-    /// Open the editor context menu at screen position `(x, y)`.
-    fn open_context_menu(&mut self, x: u16, y: u16) {
-        let selected = CONTEXT_ITEMS
-            .iter()
-            .position(|(_, a)| *a != SEP_ACTION)
-            .unwrap_or(0);
-        self.context_menu = Some(ContextMenu { selected, x, y });
-    }
-
-    /// Handle a key in the right-click context menu: Up/Down skip separator rows, Enter runs
-    /// the item, Esc closes.
-    fn context_menu_key(&mut self, key: KeyEvent) {
-        match key.code {
-            KeyCode::Up => self.context_move(false),
-            KeyCode::Down => self.context_move(true),
-            KeyCode::Enter => self.run_context_selected(),
-            KeyCode::Esc => self.context_menu = None,
-            _ => {}
-        }
-    }
-
-    /// Move the context-menu selection to the next/previous non-separator row.
-    fn context_move(&mut self, down: bool) {
-        let Some(cm) = self.context_menu.as_mut() else {
-            return;
-        };
-        let n = CONTEXT_ITEMS.len();
-        let mut i = cm.selected;
-        for _ in 0..n {
-            i = if down {
-                vix_list_state::wrap_down(i, n)
-            } else {
-                vix_list_state::wrap_up(i, n)
-            };
-            if CONTEXT_ITEMS
-                .get(i)
-                .is_some_and(|item| item.1 != SEP_ACTION)
-            {
-                break;
-            }
-        }
-        cm.selected = i;
-    }
-
-    /// Handle a mouse event in the context menu: a click outside dismisses it, a click on an
-    /// item runs it (separators are inert).
-    fn context_menu_mouse(&mut self, mouse: MouseEvent) {
-        if !matches!(mouse.kind, MouseEventKind::Down(MouseButton::Left)) {
-            return;
-        }
-        let r = self.layout.context_menu;
-        if !rect_contains(r, mouse.column, mouse.row) {
-            self.context_menu = None; // click outside dismisses
-            return;
-        }
-        let row = usize::from(mouse.row.minus(r.y.plus(1))); // +1 for the top border
-        if CONTEXT_ITEMS
-            .get(row)
-            .is_some_and(|item| item.1 != SEP_ACTION)
-        {
-            if let Some(cm) = self.context_menu.as_mut() {
-                cm.selected = row;
-            }
-            self.run_context_selected();
-        }
-    }
-
-    /// Run the highlighted context-menu action and close the menu.
-    fn run_context_selected(&mut self) {
-        let action = self
-            .context_menu
-            .as_ref()
-            .and_then(|cm| CONTEXT_ITEMS.get(cm.selected).map(|item| item.1));
-        self.context_menu = None;
-        if let Some(action) = action
-            && action != SEP_ACTION
-        {
-            self.run_action(action);
-        }
     }
 
     // ----- git changes panel ----------------------------------------------
@@ -8461,25 +8344,6 @@ impl App {
         };
     }
 
-    /// Add a folder to the current workspace so the finder/search span it too,
-    /// and tell every running LSP server that asked to hear about
-    /// workspace-folder changes (T123f) — a server that only just now spawns
-    /// gets the full, current folder list from its own `initialize` instead,
-    /// so it needs no separate notification.
-    fn workspace_add_folder(&mut self, path: &str) {
-        let folder = self.resolve(path.trim());
-        if !crate::authority::current().is_dir(&folder) {
-            self.status = t!("status.workspace_not_a_folder").to_string();
-            return;
-        }
-        if !self.workspace_folders.contains(&folder) {
-            self.workspace_folders.push(folder.clone());
-            self.lsp.add_workspace_folder(&folder);
-            self.build_file_index();
-        }
-        self.status = t!("status.workspace_folder_added", path = folder.display()).to_string();
-    }
-
     /// Expand the Emmet abbreviation ending at the cursor (the contiguous
     /// non-whitespace run before it) into HTML, replacing it. No-op when the run
     /// doesn't parse as Emmet.
@@ -9000,6 +8864,7 @@ impl App {
                 self.explorer.clear_marks();
                 self.explorer.rebuild();
                 self.status = t!("status.paste_complete").into();
+                self.offer_moved_notes();
                 return;
             };
             let same_dir = src.parent() == Some(op.target.as_path());
@@ -9060,6 +8925,7 @@ impl App {
                         .canonicalize(dest)
                         .unwrap_or_else(|_| dest.to_path_buf());
                     self.relocate_buffers(&src_canon, &dest_canon);
+                    self.note_moved(&src_canon, &dest_canon);
                     self.announce_file_ops(&[(
                         FileOp::Rename,
                         vec![FileOpItem::renamed(src, dest, is_dir)],
@@ -9120,6 +8986,7 @@ impl App {
             KeyCode::Char('c') | KeyCode::Esc => {
                 self.paste = None;
                 self.status = t!("status.paste_cancelled").into();
+                self.offer_moved_notes();
             }
             _ => {}
         }
@@ -9355,6 +9222,9 @@ impl App {
             || self.jupyter_confirm_key(key)
             || self.hot_exit_confirm_key(key)
             || self.crash_confirm_key(key)
+            || self.emacs_lock_confirm_key(key)
+            || self.save_as_confirm_key(key)
+            || self.grid_export_confirm_key(key)
         {
             return;
         }
@@ -9389,30 +9259,6 @@ impl App {
                 _ => {}
             }
             return;
-        }
-        if let Some(target) = self.save_as_overwrite.clone() {
-            if self
-                .confirm
-                .as_ref()
-                .is_some_and(|c| c.paths.as_slice() == std::slice::from_ref(&target))
-            {
-                match key.code {
-                    KeyCode::Char('y' | 'Y') => {
-                        self.confirm = None;
-                        self.save_as_overwrite = None;
-                        self.save_active_as_now(target);
-                    }
-                    KeyCode::Char('n' | 'N') | KeyCode::Esc => {
-                        self.confirm = None;
-                        self.save_as_overwrite = None;
-                        self.status = t!("status.save_as_cancelled").into();
-                    }
-                    _ => {}
-                }
-                return;
-            }
-            // A different confirm replaced it: forget the stale target.
-            self.save_as_overwrite = None;
         }
         if let Some(kind) = self.confirm.as_ref().map(|c| c.kind).filter(|k| {
             matches!(
@@ -9656,8 +9502,7 @@ impl App {
             }
             return;
         }
-        // Which files were open before, so a file counts as newly opened even
-        // when it takes over the empty starting tab (tab count unchanged).
+        // Files open before, so taking over the empty starting tab still counts as newly opened.
         let open_before: Vec<PathBuf> = self
             .editor
             .tabs
@@ -9681,6 +9526,7 @@ impl App {
                     if opened_new && self.settings.editor_behavior.persistent_undo {
                         self.restore_persistent_undo(path);
                     }
+                    self.org_apply_startup(opened_new);
                     // Offer back unsaved text a crash left behind (T629).
                     if opened_new && let Some(p) = self.active_path() {
                         self.check_backup_on_open(&p);
@@ -10298,6 +10144,10 @@ impl App {
         // row runs it; a click elsewhere dismisses it).
         if self.context_menu.is_some() {
             self.context_menu_mouse(mouse);
+            return true;
+        }
+        // The open grid takes its clicks and drags (T1032 to T1034).
+        if self.dialog.is_none() && self.grid_mouse(mouse) {
             return true;
         }
         // A right-click in the editor opens the context menu.
@@ -10935,7 +10785,7 @@ impl App {
                 }
             }
             HBar::Explorer => self.explorer_hscroll = pos,
-            HBar::Messages => self.messages_hscroll = pos,
+            HBar::Messages => self.messages_view.hscroll = pos,
             HBar::Bottom => self.bottom_hscroll = pos,
         }
     }
@@ -11200,7 +11050,7 @@ impl App {
             MouseEventKind::Down(MouseButton::Left) => {
                 self.focus = Focus::Messages;
                 if mouse.row >= inner_top {
-                    let idx = usize::from(mouse.row.minus(inner_top));
+                    let idx = usize::from(mouse.row.minus(inner_top)).plus(self.messages_view.top);
                     if idx < self.messages.items.len() {
                         self.messages.selected = idx;
                         // Clicking near the right edge hits the close "x".
@@ -11966,20 +11816,6 @@ impl App {
             .open_edit_table(crate::edit_table::Grid::from_text(&text, tsv));
     }
 
-    /// Route a key to the open table editor and act on its outcome.
-    fn edit_table_key(&mut self, key: KeyEvent) {
-        let page = usize::from(self.layout.edit_table.height).minus(1).max(1);
-        let outcome = match self.edit.edit_table_mut() {
-            Some(grid) => grid.handle_key(key, page),
-            None => return,
-        };
-        match outcome {
-            crate::edit_table::Outcome::Close => self.edit.close_edit_table(),
-            crate::edit_table::Outcome::Save => self.save_edit_table(),
-            crate::edit_table::Outcome::Consumed => {}
-        }
-    }
-
     /// Serialize the table editor back into the active buffer and save it,
     /// reusing the normal file-save flow (which handles Save As when untitled).
     fn save_edit_table(&mut self) {
@@ -12321,18 +12157,6 @@ impl App {
         if self.editor.insert_str(&glyph, area) {
             self.status = t!("status.html_inserted", name = glyph).to_string();
         }
-    }
-
-    // ----- Welcome panel --------------------------------------------------
-
-    /// Open the welcome panel with the localized welcome text.
-    fn open_welcome(&mut self) {
-        self.welcome = Some(WelcomePanel::open(Self::welcome_lines()));
-    }
-
-    /// The welcome text from the i18n catalog, split into lines.
-    fn welcome_lines() -> Vec<String> {
-        t!("welcome.body").lines().map(str::to_string).collect()
     }
 
     /// License/about information sourced from the crate metadata (`Cargo.toml`,
@@ -13726,50 +13550,6 @@ impl App {
         self.show_lsp_rows(ps, rows);
     }
 
-    /// Go to the definition of the symbol under the cursor: ask the language server when one
-    /// handles the file, otherwise fall back to a keyword-based text search of the indexed
-    /// workspace. One hit jumps straight there; several open a static result list.
-    fn goto_definition(&mut self) {
-        if let Some(path) = self.active_path()
-            && self.lsp.handles(&path)
-        {
-            let (line, character) = self.cursor_lsp_position(&path);
-            self.lsp.request_definition(&path, line, character);
-            return;
-        }
-        let Some(symbol) = self.symbol_under_cursor() else {
-            self.messages.warn(t!("msg.no_symbol"));
-            return;
-        };
-        self.build_file_index();
-        let hits = self.find_definitions(&symbol);
-        match hits.as_slice() {
-            [] => self
-                .messages
-                .warn(t!("msg.no_definition", symbol = symbol).to_string()),
-            [first] => {
-                let (path, line, col) = (first.path.clone(), first.line, first.col);
-                self.with_jump(|s| {
-                    if s.open_target(&path) {
-                        let area = s.editor_view();
-                        s.editor.goto(line, Some(col), area);
-                    }
-                    s.focus = Focus::Editor;
-                });
-                self.status = t!("status.definition_of", symbol = symbol).to_string();
-            }
-            _ => {
-                let n = hits.len();
-                let mut ps = WorkspaceSearch::new(false);
-                ps.query.clone_from(&symbol);
-                ps.flags.insert(WorkspaceFlags::STATIC_RESULTS);
-                ps.hits = hits;
-                ps.status = t!("status.definitions_n", n = n, symbol = symbol).to_string();
-                self.workspace_search = Some(ps);
-            }
-        }
-    }
-
     /// Every comment tag in the project's indexed files (which honor
     /// `.gitignore`), capped at 2,000. Paths in the items are relative to the
     /// project root.
@@ -13999,6 +13779,10 @@ impl App {
         let Some(review) = self.replace_review.take() else {
             return;
         };
+        if matches!(review.origin, ReviewOrigin::Links(_)) {
+            self.apply_link_update(&rc, &review);
+            return;
+        }
         let applied = self.apply_reviewed(&rc.plan, &review);
         if self.workspace_search.is_some() {
             // The rescan stays off this thread where the plan did (T972).
@@ -14040,7 +13824,7 @@ impl App {
             KeyCode::Char('y' | 'Y' | '!') | KeyCode::Enter => self.apply_replace_confirm(),
             KeyCode::Char('n' | 'N') | KeyCode::Esc => {
                 self.replace_confirm = None;
-                self.replace_review = None;
+                self.decline_review(key.code == KeyCode::Esc);
             }
             KeyCode::Up => {
                 if let Some(rc) = self.replace_confirm.as_mut() {
@@ -14557,6 +14341,8 @@ impl App {
                 self.accept_bookmark_prompt(prompt.kind, &prompt.input);
             }
             PromptKind::Rename => self.rename_file(&prompt.input),
+            PromptKind::NoteCreate => self.create_note(&prompt.input),
+            PromptKind::GridExport => self.accept_grid_export(&prompt.input),
             PromptKind::RunCommand => self.run_command(&prompt.input),
             PromptKind::CoworkHost
             | PromptKind::CoworkJoin
@@ -14800,7 +14586,7 @@ impl App {
             self.confirm = Some(Confirm {
                 message: t!("confirm.save_as_overwrite", path = path.display()).to_string(),
                 paths: vec![path],
-                // Answered by the `save_as_overwrite` branch of `confirm_key`,
+                // Answered by `save_as_confirm_key` (`overwrite.rs`),
                 // which runs before the kind is looked at.
                 kind: ConfirmKind::Delete,
             });
@@ -14893,97 +14679,6 @@ impl App {
         self.status = t!("status.matches_in_files", count = count, files = files).to_string();
     }
 
-    /// Open the rename prompt for the active file, seeded with its current name.
-    fn open_rename_prompt(&mut self) {
-        let Some(cur) = self.editor.active_tab().and_then(|t| t.path.clone()) else {
-            self.status = t!("status.rename_no_file").to_string();
-            return;
-        };
-        let name = cur
-            .file_name()
-            .map_or_default(|s| s.to_string_lossy().into_owned());
-        self.prompt =
-            Some(Prompt::new(PromptKind::Rename, t!("prompt.rename").to_string()).with_input(name));
-    }
-
-    /// Rename the active file on disk to `input`. A bare name stays in the same
-    /// directory; a value containing `/` is resolved against the workspace root.
-    /// Updates the active tab's path and refreshes the explorer and git state.
-    fn rename_file(&mut self, input: &str) {
-        let raw = input.trim();
-        if raw.is_empty() {
-            return;
-        }
-        let Some(cur) = self.editor.active_tab().and_then(|t| t.path.clone()) else {
-            self.status = t!("status.rename_no_file").to_string();
-            return;
-        };
-        let new_path = if raw.contains('/') {
-            self.resolve(raw)
-        } else {
-            cur.parent()
-                .map_or_else(|| PathBuf::from(raw), |d| d.join(raw))
-        };
-        if new_path == cur {
-            return;
-        }
-        let auth = crate::authority::current();
-        if auth.exists(&new_path) {
-            self.status = t!("status.rename_exists", name = new_path.display()).to_string();
-            return;
-        }
-        // T623: servers may want to rewrite imports first; the rename itself
-        // happens once they answer (or `RENAME_WAIT` runs out).
-        let groups = [(
-            FileOp::Rename,
-            vec![FileOpItem::renamed(&cur, &new_path, cur.is_dir())],
-        )];
-        if self.ask_servers_before(&groups) {
-            self.hold_file_op(lsp_file_ops::FileOpCont::Rename {
-                old: cur,
-                new: new_path,
-            });
-            return;
-        }
-        self.finish_rename(&cur, &new_path);
-    }
-
-    /// Perform the on-disk rename of `cur` to `new_path`, repoint the tab that
-    /// has it open, and tell language servers (T623: `didRenameFiles`).
-    fn finish_rename(&mut self, cur: &Path, new_path: &Path) {
-        let auth = crate::authority::current();
-        match auth.rename(cur, new_path) {
-            Ok(()) => {
-                if let Some(t) = self
-                    .editor
-                    .tabs
-                    .iter_mut()
-                    .find(|t| t.path.as_deref() == Some(cur))
-                {
-                    t.path = Some(new_path.to_path_buf());
-                }
-                self.lsp.did_close(cur);
-                self.lsp_synced.remove(cur);
-                self.announce_file_ops(&[(
-                    FileOp::Rename,
-                    vec![FileOpItem::renamed(cur, new_path, new_path.is_dir())],
-                )]);
-                self.status = t!("status.renamed", path = new_path.display()).to_string();
-                self.explorer.rebuild();
-                self.request_git_refresh();
-            }
-            Err(e) => self.messages.error(
-                t!(
-                    "msg.rename_failed",
-                    old = cur.display(),
-                    new = new_path.display(),
-                    error = e
-                )
-                .to_string(),
-            ),
-        }
-    }
-
     /// Run `cmd` in the workspace root. See [`App::run_command_in`], which
     /// this delegates to — the one async pipeline every command-running
     /// action funnels through.
@@ -15073,6 +14768,18 @@ impl App {
         self.settings.panels.show_bottom_dock = true;
         self.bottom_dock.push(format!("$ {label}"));
         let spawned = spawn_argv(program, args, env, dir);
+        // T1002: a program that is not installed is named, with how to get
+        // it, rather than reported as "No such file or directory".
+        if let Err(e) = &spawned
+            && e.get_ref()
+                .and_then(|inner| inner.downcast_ref::<ProgramNotFound>())
+                .is_some()
+        {
+            let text = missing_program_message(program);
+            self.bottom_dock.push(format!("[error: {text}]"));
+            self.messages.error(text);
+            return;
+        }
         self.attach_command(&label, spawned);
     }
 
@@ -15097,12 +14804,12 @@ impl App {
         let (tx, rx) = std::sync::mpsc::channel();
         let reader_child = std::sync::Arc::clone(&child);
         std::thread::spawn(move || {
-            use std::io::BufRead;
-            let reader = std::io::BufReader::new(stdout);
-            for line in reader.lines().map_while(Result::ok) {
-                if tx.send(CmdMsg::Line(line)).is_err() {
-                    return; // the app dropped the receiver
-                }
+            // T1004: each line decoded lossily and cut to MAX_DOCK_LINE.
+            let sent = shell::for_each_line(stdout, shell::MAX_DOCK_LINE, |line| {
+                tx.send(CmdMsg::Line(line)).is_ok()
+            });
+            if !sent {
+                return; // the app dropped the receiver
             }
             // Pipe closed: the process is finishing. Reap it for the exit code,
             // but NEVER hold the lock across a blocking `wait()` — a cancel on the
@@ -15178,7 +14885,9 @@ impl App {
                         .running_command
                         .as_ref()
                         .map_or_default(|rc| rc.label.clone());
-                    let note = t!("msg.command_finished", command = label, code = code).to_string();
+                    let note = shell::missing_program_hint(code, &label).unwrap_or_else(|| {
+                        t!("msg.command_finished", command = label, code = code).to_string()
+                    });
                     if code == 0 {
                         self.messages.info(note);
                     } else {
@@ -15417,55 +15126,6 @@ fn display_key(k: &str) -> String {
     }
 }
 
-/// Build a `Command` that runs `script` as one shell command line where
-/// `auth` runs it: `sh -c script` on a POSIX side, `cmd /C script` on
-/// Windows (T547). The side is the authority's, not this machine's (T716):
-/// a Windows client's SSH workspace runs `sh` on its POSIX remote.
-/// Mirrors `toggle_terminal`'s own interactive-shell choice, but for the
-/// "run one command line, capture its output" shape `run_command_in`/
-/// `spawn_ai_cli` both need instead of an interactive PTY session.
-///
-/// On Windows this is `.raw_arg(script)`, deliberately not the ordinary
-/// `.arg(script)` used on every other platform: `script` already carries
-/// its own `cmd.exe`-flavored quoting (`cmd_double_quote`'s `"…"` around a
-/// redirected file path, `run_command_in`'s `( … )` grouping), and `.arg`'s
-/// automatic Windows argument escaping — designed for a called program
-/// that parses its own argv the standard (MSVC CRT / `CommandLineToArgvW`)
-/// way — re-escapes embedded `"` characters as `\"` in the literal command
-/// line text on the way in. `cmd.exe`'s own `/C` handling does not use
-/// that parsing at all (it strips a pair of outer quotes only when there
-/// is no *other* quote character anywhere inside them), so the `\"` that
-/// `.arg` had just introduced left `cmd.exe` seeing extra literal quotes
-/// it didn't expect and never successfully running the command. Found via
-/// a real Windows CI run: three tests whose `script` contains an embedded
-/// `"…"` (everything through `spawn_ai_cli`, which always quotes its
-/// stdin-redirect target) still hung even once T547's earlier
-/// stdin-inheritance fix landed, while every test whose `script` has no
-/// embedded quotes had already been passing. `raw_arg` appends `script`
-/// to the command line completely unescaped — safe here because it is
-/// already exactly the text `cmd.exe` itself should parse, not user input
-/// reaching this function unquoted.
-#[cfg(feature = "tasks")]
-fn shell_command_for(posix: bool, script: &str) -> crate::authority::ProcessSpec {
-    if posix {
-        crate::authority::ProcessSpec::new("sh")
-            .arg("-c")
-            .arg(script)
-    } else {
-        crate::authority::ProcessSpec::new("cmd")
-            .arg("/C")
-            .raw_arg(script)
-    }
-}
-
-#[cfg(feature = "tasks")]
-fn shell_command(
-    auth: &dyn crate::authority::Authority,
-    script: &str,
-) -> crate::authority::ProcessSpec {
-    shell_command_for(auth.shell_is_posix(), script)
-}
-
 /// Apply the workspace's activated project environment (venv/direnv/mise;
 /// T667) to a command about to run on this machine. A remote authority runs
 /// the command elsewhere, where local paths and variables mean nothing, so it
@@ -15490,158 +15150,6 @@ fn apply_project_env(auth: &dyn crate::authority::Authority, command: &mut std::
 #[cfg(feature = "tasks")]
 fn spawn_shell(script: &str, dir: &Path, no_tty: bool) -> std::io::Result<std::process::Child> {
     spawn_shell_on(&*crate::authority::current(), script, dir, no_tty)
-}
-
-/// [`spawn_shell`] under a chosen authority: the AI `cli` provider always
-/// runs on this machine (T712), wherever the workspace is.
-#[cfg(feature = "tasks")]
-fn spawn_shell_on(
-    auth: &dyn crate::authority::Authority,
-    script: &str,
-    dir: &Path,
-    no_tty: bool,
-) -> std::io::Result<std::process::Child> {
-    let mut spec = shell_command(auth, script).current_dir(dir);
-    if no_tty {
-        spec = no_tty_prompts(spec);
-    }
-    let mut command = auth.command(&spec)?;
-    apply_project_env(auth, &mut command);
-    if no_tty {
-        detach_from_tty(&mut command);
-    }
-    command
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::null())
-        .spawn()
-}
-
-/// What [`run_shell_filter`] collected from a command that ran to completion.
-struct FilterOutput {
-    /// Whether the command exited with status 0.
-    success: bool,
-    /// Everything the command wrote to stdout.
-    stdout: Vec<u8>,
-    /// Everything the command wrote to stderr.
-    stderr: Vec<u8>,
-}
-
-/// Run `script` in the platform shell in `dir` as a filter: `input` goes to its
-/// stdin, and its stdout and stderr are collected separately. Kills the command
-/// and returns a `TimedOut` error if it runs longer than `timeout` (T659).
-#[cfg(feature = "tasks")]
-fn run_shell_filter(
-    script: &str,
-    dir: &Path,
-    input: &[u8],
-    timeout: std::time::Duration,
-) -> std::io::Result<FilterOutput> {
-    use std::io::{Read, Write};
-    // Read a child's pipe to the end on its own thread, so a full stdout or stderr pipe can
-    // never block the child while the other is waited on.
-    fn drain<R: Read + Send + 'static>(r: Option<R>) -> std::thread::JoinHandle<Vec<u8>> {
-        std::thread::spawn(move || {
-            let mut buf = Vec::new();
-            if let Some(mut r) = r {
-                let _ = r.read_to_end(&mut buf);
-            }
-            buf
-        })
-    }
-    let auth = crate::authority::current();
-    let mut command = auth.command(&no_tty_prompts(
-        shell_command(&*auth, script).current_dir(dir),
-    ))?;
-    apply_project_env(&*auth, &mut command);
-    detach_from_tty(&mut command);
-    let mut child = command
-        .stdin(std::process::Stdio::piped())
-        .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::piped())
-        .spawn()?;
-    // Write stdin on its own thread so a command that fills its stdout pipe
-    // before reading all of its input can't deadlock us.
-    let stdin = child.stdin.take();
-    let owned = input.to_vec();
-    let writer = std::thread::spawn(move || {
-        if let Some(mut w) = stdin {
-            // A command that exits without reading its input closes the pipe;
-            // that is not an error here.
-            let _ = w.write_all(&owned);
-        }
-    });
-    let stdout = drain(child.stdout.take());
-    let stderr = drain(child.stderr.take());
-    let started = std::time::Instant::now();
-    let status = loop {
-        if let Some(status) = child.try_wait()? {
-            break status;
-        }
-        if started.elapsed() >= timeout {
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err(std::io::Error::new(
-                std::io::ErrorKind::TimedOut,
-                t!("msg.pipe_timed_out", seconds = timeout.as_secs()).to_string(),
-            ));
-        }
-        std::thread::sleep(std::time::Duration::from_millis(5));
-    };
-    let _ = writer.join();
-    Ok(FilterOutput {
-        success: status.success(),
-        stdout: stdout.join().unwrap_or_default(),
-        stderr: stderr.join().unwrap_or_default(),
-    })
-}
-
-/// Without `tasks` Vix never starts a shell.
-#[cfg(not(feature = "tasks"))]
-fn run_shell_filter(
-    _script: &str,
-    _dir: &Path,
-    _input: &[u8],
-    _timeout: std::time::Duration,
-) -> std::io::Result<FilterOutput> {
-    Err(std::io::Error::other(
-        t!("msg.capability_missing", name = "tasks").to_string(),
-    ))
-}
-
-/// Start `program` with `args` directly (no shell) in `dir`, its stdout and
-/// stderr both feeding the returned pipe. The program is resolved against
-/// `PATH` only. Used by [`App::run_argv_in`].
-#[cfg(any(feature = "git", feature = "jj", feature = "oc"))]
-fn spawn_argv(
-    program: &str,
-    args: &[&str],
-    env: &[(&str, &str)],
-    dir: &Path,
-) -> std::io::Result<(std::process::Child, std::io::PipeReader)> {
-    let (reader, writer) = std::io::pipe()?;
-    let auth = crate::authority::current();
-    let resolved = auth.which(program).map_or_else(
-        || std::ffi::OsString::from(program),
-        std::path::PathBuf::into_os_string,
-    );
-    let mut spec = crate::authority::ProcessSpec::new(resolved)
-        .args(args)
-        .current_dir(dir);
-    for (name, value) in env {
-        spec = spec.env(name, value);
-    }
-    let mut command = auth.command(&no_tty_prompts(spec))?;
-    detach_from_tty(&mut command);
-    command
-        .stdin(std::process::Stdio::null())
-        .stdout(writer.try_clone()?)
-        .stderr(writer);
-    let child = command.spawn()?;
-    // `command` still owns the write ends; drop it so the reader sees EOF when
-    // the child exits.
-    drop(command);
-    Ok((child, reader))
 }
 
 /// Without `tasks` Vix never starts a shell.
@@ -17384,9 +16892,9 @@ mod tests {
         app.org_set_tags("work urgent");
         app.org_set_property("Effort 2h");
         let text = app.editor.active_tab().unwrap().text();
-        assert!(text.contains("* One :work:urgent:"), "{text:?}");
+        assert!(text.starts_with(&format!("* One{}:work:urgent:", " ".repeat(59))));
         assert!(
-            text.contains(":PROPERTIES:\n:Effort: 2h\n:END:"),
+            text.contains(":PROPERTIES:\n:Effort:   2h\n:END:"),
             "{text:?}"
         );
         // An invalid date is refused with a status note, not applied.
@@ -17693,7 +17201,7 @@ mod tests {
         // the real active tab's buffer text, not a detached copy.
         app.column_view_key(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE));
         app.column_view_key(KeyEvent::new(KeyCode::Right, KeyModifiers::NONE));
-        app.column_view_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::NONE));
+        app.column_view_key(KeyEvent::new(KeyCode::Right, KeyModifiers::SHIFT));
         let text = app.editor.active_tab().unwrap().text();
         assert!(text.contains("** TODO Sub"), "{text:?}");
 

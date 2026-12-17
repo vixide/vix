@@ -9,11 +9,14 @@
 //! The [`local_history`] module adds timestamped whole-file snapshots on save
 //! (Local History), with labels, diffs and range revert, and the
 //! [`hot_exit`] module keeps backups of unsaved buffers for crash recovery.
+//! The [`revert_journal`] module keeps the last multi-file change of each
+//! project so it can be reverted after a restart (T1046).
 //!
-//! All three stores share conventions: they live under the user's config
-//! directory, are keyed by a SHA-256 of a path/identity, write atomically and
-//! owner-only (they may hold text no longer in the buffer), and treat every
-//! failure as non-fatal -- persistence is a convenience, never a blocker.
+//! The stores share conventions: they live under the user's config
+//! directory (the revert journal under Vix's state directory), are keyed by
+//! a SHA-256 of a path/identity, write atomically and owner-only (they may
+//! hold text no longer in the buffer), and treat every failure as non-fatal
+//! -- persistence is a convenience, never a blocker.
 //!
 //! Owning spec: `crates/vix-undo-store/spec/index.md`.
 
@@ -31,6 +34,7 @@
 
 pub mod hot_exit;
 pub mod local_history;
+pub mod revert_journal;
 
 use std::path::{Path, PathBuf};
 

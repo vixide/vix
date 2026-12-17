@@ -173,6 +173,22 @@
       "budget_us": 360,
       "measured_mean_us": 237.734
     },
+    "table_editor/frame/idle/1000000": {
+      "budget_us": 280,
+      "measured_mean_us": 182.884
+    },
+    "table_editor/frame/page/1000000": {
+      "budget_us": 250,
+      "measured_mean_us": 161.174
+    },
+    "table_editor/frame/scroll/1000000": {
+      "budget_us": 240,
+      "measured_mean_us": 159.827
+    },
+    "table_editor/open/1000000": {
+      "budget_us": 1500000,
+      "measured_mean_us": 994285.796
+    },
     "workspace_search/first_result/1000": {
       "budget_us": 3100,
       "measured_mean_us": 2017.007

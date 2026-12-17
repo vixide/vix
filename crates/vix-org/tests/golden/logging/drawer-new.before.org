@@ -1,0 +1,4 @@
+#+STARTUP: logdrawer
+#+TODO: TODO NEXT(!) | DONE
+* TODO Task
+body

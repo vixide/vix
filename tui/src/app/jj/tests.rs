@@ -88,7 +88,7 @@ fn prompt_actions_open_the_matching_prompt_in_a_repo() {
 fn clone_prompt_opens_even_outside_a_repo() {
     let mut app = app_in(&dir("clone-prompt"));
     assert!(app.run_jj_action("jj.clone"));
-    assert!(app.prompt.as_ref().unwrap().kind == PromptKind::JjClone);
+    assert_eq!(app.prompt.as_ref().unwrap().kind, PromptKind::JjClone);
 }
 
 #[test]

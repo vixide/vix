@@ -44,6 +44,26 @@
     { title: 'Containers and more', text: 'an OC menu for Docker, Podman and nerdctl, an MCP server mode, and a switch that turns AI off.' }
   ];
 
+  // On main since the latest release, from CHANGELOG.md's [Unreleased]
+  // section; labelled as not released (index.md, "Audience and content").
+  // Empty this list when a release ships them.
+  const newIn33 = [
+    { title: 'Missing tools named', text: 'when git, jj, ssh, a container engine, your shell, a Jupyter kernel or a language server you configured is not installed, the message says which one and, for the menus’ tools, where to get it; Git actions no longer say “not a Git repository” when it is git that is missing.' },
+    { title: 'Find and replace', text: 'Query Replace no longer loops on empty matches such as $, Replace All leaves a file with nothing to replace unmodified, and Replace in Files finds matches added on disk to an open file.' },
+    { title: 'Long Markdown paragraphs', text: 'a file that is one paragraph of thousands of lines redraws in milliseconds after each key, not hundreds.' },
+    { title: 'No more stuck commands', text: 'a task whose output is not UTF-8 no longer hangs once it prints more; a key helper, the Azure CLI or Hunspell that stops answering is stopped; and cancelling a remote search stops it at once.' },
+    { title: 'Repeating Org tasks', text: 'marking a task with a repeater such as +1w, ++1m or .+1d done moves its scheduled and deadline dates on and sets it back to TODO, recording the repeat, as Org does; it used to stay DONE.' },
+    { title: 'Works beside Emacs', text: 'saving a file Emacs is editing asks first and says who holds its lock; Org commands that write another file, such as archiving and capture, leave a file Emacs has locked alone; Vix never creates or removes an Emacs lock.' },
+    { title: 'Long sessions stay fast', text: 'typing after an undo no longer slows once the undo history is full, the Messages panel draws only the messages on screen however many a session collects, and a click there picks the message under the pointer after the list scrolls.' },
+    { title: 'Your keymap’s keys', text: 'the welcome screen and hints name the keys of the keymap you chose (Ctrl+X Ctrl+F to open a file in Emacs, SPC f f in Spacemacs), or the menu item where it has none, instead of one keymap’s keys everywhere.' }
+  ];
+
+  // On main since 3.3.0, from the changelog's [Unreleased] section.
+  const notReleased = [
+    { title: 'Org settings as in Emacs', text: 'org_todo_keywords sets the TODO keywords of every file without a #+TODO: line, and org_log_done and org_log_into_drawer stamp CLOSED: and keep state changes in a :LOGBOOK: drawer; a file’s own lines still win.' },
+    { title: 'Agenda keys named', text: 'the Org agenda’s status line lists its keys: d, w and m for a day, week or month, f and b to move, . for today and t to change a task’s state.' }
+  ];
+
   // Their copy is in the message catalog (who.N.heading / who.N.text).
   const audiences = [1, 2, 3, 4] as const;
 
@@ -168,7 +188,7 @@
 
 <section class="section" aria-labelledby="new-heading">
   <header class="section-heading">
-    <h2 id="new-heading">What's new in the latest release</h2>
+    <h2 id="new-heading">New in 2.0</h2>
   </header>
   <div class="prose centered">
     <ul>
@@ -177,10 +197,34 @@
       {/each}
     </ul>
     <p class="small-print">
-      The current release is 3.2.0.
+      The current release is 3.3.0.
       <a href="/whats-new/">What’s new in 2.0</a>, or
       <a href="/features/#new">the complete list</a>.
     </p>
+    {#if newIn33.length > 0}
+      <h3 id="new-in-33-heading">New in 3.3.0</h3>
+      <ul aria-labelledby="new-in-33-heading">
+        {#each newIn33 as item (item.title)}
+          <li><strong>{item.title}</strong> — {item.text}</li>
+        {/each}
+      </ul>
+      <p class="small-print">
+        3.3.0 is on crates.io (<code>cargo install vix</code>); the installers and
+        packages are still 3.2.0 until they are built for 3.3.0.
+        The <a href="https://github.com/vixide/vix/blob/main/CHANGELOG.md">changelog</a> lists every change.
+      </p>
+    {/if}
+    {#if notReleased.length > 0}
+      <h3 id="not-released-heading">On main, not released yet</h3>
+      <ul aria-labelledby="not-released-heading">
+        {#each notReleased as item (item.title)}
+          <li><strong>{item.title}</strong> — {item.text}</li>
+        {/each}
+      </ul>
+      <p class="small-print">
+        These are in the main branch and will ship in the next release; 3.3.0 does not have them.
+      </p>
+    {/if}
   </div>
 </section>
 

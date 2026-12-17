@@ -1,0 +1,7 @@
+#+TYP_TODO: Fred Sara | DONE
+* Sara Task
+SCHEDULED: <2026-12-17 Thu +1w>
+:PROPERTIES:
+:LAST_REPEAT: [2026-12-14 Mon 09:00]
+:END:
+- State "DONE"       from "Sara"       [2026-12-14 Mon 09:00]

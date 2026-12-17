@@ -1,0 +1,10 @@
+Week-agenda (W51-W52):
+Wednesday  16 December 2026
+  case:       Scheduled:  TODO B
+Thursday   17 December 2026
+Friday     18 December 2026
+Saturday   19 December 2026
+Sunday     20 December 2026
+Monday     21 December 2026 W52
+  case:       Scheduled:  TODO A
+Tuesday    22 December 2026

@@ -35,20 +35,25 @@ Org's own default behavior.
   index** (a 0-indexed column number, used only by the rectangle functions —
   documented per-function since the two conventions differ).
 - **Header row**: when a table's first row is a data row immediately followed
-  by an hline, that first row is treated as a header — excluded from the
-  numeric-alignment heuristic (below) but still numbered like any other data
-  row for `#+TBLFM:` purposes.
+  by an hline, that first row is treated as a header for `#+TBLFM:`
+  purposes; alignment counts it like any other row, as Org does.
 - **Column formula** vs. **field formula**: a `#+TBLFM:` directive targeting
   `$COL` applies to every data row's field in that column; one targeting
   `@ROW$COL` applies to a single field.
 
 ## Alignment
 
-`align` re-renders a table: each column's width is the widest cell in that
-column (header included), with a one-space margin on each side. A column
-right-aligns ("numeric") when a majority of its non-empty data cells (the
-header excluded) parse as a number; otherwise it left-aligns. This matches
-the manual's own worked example exactly:
+`align` re-renders a table as Org 9.8.7 does (checked with the Emacs golden
+cases, T1009; the rules are in `crates/vix-org-table/src/layout.rs`): each column's width is the
+widest cell in that column in display columns (a CJK character is two), with
+a one-space margin on each side, and every line keeps the indentation of the
+table's first line. A column with an alignment cookie (`<l>`, `<r>`, `<c>`,
+optionally with a width, `<l10>`) follows it, a centred cell putting the odd
+space on the right. Otherwise a column right-aligns when at least half its
+non-empty cells are numbers by Org's `org-table-number-regexp` (`-1`,
+`2.5e3`, `10%`, `4x`, `0xff`, `16#ff`, `nan`, `inf`), and left-aligns if not.
+A link is measured by its raw text, where Org measures the description it
+shows. This matches the manual's own worked example exactly:
 
 ```
 | Name | Phone | Age |     | Name  | Phone | Age |
@@ -209,6 +214,10 @@ backward dependency resolution is out of scope). Any reference or evaluation
 error for a formula writes a literal `#ERROR` into its target field(s)
 instead of panicking or being skipped — `apply_tblfm`/`recalc` only return
 `None` when there is no table, or no `#+TBLFM:` line, to operate on at all.
+A formula writing past a row's last field grows the row, up to column 1024;
+a target column past that (or column zero, or a row the table lacks) is
+dropped, so `$1092894793=1` cannot ask for a billion cells (`cargo fuzz run
+org_table` ran out of memory on it).
 
 ```
 | 1 | 2 |   |

@@ -1,0 +1,7 @@
+* Notes
+One[fn:1] and two[fn:2].
+
+* Footnotes
+[fn:2] 
+
+[fn:1] First.

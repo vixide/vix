@@ -360,11 +360,15 @@ fn sorting_sorts_the_cursors_section_and_keeps_the_header() {
     let lines: Vec<&str> = out.lines().collect();
     assert!(lines[0].contains("name"), "{out}");
     assert!(lines[2].contains("apple") && lines[3].contains("fig") && lines[4].contains("pear"));
-    // Cursor in the header: that section is one row, so nothing moves.
+    // Cursor in the header: that section is one row, so nothing moves; the
+    // table is aligned, as Org leaves it after a sort.
     let mut app = app_with("sort-head", body, true);
     goto(&mut app, 0);
     app.accept_org_table_sort("1");
-    assert_eq!(text(&app), body);
+    assert_eq!(
+        text(&app),
+        "| name  | n |\n|-------+---|\n| pear  | 3 |\n| apple | 1 |\n| fig   | 2 |\n"
+    );
 }
 
 #[test]
@@ -546,7 +550,10 @@ fn column_view_opens_handles_keys_and_closes() {
     // S-M-Right asks for the new column's property name.
     app.column_view_key(key(KeyCode::Right, alt_shift()));
     if app.prompt.is_some() {
-        assert!(app.prompt.as_ref().unwrap().kind == PromptKind::OrgColumnsInsertColumn);
+        assert_eq!(
+            app.prompt.as_ref().unwrap().kind,
+            PromptKind::OrgColumnsInsertColumn
+        );
         app.prompt = None;
         app.org_columns_insert_column("  ");
         app.org_columns_insert_column("EFFORT");
@@ -567,7 +574,10 @@ fn dynamic_blocks_insert_update_and_update_all() {
     let mut app = app_with("dblock", COLS, true);
     goto(&mut app, 0);
     app.org_action("org.columns.insert_dblock");
-    assert!(app.prompt.as_ref().unwrap().kind == PromptKind::OrgColumnsInsertDblock);
+    assert_eq!(
+        app.prompt.as_ref().unwrap().kind,
+        PromptKind::OrgColumnsInsertDblock
+    );
     app.prompt = None;
     app.accept_org_prompt(PromptKind::OrgColumnsInsertDblock, "");
     assert_eq!(
@@ -603,4 +613,33 @@ fn dynamic_blocks_insert_update_and_update_all() {
     // Prompt kinds routed through the column prompt handler.
     app.accept_org_prompt(PromptKind::OrgColumnsInsertColumn, "X");
     assert!(Path::new("").as_os_str().is_empty());
+}
+
+/// T1031: Column View draws the checkbox column only when the
+/// `column_view_checkboxes` setting is on; with it off, Space says so.
+#[test]
+fn column_view_draws_boxes_only_when_its_setting_is_on() {
+    use ratatui::{Terminal, backend::TestBackend};
+    for on in [false, true] {
+        let mut app = app_with("cv-boxes", COLS, true);
+        app.settings.grid.column_view_checkboxes = on;
+        app.open_column_view();
+        let mut terminal = Terminal::new(TestBackend::new(80, 20)).unwrap();
+        terminal.draw(|f| crate::ui::draw(&mut app, f)).unwrap();
+        let buf = terminal.backend().buffer().clone();
+        let rows: Vec<String> = (0..buf.area.height)
+            .map(|y| (0..buf.area.width).map(|x| buf[(x, y)].symbol()).collect())
+            .collect();
+        assert_eq!(rows.iter().any(|r| r.contains("[ ] ")), on, "{rows:#?}");
+        app.column_view_key(key(KeyCode::Char(' '), KeyModifiers::NONE));
+        if on {
+            let view = app.edit.column_view_mut().unwrap();
+            assert_eq!(view.selection_count().selected, 1);
+        } else {
+            assert_eq!(
+                app.status,
+                vix_data_grid::refused(vix_data_grid::Refusal::NoSelection)
+            );
+        }
+    }
 }

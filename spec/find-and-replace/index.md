@@ -299,6 +299,19 @@ preview's totals. A content fingerprint rather than a modification time is
 used because a rewrite within the clock's resolution, or one that keeps the
 size, must still count as a change.
 
+### Undoing a replace (T1046)
+
+A confirmed Replace in Files, Structural Replace in Workspace or edit of the
+search results is the project's last multi-file change: **Revert Last
+Multi-File Edit** (`lsp.revert_workspace_edit`, in the command palette and
+the LSP menu) puts every file it changed back, files on disk to their earlier
+contents and dirty buffers to their earlier text, also after Vix restarts.
+The record is kept in the project's revert journal under Vix's state
+directory, owner-only and capped at 16 MiB; a larger replace is applied but
+Messages says it cannot be reverted. If any file changed since the replace,
+nothing is reverted and the status line names the files that changed. See
+[`vix-edit-plan`](../../crates/vix-edit-plan/spec/index.md#reverting-the-last-change-t1046).
+
 **Path filters** narrow the file set by regex against each file's workspace-relative
 path: **Include path** (only matching paths are searched) and **Exclude path**
 (matching paths are skipped). `Tab` cycles Find → (Replace) → Include path →

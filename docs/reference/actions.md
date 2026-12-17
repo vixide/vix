@@ -320,6 +320,17 @@ A handful of ids are dynamically suffixed (`view.theme:Dark`, `script:my_script`
 | `git.worktree_remove` | Remove… | Menu |
 | `go.next_error` | Next Error | Menu |
 | `go.prev_error` | Previous Error | Menu |
+| `grid.clear_selection` | Grid: Clear Selection | Palette |
+| `grid.context_menu` | Grid: Menu for Selected Rows | Palette |
+| `grid.copy_csv` | Grid: Copy Rows as CSV | Palette |
+| `grid.copy_json` | Grid: Copy Rows as JSON | Palette |
+| `grid.copy_sql_insert` | Grid: Copy Rows as SQL INSERT | Palette |
+| `grid.copy_tsv` | Grid: Copy Rows | Palette |
+| `grid.delete_rows` | Grid: Delete Rows | Palette |
+| `grid.duplicate_rows` | Grid: Duplicate Rows | Palette |
+| `grid.export_rows` | Grid: Export Selected Rows | Palette |
+| `grid.export_rows_tab` | Grid: Export Selected Rows to New Tab | Palette |
+| `grid.select_all` | Grid: Select All Rows | Palette |
 | `half_page_down` | Half Page Down | Catalog |
 | `half_page_up` | Half Page Up | Catalog |
 | `helix.append` | Append After Selection | Catalog |
@@ -516,6 +527,9 @@ A handful of ids are dynamically suffixed (`view.theme:Dark`, `script:my_script`
 | `node.rename_by_title` | Rename File by Title | Menu |
 | `node.reset` | Rebuild Cache | Menu |
 | `none` | None | Catalog |
+| `notes.backlinks` | Note Backlinks | Menu |
+| `notes.health_check` | Notes Health Check | Menu |
+| `notes.link_mention` | Link This Mention | Menu |
 | `oc.build` | Build Image… | Menu |
 | `oc.compose_down` | Down | Menu |
 | `oc.compose_logs` | Logs | Menu |
@@ -1058,4 +1072,4 @@ A handful of ids are dynamically suffixed (`view.theme:Dark`, `script:my_script`
 | `workspace.open` | Open Workspace from File… | Menu |
 | `workspace.save` | Save Workspace into File… | Menu |
 
-**1051 actions.**
+**1065 actions.**

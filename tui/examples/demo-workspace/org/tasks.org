@@ -1,0 +1,46 @@
+#+title: Tasks
+#+STARTUP: content
+#+TODO: TODO NEXT WAITING | DONE CANCELLED
+
+A task list for touring Vix's Org support. Every command used below writes
+what Emacs Org 9.8.7 writes (each is checked against Emacs; see the vix-org
+spec, "Golden cases from Emacs"), so this file reads the same in both.
+
+The #+TODO line above names this file's keywords: Org -> Cycle TODO (C-c
+C-t) steps a headline through TODO, NEXT, WAITING, DONE, CANCELLED and back
+to none. The #+STARTUP: content line opens this file with every headline
+shown and their bodies folded, as Emacs does; Tab on a headline unfolds it.
+
+* NEXT [#A] Write the release notes [1/3]                              :work:
+DEADLINE: <2026-12-18 Fri>
+- [X] Collect the changelog
+- [ ] Draft the summary
+- [ ] Ask for review
+
+* TODO Water the plants                                                :home:
+SCHEDULED: <2026-12-17 Thu +1w>
+
+Mark this one done (Cycle TODO until DONE): it repeats instead, its date
+moves on a week, it goes back to TODO and a LAST_REPEAT property and a
+state line record it.
+
+* Project: the bookshelf [1/3]                                     :home:diy:
+** DONE Measure the wall
+** WAITING Order the wood
+** TODO Cut and sand
+
+The cookie after the title counts the children done; Org -> Update Statistics
+recomputes it (CANCELLED counts as done too).
+
+* Budget
+
+| Item   | Cost |
+|--------+------|
+| Wood   |   85 |
+| Screws |   12 |
+| Stain  |   20 |
+|--------+------|
+| Total  |  117 |
+#+TBLFM: @5$2=vsum(@2..@4)
+
+Tab through the table to realign it; C-u C-c C-c recalculates the total.

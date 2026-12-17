@@ -348,3 +348,32 @@ fn key_capture_toggle_decides_who_gets_ctrl_chords() {
     until_tab_shows(&mut app, 0, "880008");
     app.run_action("terminal.close");
 }
+
+/// T1048: a terminal names this Vix's forwarding socket, a live owner-only
+/// socket, and gets none with `terminal_forward` off. The check is computed
+/// by the shell, so the typed echo never matches.
+#[cfg(unix)]
+#[test]
+fn a_terminal_names_the_socket_of_its_vix() {
+    let dir = unique_dir("t1048-env");
+    let mut app = app_at(&dir);
+    let socket_dir = std::env::temp_dir().join(format!("vfi-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&socket_dir);
+    app.forward.dir = Some(socket_dir.clone());
+    app.run_action("tools.terminal");
+    run_line(
+        &mut app,
+        "test -S \"$VIX_FORWARD_SOCKET\" && expr 104800 + 48 && test \"$(ls -ld \"$(dirname \"$VIX_FORWARD_SOCKET\")\" | cut -c1-10)\" = drwx------ && expr 104800 + 49",
+    );
+    until_tab_shows(&mut app, 0, "104849");
+
+    app.settings.editor_behavior.terminal_forward = false;
+    app.run_action("terminal.new");
+    run_line(
+        &mut app,
+        "test -z \"$VIX_FORWARD_SOCKET\" && expr 104800 + 50",
+    );
+    until_tab_shows(&mut app, 1, "104850");
+    drop(app);
+    let _ = std::fs::remove_dir_all(&socket_dir);
+}

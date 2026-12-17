@@ -52,10 +52,10 @@
 )]
 #![warn(clippy::string_slice)]
 
+pub mod markdown_links;
+use regex::Regex;
 use std::fmt::Write as _;
 use std::sync::LazyLock;
-
-use regex::Regex;
 
 /// The dailies sub-directory, matching org-roam's default `org-roam-dailies-directory`.
 pub const DAILIES_DIR: &str = "daily";

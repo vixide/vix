@@ -18,12 +18,13 @@ no sleeps, no screen scraping.
 | **Action sweep** | `tui/tests/action_sweep.rs` | Every action id the dispatch scan finds (`vix_action_catalog::dispatch_scan`) runs once on a fresh `App`, its frame drawn wide and narrow, then any prompt it opened answered (`sweep`, Enter), then poked (hover, click and scroll over a grid of points, the navigation keys), then Enter on whatever is highlighted and Esc pressed twice — no panic, no hang. Runs in a sandbox like the chaos monkey (a `PATH` holding only a link to `git` and a fake `docker` that prints canned JSON listings with shell built-ins, a throwaway `HOME` and git config, no `SHELL`) over a workspace that is a throwaway repository with history, a branch, a stash and a change but no remote, re-executing its own test binary, killed after 10 minutes with the action it was on named. It is the cheapest way to draw every overlay under test and coverage | `cargo test` |
 | **Keymap sweep** | `tui/tests/action_sweep.rs` | Every keymap (`vix_keymap_model::KEYMAPS`) fed `C-x` and `C-c` with each letter (plain and Ctrl), the Space leader with each letter, plain letters in normal mode and a few Vim `:` commands, drawing after each; same sandbox, a fresh `App` after a quit | `cargo test` |
 | **End to end** | `tui/tests/e2e_tmux.rs` | The real `vix` binary in a real terminal: a detached tmux session on a private server socket (`tmux -L`, never a person's own sessions), a throwaway `HOME`, keys sent with `send-keys` and the screen read with `capture-pane`. Every wait is on Vix's frame signal, never on time (see [End-to-end tests wait on a signal](#end-to-end-tests-wait-on-a-signal-t928)). Covers what in-process tests cannot: terminal setup, the event loop, input decoding, teardown and the command line. Skipped without tmux; Unix only | `cargo test` |
+| **Scripted session** | `scripts/smoke.script`, `scripts/smoke-terminal.script`, `tui/tests/script_smoke.rs` | The real `vix` binary playing a script headless (`--script`, `--size`, `--config-dir`): keys, typed text, actions, waits on screen text, screenshots, state dumps and file checks, failing with the script line (see [Scripted sessions](#scripted-sessions-t1037)). No terminal needed | `cargo test` |
 | **Smoke** | `tui/tests/db_smoke.rs`, `tui/tests/lsp_smoke.rs` | Subsystems with an external dependency, skipped when it is absent | `cargo test` |
 | **Language smoke** | `tui/tests/integration/lang_smoke.rs`, `tui/tests/fixtures/language-tools.toml` | Real language servers and debug adapters, pinned, against the demo workspace's apps: completion, hover, definition, references, a quick fix, rename, format, run, tests, rerun failed, breakpoints, frames, variables, evaluate, step, resume (T902, T903; [`crates/vix-lsp/spec`](../../crates/vix-lsp/spec/index.md), [`crates/vix-dap/spec`](../../crates/vix-dap/spec/index.md)). Ignored; a missing or differently versioned tool is a `SKIP` line | `scripts/language-smoke` |
 | **Fuzz** | `fuzz/fuzz_targets/` | Parsers and text transforms against input nobody thought of | `cargo +nightly fuzz run <target>` |
 | **Mutation** | `.github/workflows/mutants.yml`, `.cargo/mutants.toml` | Whether the tests notice a change: `cargo mutants` rewrites an operator or a return value and expects some test to fail. Weekly in CI, advisory | `cargo mutants -p <crate>` |
 | **Benchmark** | `tui/benches/`, `crates/<crate>/benches/` | The per-keystroke and per-frame paths, so latency regressions are visible | `cargo bench` |
-| **Documentation** | `scripts/check-docs` | Links resolve, every crate owns a spec, the crate map is complete, `README.md` twins match, no tracked file keeps a merge-conflict marker (outside markdown code fences and the `conflict` fuzz target's seeds in `fuzz/corpus/conflict/`), every agent skill is indexed in `agents/skills.md` with its description within budget (T927), CSpell finds no unknown word in the markdown | `scripts/check` |
+| **Documentation** | `scripts/check-docs` | Links resolve, every crate owns a spec, the crate map is complete, `README.md` twins match, no tracked file keeps a merge-conflict marker (outside markdown code fences and the `conflict` fuzz target's seeds in `fuzz/corpus/conflict/`), every agent skill is indexed in `agents/skills.md` with its description within budget (T927), every command in the guide's closest-check table exists (T1047), CSpell finds no unknown word in the markdown | `scripts/check` |
 
 `scripts/check` runs the gate the way CI does: fmt, build, clippy at pedantic
 with `-D warnings`, the test suite, `cargo doc` with `-D warnings`, and the
@@ -54,6 +55,18 @@ each area gets its own file — `catalog.rs`, `db.rs`, `editing.rs`, `find.rs`,
 small diff and `cargo test -p vix-tui --lib integration::<area>::` targets
 just that slice. The split is by rough topic, not a strict taxonomy; a test that doesn't
 obviously belong anywhere lands in `editing.rs`, the catch-all.
+
+### A long corpus test splits its loop across scoped workers (T991)
+
+A unit test that checks a fixed corpus one case at a time, and dominates its
+crate's suite, may divide the corpus round-robin across up to four
+`std::thread::scope` workers (capped at `available_parallelism`). It keeps
+its one test name and its assertion messages: a failing case panics inside its
+worker with the same message, and the scope re-raises the panic on the test's
+thread. `vix-modal`'s
+`motion::tests::line_local_motions_agree_with_the_whole_text_originals`
+(2,281 texts) does this; the crate's unit suite went from 13.4 s to 4.5 s
+warm on a 4-plus-core machine.
 
 ### End-to-end tests wait on a signal (T928)
 
@@ -90,6 +103,122 @@ tests removed (the key not sent, the arm not run) and seen to fail; only then
 is it kept. A test that passes without its action proves nothing. For T928
 itself, `e2e_tmux::screen_reader_mode_from_the_palette_is_confirmed` without
 its `Enter` fails on its wait for "Screen-reader mode on".
+
+## Scripted sessions (T1037)
+
+`vix --script FILE` plays a plain-text script against the real App and
+exits with its outcome. It is how CI, an agent or a person checks a
+first-hour flow end to end without a terminal: the same `App::start`,
+`App::on_key`, `App::run_action`, `App::tick` and `ui::draw` the
+terminal loop calls, with input read from the script instead of the
+keyboard. The parser and player live in `vix::playback` (the `vix-tui`
+library, which every desktop GUI already depends on): `playback::script`
+parses the language and knows no front end, `playback::player` plays a
+parsed script through the `Host` trait, and `playback::headless` is the
+terminal front end's host. A GUI plays the same scripts by implementing
+`Host` over its window (stage 2 of T1037).
+
+**Headless, always.** A scripted session never opens a terminal: the App
+draws on an offscreen ratatui `TestBackend` of `--size WIDTHxHEIGHT` cells
+(default 120x40), so it runs with no TTY, under CI, in an agent's
+subprocess or in `cargo test`. It does not opt into the system clipboard
+(an in-memory one is used), the OS keyring or the crash-report hook, never
+queries the terminal (no OSC 11 or graphics probe), and does not connect a
+remote target given on the command line. `--size` without a script is a
+usage error. `VIX_SCRIPT` names the script when `--script` is not given.
+
+**An isolated user folder.** `--config-dir DIR` (or `VIX_CONFIG_DIR`) puts
+everything Vix keeps under `DIR`: configuration, the session and recent
+files under `DIR/config/vix`, data under `DIR/data/vix`, state (recovery
+copies, the revert journal, the stall log) under `DIR/state/vix`
+([`vix-fileops` "User directories"](../../crates/vix-fileops/spec/index.md#user-directories)).
+It works without a script too. Programs Vix starts (git, language servers,
+the terminal's shell) still read their own configuration from the
+environment, so a harness also sets `HOME` and `SHELL`.
+
+**The language.** One command per line; a line whose first non-blank
+character is `#` is a comment, and blank lines are skipped. A quoted
+argument (`"…"`) keeps leading and trailing spaces and takes the escapes
+`\\` `\"` `\n` `\t` `\r` `\e` (Escape), `\xNN` (one byte) and `\u{HEX}`; a bare
+one runs to the end of the line (`type`, `wait-for`) or is one word (paths,
+ids). Paths are relative to the script file's folder.
+
+| Command | Does |
+| ------- | ---- |
+| `key COMBO…` (or `keys`) | Press each key, a frame after each. A combo is modifiers and a key joined by `+`: `ctrl+s`, `ctrl+shift+p`, `alt+enter`, `ctrl++`. Modifiers `ctrl`, `alt`, `shift`, `super`/`cmd`, `meta`, `hyper`; keys a single character (an upper-case letter adds Shift), `enter`, `esc`, `tab`, `backtab`, `backspace`, `delete`, `insert`, `home`, `end`, `pageup`, `pagedown`, the arrows, `space`, `plus`, `hash`, `quote`, `f1`–`f24`. Keys go through the active keymap, as typed keys do |
+| `type TEXT` | Type each character (`\n` is Enter, `\t` Tab, ESC Escape), then one frame |
+| `action ID` | Run `App::run_action(ID)`; an id no menu item, catalog entry or palette command knows (`playback::known_action`) fails the step |
+| `wait-for TEXT [timeout=MS]` | Draw frames until one row of the screen holds `TEXT`, waiting at most `MS` (default 5000). Between looks it waits at most 20 ms or the App's own poll interval, never a fixed pause |
+| `screenshot PATH` | Write the screen as text: one line per row, trailing blanks trimmed |
+| `state PATH` | Write the App's state as JSON (below) |
+| `assert-file PATH "BYTES"` / `assert-file PATH @FILE` | Fail unless `PATH` holds exactly those bytes, or the same bytes as `FILE`; the message gives both lengths and the first differing byte |
+| `quit` | Run `file.quit` as the user would; fail if the App is still running (an unsaved buffer asks first). Nothing may follow it. A script that ends without `quit` ends the session without asking |
+
+**Acknowledged after the redraw.** A step is done only when the App has
+handled it, ticked its background work and drawn a frame; the next step
+starts after that. The whole script is parsed before anything runs.
+
+**Exit status and report.** `0` when every step passed; `1` when a step
+failed (a timeout, a failed assertion, an unknown action, an App panic, a
+refused quit, a step after the App quit) or the App could not start; `2`
+when the script cannot be read or parsed (nothing is started). A failure
+prints `FILE:LINE: message` on stderr (the message is translated), then the
+last screen with each row after `| `. A panic in a step is caught and
+reported at that step's line.
+
+**The state dump.** `state` writes this object (schema version 1; fields
+are only ever added, and a change of meaning bumps `version`;
+`App::script_state_json`, `app::script_state::STATE_VERSION`):
+
+| Field | Meaning |
+| ----- | ------- |
+| `version` | `1` |
+| `size` | `{"width", "height"}` of the screen, in cells |
+| `root` | The workspace root, absolute |
+| `focus` | The focused pane: `editor`, `explorer`, `messages`, `bottom_dock`, `im`, `debug` |
+| `tabs` | One `{"path", "dirty", "active"}` per tab; `path` is relative to the root with `/` when inside it, absolute otherwise, `null` for an untitled buffer |
+| `active_tab` | The active tab's index, or `null` with none |
+| `cursor` | The active tab's `{"line", "column"}`, 1-based (column in characters), or `null` |
+| `panes` | How many editor panes the split shows (1 unsplit) |
+| `overlays` | The open overlays, bottom to top, by their `OVERLAYS` id in snake case (`palette`, `prompt`, `terminal`, `welcome`, …) |
+| `prompt` | The open prompt's `{"kind", "input"}` (`kind` is the `PromptKind` in snake case: `open`, `save_as`, …), or `null` |
+| `status` | The status line's message |
+| `messages` | How many entries the Messages drawer holds |
+| `terminals` | How many integrated terminals are open |
+| `quit` | Whether the App has quit |
+
+**The smoke script.** [`scripts/smoke.script`](../../scripts/smoke.script)
+covers the first-hour flows: the welcome screen, typing into an untitled
+buffer and saving it with Save As, closing, opening by path, editing and
+saving, reopening from the recent files, going to a file with the palette's
+file finder, Find, a palette command (Split Vertically) and quitting, and
+checks the saved file's bytes twice. It needs no optional feature.
+[`scripts/smoke-terminal.script`](../../scripts/smoke-terminal.script)
+covers the integrated terminal (it waits for the shell's answer to
+`echo vix-smoke-$((6*7))`, which only a running shell prints); a build
+without the `terminal` feature has no Tools → Terminal, so there
+`action tools.terminal` is an unknown action and the script is not run. Each is run from a copy in a fresh folder that is also the
+workspace, with `--locale en` (its waits read English text), an isolated
+`--config-dir` and `SHELL=/bin/sh`.
+`script_smoke::the_smoke_script_passes_headless` does exactly that with the
+built binary and also checks the state dumps (two panes after the split,
+the saved tab clean) and that the session was written inside the isolated
+folder and nothing in the home; `script_smoke::the_terminal_smoke_script_passes_headless`
+plays the terminal script (with the `terminal` feature) and checks the
+shell's answer on the screen and one terminal in the state. `script_smoke::a_wait_that_times_out_fails_with_its_line_and_the_screen`,
+`script_smoke::a_failed_file_assertion_fails_with_its_line`,
+`script_smoke::an_unknown_action_fails_and_a_bad_script_exits_2` and
+`script_smoke::the_environment_names_a_script_and_size_needs_one` check the
+exit statuses and reports; `playback::script::tests::errors_name_their_line`
+and `playback::script::tests::every_command_parses` the parser;
+`playback::player::tests::failures_name_the_line_and_stop_the_script` the
+player, panics included; `playback::headless::tests::a_script_drives_the_real_app_and_reads_its_screen_and_state`
+the headless host against a real App.
+
+Untested: Windows, where the smoke script's terminal step would need
+`cmd.exe` syntax (the smoke test runs on Unix only); the desktop GUIs'
+hosts, the CI workflow on every tag and weekly, the VHS demo reproduced
+from a script and the local control socket are later stages of T1037.
 
 ## Writing an integration test
 
@@ -268,10 +397,10 @@ screenshots are not covered (see `tasks.md` T831).
 
 `fuzz/` is a separate workspace (nightly + sanitizer instrumentation), so the
 root `cargo build` never touches it. Targets cover the code that parses input
-Vix did not write (29 targets): `textops`, `org_table`, `lsp_frame`, `vcard`, `conflict`,
+Vix did not write (30 targets): `textops`, `org_table`, `lsp_frame`, `vcard`, `conflict`,
 `http_request`, `query_replace`, `tabular_convert`, `structured_convert`,
 `macro_tokens`, `im_message`, `agent_frame`, `jupyter_wire`, `notebook`, `sql_split`, `edit_value`, `settings_toml`, `substitute`, `codeowners`,
-`acp_wire`, `cowork_invite`, `fhir_parse`, `hl7_message`, `irc_wire`, `jwt_decode`, `mcp_jsonrpc`, `modeline`, `org_parse`, `snippets_json`. See [`fuzz/README.md`](../../fuzz/README.md) for running them,
+`acp_wire`, `cowork_invite`, `fhir_parse`, `hl7_message`, `irc_wire`, `jwt_decode`, `mcp_jsonrpc`, `modeline`, `org_agenda`, `org_parse`, `snippets_json`. See [`fuzz/README.md`](../../fuzz/README.md) for running them,
 minimizing a crash, and adding a target. `.github/workflows/fuzz.yml` runs every
 target for two minutes each week (see [`spec/ci`](../ci/index.md)); a new target
 is added to its matrix too.
@@ -340,7 +469,7 @@ and `--in-diff <file>` limits it to a diff). Output goes to `mutants.out/`
 
 The pure crates on those paths carry their own benches under
 `crates/<crate>/benches/` (`vix-editor-core`, `vix-textops`, `vix-palette`,
-`vix-find-panel`, `vix-diff-view`, `vix-org`, `vix-greedy-wrap`,
+`vix-find-panel`, `vix-diff-view`, `vix-org`, `vix-greedy-wrap`, `vix-edit-table`,
 `vix-review`), each with `criterion` as a dev-dependency from
 `[workspace.dependencies]` and a `[[bench]]` entry with `harness = false`.
 They time the crate's own functions at large-input sizes (10,000 to 1,000,000
@@ -584,6 +713,7 @@ the same size.
 | `tui/src/app/git_stash_worktree.rs` | `crate::git::worktree_add(` | 1 | **Git → Worktrees → Add**; stands for the Git menu commands, which run on this thread except the partial-clone ones (T800f, [git-monorepos](../git-monorepos/index.md)) | The same 397–422 ms | Stays: a menu command the user started and waits for; partial-clone fetches already moved (T800f). |
 | `crates/vix-git/src/lib.rs` | `"--is-inside-work-tree"` | 1 | The `git rev-parse` every Git action makes first | 7.2 ms; 107–158 ms under other load ([git-monorepos](../git-monorepos/index.md)) | Stays: short, and the action needs the answer before it can start. |
 | `crates/vix-git/src/lib.rs` | `"--get-regexp"` | 1 | Once per directory, the `git config` that tells a partial clone | 6.1 ms | Stays: once per directory. |
+| `tui/src/app/forward.rs` | `crate::git::run(` | 1 | `git config --get core.editor` when a terminal opens with forwarding on and no editor in the environment, so `GIT_EDITOR` is left to it (T1048) | Under 20 ms, worst of 30 on 2026-12-17 (same machine; includes the timer's own process start) | Stays: once per new terminal, which starts a shell process anyway. |
 | `tui/src/app/git.rs` | `crate::git::diff_marks(` | 1 | The change gutter's Myers diff | Bounded: a 40 ms deadline, none over 50,000 lines (T574, [vix-git](../../crates/vix-git/spec/index.md)) | Stays: bounded by design. |
 | `tui/src/app/native_agents.rs` | `self.conversation.save()` | 4 | An agent conversation save ([ai-agents/storage](../ai-agents/storage.md)): the transcript rewritten whole, synced, once per reply and per prompt | 15 ms for a 1 MiB transcript, twice when the chooser entry changes; grows with the conversation | Stays for now: the save is what makes a reply durable; open item in the storage spec. |
 | `tui/src/app/native_agents.rs` | `spawn(&turn.argv(), &cwd)` | 1 | Starting the provider process and its first write ([ai-agents/providers](../ai-agents/providers.md)) | 1.8 ms to spawn and reap a process | Stays: quick; the turn itself runs on reader threads. |
@@ -601,6 +731,84 @@ the same size.
 | `tui/src/stall.rs` | `append(&path, &stall.line(` | 1 | The stall record's one line (T921) | 0.09 ms | Stays: only after an input already stalled. |
 | `tui/src/app/acp.rs` | `.output()` | 3 | Nothing: an ACP terminal's captured output, already in memory | — | Not a process call; listed because the scan matches the name. |
 | `tui/src/app/oc/workspace.rs` | `.output()` | 1 | `devcontainer up`, inside `start_remote_job` | — | Already on a worker thread, not this one. |
+
+### The smell ratchet (T995)
+
+A branch may not add code smells. `scripts/smell-ratchet`, a step of
+`scripts/check` (push and full tiers, after the generated-docs checks), counts
+four things in this checkout and in its merge base with `main`, both from the
+trees, and fails when the branch has more (lesson from
+[Romacs](../lessons/romacs/index.md)):
+
+| Smell | Rule |
+| ----- | ---- |
+| A file over 800 lines | No such file may grow, and no file may newly pass 800 lines |
+| `.unwrap()` and `.expect(` calls | The total may not grow |
+| `#[allow(…)]` and `#[expect(…)]` attributes (inner ones too) | The total may not grow |
+| `TODO` and `FIXME` line comments with no task id (`T123`) on the line | The total may not grow |
+
+Nothing is stored: the base's counts are read from its tree on every run, so
+there is no baseline file to update or to merge. A drop needs no record. A
+total, not a per-file count, is compared for the last three, so moving code
+between files passes. A deliberate new instance is declared where it is:
+`SMELL(reason)` on its line takes the line out of the count, and
+`SMELL(reason)` in a file's first ten lines lets a long file grow. The failure
+names each file that grew, with the count before and after. Without a `main`
+branch the step is skipped, and on `main` itself only uncommitted changes are
+compared; `--base REV` compares with another commit.
+
+What is counted is the non-test Rust under `src/` of `tui/`, `crates/vix-*`
+and `gui/vix-*`:
+
+- not a file in a `tests` directory or named `tests.rs`, `*_tests.rs`,
+  `tests_*.rs` or `test_*.rs`;
+- not a file with a `#[test]` outside a test module (a test module of its
+  own, such as `cov_r3.rs`);
+- in any other file, only the code before the first `#[cfg(test)]` at the
+  start of a line, since the test module comes last (code after it is not
+  counted). A file's length is the whole file's.
+
+Calls and attributes are found with comments and string literals blanked, so
+one in a doc example or a string is not counted. A note is a line comment
+whose text starts with `TODO` or `FIXME`, or that has `TODO:`, `TODO(`,
+`FIXME:` or `FIXME(`; the bare word in a sentence (Org's `TODO` keyword) is
+not one.
+
+There is one counter: `count_smells` and `smells` in
+`tui/tests/support/quality_metrics.rs`, printed by `cargo run --example
+list_commands -- --smells [ROOT]` as one tab-separated line per file, and
+totalled in the "Code smells" section of
+[`docs/reference/quality-metrics.md`](../../docs/reference/quality-metrics.md).
+Its tests are in `tui/tests/quality_metrics.rs`
+(`smells_count_code_outside_tests_and_skip_declared_lines`,
+`a_long_file_reports_its_length_unless_declared`,
+`the_smell_table_covers_non_test_source_files_only`).
+`scripts/test-smell-ratchet` tests the comparison in a scratch repository with
+a stand-in counter: planted growth of each kind fails, and a declared line, a
+moved smell and a drop pass.
+
+### Traps beside the code (T1000)
+
+A crate spec says what the crate does; what has bitten someone changing it
+used to live only in an agent's private memory. A spec page may now end with a
+`## Traps` section (lesson from [Romacs](../lessons/romacs/index.md)): a list
+of at most 20 lines, each trap one item that says what goes wrong, what to do
+instead, and the task or commit that found it. `scripts/check-docs` fails a
+Traps section that is longer, holds anything but list items, or has a trap
+with no task id or commit (it runs a self-test first). A trap that no longer
+applies is deleted, not kept as history.
+
+`scripts/notes` prints the Traps and the `## Tests…` sections of the specs
+that own the files changed since the merge base with `main` (the base and the
+changed files come from `scripts/test-impact`), or of the paths given;
+`--all` prints every trap. A file in a package is owned by that package's
+`spec/` directory (the GUIs share `gui/spec`); `scripts/`, the forge
+workflows and the root Cargo and toolchain files by
+[`spec/local-ci`](../local-ci/index.md) and [`spec/ci`](../ci/index.md); a
+test file by this page as well. Run it before changing code and put its output
+in a worktree agent's brief
+([`agents/workflow.md`](../../agents/workflow.md#briefing-a-worktree-agent)).
+`scripts/test-notes` tests it in a scratch repository.
 
 ### Every test a spec names exists (T920)
 
@@ -653,6 +861,20 @@ stopped catching any of them fails the gate. The owner check before a new
 crate, module or responsibility is a step of the
 [workflow](../../agents/workflow.md) rather than a check: a search proves
 nothing a script can read.
+
+### The closest check per kind of change (T1047)
+
+The contributor guide's table "[Where to start and the closest
+check](../../agents/workflow.md#where-to-start-and-the-closest-check)" names,
+for each kind of change, where to start and the narrowest check that covers
+it while iterating; the full `scripts/check` gate still runs before landing.
+`scripts/check-docs` keeps the table honest: every command in its "Closest
+check" column must exist (a `scripts/` file present and executable, or run
+through `sh` or `python3`; a cargo command whose `-p` package, `--test`
+target, `--example` and test-module filter all exist), and a command of any
+other kind fails. A self-test on a planted table with a missing script, an
+unknown package, test target, test module and example, a command that is not
+a script or cargo, and a cell with no command runs first.
 
 ### Project-specific lints (T833)
 
@@ -896,6 +1118,34 @@ also checks that the hook still names that file. The hook's side is tested by
 `scripts/test-attest`, which also checks that `tui/tests/code_lints.rs` still
 compiles alone with `rustc` (no crate), as the hook runs it that way.
 
+## Slope probes
+
+A cost that grows with a buffer's size or a session's history is a defect
+even when each step is fast today (T999, Romacs's rule). A slope probe in
+`tui/tests/slope/` times one operation at a size N and at 8N and fails
+when the ratio is over the bound for the operation's expected class:
+`Class::Constant` accepts 3, `Class::Linear` 24 (quadratic growth gives
+64). Each figure is the fastest of seven runs, N and 8N interleaved, and a
+machine whose 1-minute load is over 10 (T886's limit) gives no result
+instead of a verdict. `a_planted_quadratic_probe_fails` checks the harness
+tells a quadratic cost from a linear one.
+
+The probes: typing into a 10,000- and an 80,000-line buffer
+(`typing.rs`), and an edit with its undo after 1,000 and 8,000 edits
+(`undo.rs`), which found that once the history was full, every edit after
+an undo walked the whole root-to-current path to prune (about 0.4 ms an
+edit; fixed in `History::prune`), and twenty frames with the Messages dock
+open and 2,000 and 16,000 messages (`messages.rs`), which found that each
+frame built and cloned a row for every message a session had collected
+(5 ms a frame at 2,000, 31 ms at 16,000; now only the rows on screen),
+and a key plus a frame with 50 and 400 tabs open (`tabs.rs`, flat).
+
+To add one: a new file in `tui/tests/slope/` with a `#[test]` that calls
+`check(name, class, n, setup)`, where `setup(size)` builds the fixture
+(not timed) and returns the operation to time; make the operation take a
+millisecond or more at N (repeat it), so timer noise does not decide; and
+add the file to `mod.rs`.
+
 ## Flaky tests
 
 A test that fails now and then is a race until shown otherwise, usually in the
@@ -1056,6 +1306,27 @@ lint above enforces the form and that the task is still open; a quarantined
 test still runs with `--ignored` and under `scripts/flaky-hunt`
 (`-- --ignored`). Fixing it removes the attribute in the same change that
 ticks the task. Quarantine is the exception: no test is in it today.
+
+## Traps
+
+- A git fixture turns off `commit.gpgsign` and `tag.gpgsign`, or isolates the
+  global config. With a developer's `tag.gpgsign=true`, a plain `git tag v1`
+  fails with "no tag message?" (61699474).
+- A PTY test does not assert on the output of a command that exits at once:
+  on macOS under load the line can be lost, and a fixed sleep before reading
+  a child's output is a race (T884).
+- `post_quantum::nothing_builds_a_library_without_the_hybrid` runs
+  `cargo tree --offline` for every target, so a fresh machine needs
+  `cargo fetch` first (landing T991).
+- A comment added to a test file can move a rounded count in
+  `docs/reference/quality-metrics.md`; regenerate it before the gate
+  (13135f8a).
+- The theme is one process-wide value and every `App` built applies its
+  saved theme to it, so a test of another theme loses races with tests
+  running beside it. Check the theme held for the whole frame and retry
+  (`styles_theme_other_than_default`, ce5c0804).
+- A chaos-monkey "HANG" can be slowness. Replay with the report's whole
+  command, `--events` included, and `--slow 100` to see which events (T977).
 
 ## Test impact
 

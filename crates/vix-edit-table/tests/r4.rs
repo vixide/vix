@@ -171,54 +171,61 @@ fn structural_edits_insert_and_delete_rows_and_columns() {
 }
 
 #[test]
-fn sort_orders_numerically_ascending_and_descending_and_keeps_the_header() {
+fn sort_cycles_ascending_descending_off_and_keeps_the_header() {
     let mut g = grid();
     ch(&mut g, 'l');
     ch(&mut g, 's');
     assert_eq!(g.to_text(), "name,qty\na,9\nb,10\nc,100\n");
-    ch(&mut g, 'S');
+    assert!(g.is_dirty(), "saving would write the order shown");
+    ch(&mut g, 's');
     assert_eq!(g.to_text(), "name,qty\nc,100\nb,10\na,9\n");
-    ch(&mut g, 'u');
-    assert_eq!(g.to_text(), "name,qty\na,9\nb,10\nc,100\n");
-    // Text columns sort lexically; a tiny grid is left alone.
+    ch(&mut g, 's');
+    assert_eq!(
+        g.to_text(),
+        "name,qty\nb,10\na,9\nc,100\n",
+        "off: the stored order"
+    );
+    // Text columns sort without regard to case; another column starts ascending.
+    ch(&mut g, 's');
     ch(&mut g, 'h');
-    ch(&mut g, 'S');
-    assert_eq!(g.to_text(), "name,qty\nc,100\nb,10\na,9\n");
-    let mut tiny = Grid::from_text("h\nx\n", false);
+    ch(&mut g, 's');
+    assert_eq!(g.to_text(), "name,qty\na,9\nb,10\nc,100\n");
+    let mut tiny = Grid::from_text("h\n", false);
     ch(&mut tiny, 's');
-    assert!(!tiny.is_dirty());
+    assert_eq!(tiny.to_text(), "h\n");
 }
 
 #[test]
-fn find_wraps_is_case_insensitive_and_repeats_with_n() {
+fn the_filter_is_case_insensitive_and_n_wraps() {
     let mut g = Grid::from_text("k,v\nApple,1\nbanana,2\napricot,3\n", false);
     ch(&mut g, '/');
     assert!(g.is_finding());
     text(&mut g, "ap");
     press(&mut g, KeyCode::Backspace);
-    press(&mut g, KeyCode::Up); // ignored while finding
+    press(&mut g, KeyCode::Up); // ignored while filtering
     text(&mut g, "p");
     assert_eq!(g.find_buffer(), "ap");
+    assert_eq!(g.row_count(), 3, "the header, Apple and apricot");
     press(&mut g, KeyCode::Enter);
     assert!(!g.is_finding());
+    ch(&mut g, 'n');
     assert_eq!((g.row(), g.col()), (1, 0));
     ch(&mut g, 'n');
-    assert_eq!((g.row(), g.col()), (3, 0));
+    assert_eq!((g.row(), g.col()), (2, 0));
     ch(&mut g, 'n');
     assert_eq!((g.row(), g.col()), (1, 0), "wraps around");
-    // Escape abandons a search; a query with no match leaves the cursor.
+    // Escape clears the filter.
     ch(&mut g, '/');
     text(&mut g, "zzz");
+    assert_eq!(g.row_count(), 1, "only the header");
     press(&mut g, KeyCode::Esc);
     assert_eq!(g.find_buffer(), "");
-    ch(&mut g, '/');
-    text(&mut g, "zzz");
-    press(&mut g, KeyCode::Enter);
-    assert_eq!((g.row(), g.col()), (1, 0));
-    // `n` with no query at all does nothing.
+    assert_eq!(g.row_count(), 4);
+    // `n` with no query at all moves nothing and says so.
     let mut fresh = grid();
     ch(&mut fresh, 'n');
     assert_eq!((fresh.row(), fresh.col()), (0, 0));
+    assert!(fresh.take_status().is_some());
 }
 
 #[test]

@@ -1,0 +1,8 @@
+* Lunch
+<2026-12-14 Mon 12:30>
+* Standup
+<2026-12-14 Mon 09:15-09:30>
+* TODO Call
+SCHEDULED: <2026-12-14 Mon 15:00>
+* TODO Untimed
+SCHEDULED: <2026-12-14 Mon>

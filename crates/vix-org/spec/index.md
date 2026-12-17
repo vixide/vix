@@ -20,6 +20,14 @@ headline structure, TODO/checkbox toggling, folding, and lightweight export.
 
 ## Headline folding and highlighting
 
+An `.org` file opens as its `#+STARTUP:` visibility asks, as in Emacs Org
+(`org::startup_folds`, T1015): `overview` (or `fold`) folds the top-level
+subtrees, `content` folds every headline with no child headlines and every
+drawer (so, unlike Org, a parent's own text above its first child stays in
+view), `showall` (or `nofold`) folds the drawers, and `showeverything` or no
+such word (Org's default) folds nothing; the last of these words wins. Folds
+are not remembered between sessions yet.
+
 **Tab** on a headline folds its subtree: every line up to the next headline
 of the same or a higher level stays hidden behind the headline, and Tab
 again shows it. A headline with no body has nothing to fold (the status line
@@ -93,27 +101,29 @@ The **Org** menu (`Alt+O`):
 | Editing → Insert Block → * | `org.block.*` | Insert an empty `#+begin_<kind>`/`#+end_<kind>` block: src, example, quote, center, verse, comment. |
 | Editing → Edit Source Block | `org.edit_src` | Org `C-c '`: with the cursor in a `#+begin_src` block, open its body in a dedicated tab; the same action there writes the edited body back into the block (re-validating the fence line) and closes the tab. Switching to a file-backed tab first abandons the pending edit. |
 | Editing → Footnote New/Jump | `org.footnote` | Org `C-c C-x f`, all three behaviors: on a `[fn:x]` reference jump to its definition; on a definition line jump back to the first reference; elsewhere insert the next numbered reference and append its definition under a `* Footnotes` headline (created when missing). |
-| Archive → Archive Subtree to File | `org.archive.subtree` | Move the subtree into the sibling `<file>_archive` file (created/appended), promoted to level 1 and stamped with an `:ARCHIVE_TIME:` property. Needs a saved file. |
+| Archive → Archive Subtree to File | `org.archive.subtree` | Move the subtree into the sibling `<file>_archive` file (created/appended), promoted to level 1 and stamped as Org 9.8.7 stamps it (`ARCHIVE_TIME`, `ARCHIVE_FILE` with `~` for the home folder, `ARCHIVE_OLPATH`, `ARCHIVE_CATEGORY`, `ARCHIVE_TODO`, `ARCHIVE_ITAGS`, each left out when empty; `archive_subtree_in`). A new archive file starts with Org's header, and entries are separated by a blank line. Needs a saved file. |
 | Archive → Toggle ARCHIVE Tag | `org.archive.tag` | Add/remove the `:ARCHIVE:` tag on the governing headline. |
 | Hyperlinks → Store Link to Here | `org.link.store` | Remember a `[[file:rel::line][rel:line]]` link to the cursor; it seeds the next Insert Link… prompt. |
 | Hyperlinks → Insert Link… | `org.link.insert` | Prompt for target then description, insert `[[target][description]]` (bare `[[target]]` when the description is empty). |
 | Hyperlinks → Follow Link | `org.link.follow` | Open `file:` links in the editor (honoring a `::line` suffix), copy `http(s):`/`mailto:` URLs to the clipboard (a TUI has no browser), resolve `id:` links by scanning project `.org` files for the matching `:ID:` property (opens that file at its headline), and jump to the matching headline for internal `*Headline` targets. |
 | Hyperlinks → Next/Previous Link | `org.link.next` / `org.link.prev` | Move the cursor to the adjacent `[[…]]` link in the buffer. |
-| Cycle TODO | `org.cycle_todo` | Cycle the headline keyword: none → `TODO` → `DONE` → none. |
+| Cycle TODO | `org.cycle_todo` | Cycle the headline keyword within its set: the file's `#+TODO:`, `#+SEQ_TODO:` and `#+TYP_TODO:` lines (one set each; before `\|` not done, after done, with no `\|` the last word done; `(t!)` suffixes are not part of a keyword), else the host's default sets (`vix_org::set_default_todo_keywords`, the App's `org_todo_keywords` setting, per thread), else `TODO \| DONE`. From no keyword it takes the first set's first state; after a set's last state, none (T1010, as Org 9.8.7). A task whose planning line has a repeater (`<… +1w>`, `++1m`, `.+1d`) does not stay done: its dates move on, it goes back to its set's first state (a `#+TYP_TODO:` set: the state it had), and `:LAST_REPEAT:` and a state line record it, as in Org (T1011). The agenda's `t` does the same. |
+| TODO Keywords → Next Keyword / Previous Keyword | `org.todo.next` / `org.todo.previous` | Step the headline's keyword to the next or previous one in all the file's `#+TODO` sets taken as one list, no keyword before the first and after the last (Org `S-Right`/`S-Left`, `shift_todo_at`); repeats and logs like Cycle TODO. No key yet (Shift+arrows select text). |
+| TODO Keywords → Next Keyword Set / Previous Keyword Set | `org.todo.next_set` / `org.todo.previous_set` | Change the keyword to the first one of the next or previous `#+TODO` set, wrapping round (Org `C-S-Right`/`C-S-Left`, `switch_todo_set_at`). |
 | Priority Up | `org.priority.up` | Move the headline's `[#X]` priority cookie one step toward `org_priority_highest` (setting no cookie yet → `org_priority_default`; clamped at `org_priority_highest`, no wraparound). |
 | Priority Down | `org.priority.down` | Same, toward `org_priority_lowest`. |
-| Mark Done with Note… | `org.close_note` | Prompt for a closing note (multiline; Alt+Enter = newline), then mark the headline `DONE`, stamp `CLOSED: [now]` under it, and log the note into its `:LOGBOOK:` drawer. |
-| Toggle Checkbox | `org.toggle_checkbox` | Toggle a list item's `[ ]` ⇄ `[x]`. |
+| Mark Done with Note… | `org.close_note` | Prompt for a closing note (multiline; Alt+Enter = newline), then mark the headline `DONE`, stamp `CLOSED: [now]` at the front of its planning line (or on a new one), and log the note into its `:LOGBOOK:` drawer. |
+| Toggle Checkbox | `org.toggle_checkbox` | Toggle a list item's `[ ]` ⇄ `[X]` (`[x]` is read as checked too). |
 | Update Statistics | `org.update_statistics` | Recompute every checkbox parent state and `[/]`/`[%]` cookie in the buffer. |
-| Tags & Properties → Set Tags… | `org.set_tags` | Prompt (seeded with the current tags) and replace the governing headline's trailing `:tag:tag:` group; empty input clears them. |
-| Tags & Properties → Set Property… | `org.set_property` | Prompt for `NAME VALUE`; create or update the `:NAME:` line in the headline's `:PROPERTIES:` drawer (created after any planning line when missing). |
+| Tags & Properties → Set Tags… | `org.set_tags` | Prompt (seeded with the current tags) and replace the governing headline's trailing `:tag:tag:` group, aligned as Org aligns it (ending at display column 77, Org's default `org-tags-column`, or one space after a longer heading); empty input clears them. |
+| Tags & Properties → Set Property… | `org.set_property` | Prompt for `NAME VALUE`; create or update the `:NAME:` line in the headline's `:PROPERTIES:` drawer (created after any planning line when missing), written as Org writes it: at the drawer's (or planning line's) indentation, the name padded to 10 (`:NAME:     VALUE`). |
 | Tags & Properties → Column View → Turn On | `org.column_view` | Org `C-c C-x C-c`: open the interactive, write-through Column View overlay on the outline at the cursor (see [Column view](#column-view) below). |
 | Tags & Properties → Column View → Quick Column Export | `org.column_view_export` | The old one-shot behavior: tabulate every headline (ITEM indented by level, TODO, PRIORITY, TAGS) as a static Org table in a new tab. |
 | Tags & Properties → Column View → Dynamic Block → Insert… | `org.columns.insert_dblock` | Prompt for a `:id` scope, then insert a fresh `#+BEGIN: columnview ... #+END:` block at the cursor. |
 | Tags & Properties → Column View → Dynamic Block → Update at Point | `org.columns.update_dblock` | Recompute the `columnview` dblock the cursor is on (`C-c C-x C-u`). |
 | Tags & Properties → Column View → Dynamic Block → Update All | `org.columns.update_all_dblocks` | Recompute every `columnview` dblock in the buffer. |
 | Dates & Scheduling → Insert Timestamp | `org.timestamp` / `org.timestamp_inactive` | Insert `<today Dow>` (active) or `[today Dow]` (inactive) at the cursor. |
-| Dates & Scheduling → Schedule Item… / Deadline… | `org.schedule` / `org.deadline` | Prompt for a `YYYY-MM-DD` date (seeded with today) and set the headline's `SCHEDULED:`/`DEADLINE:` entry — replacing it on an existing planning line, appending there, or inserting a planning line after the headline. |
+| Dates & Scheduling → Schedule Item… / Deadline… | `org.schedule` / `org.deadline` | Prompt for a `YYYY-MM-DD` date (seeded with today) and set the headline's `SCHEDULED:`/`DEADLINE:` entry — replacing it on an existing planning line, putting it at the front of that line (as Org does), or inserting a planning line after the headline. |
 | Dates & Scheduling → Date 1 Day Later/Earlier | `org.date_up` / `org.date_down` | Shift the date under the cursor by ±1 day, rewriting its weekday. |
 | Clock In | `org.clock_in` | Insert an open `CLOCK: [now]` entry at the cursor (local time). |
 | Clock Out | `org.clock_out` | Close the most recent open `CLOCK:` entry with the end time and `=> H:MM` duration. |
@@ -265,7 +275,7 @@ buffer:
 
 | Item | Action | Org key | Builder | Shows |
 | ---- | ------ | ------- | ------- | ----- |
-| Weekly/Daily Agenda | `org.agenda` | `a` | `org::agenda_items` | `DEADLINE:`/`SCHEDULED:` items grouped by date, plus unscheduled `TODO`s. |
+| Weekly/Daily Agenda | `org.agenda` | `a` | `agenda_view_mapped` (`tui/src/app/org/agenda_span.rs::the_span_keys_change_the_agenda`) | A week from today laid out as Org's agenda (see "Agenda dates as Org computes them"); in the agenda buffer `d`, `w` and `m` show a day, a week or the month, `f`/`b` move a span forward or back (a month by months), and `.` returns to today. Unscheduled TODOs are in the Global TODO List, as in Org. |
 | Global TODO List | `org.agenda.todo` | `t` | `org::todo_list` | Every not-`DONE` `TODO` headline. |
 | Match Tags/Property… | `org.agenda.match` | `m` | `org::tags_match` | Headlines whose trailing `:tags:` satisfy a query (`+tag`, `-tag`, bare `tag`; case-insensitive — a pragmatic subset of Org's match syntax). |
 | Search… | `org.agenda.search` | `s` | `org::search` | Headlines whose entry body contains **all** the given keywords. |
@@ -278,6 +288,33 @@ place (keeping the cursor line) — mirroring Emacs `org-agenda-todo`. The pure
 builders return `Vec<AgendaItem>` (each carrying its source line); `render_agenda`
 / `render_list` turn those into the buffer text plus a line→item map so the host
 can act on the line under the cursor.
+
+#### Agenda dates as Org computes them (T1012)
+
+`org::agenda_view(files, start, days, today, width)` lays out `days` days from
+`start` exactly as Org 9.8.7's `org-agenda-list` does with no time grid and
+`org-agenda-start-on-weekday` nil (checked with the Emacs golden cases under
+`agenda/`): a `Day-agenda`, `Week-agenda` or `N days-agenda` header with the
+ISO weeks covered, a line per day (`Monday     14 December 2026 W51`, the
+week on Mondays), and under it each entry as `  category:  time-field
+leader text` with tags ending at column `width - 1`. On **today** a deadline
+warns `In N d.:` within 14 days (or its own `-Nd` cookie), an overdue one
+shows `N d. ago:` from its base date, and a past scheduled item stays as
+`Sched. Nx:` until done; on other days a deadline or scheduled item shows
+only on its own date or a repeater's occurrence (`+`, `++`, `.+`; days,
+weeks, months, years), plain active timestamps on their day, and a range
+`(k/n):` on each of its days. Done items never warn and a done past
+scheduled item is not carried; a done item on its own date shows, as Org's
+defaults have it. A day's lines are timed first, by time (`12:30......`,
+` 9:15-9:30`), then by Org's urgency (a deadline's priority, minus days to
+it on today; a scheduled item's 99 + days since + priority; priority 2000
+for `[#A]`, 1000 for `[#B]` or none, 0 for `[#C]`), deadlines before
+scheduled before timestamps when equal. A title's own timestamps are not
+shown in its text. A span is a month ("Month-agenda") when it starts on a
+1st and covers that month (a numeric 31-day span from a 1st reads the same,
+where Org says "31 days-agenda"). `agenda_view_mapped` also gives each
+line's `(file, headline line)`, which the App's agenda uses for `t`;
+`tui/src/app/org/agenda_span.rs` holds the span keys.
 
 Marking a task `DONE` with a note (`C-u C-c C-t`) uses `org::close_headline`,
 which forces the keyword to `DONE`, inserts (or refreshes) a `CLOSED: [now]`
@@ -618,6 +655,137 @@ Org *content* insertion (snippets, inline markers, blocks) lives under
 - A weekday after a date (`2026-08-05 Wed`) is recognized only as one of the
   English abbreviations `Mon`..`Sun` as a whole word; any other word after a
   date is prose, so shifting the date leaves it alone.
+
+## Compared with Org
+
+How Vix's Org support stands against Org 9.7 in Emacs, area by area (T1007):
+**Yes** where Vix does what Org does, **Partial** where it does part of it
+(what is missing follows), **No** where it does not. Each Yes and Partial
+row names the tests that cover it. A change to what Vix supports changes its
+row in the same commit.
+
+| Area | Vix | What is missing, and the tests |
+| ---- | --- | ------------------------------ |
+| Outline and folding | Partial | Headlines and drawers fold, Tab per subtree and Shift+Tab for the buffer, and a file opens folded as its `#+STARTUP:` `overview`, `content` or `showall` asks (T1015); a subtree has two states (folded, shown), not Org's three (folded, children, subtree). `org::tab_folds_an_org_headline_without_a_language_server`, `org::org_tab_folds_drawer_under_cursor`, `tui/src/app/org/tests.rs::tab_folds_drawers_and_shift_tab_cycles_globally`, `tui/src/app/org/startup.rs::an_org_file_opens_folded_as_its_startup_asks` |
+| Cycling and narrowing | Partial | Heading navigation (parent, previous, next, same level); no narrowing to a subtree (`C-x n s`). `tui/src/app/org/tests.rs::new_heading_navigation_and_missing_targets` |
+| TODO keywords and logging | Partial | Cycle TODO, repeats, priority, Mark Done (a set's first done state), statistics cookies (any done state counts), the agenda's TODO lists, stuck projects, the TODO sparse tree and the plain column view follow the file's `#+TODO:`/`#+SEQ_TODO:`/`#+TYP_TODO:` sets (`keywords.rs`, goldens under `keywords/`); column view reads keywords by the sets too, and its `TODO` column offers the file's keywords (`todo_keywords_in`) when it has no `TODO_ALL` list; a keyword marked `!` (or `@`, its note not asked for yet) logs `- State "NEW" from "OLD" [now]` when entered, `/!` when left, newest first after the planning line and drawer, and `#+STARTUP: logdone` (else the host's default, `set_default_logging`, the App's `org_log_done` setting) stamps `CLOSED:` on entering a done state and takes it off on leaving one; with `#+STARTUP: logdrawer` (else `org_log_into_drawer`) the state line goes into the entry's `:LOGBOOK:` drawer, made after the planning line and property drawer at the planning line's indentation when missing, newest first above any `CLOCK:` lines (`logging.rs`, goldens under `logging/`); `shift_todo_at` (Org `S-Right`/`S-Left`: the next or previous keyword in all the sets as one list, no keyword at both ends) and `switch_todo_set_at` (`C-S-Right`/`C-S-Left`: the next or previous set's first keyword, wrapping) repeat and log like Cycle TODO (goldens under `keywords/`), from Org → TODO Keywords (no key yet); the `org_todo_keywords` setting gives the sets of a file with none (`set_default_todo_keywords`); no fast selection yet (T1010); Mark Done with Note writes `CLOSED:` and a `:LOGBOOK:` note. `org::emacs_org_ctrl_c_chords_cycle_todo_and_close_with_note`, `tui/src/app/org/tests.rs::closing_with_a_note_needs_a_headline` |
+| Repeaters | Partial | Marking a task with a `+`, `++` or `.+` repeater (hours, days, weeks, months, years) done moves its `SCHEDULED:`/`DEADLINE:` dates on, keeps times, ranges and warning cookies, sets it back to `TODO`, sets `:LAST_REPEAT:` and logs the state change; no `org_log_repeat` setting or `#+STARTUP: nologrepeat`, and the keyword set is the fixed one. `crates/vix-org/src/repeat.rs::a_weekly_task_done_moves_on_a_week_and_logs_it`, `crates/vix-org/src/repeat.rs::month_ends_and_leap_days_roll_over`, `crates/vix-org/src/repeat.rs::hour_repeaters_move_the_time_and_the_date_past_midnight`, `tui/src/app/org_repeat.rs::cycle_todo_moves_a_repeating_task_on` |
+| Priorities and tags | Partial | Priority up and down within the configured range; Set Tags on a headline; no tag inheritance, no `#+TAGS:` list or fast tag selection. `tui/src/app/org/tests.rs::promote_demote_cycle_and_priority_rewrite_the_headline`, `tui/src/app/org/tests.rs::archive_tag_tags_and_properties` |
+| Lists and checkboxes | Partial | Checkboxes toggle and update their parents and `[/]`/`[%]` cookies; no list commands (new item, renumbering, bullet cycling). `org::org_checkbox_toggle_updates_parents_and_cookies`, `org::org_ctrl_c_ctrl_c_toggles_checkbox` |
+| Tables and formulas | Partial | Align, field motion, structure edits, sorting, rectangles and `#+TBLFM:` column and field formulas; no Calc or Lisp formulas, no unit conversions. `org::org_table_modifier_chords_edit_and_move_within_the_table`, `crates/vix-org-table/tests/coverage_r3.rs::formulas_aggregates_and_formats`, `crates/vix-org-table/tests/coverage_r3.rs::recalc_realigns_and_applies_adjacent_tblfm` |
+| Timestamps and dates | Partial | Active and inactive timestamps, `SCHEDULED:`/`DEADLINE:` by date, a date shifted a day at a time; no time of day or ranges in the prompts, no shifting by hour, month or year. `tui/src/app/org/tests.rs::planning_and_timestamps` |
+| Agenda | Partial | The agenda laid out as `org-agenda-list` lays it out (deadline warnings from `org_deadline_warning_days` or a `-Nd` cookie, overdue and past-scheduled carry-over, repeaters, day/week/month spans on `d`/`w`/`m`, `f`/`b`/`.`; 29 goldens under `agenda/`), the global TODO list, tag match, search and stuck projects, with `t` changing a task in its file; no custom agenda commands, no agenda column view. `org::org_agenda_views_list_todos_matches_searches_and_stuck_projects`, `org::org_agenda_t_cycles_task_in_its_source_file`, `org::agenda_file_list_add_remove_clear_and_lock_report_their_state`, `tui/src/app/org/agenda_span.rs::the_span_keys_change_the_agenda` |
+| Capture | Partial | Templates with prompts, into a file, a headline, a date tree or an `id:`, clocked or not; no `%(sexp)` expansions (no Lisp). `org::org_capture_field_prompts_preview_the_template_in_progress`, `tui/src/app/org/tests.rs::captures_file_into_files_headlines_datetrees_and_ids`, `tui/src/app/org/tests.rs::clocked_captures_get_a_clock_line` |
+| Refile | Partial | Within the buffer, to any headline outside the subtree; not to another file (T1014). `tui/src/app/org/tests.rs::refile_chooser_lists_targets_and_moves_the_subtree` |
+| Archive | Partial | To the sibling `<file>_archive` with Org's `ARCHIVE_*` context and file header, and the `ARCHIVE` tag; no `#+ARCHIVE:` location, no archive sibling. `org::org_archive_subtree_moves_it_to_the_archive_file`, `tui/src/app/org/tests.rs::archiving_moves_a_subtree_to_the_sibling_archive_file` |
+| Links and IDs | Partial | Store, insert, follow and move between links; `file:`, `id:`, internal headline and web links; no custom link types or abbreviations. `org::org_store_and_follow_links`, `tui/src/app/org/tests.rs::following_file_and_id_links_opens_the_target` |
+| Properties and drawers | Partial | Set Property, `:PROPERTIES:` drawers, drawer folding; properties are not inherited. `tui/src/app/org/tests.rs::archive_tag_tags_and_properties`, `org::org_tab_folds_drawer_under_cursor` |
+| Clocking | Partial | Clock in and out at the cursor, a per-headline time report; no `clocktable` block, no idle detection. `tui/src/app/org/tests.rs::clocking_in_and_out_and_the_time_report`, `org::org_capture_inserts_todo_and_time_report_tabulates` |
+| Column view | Partial | The interactive overlay, `COLUMNS` specs, summary types, write-back and the `columnview` dynamic block ([Column view](#column-view)); none in the agenda. `tui/src/app/org_table/tests.rs::column_view_opens_handles_keys_and_closes` |
+| Babel | Partial | Edit a block in its own tab; evaluation in a Jupyter kernel (the opt-in `jupyter` build) with Org's `#+RESULTS:` forms; no other languages' backends, no tangling, no noweb. `org::org_edit_src_round_trips_a_block_body`, `jupyter::org_results_insert_replace_append_and_silent`, `jupyter::org_eval_never_refuses_and_query_always_asks` |
+| Export | Partial | Markdown, HTML, LaTeX and iCalendar into a new tab ([Export mapping](#export-mapping-pragmatic)); no `#+OPTIONS:`, no ODT or PDF, no publishing. `tui/src/app/org/tests.rs::exports_open_a_new_tab_with_the_converted_text`, `org::org_menu_edits_headlines_and_exports` |
+| Search and sparse trees | Partial | A sparse tree of `TODO`s or of a text match; no sparse tree by tag, property or regular expression. `tui/src/app/org/tests.rs::sparse_trees_fold_and_prompt` |
+| Roam | Partial | Nodes, `id:` links, backlinks, dailies, tags, aliases, refs, a graph and org-node's subtree nodes, by rescanning the files; no database, no node capture templates. `crates/vix-roam/src/lib.rs::backlinks_separate_linked_and_unlinked`, `crates/vix-roam/src/lib.rs::nodeify_adds_id_drawer`, `org::org_node_nodeify_extract_and_dead_links` |
+
+## Writing statistics (T1017)
+
+`vix_org::prose_count(text)` counts the words and characters of the prose in an
+Org text (a file, a subtree or a selection): headline titles without stars,
+TODO keyword, priority, statistics cookies or tags, and body text, a link
+counting as its description (or its target when it has none). Keyword lines
+(`#+…`), drawers, planning lines, comments, tables and blocks
+(`#+begin_…` to `#+end_…`) are not prose. A word is a run of non-space
+characters holding a letter or a digit; characters are those of the words and
+the single spaces between them. `file_word_goal` reads `#+WORD_GOAL:`
+and `heading_word_goal` the `WORD_GOAL` property of the heading at a
+line. **Tools → File Information** shows them for an Org buffer (prose words
+against the file's goal, characters, reading time, the heading at point's
+words against its goal, and the selection's), counted when the panel opens
+(`vix_file_information_panel::prose_rows`).
+
+## Golden cases from Emacs (T1009)
+
+Behavior Vix shares with Org is checked against Org itself. Each case in
+`crates/vix-org/tests/golden/<area>/` is `<name>.before.org`, `<name>.cmd`
+(`command: <name>` and `line: <1-based line>`) and `<name>.after.org`,
+which `scripts/org-goldens` (opt-in, not in `scripts/check`) records by
+running `record.el` in `emacs -Q --batch` with `HOME` in a temporary
+folder, `TZ=UTC`, `LC_ALL=C` and the clock fixed at 2026-12-14 09:00 UTC;
+`golden/PIN` names the Emacs and Org versions (31.1 and 9.8.7), and the
+script refuses others. The gate test `crates/vix-org/tests/goldens.rs`
+replays every case through `vix-org` without Emacs and fails when Vix
+differs, unless the case is in its `KNOWN_DIFFS` list with the reason; an
+entry that names no case, or whose case now matches, fails too. A file's
+final newline is not compared (Org drops it when it writes a note at the
+end of a file).
+
+The commands so far: `todo-done` (`cycle_todo_at`), `promote-subtree`,
+`demote-subtree`, `move-subtree-up`, `move-subtree-down`, `priority-up`,
+`priority-down`, `set-tags` (the `.cmd`'s `tags:` field), `todo-cycle`
+(`cycle_todo`), `day-up` and `day-down` (`shift_timestamp_at`, the cursor at
+the `.cmd`'s `col:`, a 0-based column) and `toggle-checkbox`
+(`toggle_checkbox` then `update_statistics`), `schedule` and `deadline`
+(`plan`; the `.cmd` gives Org a `date:` and Vix a `stamp:`), `close`
+(`close_headline`, Org with `org-log-done` set to `time`) `sort-alpha`
+(`sort_children`), `new-heading` (`new_heading`, the cursor at the end of the
+line) `paste-subtree` (`paste_subtree`, the `.cmd`'s `clip:` with `\n` for
+a newline), `footnote-new` (`footnote` at the `.cmd`'s `col:`). `record.el`
+fixes every clock reading at 2026-12-14 09:00, `current-time` and also the
+built-ins that read the clock themselves when given no time (`decode-time`,
+`time-subtract`, …): with `current-time` alone, `org-today` read the real
+date, and recording on 2026-12-15 moved two `++`/`.+` repeat cases a day
+(caught by re-recording, fixed). `todo-cycle` replays through
+`cycle_todo_at`, so logged changes are compared too, `archive` (what stays
+behind; `record.el` keeps Org's archive file in the temporary `HOME`) and
+`refile`
+(`refile` to the `.cmd`'s 1-based `target:` line; `record.el` gives the
+buffer a file name, as `org-refile` finds its target through one). Table cases live in
+`crates/vix-org-table/tests/golden/` and replay in
+`crates/vix-org-table/tests/goldens.rs` (align, next field, insert, kill and move rows and
+columns, hlines, transpose), the `.cmd` adding a 0-based byte `col:`; the
+recorder and `PIN` are shared. To add a case, write its
+`.before.org` and `.cmd`, run `scripts/org-goldens` with Emacs and Org at
+the pinned versions, and commit the `.after.org` it writes; a new command
+needs an arm in `record.el` and in the test's `replay`. The first run
+found that toggling a checkbox on wrote `[x]` where Org writes `[X]`
+(fixed), and that Vix starts a priority at the default where Org starts
+below the lowest (kept, in `KNOWN_DIFFS`). The second found that Set Tags
+put the tags one space after the heading where Org aligns them (fixed). The
+third found that Org aligns the tags again whenever it rewrites a headline
+(a TODO or priority change, promote, demote, a column view edit); Vix now
+does too. The fourth found that Org puts a new planning keyword, and
+`CLOSED:`, at the front of an existing planning line where Vix appended
+them or wrote a line of their own (fixed). The fifth found that pasting after
+the last subtree put the paste after the file's final newline, leaving a
+blank line before it (fixed). The footnote cases matched, except that Org
+puts a second definition first in the Footnotes section; Vix keeps number
+order (kept, in `KNOWN_DIFFS`). The `archive` cases (what stays behind)
+matched; probing the archive file showed Org's `ARCHIVE_*` context and file
+header, which Vix now writes too (`archive_subtree_in`). The batch that took
+the cases past 120 added `set-property` (the `.cmd`'s `name:` and `value:`)
+and `update-statistics` (`update_statistics`), and for tables previous
+field, next row, blank field, hline above, sorting and moving cells: sorting
+left the sorted section's widths out of step with the table, and Blank
+Field realigned the table where Org blanks in place (both fixed). Org's
+`C-c #` refreshes only cookies where Vix also refreshes parent checkboxes,
+and Org's alphabetical sort follows the platform collation where Vix's is
+case-insensitive (both kept, in `KNOWN_DIFFS`). The refile cases found that a subtree moved
+from or to the end of a file carried the final newline with it, leaving a
+blank line (fixed).
+
+## Coexisting with Emacs (T1013)
+
+Saving an Org buffer whose file Emacs has locked (`.#name`) asks first, as
+for any file (see the editor spec's
+[Emacs locks](../../vix-editor/spec/index.md#emacs-locks-t1013)). Org
+commands that write a file other than the active buffer (the agenda's `t`,
+archiving to `<file>_archive`, capture to a file, roam) write through
+`App::org_write`, which refuses a file Emacs has locked with
+`msg.org_write_locked`, naming the owner, and writes nothing
+(`tui/src/app/emacs_lock.rs::archiving_into_a_locked_archive_file_is_refused`,
+`tui/src/app/emacs_lock.rs::the_org_writer_refuses_a_locked_file`). They do
+not yet go through the file's open buffer when it has one, nor check that
+the file has not changed since they read it.
 
 ## Sub-specs
 

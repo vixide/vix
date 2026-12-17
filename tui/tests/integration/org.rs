@@ -85,9 +85,15 @@ fn org_capture_inserts_todo_and_time_report_tabulates() {
             .contains("| Task | 1:00 |")
     );
 
-    // Agenda Tracker runs and opens a buffer (no .org files → just the header).
+    // Agenda Tracker runs and opens a buffer (no .org files → just the days).
     app.run_action("org.agenda");
-    assert!(app.editor.active_tab().unwrap().text().contains("Agenda"));
+    assert!(
+        app.editor
+            .active_tab()
+            .unwrap()
+            .text()
+            .contains("Week-agenda")
+    );
 
     // Clock In inserts an open CLOCK entry; Clock Out completes it.
     let mut app = app_at(Path::new("."));
@@ -272,7 +278,7 @@ fn org_checkbox_toggle_updates_parents_and_cookies() {
     app.run_action("org.toggle_checkbox");
     let t = app.editor.active_tab().unwrap().text();
     assert!(t.contains("- [-] call people"), "parent partial: {t:?}");
-    assert!(t.contains("  - [x] Peter"), "child checked: {t:?}");
+    assert!(t.contains("  - [X] Peter"), "child checked: {t:?}");
 
     // Toggle "Sarah" (line 3): parent and the top-level item become fully checked.
     goto(&mut app, 3);
@@ -527,7 +533,7 @@ fn org_ctrl_c_ctrl_c_toggles_checkbox() {
             .active_tab()
             .unwrap()
             .text()
-            .starts_with("- [x] a"),
+            .starts_with("- [X] a"),
         "C-c C-c on a checkbox line marks it done"
     );
     fs::remove_dir_all(&dir).ok();
@@ -537,18 +543,19 @@ fn org_ctrl_c_ctrl_c_toggles_checkbox() {
 fn org_agenda_t_cycles_task_in_its_source_file() {
     let dir = unique_dir("org-agenda-t");
     let file = dir.join("work.org");
-    fs::write(&file, "* TODO Ship it\n").unwrap();
+    // An overdue deadline shows on today, whatever today is (Org's agenda).
+    fs::write(&file, "* TODO Ship it\nDEADLINE: <2000-01-03 Mon>\n").unwrap();
     let mut app = app_at(&dir);
 
     app.run_action("org.agenda");
     let text = app.editor.active_tab().unwrap().text();
     assert!(
-        text.contains("#+title: Agenda"),
+        text.starts_with("Week-agenda (W"),
         "agenda buffer opened: {text}"
     );
     assert!(
-        text.contains("- TODO Ship it (work.org)"),
-        "agenda lists the unscheduled task: {text}"
+        text.contains(" d. ago:  TODO Ship it"),
+        "agenda lists the overdue task: {text}"
     );
 
     // Move the cursor onto the task line and press `t`.
@@ -568,7 +575,7 @@ fn org_agenda_t_cycles_task_in_its_source_file() {
         disk.contains("* DONE Ship it"),
         "source file cycled to DONE: {disk}"
     );
-    // The agenda rebuilt itself; a DONE headline is no longer an unscheduled TODO.
+    // The agenda rebuilt itself; a done task's overdue deadline no longer shows.
     let text2 = app.editor.active_tab().unwrap().text();
     assert!(
         !text2.contains("Ship it"),

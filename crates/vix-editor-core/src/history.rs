@@ -17,8 +17,6 @@
 //! from the root to `current` still replays exactly. See
 //! `crates/vix-editor-core/spec/index.md`.
 
-use std::collections::HashSet;
-
 use crate::code::EditBatch;
 
 /// One state in the edit tree: the batch that produced it from its parent, plus
@@ -70,9 +68,9 @@ pub struct UndoNode {
 /// there is nothing to redo (the new edit is the active branch's tip).
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct History {
-    /// Arena of nodes; slots are tombstoned (`None`) when pruned. `nodes[0]` is
-    /// the root (the buffer's initial state).
-    nodes: Vec<Option<Node>>,
+    /// Arena of boxed nodes; slots are tombstoned (`None`, one pointer, T999)
+    /// when pruned. `nodes[0]` is the root (the buffer's initial state).
+    nodes: Vec<Option<Box<Node>>>,
     /// Arena index of the current state.
     current: usize,
     /// Cap on the number of live nodes; off-path leaves are pruned first, and
@@ -127,7 +125,7 @@ impl History {
             at: now_secs(),
         };
         Self {
-            nodes: vec![Some(root)],
+            nodes: vec![Some(Box::new(root))],
             current: 0,
             max_items,
             live_count: 1,
@@ -142,13 +140,13 @@ impl History {
         // Node ids are arena indices and slots are tombstoned, never reused,
         // so `seq` stays a stable id for the life of the history.
         let new = self.nodes.len();
-        self.nodes.push(Some(Node {
+        self.nodes.push(Some(Box::new(Node {
             batch: Some(batch),
             parent: Some(self.current),
             children: Vec::new(),
             active_child: None,
             at: now_secs(),
-        }));
+        })));
         if self.live_count > 0 {
             self.live_count = self.live_count.saturating_add(1);
         }
@@ -241,12 +239,12 @@ impl History {
 
     /// The live state at `i`, if there is one.
     fn node(&self, i: usize) -> Option<&Node> {
-        self.nodes.get(i).and_then(Option::as_ref)
+        self.nodes.get(i).and_then(Option::as_deref)
     }
 
     /// The live state at `i`, to change, if there is one.
     fn node_mut(&mut self, i: usize) -> Option<&mut Node> {
-        self.nodes.get_mut(i).and_then(Option::as_mut)
+        self.nodes.get_mut(i).and_then(Option::as_deref_mut)
     }
 
     /// Step back to the parent state, returning the batch to invert (or `None` at
@@ -355,18 +353,6 @@ impl History {
         true
     }
 
-    /// The set of nodes on the path from the root to the current state (never
-    /// pruned: pruning them would make undo lose the way back to the root).
-    fn protected(&self) -> HashSet<usize> {
-        let mut set = HashSet::new();
-        let mut cur = Some(self.current);
-        while let Some(i) = cur {
-            set.insert(i);
-            cur = self.node(i).and_then(|n| n.parent);
-        }
-        set
-    }
-
     /// Drop the oldest off-path leaf states (or, when strictly linear, the
     /// oldest state right after the root) until the live count is within
     /// `max_items` (a no-op when `max_items` is 0 or already within bounds).
@@ -380,18 +366,22 @@ impl History {
         while self.live_count > self.max_items {
             // Fast path: when no branches exist, drop the single oldest child
             // of the root (`0 -> oldest -> next` becomes `0 -> next`) in O(1)
-            // without scanning the arena or allocating a `HashSet`.
+            // without scanning the arena.
             if self.has_branches == Some(false) {
                 if !self.prune_linear_stem() {
                     return;
                 }
                 continue;
             }
-            let protected = self.protected();
             self.raise_prune_floor();
             // Lowest index == oldest. Only leaves go, so no node is ever
-            // orphaned and the tree stays connected. The root (index 0) is on
-            // the protected path, so starting past it skips nothing.
+            // orphaned and the tree stays connected. The root-to-current path
+            // is never pruned (undo would lose its way back), and the only
+            // leaf on it is the current state itself: every other state on
+            // it has the next one as a child. So a leaf is pruned unless it
+            // is current, with no walk of the path per edit (T999: that walk
+            // made each edit after an undo cost O(history) once full).
+            let current = self.current;
             let victim = self
                 .nodes
                 .iter()
@@ -399,7 +389,7 @@ impl History {
                 .skip(self.prune_floor)
                 .find_map(|(i, n)| {
                     n.as_ref()
-                        .filter(|nd| nd.children.is_empty() && !protected.contains(&i))
+                        .filter(|nd| nd.children.is_empty() && i != current)
                         .map(|_| i)
                 });
             let Some(v) = victim else {

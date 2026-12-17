@@ -451,7 +451,7 @@ impl Browser {
             )
             .copied()
             .unwrap_or(export::Format::Csv);
-        let order = self.grid.filtered();
+        let order = self.shown_rows();
         let rows: Vec<&Vec<String>> = order
             .iter()
             .filter_map(|&i| self.grid.rows.get(i))
@@ -624,9 +624,10 @@ impl Browser {
         f(&mut self.query);
     }
 
-    /// Keys in the results grid (including the live filter).
+    /// Keys in the results grid (including the live filter): first the key
+    /// table every grid shares (`vix_data_grid::KEYS`, T1030, T1031).
     ///
-    /// `y`/`Y` copy the cell/row (tab-joined), `A` copies the result for AI
+    /// `A` copies the result for AI
     /// as Markdown, `v` views the cell, `e` exports, `x` expands the row, `f`
     /// follows a foreign key, `c` charts, `i` stages a cell edit, `a` stages a
     /// new row, `d` stages or restores a row's deletion, `u` discards a row's
@@ -646,29 +647,12 @@ impl Browser {
             }
             return;
         }
+        if self.results_grid_key(&key, page) {
+            return;
+        }
         match key.code {
-            KeyCode::Up | KeyCode::Char('k') => self.grid.step(true, 1),
-            KeyCode::Down | KeyCode::Char('j') => self.grid.step(false, 1),
-            KeyCode::PageUp => self.grid.step(true, page.max(1)),
-            KeyCode::PageDown => self.grid.step(false, page.max(1)),
-            KeyCode::Home => self.grid.home_end(true),
-            KeyCode::End => self.grid.home_end(false),
-            KeyCode::Left | KeyCode::Char('h') => self.grid.select_col(true),
-            KeyCode::Right | KeyCode::Char('l') => self.grid.select_col(false),
-            KeyCode::Char('s') => self.grid.cycle_sort(),
-            KeyCode::Char('/') => self.grid.filtering = true,
-            KeyCode::Char('y') => {
-                if let Some(cell) = self.grid.selected_cell().map(str::to_string) {
-                    self.yank(&cell);
-                }
-            }
-            KeyCode::Char('Y') => {
-                if let Some(row) = self.grid.selected_row().map(|r| r.join("\t")) {
-                    self.yank(&row);
-                }
-            }
             KeyCode::Char('v') => {
-                if let Some(cell) = self.grid.selected_cell() {
+                if let Some(cell) = self.shown_selected_cell() {
                     self.cell_text = cell.to_string();
                     self.cell_pretty = false;
                     self.view_scroll = 0;
@@ -694,7 +678,7 @@ impl Browser {
     /// the text viewer: the first column labels each bar, the last numeric
     /// column sizes it.
     fn chart_results(&mut self) {
-        let order = self.grid.filtered();
+        let order = self.shown_rows();
         let rows: Vec<&Vec<String>> = order
             .iter()
             .filter_map(|&i| self.grid.rows.get(i))
@@ -1274,10 +1258,12 @@ mod tests {
         press(&mut b, KeyCode::Esc);
         assert_eq!(b.grid.filter, "");
         press(&mut b, KeyCode::Char('y'));
-        assert_eq!(b.message, Some(t!("msg.db_copied").to_string()));
+        let cell = vix_data_grid::copied(vix_data_grid::GridCommand::CopyCell, 1);
+        assert_eq!(b.message, Some(cell));
         b.message = None;
         press(&mut b, KeyCode::Char('Y'));
-        assert_eq!(b.message, Some(t!("msg.db_copied").to_string()));
+        let rows = vix_data_grid::copied(vix_data_grid::GridCommand::CopyRows, 1);
+        assert_eq!(b.message, Some(rows));
         press(&mut b, KeyCode::Char('v'));
         assert_eq!(b.view, View::Cell);
         assert_ne!(b.cell_text, "");

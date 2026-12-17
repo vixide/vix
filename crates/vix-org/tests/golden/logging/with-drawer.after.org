@@ -1,0 +1,6 @@
+#+TODO: TODO NEXT(!) | DONE
+* NEXT Task
+:PROPERTIES:
+:ID: 1
+:END:
+- State "NEXT"       from "TODO"       [2026-12-14 Mon 09:00]
