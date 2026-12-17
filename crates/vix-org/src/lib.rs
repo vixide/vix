@@ -55,7 +55,8 @@ pub use properties_and_dates::{
 mod text_refs;
 pub use text_refs::{
     ProseCount, column_view, file_word_goal, footnote, heading_word_goal, id_location, link_at,
-    link_pos, occur_folds, prose_count, replace_src_body, src_block_at, todo_tree_folds,
+    link_pos, occur_folds, prose_count, replace_src_body, src_block_at, tags_tree_folds,
+    todo_tree_folds,
 };
 
 mod agenda;
@@ -143,8 +144,7 @@ pub fn fold_ranges(lines: &[&str]) -> Vec<(usize, usize)> {
 /// The name of a `:NAME:` line — a colon, a run of non-colon, non-whitespace
 /// characters, a closing colon, and nothing else after trimming — or `None`.
 /// Matches a drawer header (`:PROPERTIES:`, `:LOGBOOK:`) or the `:END:`
-/// terminator, but not a property line like `:foo: 123` (which does not end
-/// with a colon).
+/// terminator, but not a property line like `:foo: 123` (which does not end with a colon).
 fn drawer_name(line: &str) -> Option<&str> {
     let inner = line.trim().strip_prefix(':')?.strip_suffix(':')?;
     if inner.is_empty() || inner.contains([':', ' ', '\t']) {

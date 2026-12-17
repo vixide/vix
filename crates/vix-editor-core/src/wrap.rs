@@ -205,11 +205,11 @@ impl Editor {
                     '\t' => '\u{2192}',
                     ' ' => '\u{00B7}',
                     '\r' => '\u{240D}',
-                    other => other,
+                    other => crate::control_picture(other),
                 })
                 .collect()
         } else {
-            seg.to_string().replace('\t', " ")
+            seg.chars().map(crate::shown_char).collect()
         };
         buf.set_string(text_x0, draw_y, &displayed, default_text_style);
 

@@ -254,10 +254,8 @@ fn repeat_if_due(text: &str, line: usize, now: &str, cycled: &str) -> Option<Str
     // The state line goes after the planning line and the property drawer.
     let mut at = next(planning);
     if owned_at(&lines, at).trim() == ":PROPERTIES:" {
-        while at < lines.len() && owned_at(&lines, at).trim() != ":END:" {
-            at = next(at);
-        }
-        at = next(at);
+        let end = lines.iter().skip(at).position(|l| l.trim() == ":END:");
+        at = next(end.map_or(lines.len(), |p| at.saturating_add(p)));
     }
     // Org writes the note at the planning line's indentation (checked against
     // Org 9.8.7: column 0 under a flush planning line, three spaces under an
@@ -278,6 +276,29 @@ fn repeat_if_due(text: &str, line: usize, now: &str, cycled: &str) -> Option<Str
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `+` moves an hour repeater once from its own time, `++` to the first
+    /// step after now, `.+` from now; a time out of range is no time.
+    #[test]
+    fn hour_repeaters_move_as_their_kind_says() {
+        let at = 10 * 60; // 10:00 on day 0
+        let now = at + 150; // 12:30
+        assert_eq!(
+            repeat_hours(0, " 10:00", "+", 1, now),
+            Some((0, " 11:00".to_string()))
+        );
+        assert_eq!(
+            repeat_hours(0, " 10:00", "++", 1, now),
+            Some((0, " 13:00".to_string()))
+        );
+        assert_eq!(
+            repeat_hours(0, " 10:00", ".+", 1, now),
+            Some((0, " 13:30".to_string()))
+        );
+        assert_eq!(minutes_of("23:59"), Some(1439));
+        assert_eq!(minutes_of("24:00"), None);
+        assert_eq!(minutes_of("10:60"), None);
+    }
 
     /// One task through `cycle_todo_at` on 2026-12-14 at 09:00.
     fn repeat(text: &str) -> String {

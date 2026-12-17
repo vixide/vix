@@ -1258,3 +1258,7 @@ fn wave_l_app_misc_guards_and_mouse() {
 
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Lines end where language servers end them (T1036).
+#[path = "line_breaks_tests.rs"]
+mod line_breaks_tests;

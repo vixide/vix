@@ -68,8 +68,7 @@ pub struct Item {
     pub action: &'static str,
     /// Keyboard shortcut shown right-aligned; never translated.
     pub shortcut: &'static str,
-    /// When set, selecting this item opens a nested submenu instead of running
-    /// an action.
+    /// When set, selecting this item opens a nested submenu instead of running an action.
     pub submenu: Option<&'static [Item]>,
     /// Override for the label key `.help` is derived from (see
     /// [`Item::help`]). `None` (the common case) derives help from `label`
@@ -2170,6 +2169,7 @@ const ORG_SHOWHIDE: &[Item] = &[
     SEP,
     Item::leaf("menu.item.org.sparse_todo", "org.sparse.todo", ""),
     Item::leaf("menu.item.org.sparse_match", "org.sparse.match", "C-c /"),
+    Item::leaf("menu.item.org.sparse_tags", "org.sparse.tags", ""),
 ];
 
 /// Heading motions, grouped under Org → Navigate.

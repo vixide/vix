@@ -625,6 +625,7 @@ A handful of ids are dynamically suffixed (`view.theme:Dark`, `script:my_script`
 | `org.set_tags` | Set Tags… | Menu |
 | `org.sort_children` | Sort Children | Menu |
 | `org.sparse.match` | Sparse Tree Match… | Menu |
+| `org.sparse.tags` | Sparse Tree by Tags… | Menu |
 | `org.sparse.todo` | Sparse TODO Tree | Menu |
 | `org.subtree.copy` | Copy Subtree | Menu |
 | `org.subtree.cut` | Cut Subtree | Menu |
@@ -1076,4 +1077,4 @@ A handful of ids are dynamically suffixed (`view.theme:Dark`, `script:my_script`
 | `workspace.open` | Open Workspace from File… | Menu |
 | `workspace.save` | Save Workspace into File… | Menu |
 
-**1069 actions.**
+**1070 actions.**

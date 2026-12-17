@@ -431,9 +431,6 @@ its task in [`tasks.md`](tasks.md); the
 [comparison table](crates/vix-org/spec/index.md#compared-with-org) list the
 rest.
 
-- **Org agenda dates** — no early deadline warnings, repeating entries
-  spread over the days they fall on, or day, week and month spans yet
-  (T1012).
 - **Refile across files** — Org → Refile moves a subtree within its own
   file (T1014).
 - **Narrowing and remembered folds** — no narrow to subtree, and Org folds
@@ -443,8 +440,7 @@ rest.
 - **Undo by word** — outside the Vi keymap each typed character is its own
   undo step (T1025).
 - **Org TODO keyword keys** — Org → TODO Keywords has no Shift-arrow keys,
-  and there is no fast selection by key letter or global keyword setting
-  yet (T1010).
+  and no fast selection by key letter yet (T1010).
 
 ## FAQ
 

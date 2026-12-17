@@ -84,8 +84,9 @@ pub fn prose_count(text: &str) -> ProseCount {
             || t == "#"
             || t.starts_with("# ")
             || t.starts_with('|')
-            || (i > 0
-                && headline_level(line_at(&lines, i.saturating_sub(1))).is_some()
+            || (i
+                .checked_sub(1)
+                .is_some_and(|p| headline_level(line_at(&lines, p)).is_some())
                 && crate::properties_and_dates::is_planning(t))
         {
             continue;
@@ -197,6 +198,27 @@ mod tests {
         );
         assert_eq!(words("see [[target]]\n"), 2, "or its target");
         assert_eq!(words("- item -- dash\n"), 2, "punctuation is no word");
+        // Only a bracketed [n/m] or [n%] word is a cookie: [draft], 1/2, 50% are words.
+        assert_eq!(
+            words("* Notes [draft] 1/2 50% [1/2] [50%]\n"),
+            4,
+            "cookies only"
+        );
+        assert_eq!(
+            words("* H\nfirst line\n"),
+            3,
+            "the body right under a headline"
+        );
+        assert_eq!(
+            words("body\nSCHEDULED: <2026-12-14 Mon>\n"),
+            4,
+            "planning only after a headline"
+        );
+        assert_eq!(
+            words("#+begin_quote\na b\nc d\n#+end_quote\nprose\n"),
+            1,
+            "every line of a block"
+        );
     }
 
     #[test]

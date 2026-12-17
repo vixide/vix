@@ -31,7 +31,8 @@ pub fn sort_rows(
     case_sensitive: bool,
 ) -> Option<String> {
     let lines: Vec<&str> = text.split('\n').collect();
-    if lines.is_empty() || first_line > last_line || last_line >= lines.len() {
+    // (`split` always yields a line, so there is no empty case.)
+    if first_line > last_line || last_line >= lines.len() {
         return None;
     }
     if !lines[first_line..=last_line]
@@ -179,4 +180,67 @@ pub(crate) fn parse_time_key(raw: &str) -> Option<String> {
     }
 
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Durations and dates become chronological keys; anything not quite
+    /// one is not a key, and a malformed time after a date reads as 00:00.
+    #[test]
+    fn time_keys() {
+        assert_eq!(parse_time_key("9:30").as_deref(), Some("9999-99-99 09:30"));
+        for not in ["24:00", "123:00", "a:00", ":00", "9:3", "1:2:3"] {
+            assert_eq!(parse_time_key(not), None, "{not}");
+        }
+        assert_eq!(
+            parse_time_key("<2026-12-14 Mon 9:05>").as_deref(),
+            Some("2026-12-14 09:05")
+        );
+        assert_eq!(
+            parse_time_key("2026-12-14").as_deref(),
+            Some("2026-12-14 00:00")
+        );
+        for date in [
+            "2026x12-14",
+            "20a6-12-14",
+            "2026-1a-14",
+            "2026-12x14",
+            "2026-12-1a",
+            "2026-1-14",
+        ] {
+            assert_eq!(parse_time_key(date), None, "{date}");
+        }
+        for odd in ["2026-12-14 :05", "2026-12-14 123:05", "2026-12-14 a1:05"] {
+            assert_eq!(
+                parse_time_key(odd).as_deref(),
+                Some("2026-12-14 00:00"),
+                "{odd}"
+            );
+        }
+        assert!(
+            is_ascii_digits("123", 3) && !is_ascii_digits("12a", 3) && !is_ascii_digits("12", 3)
+        );
+    }
+
+    /// A range whose first line is after its last is refused; a one-line
+    /// range on a table row is a sort of that row.
+    #[test]
+    fn sort_ranges() {
+        let text = "| b |\n| a |";
+        assert_eq!(
+            sort_rows(text, 1, 0, 0, SortKind::Alphabetic, false, false),
+            None
+        );
+        assert_eq!(
+            sort_rows(text, 0, 5, 0, SortKind::Alphabetic, false, false),
+            None
+        );
+        assert!(sort_rows(text, 0, 0, 0, SortKind::Alphabetic, false, false).is_some());
+        assert_eq!(
+            sort_rows(text, 0, 1, 0, SortKind::Alphabetic, false, false).as_deref(),
+            Some("| a |\n| b |")
+        );
+    }
 }
