@@ -13524,7 +13524,12 @@ and T1039, then T1038; T1040 needs the maintainer.
   `terminal.select_output` and `terminal.copy_output`; zsh (`ZDOTDIR`), bash
   (`--init-file`) and fish (`-C`) integration from Vix's state directory,
   off with `terminal_shell_integration`; recorded zsh 5.9, bash 5 and bash 3.2
-  sessions in `crates/vix-terminal/tests/fixtures/osc133`; spec and docs.)
+  sessions in `crates/vix-terminal/tests/fixtures/osc133`; spec and docs.
+  Follow-up, fish live: a real fish 4.9 waited 10 s for an answer to its
+  device attributes query before its first prompt, then warned; the
+  terminal now answers DA1, DSR 5 and DSR 6 (`vix-terminal` `Queries`),
+  a recorded fish 4.9 session joins the fixtures and the real-shell test
+  runs fish too, skipped when it is not installed.)
   Acceptance: `vix-terminal`
   reads OSC 133 prompt, command and exit marks; a mark beside each prompt
   shows whether its command succeeded, failed or still runs; actions jump to

@@ -21,7 +21,10 @@
 //! Each [`Terminal`] has one detached reader thread (started in `spawn_pty`)
 //! that blocks on the PTY master, scans the bytes for OSC 7 working-directory
 //! announcements and then feeds them to the shared parser under its mutex,
-//! through the terminal's [`ShellMarks`] (locked after the parser).
+//! through the terminal's [`ShellMarks`] (locked after the parser), and
+//! hands the answers to the program's queries ([`Queries`]: device
+//! attributes, status, cursor position) to a third thread, which writes them
+//! to the PTY.
 //! The UI thread only ever *locks* the parser to read the screen
 //! ([`Terminal::lock`]); writes to the shell go straight to the PTY writer from
 //! the UI thread. The thread exits on EOF/error and clears
@@ -63,7 +66,7 @@
     )
 )]
 
-use std::io::{Read, Write};
+use std::io::Read;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
@@ -77,6 +80,7 @@ mod encode;
 pub mod integration;
 mod marks;
 mod osc7;
+mod queries;
 mod tabs;
 pub use encode::{encode_key, encode_mouse};
 pub use marks::{
@@ -85,6 +89,8 @@ pub use marks::{
 pub use osc7::Osc7Scanner;
 #[cfg(test)]
 use osc7::{OSC7_MAX, find_sub};
+pub use queries::{DEVICE_ATTRIBUTES, Queries, Query, REPLY_QUEUE, STATUS_OK};
+use queries::{SharedWriter, write_input};
 pub use tabs::Tabs;
 pub mod forward;
 
@@ -161,7 +167,8 @@ pub struct Terminal {
     /// (which reads via [`Terminal::lock`]).
     parser: Arc<Mutex<vt100::Parser>>,
     /// Input side of the PTY: bytes written here reach the shell's stdin.
-    writer: Box<dyn Write + Send>,
+    /// Shared with the thread that answers the shell's queries (T1038).
+    writer: SharedWriter,
     /// The PTY master, kept for resizing (and so the slave stays valid).
     master: Box<dyn portable_pty::MasterPty + Send>,
     /// The shell process, killed and reaped on drop/restart; shared with the
@@ -211,7 +218,7 @@ struct SpawnSpec {
 /// old one (a failed spawn then leaves the terminal as it was).
 struct Pty {
     /// See `Terminal::writer`.
-    writer: Box<dyn Write + Send>,
+    writer: SharedWriter,
     /// See `Terminal::master`.
     master: Box<dyn portable_pty::MasterPty + Send>,
     /// See `Terminal::child`.
@@ -268,7 +275,10 @@ fn spawn_pty(
         drop(slave);
     });
     let mut reader = pair.master.try_clone_reader().map_err(|e| to_io(&e))?;
-    let writer = pair.master.take_writer().map_err(|e| to_io(&e))?;
+    let writer: SharedWriter = Arc::new(Mutex::new(
+        pair.master.take_writer().map_err(|e| to_io(&e))?,
+    ));
+    let reply_tx = queries::spawn_replier(&writer);
     let alive = Arc::new(AtomicBool::new(true));
     let reader_parser = Arc::clone(parser);
     let reader_alive = Arc::clone(&alive);
@@ -277,6 +287,7 @@ fn spawn_pty(
     std::thread::spawn(move || {
         let mut buf = [0u8; 8192];
         let mut osc = Osc7Scanner::default();
+        let mut queries = Queries::default();
         loop {
             match reader.read(&mut buf) {
                 Ok(0) | Err(_) => break,
@@ -293,15 +304,8 @@ fn spawn_pty(
                             .lock()
                             .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(dir);
                     }
-                    // `Ok` only: on a poisoned lock the output is dropped rather
-                    // than panicking the reader and silently killing the terminal.
-                    // The marks go through the parser (T1038), under its lock.
-                    if let Ok(mut p) = reader_parser.lock() {
-                        reader_marks
-                            .lock()
-                            .unwrap_or_else(std::sync::PoisonError::into_inner)
-                            .process(&mut p, received);
-                    }
+                    // The marks and the answers to queries (T1038).
+                    queries.absorb(&reader_parser, &reader_marks, received, &reply_tx);
                 }
             }
         }
@@ -617,19 +621,13 @@ impl Terminal {
     /// up through [`Terminal::alive`] instead.
     pub fn send_key(&mut self, key: KeyEvent) {
         let bytes = encode_key(key);
-        if !bytes.is_empty() {
-            let _ = self.writer.write_all(&bytes);
-            let _ = self.writer.flush();
-        }
+        write_input(&self.writer, &bytes);
     }
 
     /// Write already-encoded terminal input to the shell (a Cowork guest's
     /// keystrokes on a shared terminal, T697, which the host has checked).
     pub fn send_bytes(&mut self, bytes: &[u8]) {
-        if !bytes.is_empty() {
-            let _ = self.writer.write_all(bytes);
-            let _ = self.writer.flush();
-        }
+        write_input(&self.writer, bytes);
     }
 
     /// How many lines the view is scrolled back from the live screen (0 when
