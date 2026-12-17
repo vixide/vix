@@ -357,8 +357,6 @@ mod tests {
     use super::*;
     use crate::oci_panel::{Panel, Request};
     use crate::settings::Settings;
-    use std::path::Path;
-    use std::time::Duration;
 
     fn app(engine: Engine) -> crate::test_scratch::ScratchApp {
         let mut app = crate::test_scratch::ScratchApp::new(Settings::default());
@@ -551,13 +549,14 @@ mod tests {
     fn building_the_dev_container_reports_every_kind_of_failure() {
         let failing = ["/usr/bin/false", "/bin/false"]
             .into_iter()
-            .find(|p| Path::new(p).exists())
+            .find(|p| std::path::Path::new(p).exists())
             .expect("a `false` program");
         for cli in ["/nonexistent/devcontainer", "/bin/echo", failing] {
             let dir = project("r3-dc-up");
             let mut a = app_at(&dir).with_devcontainer_cli(cli);
             a.oc_devcontainer_reopen();
-            a.remote.devcontainer_prompt_at = Instant::now().checked_sub(Duration::from_secs(5));
+            a.remote.devcontainer_prompt_at =
+                Instant::now().checked_sub(std::time::Duration::from_secs(5));
             a.devcontainer_confirm_key(key('y'));
             assert!(a.confirm.is_none());
             assert!(a.remote_busy(), "{cli}: the build runs in the background");
