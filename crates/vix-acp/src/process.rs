@@ -275,6 +275,8 @@ fn write_on_thread(mut stdin: ChildStdin) -> Writer {
 
 impl Drop for AgentProcess {
     fn drop(&mut self) {
+        #[cfg(not(unix))]
+        let _ = self.group; // no process groups to kill off Unix
         #[cfg(unix)]
         if self.group
             && let Ok(pid) = i32::try_from(self.child.id())
@@ -293,6 +295,7 @@ impl Drop for AgentProcess {
 }
 
 #[cfg(test)]
+#[cfg(unix)] // every test here needs a Unix shell or file mode
 mod tests {
     use super::*;
     use serde_json::json;

@@ -1453,10 +1453,9 @@ pub fn unquote_placeholders(template: &str) -> String {
     out
 }
 
-/// Quote `s` as a single POSIX shell token using single quotes, escaping any
-/// embedded single quote as `'\''`. The result is inert under `sh -c`: nothing
-/// inside is expanded, so it is safe to interpolate untrusted text into a
-/// command line.
+/// Quote `s` as one POSIX shell token in single quotes, an embedded quote as `'\''`: inert
+/// under `sh -c` (nothing inside expands), so safe for untrusted text in a command line.
+#[cfg(any(not(windows), test))]
 fn sh_single_quote(s: &str) -> String {
     // SET-F1: the capacity is only a hint, so a size that does not fit is 0.
     let mut out = String::with_capacity(s.len().checked_add(2).unwrap_or(0));
