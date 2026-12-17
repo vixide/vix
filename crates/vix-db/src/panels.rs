@@ -451,7 +451,7 @@ impl Browser {
             )
             .copied()
             .unwrap_or(export::Format::Csv);
-        let order = self.grid.filtered();
+        let order = self.shown_rows();
         let rows: Vec<&Vec<String>> = order
             .iter()
             .filter_map(|&i| self.grid.rows.get(i))
@@ -652,7 +652,7 @@ impl Browser {
         }
         match key.code {
             KeyCode::Char('v') => {
-                if let Some(cell) = self.grid.selected_cell() {
+                if let Some(cell) = self.shown_selected_cell() {
                     self.cell_text = cell.to_string();
                     self.cell_pretty = false;
                     self.view_scroll = 0;
@@ -678,7 +678,7 @@ impl Browser {
     /// the text viewer: the first column labels each bar, the last numeric
     /// column sizes it.
     fn chart_results(&mut self) {
-        let order = self.grid.filtered();
+        let order = self.shown_rows();
         let rows: Vec<&Vec<String>> = order
             .iter()
             .filter_map(|&i| self.grid.rows.get(i))

@@ -271,3 +271,10 @@ debug = false
 inherits = "test"
 debug = "none"
 incremental = false
+
+[[bin]]
+name = "org_agenda"
+path = "fuzz_targets/org_agenda.rs"
+test = false
+doc = false
+bench = false

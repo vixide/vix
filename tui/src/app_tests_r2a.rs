@@ -255,7 +255,7 @@ fn lsp_rename_prompt_is_seeded_from_the_server_or_the_word_under_cursor() {
     assert_eq!(a.prompt.as_ref().unwrap().input, "placeholder");
     a.prompt = None;
     a.open_lsp_rename_prompt(None);
-    assert!(prompt_kind(&a) == Some(PromptKind::LspRename));
+    assert_eq!(prompt_kind(&a), Some(PromptKind::LspRename));
     assert_eq!(a.prompt.as_ref().unwrap().input, "hello");
 }
 
@@ -331,11 +331,11 @@ fn explorer_filter_actions_prefill_the_prompt_with_the_current_filter() {
     a.explorer.include_filter = "*.rs".to_string();
     a.explorer.exclude_filter = "target".to_string();
     a.run_action("explorer.filter_include");
-    assert!(prompt_kind(&a) == Some(PromptKind::ExplorerInclude));
+    assert_eq!(prompt_kind(&a), Some(PromptKind::ExplorerInclude));
     assert_eq!(a.prompt.as_ref().unwrap().input, "*.rs");
     a.prompt = None;
     a.run_action("explorer.filter_exclude");
-    assert!(prompt_kind(&a) == Some(PromptKind::ExplorerExclude));
+    assert_eq!(prompt_kind(&a), Some(PromptKind::ExplorerExclude));
     assert_eq!(a.prompt.as_ref().unwrap().input, "target");
 }
 
@@ -776,9 +776,9 @@ fn save_as_prompt_writes_a_new_file_and_confirms_before_overwriting() {
 #[test]
 fn save_as_refuses_a_dangling_symlink() {
     let dir = tmp("save-as-link");
-    let link = dir.join("dangling");
     #[cfg(unix)]
     {
+        let link = dir.join("dangling");
         std::os::unix::fs::symlink(dir.join("nowhere"), &link).unwrap();
         let mut a = app_in(&dir);
         a.editor.new_tab_with_content("x");
@@ -803,7 +803,7 @@ fn rename_prompt_renames_the_active_file_on_disk() {
     let mut a = app_in(&dir);
     a.open_path(&dir.join("a.txt"), false);
     a.run_action("file.rename");
-    assert!(prompt_kind(&a) == Some(PromptKind::Rename));
+    assert_eq!(prompt_kind(&a), Some(PromptKind::Rename));
     assert_eq!(a.prompt.as_ref().unwrap().input, "a.txt");
     a.prompt = None;
     // Same name: a no-op. Existing target: refused. Empty: ignored.
@@ -1716,7 +1716,7 @@ fn widening_the_find_scope_hands_the_query_to_the_workspace_surfaces() {
     a.run_action("edit.find");
     a.search.as_mut().unwrap().scope = Scope::Files;
     a.widen_search_scope();
-    assert!(prompt_kind(&a) == Some(PromptKind::SearchToDock));
+    assert_eq!(prompt_kind(&a), Some(PromptKind::SearchToDock));
     a.prompt = None;
     // Workspace -> buffer returns to the box.
     a.run_action("edit.find");
@@ -1847,7 +1847,7 @@ fn recording_and_replaying_a_macro_repeats_the_keystrokes() {
     a.run_action("macro.play");
     assert_eq!(active_text(&a), "hihi");
     a.run_action("macro.save");
-    assert!(prompt_kind(&a) == Some(PromptKind::SaveMacro));
+    assert_eq!(prompt_kind(&a), Some(PromptKind::SaveMacro));
     a.on_key(key(KeyCode::Esc));
     assert!(a.prompt.is_none());
     // A blank name never reaches the config file.
@@ -1963,7 +1963,7 @@ fn keybinding_editor_filters_scrolls_and_sorts() {
     // Enter starts a rebind prompt; an unparseable token is refused without
     // touching the config file.
     a.on_key(key(KeyCode::Enter));
-    assert!(prompt_kind(&a) == Some(PromptKind::RebindKey));
+    assert_eq!(prompt_kind(&a), Some(PromptKind::RebindKey));
     assert!(a.pending_rebind_action_id.is_some());
     submit(&mut a, PromptKind::RebindKey, "not a key at all");
     assert!(
@@ -2871,10 +2871,10 @@ fn workspace_prompts_seed_a_default_save_path() {
     assert!(seed.starts_with(&dir.to_string_lossy().into_owned()));
     assert!(seed.ends_with(&format!(".{}", crate::workspace::EXTENSION)));
     a.prompt_workspace(PromptKind::WorkspaceOpen);
-    assert!(prompt_kind(&a) == Some(PromptKind::WorkspaceOpen));
+    assert_eq!(prompt_kind(&a), Some(PromptKind::WorkspaceOpen));
     assert_eq!(a.prompt.as_ref().unwrap().input, "");
     a.prompt_workspace(PromptKind::WorkspaceAddFolder);
-    assert!(prompt_kind(&a) == Some(PromptKind::WorkspaceAddFolder));
+    assert_eq!(prompt_kind(&a), Some(PromptKind::WorkspaceAddFolder));
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -5401,7 +5401,7 @@ fn selecting_an_html_entity_with_nothing_open_does_nothing() {
 }
 
 /// Run `a`'s command to its end.
-#[cfg(feature = "tasks")]
+#[cfg(all(feature = "tasks", unix))]
 fn t817_finish(a: &mut App) {
     let start = std::time::Instant::now();
     while a.running_command.is_some() && start.elapsed().as_secs() < 20 {

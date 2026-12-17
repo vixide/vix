@@ -18,6 +18,7 @@ mod shell;
 use shell::{shell_command, spawn_shell_on};
 #[cfg(any(feature = "git", feature = "jj", feature = "oc"))]
 mod argv;
+mod workspace_folders;
 #[cfg(any(feature = "git", feature = "jj", feature = "oc"))]
 use argv::{ProgramNotFound, missing_program_message, spawn_argv};
 #[cfg(feature = "ai")]
@@ -65,6 +66,7 @@ mod file_index;
 mod focus;
 mod ghost;
 mod git_refresh;
+mod grid_export;
 mod grid_host;
 #[cfg(feature = "ai-agents")]
 mod native_agents;
@@ -167,6 +169,8 @@ mod cov5;
 #[path = "app/tests_cov6.rs"]
 mod cov6;
 mod enclosing_symbol;
+#[cfg(feature = "terminal")]
+mod forward;
 mod large_file;
 mod lsp_dap;
 mod lsp_file_ops;
@@ -181,6 +185,7 @@ mod oc;
 mod oc_off;
 mod org;
 mod org_table;
+mod overwrite;
 pub(crate) mod pdf;
 mod picker_panels;
 mod pipe;
@@ -193,6 +198,7 @@ mod remote_search;
 mod remote_session;
 mod replace_guard;
 mod roam;
+pub mod script_state;
 #[cfg(feature = "script")]
 mod scripts;
 #[cfg(not(feature = "script"))]
@@ -313,7 +319,7 @@ pub enum Focus {
 }
 
 /// Which kind of single-line prompt is open.
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[non_exhaustive]
 pub enum PromptKind {
     /// Open-file prompt.
@@ -573,6 +579,8 @@ pub enum PromptKind {
     GitChangelistNew,
     /// Create the Markdown note a followed link names (seeded with its path, T1043).
     NoteCreate,
+    /// The file Export Selected Rows writes, seeded `<stem>-rows.csv` (T1052).
+    GridExport,
 }
 
 /// A single-line input prompt (open / save-as).
@@ -2533,6 +2541,9 @@ pub struct App {
     /// Integrated terminals (PTY shells, T631): tabs, the active one, and
     /// whether the overlay is shown. Hidden terminals keep running.
     pub(crate) terminals: crate::terminal::Tabs<crate::terminal::Terminal>,
+    /// What `vix` in those terminals forwards here (T1048, `app/forward.rs`).
+    #[cfg(feature = "terminal")]
+    pub(crate) forward: forward::Forward,
     /// AI diff-review overlay (accept/reject an Annotate/Improve transform), when open.
     ai_diff: Option<AiDiffState>,
     /// The edit plan of the coding agent's write the open `ai_diff` reviews
@@ -3225,11 +3236,9 @@ impl App {
     /// (see `main`); the theme is (re)applied here so the first buffer is styled
     /// correctly, and the welcome messages are produced in the current locale.
     #[must_use]
-    // The App struct has ~160 fields; this constructor is one irreducible struct
-    // literal that rustfmt lays out one field per line, so it necessarily exceeds
-    // the pedantic 100-line limit. Splitting it would require grouping fields into
-    // sub-structs, rippling `self.field` accesses across the whole crate. A single
-    // targeted expect keeps the rest of the pedantic gate intact.
+    // The App struct has ~160 fields; this constructor is one irreducible struct literal that
+    // rustfmt lays out one field per line, so it exceeds the pedantic 100-line limit. Splitting
+    // it would mean sub-structs, rippling `self.field` accesses across the whole crate.
     #[expect(
         clippy::too_many_lines,
         reason = "irreducible ~160-field struct initializer"
@@ -3550,6 +3559,8 @@ impl App {
             ai_cli_temp: std::sync::Weak::new(),
             ai_panel: None,
             terminals: crate::terminal::Tabs::default(),
+            #[cfg(feature = "terminal")]
+            forward: forward::Forward::default(),
             ai_diff: None,
             #[cfg(feature = "ai")]
             ai_diff_plan: None,
@@ -3593,6 +3604,7 @@ impl App {
             helix: helix::HelixState::default(),
         };
         app.validate_keymap();
+        app.org_apply_settings();
         app
     }
 
@@ -3843,8 +3855,7 @@ impl App {
         if self.remote_trust_blocks(action) {
             return;
         }
-        // Go-menu navigation and Org → Contacts live in their own dispatchers
-        // (keeps this function within the line limit).
+        // Go-menu, Contacts, … have their own dispatchers (keeps this short).
         if self.go_action(action)
             || self.contacts_action(action)
             || self.run_remote_action(action)
@@ -8333,25 +8344,6 @@ impl App {
         };
     }
 
-    /// Add a folder to the current workspace so the finder/search span it too,
-    /// and tell every running LSP server that asked to hear about
-    /// workspace-folder changes (T123f) — a server that only just now spawns
-    /// gets the full, current folder list from its own `initialize` instead,
-    /// so it needs no separate notification.
-    fn workspace_add_folder(&mut self, path: &str) {
-        let folder = self.resolve(path.trim());
-        if !crate::authority::current().is_dir(&folder) {
-            self.status = t!("status.workspace_not_a_folder").to_string();
-            return;
-        }
-        if !self.workspace_folders.contains(&folder) {
-            self.workspace_folders.push(folder.clone());
-            self.lsp.add_workspace_folder(&folder);
-            self.build_file_index();
-        }
-        self.status = t!("status.workspace_folder_added", path = folder.display()).to_string();
-    }
-
     /// Expand the Emmet abbreviation ending at the cursor (the contiguous
     /// non-whitespace run before it) into HTML, replacing it. No-op when the run
     /// doesn't parse as Emmet.
@@ -9231,6 +9223,8 @@ impl App {
             || self.hot_exit_confirm_key(key)
             || self.crash_confirm_key(key)
             || self.emacs_lock_confirm_key(key)
+            || self.save_as_confirm_key(key)
+            || self.grid_export_confirm_key(key)
         {
             return;
         }
@@ -9265,30 +9259,6 @@ impl App {
                 _ => {}
             }
             return;
-        }
-        if let Some(target) = self.save_as_overwrite.clone() {
-            if self
-                .confirm
-                .as_ref()
-                .is_some_and(|c| c.paths.as_slice() == std::slice::from_ref(&target))
-            {
-                match key.code {
-                    KeyCode::Char('y' | 'Y') => {
-                        self.confirm = None;
-                        self.save_as_overwrite = None;
-                        self.save_active_as_now(target);
-                    }
-                    KeyCode::Char('n' | 'N') | KeyCode::Esc => {
-                        self.confirm = None;
-                        self.save_as_overwrite = None;
-                        self.status = t!("status.save_as_cancelled").into();
-                    }
-                    _ => {}
-                }
-                return;
-            }
-            // A different confirm replaced it: forget the stale target.
-            self.save_as_overwrite = None;
         }
         if let Some(kind) = self.confirm.as_ref().map(|c| c.kind).filter(|k| {
             matches!(
@@ -9532,8 +9502,7 @@ impl App {
             }
             return;
         }
-        // Which files were open before, so a file counts as newly opened even
-        // when it takes over the empty starting tab (tab count unchanged).
+        // Files open before, so taking over the empty starting tab still counts as newly opened.
         let open_before: Vec<PathBuf> = self
             .editor
             .tabs
@@ -9557,6 +9526,7 @@ impl App {
                     if opened_new && self.settings.editor_behavior.persistent_undo {
                         self.restore_persistent_undo(path);
                     }
+                    self.org_apply_startup(opened_new);
                     // Offer back unsaved text a crash left behind (T629).
                     if opened_new && let Some(p) = self.active_path() {
                         self.check_backup_on_open(&p);
@@ -14372,6 +14342,7 @@ impl App {
             }
             PromptKind::Rename => self.rename_file(&prompt.input),
             PromptKind::NoteCreate => self.create_note(&prompt.input),
+            PromptKind::GridExport => self.accept_grid_export(&prompt.input),
             PromptKind::RunCommand => self.run_command(&prompt.input),
             PromptKind::CoworkHost
             | PromptKind::CoworkJoin
@@ -14615,7 +14586,7 @@ impl App {
             self.confirm = Some(Confirm {
                 message: t!("confirm.save_as_overwrite", path = path.display()).to_string(),
                 paths: vec![path],
-                // Answered by the `save_as_overwrite` branch of `confirm_key`,
+                // Answered by `save_as_confirm_key` (`overwrite.rs`),
                 // which runs before the kind is looked at.
                 kind: ConfirmKind::Delete,
             });

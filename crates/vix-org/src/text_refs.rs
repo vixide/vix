@@ -343,6 +343,10 @@ pub fn column_view(text: &str) -> String {
     out
 }
 
+#[path = "words.rs"]
+mod words;
+pub use words::{ProseCount, file_word_goal, heading_word_goal, prose_count};
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -1,0 +1,21 @@
+# The integrated terminal's smoke script (T1037; spec/test, "Scripted
+# sessions"): the part of the first-hour flows that only a build with the
+# `terminal` feature has (Tools -> Terminal is not in the other builds'
+# menus, so `action tools.terminal` is unknown there). Run it as
+# smoke.script is run; it types POSIX shell syntax, so SHELL must be a
+# POSIX shell:
+#
+#   SHELL=/bin/sh vix --locale en --config-dir .vix-home --size 120x40 \
+#       --script smoke-terminal.script
+
+wait-for "Welcome to Vix"
+key esc
+
+# The shell's answer, not the typed line, has 42.
+action tools.terminal
+type "echo vix-smoke-$((6*7))\n"
+wait-for vix-smoke-42 timeout=20000
+screenshot smoke-out/terminal.txt
+state smoke-out/terminal.json
+action tools.terminal
+quit

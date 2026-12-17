@@ -58,6 +58,7 @@ jobs:
           - macro_tokens
           - mcp_jsonrpc
           - modeline
+          - org_agenda
           - org_parse
           - org_table
           - query_replace

@@ -50,6 +50,14 @@ impl App {
             start: Self::agenda_today(),
             days: 7,
         });
+        self.agenda_span_status();
+    }
+
+    /// The status line for a span agenda: its item count and the keys that
+    /// change it, since they are single letters with no menu of their own.
+    fn agenda_span_status(&mut self) {
+        let count = self.agenda.as_ref().map_or(0, |v| v.items.len());
+        self.status = t!("status.org_agenda_span_keys", count = count).to_string();
     }
 
     /// The agenda buffer and its view for `days` days from `start`.
@@ -64,8 +72,14 @@ impl App {
             .map(|(_, n, c)| (n.clone(), c.clone()))
             .collect();
         let width = usize::from(self.layout.editor.width).max(40);
-        let (text, map) =
-            crate::org::agenda_view_mapped(&files, start, days, Self::agenda_today(), width);
+        let (text, map) = crate::org::agenda_view_mapped(
+            &files,
+            start,
+            days,
+            Self::agenda_today(),
+            width,
+            i64::from(self.settings.org_deadline_warning_days),
+        );
         let mut items = Vec::new();
         let line_map = map
             .into_iter()
@@ -117,6 +131,7 @@ impl App {
             view.kind = AgendaKind::Weekly { start, days };
         }
         self.rebuild_agenda(0);
+        self.agenda_span_status();
         true
     }
 }
@@ -164,9 +179,12 @@ mod tests {
                 .to_string()
         };
         assert!(head(&app).starts_with("Week-agenda"), "{}", head(&app));
+        let hint = |app: &App| app.status.contains("d ") && app.status.contains("f/b");
+        assert!(hint(&app), "the status names the span keys: {}", app.status);
         let today = first_day(&app);
         assert!(app.agenda_span_key('d'));
         assert!(head(&app).starts_with("Day-agenda"));
+        assert!(hint(&app), "and still does after a span key");
         assert!(app.agenda_span_key('f'));
         assert_ne!(first_day(&app), today, "f moves a day on");
         assert!(app.agenda_span_key('.'));

@@ -5,6 +5,7 @@
 use ratatui::prelude::*;
 use vix_data_grid::{Highlight, Look, SelectionCount};
 
+use crate::app::App;
 use crate::geo::Geo;
 use crate::theme;
 use crate::ui::draw_scrollbar;
@@ -119,6 +120,15 @@ pub(in crate::ui) fn draw_grid(
 }
 
 /// Render-test helpers shared by the three grids' tests (T1028).
+/// Export Selected Rows' path prompt or overwrite question (T1052), drawn
+/// over the grid it was asked from (the `GridQuestion` overlay).
+pub(in crate::ui) fn draw_grid_question(app: &App, frame: &mut Frame, area: Rect) {
+    if app.prompt.is_some() {
+        crate::ui::search::draw_prompt(app, frame, area);
+    } else {
+        crate::ui::dialogs::draw_confirm(app, frame, area);
+    }
+}
 #[cfg(test)]
 pub(crate) mod test_support {
     use ratatui::buffer::Buffer;

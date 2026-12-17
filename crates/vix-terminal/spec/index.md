@@ -9,7 +9,9 @@ terminals already open. Several terminals can be open at once, as tabs (T631).
 
 - A PTY is created with `portable-pty` (Unix `openpty` / Windows ConPTY) and the
   user's shell (`$SHELL`, else `/bin/sh`; `cmd.exe` on Windows) is spawned in the
-  workspace root with `TERM=xterm-256color`.
+  workspace root with `TERM=xterm-256color`, and with `VIX_FORWARD_SOCKET`,
+  `EDITOR` and `GIT_EDITOR` as [below](#opening-files-in-this-vix-t1048)
+  (`Terminal::open_command_env`).
 - **A failed PTY open is tried again (T885).** On a loaded Mac, `openpty`
   sometimes fails while other processes open PTYs, with "Unknown error: -6"
   (the kernel's internal `EREDRIVEOPEN`, which should never reach a program),
@@ -186,6 +188,95 @@ another tab leaves the share alone, and closing the shared tab ends it. With mor
 than one terminal the shared tab is marked in the tab strip
 (`ui.terminal_shared_tab`). What is shared is always the live screen
 (`Terminal::live_screen`): the host scrolling back is not sent.
+
+## Opening files in this Vix (T1048)
+
+Typing `vix FILE` in a Vix terminal, or running `git commit` there, used to
+start a second Vix inside the first. Now it opens the file in the Vix that
+owns the terminal, as TTT's `TTT_FORWARD_SOCKET` does (ideas only,
+`spec/lessons/ttt`).
+
+- **The socket.** When a local terminal opens (and the `terminal_forward`
+  setting is on, the default), the App makes one Unix domain socket for the
+  whole process, `<dir>/<pid>.sock`, where `<dir>` is
+  `$XDG_RUNTIME_DIR/vix` when that is set, else `<data dir>/run`. The
+  directory is made mode 0700 (an existing one must belong to this user and is
+  set back to 0700), the socket mode 0600; a stale socket left by an earlier
+  process with the same id is replaced, and others are left alone (a client
+  just finds nobody listening). The socket goes when the App is dropped.
+  No network port is ever opened. If the socket cannot be made (a path too
+  long for a socket, a directory of another user), Messages says so once
+  (`msg.forward_unavailable`) and terminals open without it.
+- **What the terminal gets.** `VIX_FORWARD_SOCKET` names the socket.
+  `EDITOR` is set to `<this executable> --wait` unless the user's
+  environment (Vix's own, or the workspace's activated one) sets `EDITOR` or
+  `VISUAL`, and `GIT_EDITOR` likewise unless it sets `GIT_EDITOR`,
+  `VISUAL` or `EDITOR`, or git (run in the workspace root, in a
+  build with the `git` feature) has a `core.editor`: git's order is `GIT_EDITOR`, `core.editor`, `VISUAL`,
+  `EDITOR`, so an editor the user chose still wins. `VISUAL` is never set. The path is single-quoted when it needs it
+  (git runs the editor through `sh -c`). A remote workspace's terminal (its
+  shell cannot reach this socket) and a terminal opened with the setting off
+  (or with no socket) get only an empty `VIX_FORWARD_SOCKET`, so one inherited
+  from an outer Vix is not passed on (the client treats empty as unset); an
+  OC container shell gets nothing; terminals already open keep what
+  they got (a restart keeps it too).
+- **The protocol** (`vix_terminal::forward`, version 1) is one JSON object
+  per line, each with `"v": 1` and a `"type"`. The client sends `open`
+  (`files`: absolute `path` with optional 1-based `line` and `col`;
+  `folders`: absolute paths; `wait`), and gets `ok` (`pid`, `root` of the
+  receiving Vix) or `err` (`message`). With `wait` the connection stays
+  open for `closed` (every forwarded tab has been closed) or `quit` (the
+  editor is quitting first). A line is at most 64 KiB; an `open` names 1 to
+  256 paths, all absolute and without NUL, with lines and columns from 1 (a
+  column only with a line); another version, junk or a non-`open` request is
+  answered with `err` by the socket's own thread and goes no further.
+- **Receiving.** The accept thread checks the peer (below), reads one line
+  (2 s at most) and hands the checked request, with its connection, to the
+  App over a channel. `App::poll_forward`, called from `App::tick` on the
+  main loop, opens each file through the normal open path (the cursor goes
+  to its line and column), adds each folder as **Add Folder to Workspace**
+  does, hides the terminal overlay and focuses the editor
+  (`status.forward_opened`, or `status.forward_waiting` with `wait`), and
+  replies. A waiting client is kept with the canonical paths of the tabs it
+  opened; each tick ends the waits none of whose paths is open in a tab any
+  more (`closed`). A wait whose files all failed to open ends at once. When
+  the App is dropped every waiting client gets `quit`.
+- **The client** (`vix`, `tui/src/forward_cli.rs`) forwards only when
+  `VIX_FORWARD_SOCKET` is set, `--new-window` is not given, and the
+  arguments are a plain open of paths: never for `--version`, `--mcp`,
+  `--remote-agent`, `--doctor`, `--export-settings`/`--import-settings`,
+  `--plugin`, `--notebook-text`, `-`, `--diff`, `--tutor` or a remote
+  target, nor with no path (a headless mode added later must be listed in
+  `forward_cli::forwardable`). Paths resolve against the shell's directory;
+  an existing folder is sent as a folder; a name that does not exist as given
+  may end in `:LINE[:COL]`. It prints where the paths went on stderr
+  (`msg.forward_sent`) and exits 0; with `--wait` it first blocks until
+  `closed` (exit 0), or prints `msg.forward_editor_quit` and exits 1 on
+  `quit` or a dropped connection. A socket that is missing, refuses the
+  connection, belongs to another user or does not answer within 2 seconds,
+  a path that is not UTF-8, or an `err` reply (printed, `msg.forward_refused`)
+  all mean starting normally. Outside Vix's terminals nothing is set, so
+  nothing is forwarded, and `--wait` changes nothing.
+- **Same user only.** The server checks the connecting process's user with
+  `SO_PEERCRED` on Linux and Android and `getpeereid` on macOS and the BSDs
+  (through `nix`), and drops other users' connections unanswered; the client
+  checks the server the same way. Elsewhere on Unix the 0700 directory and the
+  0600 socket are the only check. See `spec/security`.
+- **Windows** has no forwarding: the standard library has no named pipes and
+  the feature is not worth a new dependency, so `vix_terminal::forward`'s
+  socket half is Unix-only, Windows terminals get no `VIX_FORWARD_SOCKET`,
+  and `vix` there always starts normally (the protocol half still builds).
+
+Tests: the protocol round trip and its refusals (`crates/vix-terminal/src/forward/tests.rs`); the
+socket's modes, forwarding, `wait` ending with `closed`, `quit` and a dropped
+connection, a refused request, and a missing, dead and silent socket
+(`crates/vix-terminal/src/forward/socket/tests.rs`); the App opening forwarded files at their line
+and column, adding folders, a wait ending when its tab closes and failing
+when the App quits, the setting off, and a socket that cannot be made
+(`tui/src/app/forward/tests.rs`); the client's request, its fallbacks and
+which arguments forward (`tui/src/forward_cli/tests.rs`); and a real shell
+seeing the socket, and not seeing it with the setting off
+(`tui/tests/integration/terminals.rs`).
 
 ## As implemented in Vix
 
