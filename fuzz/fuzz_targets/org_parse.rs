@@ -4,6 +4,12 @@ use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|data: &[u8]| {
     if let Ok(s) = std::str::from_utf8(data) {
+        // The host's Org settings (T1010) come from the input too: its first
+        // line is the default keyword sets, its length picks the logging
+        // defaults, so every invariant below holds under any of them.
+        let first = s.lines().next().unwrap_or_default();
+        vix_org::set_default_todo_keywords(Some(first));
+        vix_org::set_default_logging(first.len() % 2 == 0, first.len() % 3 == 0);
         let lines: Vec<&str> = s.lines().collect();
         // Fold ranges are inside the buffer and span at least two lines.
         for (first, last) in vix_org::fold_ranges(&lines) {

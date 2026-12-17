@@ -214,7 +214,7 @@ cost money or, on GitLab, are exhausted. Two tiers:
 - **Weekly schedule, version tags and `workflow_dispatch`:** everything else.
   The macOS and Windows test matrix, `cargo hack --each-feature` and the other
   feature combinations, semver, offline tests, coverage, MSRV, binary size,
-  the GUI matrix (`gui.yml`), mutation testing (`mutants.yml`), fuzzing (`fuzz.yml`) and the chaos
+  the GUI matrix (`gui.yml`), mutation testing (`mutants.yml`), fuzzing (`fuzz.yml`), the monthly beta toolchain (`beta.yml`) and the chaos
   monkey (`chaos.yml`, nightly) all run here. **No check was removed, only
   moved**: a regression they would catch surfaces on the next scheduled run or
   at the latest on the release tag.
@@ -458,6 +458,23 @@ and on demand, one matrix job each, for 120 seconds (a dispatch can set another 
 nightly with `cargo fuzz`. Unlike mutation testing it is not advisory: a target asserts
 invariants, so a failure is a real bug. The job fails and uploads the crashing input as
 `fuzz-<target>`, to be turned into a unit test in the owning crate (`fuzz/README.md`).
+
+### Beta toolchain (T1027)
+
+`.github/workflows/beta.yml` (GitHub only) builds the workspace with every target, runs
+`cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace` on Rust's
+**beta** channel (`RUSTUP_TOOLCHAIN=beta` over the pinned `rust-toolchain.toml`), on Linux, macOS
+and Windows, on the 3rd of each month and on manual dispatch. Beta becomes the next stable
+release about six weeks later, so a new lint, a changed inference or a standard-library change
+shows up before the pin is bumped. It never blocks a merge: it runs only on its schedule or by
+hand and no required check depends on it. A failing scheduled run opens a GitHub issue, *"Beta
+toolchain run failed"*, linking the run, unless one is already open, so the breakage becomes a
+task.
+
+Its first runs failed on Windows, not on beta: clippy had never run there (the per-push `check`
+job lints on Linux), and about forty warnings in code compiled only off Unix or only used by
+Unix tests had collected. They were fixed, and the weekly macOS and Windows `build + test` jobs
+in `ci.yml` now run `cargo clippy --workspace --all-targets -- -D warnings` too.
 
 ### Desktop GUIs (T641, T642, T647)
 

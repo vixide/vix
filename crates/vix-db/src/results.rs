@@ -23,6 +23,7 @@ use vix_data_grid::SortMark;
 
 mod control;
 mod keys;
+mod sort;
 
 /// `a - b`, or the declared `fallback` when it would go below zero. The
 /// fallback is a parameter so each call names the declaration it comes from;
@@ -56,7 +57,8 @@ pub struct Grid {
     pub col_off: usize,
     /// The selected column (sort target, cell-viewer/yank source).
     pub cur_col: usize,
-    /// Active sort: `(column, ascending)`. `None` keeps arrival order.
+    /// Active sort: `(column, ascending)`. `None` keeps arrival order. With
+    /// several keys this is the first ([`crate::Browser::results_sort_keys`]).
     pub sort: Option<(usize, bool)>,
     /// Case-insensitive substring the rows are filtered by.
     pub filter: String,
@@ -115,12 +117,38 @@ impl Grid {
     /// to the result.
     #[must_use]
     pub fn filtered(&self) -> Vec<usize> {
-        // The comparison and filter every grid shares (`vix-data-grid`, T1030).
-        let cols = self.rows.iter().map(Vec::len).max().unwrap_or(0);
         let sort = self
             .sort
             .map(|(col, ascending)| SortMark { col, ascending });
-        vix_data_grid::visible_rows(self.rows.len(), cols, &self.filter, sort, |r, c| {
+        self.filtered_by(sort.as_slice())
+    }
+
+    /// [`Grid::filtered`] sorted by several keys, the first deciding first
+    /// and each later one only among rows equal on those before it. Each key
+    /// compares as the single sort does: numbers as numbers, then text, empty
+    /// cells (SQL `NULL`) last in either direction. Stable; with no keys the
+    /// rows keep arrival order. [`crate::Browser::shown_rows`] passes the
+    /// workbench's keys.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use vix_data_grid::SortMark;
+    /// use vix_db::results::Grid;
+    /// let mut g = Grid::default();
+    /// let row = |a: &str, b: &str| vec![a.to_string(), b.to_string()];
+    /// g.set(vec!["k".into(), "n".into()], vec![row("x", "1"), row("y", "2"), row("x", "3")]);
+    /// let keys = [
+    ///     SortMark { col: 0, ascending: true },
+    ///     SortMark { col: 1, ascending: false },
+    /// ];
+    /// assert_eq!(g.filtered_by(&keys), vec![2, 0, 1]);
+    /// ```
+    #[must_use]
+    pub fn filtered_by(&self, keys: &[SortMark]) -> Vec<usize> {
+        // The comparison and filter every grid shares (`vix-data-grid`, T1030).
+        let cols = self.rows.iter().map(Vec::len).max().unwrap_or(0);
+        vix_data_grid::visible_rows_by(self.rows.len(), cols, &self.filter, keys, |r, c| {
             Cow::Borrowed(self.rows.get(r).map_or("", |row| cell(row, c)))
         })
     }

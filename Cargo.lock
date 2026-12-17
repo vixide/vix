@@ -3108,6 +3108,7 @@ dependencies = [
  "cfg-if",
  "cfg_aliases 0.2.2",
  "libc",
+ "memoffset",
 ]
 
 [[package]]
@@ -7364,7 +7365,10 @@ name = "vix-terminal"
 version = "3.3.0"
 dependencies = [
  "anyhow",
+ "nix 0.32.0",
  "portable-pty",
+ "serde",
+ "serde_json",
  "vix-input",
  "vix-project-env",
  "vt100",
