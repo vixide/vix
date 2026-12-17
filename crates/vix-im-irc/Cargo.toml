@@ -6,6 +6,9 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 description = "IRCv3 client for Vix IM: line codec, registration/SASL state machine, UTF-8-safe splitting, and an optional TLS connection thread."
+# The integration tests are modules of one binary (the `[[test]]` entry
+# below), so cargo must not build one binary per file in `tests/`.
+autotests = false
 
 [features]
 # The background connection thread with TCP and TLS (`net`). Off by default
@@ -25,3 +28,10 @@ proptest = { workspace = true }
 
 [lints]
 workspace = true
+
+# Every integration test file is a module of one binary (`tests/main.rs`): one
+# link step and one process instead of one per file. A new file is a new `mod`
+# line there, never a new `[[test]]` entry.
+[[test]]
+name = "main"
+path = "tests/main.rs"
