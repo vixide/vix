@@ -14,7 +14,7 @@
   </p>
 
   <h2 id="homebrew">Homebrew (macOS, Linux)</h2>
-  <CopyCommand command="brew install vixide/homebrew-tap/vix-tui" label="Copy the Homebrew install command" />
+  <CopyCommand command="brew install vixide/tap/vix" label="Copy the Homebrew install command" />
 
   <h2 id="script">Installer script (macOS, Linux)</h2>
   <p>Downloads the right prebuilt archive for your platform and puts <code>vix</code> on your <code>PATH</code>.</p>
@@ -103,11 +103,11 @@
     is GPL-3.0-only, and <code>vix-gtk4</code>, <code>vix-bui</code> (GPL-3.0-only,
     needs CMake) are source-only for now, and <code>vix-zgui</code> compiles from
     source with <code>cargo install --locked vix-zgui</code> or
-    <code>brew install vixide/tap/vix-zgui</code>. See the
+    <code>brew install --cask vixide/tap/vix-zgui</code>. See the
     <a href="https://github.com/vixide/vix/blob/main/gui/spec/index.md">GUI spec</a>
     for platforms and run-time libraries.
   </p>
-  <CopyCommand command="brew install vixide/homebrew-tap/vix-gpui" label="Copy the vix-gpui Homebrew install command" />
+  <CopyCommand command="brew install --cask vixide/tap/vix-gpui" label="Copy the vix-gpui Homebrew install command" />
 
   <h2 id="source">Build from source</h2>
   <pre><code

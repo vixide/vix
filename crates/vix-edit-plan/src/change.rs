@@ -116,11 +116,33 @@ fn col_to_char(line: &str, col: u32, enc: Encoding) -> usize {
     line.chars().count()
 }
 
+/// `text` cut after each line end the LSP specification counts (T1036):
+/// `\n`, `\r\n` and a lone `\r`, each kept on its line. A form feed,
+/// VT, NEL, U+2028 and U+2029 are text, as they are in the editor's buffer.
+fn split_lines(text: &str) -> Vec<&str> {
+    let bytes = text.as_bytes();
+    let mut lines = Vec::new();
+    let mut start = 0usize;
+    for (i, &b) in bytes.iter().enumerate() {
+        let next = i.saturating_add(1);
+        if (b == b'\n' || (b == b'\r' && bytes.get(next) != Some(&b'\n')))
+            && let Some(line) = text.get(start..next)
+        {
+            lines.push(line);
+            start = next;
+        }
+    }
+    if let Some(rest) = text.get(start..).filter(|r| !r.is_empty()) {
+        lines.push(rest);
+    }
+    lines
+}
+
 /// `text` with `edits` applied (see [`Change::apply`]).
 fn apply_ranges(text: &str, enc: Encoding, edits: &[RangeEdit]) -> String {
     // The character offset where each line starts, plus the line texts, so a
     // position resolves to `line_start[line] + col_to_char(..)`.
-    let lines: Vec<&str> = text.split_inclusive('\n').collect();
+    let lines = split_lines(text);
     let mut line_start = Vec::with_capacity(lines.len().saturating_add(1));
     let mut acc = 0usize;
     for l in &lines {

@@ -101,7 +101,8 @@ pub(crate) fn column_alignment(table: &Table, ncols: usize) -> Vec<Align> {
             }
             let filled = cells.iter().filter(|c| !c.is_empty()).count();
             let numbers = cells.iter().filter(|c| is_org_number(c)).count();
-            if filled > 0 && numbers * 2 >= filled {
+            // At least half the filled cells are numbers (and one is filled).
+            if numbers * 2 >= filled.max(1) {
                 Align::Right
             } else {
                 Align::Left
@@ -142,6 +143,23 @@ pub(crate) fn render_at(text: &str, first: usize, table: &Table) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A formula's target column is 1-based and capped at the limit; hex and
+    /// radix numbers take only their own digits (and `.`).
+    #[test]
+    fn formula_columns_and_number_edges() {
+        assert_eq!(formula_column(0), None);
+        assert_eq!(formula_column(1), Some(0));
+        assert_eq!(
+            formula_column(MAX_FORMULA_COLUMNS),
+            Some(MAX_FORMULA_COLUMNS - 1)
+        );
+        assert_eq!(formula_column(MAX_FORMULA_COLUMNS + 1), None);
+        assert!(is_org_number("0x1.8") && is_org_number("2#1.1"));
+        for n in ["0x", "0xZZ", "2#", "#101", "a#1", "2#1!"] {
+            assert!(!is_org_number(n), "{n} is not a number");
+        }
+    }
 
     #[test]
     fn org_numbers() {

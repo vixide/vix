@@ -417,8 +417,7 @@ pub enum PromptKind {
     ImJoin,
     /// Enter a nick to message (**IM → Direct Message…**, T752).
     ImDirect,
-    /// Enter a comment for the anchored thread at the cursor
-    /// (**IM → Comment on Line…**, T753).
+    /// Enter a comment for the anchored thread at the cursor (**IM → Comment on Line…**, T753).
     ImComment,
     /// Enter a file path whose contents to insert at the cursor.
     InsertFile,
@@ -434,8 +433,7 @@ pub enum PromptKind {
     /// Enter the replacement template for a structural search pattern
     /// already compiled and waiting in `App::pending_structural` (T201).
     StructuralReplacement,
-    /// Enter a FHIR interaction line: `read Patient/1`, `search Patient
-    /// name=smith`, … (T684).
+    /// Enter a FHIR interaction line: `read Patient/1`, `search Patient name=smith`, … (T684).
     FhirRequest,
     /// Confirm/edit a resolved `project.*` lifecycle command before running
     /// it (`App::pending_project_command` carries which slot and, for the
@@ -449,8 +447,7 @@ pub enum PromptKind {
     OrgSparseMatch,
     /// Enter the target of an Org link to insert (`[[target][description]]`).
     OrgLinkTarget,
-    /// Enter the description of the Org link being inserted (empty for a bare
-    /// `[[target]]` link).
+    /// Enter the description of the Org link being inserted (empty for a bare `[[target]]` link).
     OrgLinkDesc,
     /// Enter the headline's tags (colon/comma/space separated; empty clears).
     OrgSetTags,
@@ -581,6 +578,8 @@ pub enum PromptKind {
     NoteCreate,
     /// The file Export Selected Rows writes, seeded `<stem>-rows.csv` (T1052).
     GridExport,
+    /// Enter a tag query (`+work-boss`) for an Org sparse tree by tags.
+    OrgSparseTags,
 }
 
 /// A single-line input prompt (open / save-as).
@@ -14482,6 +14481,7 @@ impl App {
             PromptKind::OrgSchedule
             | PromptKind::OrgDeadline
             | PromptKind::OrgSparseMatch
+            | PromptKind::OrgSparseTags
             | PromptKind::OrgLinkTarget
             | PromptKind::OrgLinkDesc
             | PromptKind::OrgSetTags
