@@ -20,7 +20,7 @@ use ratatui::widgets::{Block, BorderType, Borders, Clear, Paragraph};
 
 use crate::app::App;
 use crate::theme::{self, icon};
-use vix_terminal::Selection;
+use vix_terminal::{CommandStatus, Selection};
 
 /// Map a `vt100` color to a ratatui color.
 fn vt_color(c: vt100::Color) -> Color {
@@ -150,9 +150,43 @@ pub(super) fn draw_terminal(app: &mut App, frame: &mut Frame, area: Rect) {
     // Match the PTY grid to the visible area so the shell wraps correctly.
     term.resize(inner.height, inner.width);
     let selection = term.selection();
+    let marks = term.command_marks();
     let parser = term.lock();
     // The caret only on the live screen, not while reading the scrollback.
     draw_screen(frame, inner, parser.screen(), offset == 0, selection);
+    drop(parser);
+    draw_command_marks(frame, inner, &marks);
+}
+
+/// The glyph and color of a command's mark (T1038).
+fn command_mark(status: CommandStatus) -> (&'static str, Color) {
+    use crate::theme::Semantic;
+    let (glyph, state, fallback) = match status {
+        CommandStatus::Succeeded => ("\u{2713}", Semantic::Added, Color::Green),
+        CommandStatus::Failed(_) => ("\u{2717}", Semantic::Error, Color::Red),
+        CommandStatus::Running => ("\u{25cf}", Semantic::Info, Color::Cyan),
+        _ => ("\u{00b7}", Semantic::Dim, Color::DarkGray),
+    };
+    (glyph, crate::theme::semantic(state).unwrap_or(fallback))
+}
+
+/// Draw each command's mark (T1038) on the frame's left edge, beside its
+/// prompt: `(view row, status)` pairs from `Terminal::command_marks`.
+fn draw_command_marks(frame: &mut Frame, inner: Rect, marks: &[(u16, CommandStatus)]) {
+    if inner.x == 0 {
+        return;
+    }
+    let x = inner.x.minus(1);
+    for &(row, status) in marks {
+        if row >= inner.height {
+            continue;
+        }
+        let (glyph, color) = command_mark(status);
+        let style = theme::title(true).fg(color);
+        if let Some(cell) = frame.buffer_mut().cell_mut((x, inner.y.plus(row))) {
+            cell.set_symbol(glyph).set_style(style);
+        }
+    }
 }
 
 /// One row of terminal tabs, `1`, `2`, …, the active one highlighted and
@@ -378,5 +412,27 @@ mod tests {
             row.contains(&t!("ui.terminal_shared_tab").to_string()),
             "{row}"
         );
+    }
+
+    #[test]
+    fn each_prompt_gets_its_mark_on_the_frames_left_edge() {
+        let mut term = Terminal::new(TestBackend::new(12, 6)).unwrap();
+        let inner = Rect::new(1, 1, 10, 3);
+        let marks = [
+            (0, CommandStatus::Succeeded),
+            (2, CommandStatus::Failed(2)),
+            (5, CommandStatus::Running),
+        ];
+        term.draw(|f| draw_command_marks(f, inner, &marks)).unwrap();
+        let buf = term.backend().buffer();
+        assert_eq!(buf[(0, 1)].symbol(), "\u{2713}");
+        assert_eq!(buf[(0, 3)].symbol(), "\u{2717}");
+        assert_eq!(buf[(0, 2)].symbol(), " ", "no prompt on that row");
+        assert_eq!(buf[(0, 5)].symbol(), " ", "below the screen: not drawn");
+        assert_eq!(command_mark(CommandStatus::Running).0, "\u{25cf}");
+        assert_eq!(command_mark(CommandStatus::Finished).0, "\u{00b7}");
+        // No column left of the screen: nothing drawn.
+        term.draw(|f| draw_command_marks(f, Rect::new(0, 0, 10, 3), &marks))
+            .unwrap();
     }
 }

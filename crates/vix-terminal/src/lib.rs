@@ -10,6 +10,8 @@
 //! which [`Terminal::scroll_by`] pages through; a [`Selection`] copies text
 //! out of the visible view; [`encode_mouse`] forwards the mouse when the child
 //! asked for it; and [`Tabs`] holds several terminals at once (T631).
+//! [`ShellMarks`] reads the shell's OSC 133 command marks, and
+//! [`integration`] starts zsh, bash and fish so they print them (T1038).
 //!
 //! The pure parts (key and mouse encoding, scrolling a bare parser, selection
 //! text, the tab set) are unit-tested here without a PTY.
@@ -18,7 +20,8 @@
 //!
 //! Each [`Terminal`] has one detached reader thread (started in `spawn_pty`)
 //! that blocks on the PTY master, scans the bytes for OSC 7 working-directory
-//! announcements and then feeds them to the shared parser under its mutex.
+//! announcements and then feeds them to the shared parser under its mutex,
+//! through the terminal's [`ShellMarks`] (locked after the parser).
 //! The UI thread only ever *locks* the parser to read the screen
 //! ([`Terminal::lock`]); writes to the shell go straight to the PTY writer from
 //! the UI thread. The thread exits on EOF/error and clears
@@ -65,10 +68,20 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
-use vix_input::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEventKind};
+#[cfg(test)]
+use vix_input::{KeyCode, MouseButton};
+use vix_input::{KeyEvent, KeyModifiers, MouseEventKind};
 
+mod commands;
+mod encode;
+pub mod integration;
+mod marks;
 mod osc7;
 mod tabs;
+pub use encode::{encode_key, encode_mouse};
+pub use marks::{
+    Command, CommandStatus, MAX_COMMANDS, MIN_SCROLLBACK, PIECE, ShellMarks, lines_text,
+};
 pub use osc7::Osc7Scanner;
 #[cfg(test)]
 use osc7::{OSC7_MAX, find_sub};
@@ -172,6 +185,12 @@ pub struct Terminal {
     /// Whether the shell's exit has been reported (see
     /// [`Terminal::take_exit_notice`]).
     exit_noted: bool,
+    /// The commands the shell marked with OSC 133 (T1038), fed by the
+    /// reader thread with the parser; locked after the parser.
+    marks: Arc<Mutex<ShellMarks>>,
+    /// The prompt line of the command last jumped to (T1038); cleared when
+    /// the view moves otherwise.
+    command_at: Option<usize>,
 }
 
 /// The command a [`Terminal`] runs, kept for [`Terminal::restart`].
@@ -202,14 +221,15 @@ struct Pty {
 }
 
 /// Open a PTY of `rows`x`cols` running `spec`, with a reader thread feeding
-/// `parser` and tracking OSC 7 into `osc_cwd`.
+/// `parser`, tracking OSC 7 into `osc_cwd` and OSC 133 into `marks`.
 fn spawn_pty(
     spec: &SpawnSpec,
-    rows: u16,
-    cols: u16,
+    size: (u16, u16),
     parser: &Arc<Mutex<vt100::Parser>>,
     osc_cwd: &Arc<Mutex<Option<std::path::PathBuf>>>,
+    marks: &Arc<Mutex<ShellMarks>>,
 ) -> std::io::Result<Pty> {
+    let (rows, cols) = size;
     let pty = portable_pty::native_pty_system();
     let size = portable_pty::PtySize {
         rows,
@@ -253,6 +273,7 @@ fn spawn_pty(
     let reader_parser = Arc::clone(parser);
     let reader_alive = Arc::clone(&alive);
     let reader_cwd = Arc::clone(osc_cwd);
+    let reader_marks = Arc::clone(marks);
     std::thread::spawn(move || {
         let mut buf = [0u8; 8192];
         let mut osc = Osc7Scanner::default();
@@ -274,8 +295,12 @@ fn spawn_pty(
                     }
                     // `Ok` only: on a poisoned lock the output is dropped rather
                     // than panicking the reader and silently killing the terminal.
+                    // The marks go through the parser (T1038), under its lock.
                     if let Ok(mut p) = reader_parser.lock() {
-                        p.process(received);
+                        reader_marks
+                            .lock()
+                            .unwrap_or_else(std::sync::PoisonError::into_inner)
+                            .process(&mut p, received);
                     }
                 }
             }
@@ -420,7 +445,8 @@ impl Terminal {
             clamp_scrollback(scrollback),
         )));
         let osc_cwd = Arc::new(Mutex::new(None));
-        let pty = spawn_pty(&spec, rows, cols, &parser, &osc_cwd)?;
+        let marks = Arc::new(Mutex::new(ShellMarks::default()));
+        let pty = spawn_pty(&spec, (rows, cols), &parser, &osc_cwd, &marks)?;
         Ok(Terminal {
             parser,
             writer: pty.writer,
@@ -434,6 +460,8 @@ impl Terminal {
             osc_cwd,
             capture: true,
             exit_noted: false,
+            marks,
+            command_at: None,
         })
     }
 
@@ -453,13 +481,14 @@ impl Terminal {
         // cannot mark the new shell dead.
         let pty = spawn_pty(
             &self.spawn,
-            self.rows,
-            self.cols,
+            (self.rows, self.cols),
             &self.parser,
             &self.osc_cwd,
+            &self.marks,
         )?;
         stop_child(&self.child);
         self.selection = None;
+        self.command_at = None;
         {
             let mut parser = self.lock();
             parser.screen_mut().set_scrollback(0);
@@ -475,7 +504,16 @@ impl Terminal {
             let reset = "\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1006l\x1b[0m";
             // Strip control characters so `marker` cannot inject escape sequences.
             let line = marker.replace(['\r', '\n', '\x1b'], " ");
-            parser.process(format!("{leave_alt}{reset}\r\n{line}\r\n").as_bytes());
+            let mut marks = self
+                .marks
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            // The old shell's commands end with it (T1038).
+            marks.forget();
+            marks.process(
+                &mut parser,
+                format!("{leave_alt}{reset}\r\n{line}\r\n").as_bytes(),
+            );
         }
         self.writer = pty.writer;
         self.master = pty.master;
@@ -606,11 +644,13 @@ impl Terminal {
     /// which is in view coordinates. Returns the new offset.
     pub fn scroll_by(&mut self, delta: isize) -> usize {
         self.selection = None;
+        self.command_at = None;
         scroll_parser(&mut self.lock(), delta)
     }
 
     /// Back to the live screen (typing does this first).
     pub fn scroll_to_bottom(&mut self) {
+        self.command_at = None;
         if self.scroll_offset() > 0 {
             self.selection = None;
             self.lock().screen_mut().set_scrollback(0);
@@ -702,7 +742,11 @@ impl Terminal {
         // resized separately because `vt100` knows nothing about the PTY.
         let _ = self.master.resize(size);
         if let Ok(mut p) = self.parser.lock() {
-            p.screen_mut().set_size(nonzero(rows), nonzero(cols));
+            // Through the marks, which count the rows a resize moves (T1038).
+            self.marks
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .resize(&mut p, rows, cols);
         }
     }
 }
@@ -850,175 +894,9 @@ impl Selection {
     }
 }
 
-/// Encode a mouse event at screen cell (`col`, `row`) for a child that set
-/// `mode` and `encoding` (xterm's protocol: the legacy bytes, UTF-8, or SGR).
-/// Empty when the mode does not report this kind of event.
-#[expect(
-    clippy::arithmetic_side_effects,
-    reason = "RCA-EXC-2: the button code is at most 67 plus the 28 of the modifier bits, and x and y are a u16 plus 1 in a u32, so no sum below leaves u32"
-)]
-#[must_use]
-pub fn encode_mouse(
-    mode: vt100::MouseProtocolMode,
-    encoding: vt100::MouseProtocolEncoding,
-    kind: MouseEventKind,
-    col: u16,
-    row: u16,
-    modifiers: KeyModifiers,
-) -> Vec<u8> {
-    use vt100::MouseProtocolMode as Mode;
-    let button = |b: MouseButton| match b {
-        MouseButton::Left => 0u32,
-        MouseButton::Middle => 1,
-        MouseButton::Right => 2,
-    };
-    // (button code, whether it is a release)
-    // Arm order matters: presses and the wheel are reported in every mode but
-    // `None`; the `Mode::Press` guard then rejects releases and motion; the rest
-    // depend on the finer modes.
-    let (mut code, release) = match (mode, kind) {
-        (Mode::None, _) => return Vec::new(),
-        (_, MouseEventKind::Down(b)) => (button(b), false),
-        (_, MouseEventKind::ScrollUp) => (64, false),
-        (_, MouseEventKind::ScrollDown) => (65, false),
-        (Mode::Press, _) => return Vec::new(),
-        (_, MouseEventKind::Up(b)) => (button(b), true),
-        (Mode::ButtonMotion | Mode::AnyMotion, MouseEventKind::Drag(b)) => (button(b) + 32, false),
-        (Mode::AnyMotion, MouseEventKind::Moved) => (3 + 32, false),
-        _ => return Vec::new(),
-    };
-    // xterm modifier bits: Shift 4, Meta/Alt 8, Control 16.
-    if modifiers.contains(KeyModifiers::SHIFT) {
-        code += 4;
-    }
-    if modifiers.contains(KeyModifiers::ALT) {
-        code += 8;
-    }
-    if modifiers.contains(KeyModifiers::CONTROL) {
-        code += 16;
-    }
-    // Protocol coordinates are 1-based; ours are 0-based cells.
-    let (x, y) = (u32::from(col) + 1, u32::from(row) + 1);
-    if encoding == vt100::MouseProtocolEncoding::Sgr {
-        let end = if release { 'm' } else { 'M' };
-        return format!("\x1b[<{code};{x};{y}{end}").into_bytes();
-    }
-    // The legacy encodings report any release as button 3.
-    if release {
-        code |= 3;
-    }
-    let mut out = b"\x1b[M".to_vec();
-    // Legacy encodings add 32 to every field so it is a printable byte. The
-    // default encoding saturates at 255 (cells past column 222 are
-    // unrepresentable); UTF-8 extends to 2047.
-    for v in [code, x, y] {
-        let v = v + 32;
-        if encoding == vt100::MouseProtocolEncoding::Utf8 {
-            let c = char::from_u32(v.min(2047)).unwrap_or(' ');
-            let mut buf = [0u8; 4];
-            out.extend_from_slice(c.encode_utf8(&mut buf).as_bytes());
-        } else {
-            out.push(u8::try_from(v).unwrap_or(u8::MAX));
-        }
-    }
-    out
-}
-
 /// Map a `portable_pty` error into an [`std::io::Error`].
 fn to_io(e: &anyhow::Error) -> std::io::Error {
     std::io::Error::other(e.to_string())
-}
-
-/// Encode a key event into the byte sequence a terminal expects.
-///
-/// Covers printable characters (UTF-8), Ctrl+letter control bytes, Alt as an
-/// `ESC` prefix, the cursor/editing keys and F1-F12 in xterm's normal (not
-/// application-cursor) form. Unmapped keys encode to an empty `Vec`. Shift and
-/// other modifiers on non-character keys are not encoded.
-///
-/// # Examples
-///
-/// ```
-/// use vix_input::{KeyCode, KeyEvent, KeyModifiers};
-/// use vix_terminal::encode_key;
-///
-/// let ctrl_c = KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL);
-/// assert_eq!(encode_key(ctrl_c), [0x03]);
-/// let up = KeyEvent::new(KeyCode::Up, KeyModifiers::NONE);
-/// assert_eq!(encode_key(up), b"\x1b[A");
-/// ```
-#[must_use]
-pub fn encode_key(key: KeyEvent) -> Vec<u8> {
-    let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
-    let alt = key.modifiers.contains(KeyModifiers::ALT);
-    let mut out: Vec<u8> = match key.code {
-        KeyCode::Char(c) => {
-            if ctrl {
-                // Control combos collapse to the low control byte (Ctrl-A = 0x01).
-                // The `as u8` truncation is only meaningful for ASCII letters and
-                // `@[\]^_`; other characters produce an arbitrary control byte.
-                // Only `@` through `_` (and so the letters) have a control byte; any
-                // other character is sent as itself, not as an arbitrary byte.
-                if let Some(b) = u8::try_from(c.to_ascii_uppercase())
-                    .ok()
-                    .and_then(|upper| upper.checked_sub(b'@'))
-                    .filter(|b| *b < 0x20)
-                {
-                    vec![b]
-                } else {
-                    let mut s = [0u8; 4];
-                    c.encode_utf8(&mut s).as_bytes().to_vec()
-                }
-            } else {
-                let mut s = [0u8; 4];
-                c.encode_utf8(&mut s).as_bytes().to_vec()
-            }
-        }
-        KeyCode::Enter => vec![b'\r'],
-        KeyCode::Backspace => vec![0x7f],
-        KeyCode::Tab => vec![b'\t'],
-        KeyCode::BackTab => b"\x1b[Z".to_vec(),
-        KeyCode::Esc => vec![0x1b],
-        KeyCode::Up => b"\x1b[A".to_vec(),
-        KeyCode::Down => b"\x1b[B".to_vec(),
-        KeyCode::Right => b"\x1b[C".to_vec(),
-        KeyCode::Left => b"\x1b[D".to_vec(),
-        KeyCode::Home => b"\x1b[H".to_vec(),
-        KeyCode::End => b"\x1b[F".to_vec(),
-        KeyCode::PageUp => b"\x1b[5~".to_vec(),
-        KeyCode::PageDown => b"\x1b[6~".to_vec(),
-        KeyCode::Delete => b"\x1b[3~".to_vec(),
-        KeyCode::Insert => b"\x1b[2~".to_vec(),
-        KeyCode::F(n) => function_key(n),
-        _ => Vec::new(),
-    };
-    // Alt prefixes the sequence with ESC, the usual "meta" convention. Bare
-    // Esc is exempt: `ESC ESC` would read as a different key to most programs.
-    if alt && !out.is_empty() && !matches!(key.code, KeyCode::Esc) {
-        let mut prefixed = vec![0x1b];
-        prefixed.append(&mut out);
-        return prefixed;
-    }
-    out
-}
-
-/// Byte sequence for function key `n` (F1–F12); empty beyond F12.
-fn function_key(n: u8) -> Vec<u8> {
-    match n {
-        1 => b"\x1bOP".to_vec(),
-        2 => b"\x1bOQ".to_vec(),
-        3 => b"\x1bOR".to_vec(),
-        4 => b"\x1bOS".to_vec(),
-        5 => b"\x1b[15~".to_vec(),
-        6 => b"\x1b[17~".to_vec(),
-        7 => b"\x1b[18~".to_vec(),
-        8 => b"\x1b[19~".to_vec(),
-        9 => b"\x1b[20~".to_vec(),
-        10 => b"\x1b[21~".to_vec(),
-        11 => b"\x1b[23~".to_vec(),
-        12 => b"\x1b[24~".to_vec(),
-        _ => Vec::new(),
-    }
 }
 
 #[cfg(test)]
