@@ -13236,7 +13236,8 @@ first-hour UX), then T1026, then T1027.
   names an action that now runs; a new editing action without coverage
   fails the test.
 
-- [ ] **T1027 — A monthly beta-toolchain run.** Acceptance: a scheduled
+- [x] **T1027 — A monthly beta-toolchain run.** (Done: `.github/workflows/beta.yml`,
+  spec/ci "Beta toolchain"; a failing scheduled run opens an issue.) Acceptance: a scheduled
   workflow (monthly, and on manual dispatch) builds and tests the workspace
   and runs clippy with `-D warnings` on the beta toolchain on Linux, macOS
   and Windows; it never blocks a merge; a failure is filed as a task; the CI
