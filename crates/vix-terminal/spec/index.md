@@ -48,6 +48,8 @@ terminals already open. Several terminals can be open at once, as tabs (T631).
     less one line); `Shift+Home` jumps to its top and `Shift+End` back to the live
     screen.
   - `Ctrl+PgUp` / `Ctrl+PgDn` switch to the previous / next terminal.
+  - `Ctrl+Up` / `Ctrl+Down` go to the previous / next command the shell
+    marked ([below](#shell-integration-t1038)), as in VS Code's terminal.
 
   Any other key first returns the view to the live screen, then goes to the
   shell.
@@ -81,9 +83,12 @@ The **Tools → Terminal** submenu:
 | Send Selection to Terminal | `terminal.send_selection` | Sends the editor's selection, else its current line, to the active terminal as a command and presses Enter (T666). |
 | Restart Terminal | `terminal.restart` | Runs the active terminal's command again on a fresh PTY in place (T666). |
 | Toggle Terminal Key Capture | `terminal.toggle_capture` | Chooses whether Ctrl/Alt chords reach the shell or the editor (T666). |
+| Previous Command / Next Command | `terminal.prev_command` / `terminal.next_command` | Scrolls the active terminal to the previous / next command the shell marked; `Ctrl+Up` / `Ctrl+Down` (T1038). |
+| Select Command Output | `terminal.select_output` | Selects the output of the command gone to last, else of the last command (T1038). |
+| Copy Command Output | `terminal.copy_output` | Copies the whole output of the command gone to last, else of the last command (T1038). |
 | Close Terminal | `terminal.close` | Stops the active terminal's shell and removes its tab; the next tab becomes active. |
 
-With no terminal open, the last four say so (`status.terminal_none`). With more
+With no terminal open, the items after Send Selection to Terminal say so (`status.terminal_none`). With more
 than one terminal, the overlay's first row is a tab strip (`1`, `2`, …), the active
 tab highlighted. The overlay stays where the terminal has always been drawn (over
 the editor area) rather than moving into the bottom dock: the dock is a line
@@ -162,6 +167,105 @@ The renderer records the terminal's screen rectangle (`Layout::terminal`).
   not forwarded; `terminal_key` returns `false` and they fall through to the
   editor's normal handling while the overlay stays open. Plain and Shift keys
   still go to the shell. The title says `editor keys` while it is off.
+
+## Shell integration (T1038)
+
+The shell marks where each prompt starts, where a command's output starts
+and how the command ended, with the OSC 133 sequences every terminal that
+does this reads (iTerm2, VS Code, Ghostty, WezTerm; FinalTerm's): `ESC ] 133
+; A` (prompt), `B` (command line), `C` (output) and `D ; <exit code>`
+(ended), each ended by BEL or `ESC \`; parameters after the letter (fish's
+`A;click_events=1`) are ignored. Vix reads them from any program, so a
+shell with its own integration (fish 4, a user's iTerm2 or VS Code script)
+works as well as Vix's.
+
+- **Reading the marks** (`ShellMarks`, `marks.rs`). The reader thread
+  passes each chunk through `ShellMarks::process`, which scans for marks
+  across chunk boundaries and feeds the parser in pieces that end at each
+  mark, so a mark lands where the cursor is when the parser reaches it.
+  Places are absolute lines, counted from the first line the terminal
+  printed: `vt100` does not report lines scrolled off the screen, so each
+  piece (at most `PIECE`, 256 bytes, and one byte fewer than the scrollback
+  holds) is parsed with the view one line back and the count read from how
+  far `vt100` moved it. A screen switch (`ESC [ ? … h/l`) and an erase in
+  display are parsed on their own; resizing goes through
+  `ShellMarks::resize`, which counts the rows a resize pushes into or pulls
+  from the scrollback; the user's own scrolled-back view stays on its lines.
+  Marks are kept on the normal screen only, and only with a scrollback of at
+  least `MIN_SCROLLBACK` (2) lines. Erasing below the cursor takes the
+  marks below it, erasing the screen (`clear`) those on it, and `ESC c`
+  all of them; a command whose prompt has left the scrollback is forgotten,
+  and at most `MAX_COMMANDS` (1000) are kept. A prompt drawn again on its
+  line (a theme redrawing it) is one prompt; a new prompt ends a command
+  that had no `D`. A restart forgets the old shell's commands.
+- **A command** (`Command`) is its prompt line, where its output started and
+  ended, and its exit code. Its status (`CommandStatus`): running (output
+  started, not ended), succeeded (exit 0), failed (another code) or
+  finished (ended with no code); a prompt whose command never ran (the live
+  prompt, Enter on an empty line) has none. Its output is the lines from
+  `C` to `D`, an end at column 0 ending the line before; a running
+  command's output runs to the cursor. `lines_text` reads lines from the
+  scrollback and the screen alike, a wrapped row joined to the next.
+- **The marks beside the prompts.** Each prompt shown whose command ran gets
+  a mark on the overlay frame's left edge, beside its row: `✓` succeeded,
+  `✗` failed, `●` running, `·` finished without a code, in the theme's
+  added, error, info and dim colors (`Terminal::command_marks`). Nothing
+  moves the screen, so the shell's width is unchanged.
+- **Going to a command.** `terminal.prev_command` and
+  `terminal.next_command` (`Ctrl+Up` / `Ctrl+Down`, `Terminal::jump_command`)
+  scroll the view so the command's prompt is the top row (or show the live
+  screen when it is on it), going from the command gone to last, else from
+  the live prompt; past the last, the view returns to the live screen.
+  Scrolling or typing forgets the command gone to. With no marks the status
+  says so (`status.terminal_no_commands`).
+- **Its output.** `terminal.select_output` (`Terminal::select_output`)
+  scrolls to the prompt of the command gone to last, else of the last
+  command that ran, and selects its output as far as the view shows it (the
+  selection is in view coordinates); `terminal.copy_output`
+  (`Terminal::copy_output`) copies all of it, scrollback included, through
+  the same clipboard path as Copy Terminal Text. Nothing to select or copy:
+  `status.terminal_no_output`.
+- **Vix's integration** (`integration.rs`, the scripts in `src/shell/`).
+  When a local terminal opens and the `terminal_shell_integration` setting
+  is on (the default), a program named `zsh`, `bash` or `fish` starts with
+  Vix's scripts, written to `<state dir>/shell-integration` (owner-only,
+  rewritten only when they changed, through a rename so a shell starting
+  meanwhile never reads half a file). They are given the way each shell
+  takes startup files, so the user's files are never edited and still run:
+  - **zsh**: `ZDOTDIR` points at Vix's `.zshenv`, `.zprofile` and `.zshrc`,
+    which each load the user's own (from the user's `ZDOTDIR`, passed on as
+    `VIX_USER_ZDOTDIR`, else `HOME`, following a `ZDOTDIR` the user's
+    `.zshenv` sets), give `ZDOTDIR` back after `.zshrc` (so `.zlogin` and
+    a nested zsh read the user's files), then add the hooks.
+  - **bash**: `--init-file` runs Vix's script in place of `~/.bashrc`; it
+    sources `~/.bashrc` first. The output mark comes from `PS0` on bash 4.4
+    and later, else from a `DEBUG` trap (macOS's bash 3.2), unless the user
+    has one.
+  - **fish**: `-C` sources Vix's script after the user's configuration; fish
+    4 prints the marks itself, so the script adds them only for fish 3 and
+    older.
+
+  Each also prints OSC 7 with the directory from the prompt hook, so
+  Ctrl+click resolves against it. The `A` mark is put in the prompt itself
+  (zsh, bash), after any theme rebuilt it, so it is drawn where the prompt
+  is; the exit code is read first thing in the prompt hooks. Another
+  program (`sh`, `ssh`, a container shell), a remote workspace's terminal
+  and a terminal opened with the setting off get nothing. If the scripts
+  cannot be written, Messages says so (`msg.terminal_integration_failed`)
+  and the shell starts without them.
+
+Tests: recorded zsh 5.9, bash 5 and bash 3.2 sessions with Vix's
+integration (`crates/vix-terminal/tests/fixtures/osc133/`) give the same commands, statuses and
+output whether fed whole, byte by byte, or on a screen two rows tall that
+scrolls them away; hand-made streams cover both terminators and fish's
+parameters, a missing code, a redrawn prompt, erases and resets, the
+alternate screen, the scrollback forgetting commands, a small scrollback,
+the cap, a scrolled-back view and resizing (`crates/vix-terminal/src/marks/tests.rs`); going
+to, selecting and copying commands on a PTY, and a real zsh and bash
+started with the integration (`crates/vix-terminal/src/commands.rs`); which shells get what and
+the files written (`crates/vix-terminal/src/integration.rs`); the actions, keys and statuses
+(`tui/tests/integration/terminals.rs`, `tui/src/app/terminal/tests.rs`)
+and the marks drawn (`tui/src/ui/terminal.rs`).
 
 ## Remote workspaces (T716)
 
@@ -281,7 +385,8 @@ seeing the socket, and not seeing it with the setting off
 ## As implemented in Vix
 
 The `vix-terminal` crate owns the PTY/child/parser, scrolling, the selection, the
-key and mouse encoders and the tab set (unit tested). The host owns the actions
+key and mouse encoders, the tab set and the shell integration's marks and
+scripts (unit tested). The host owns the actions
 in `tui/src/app/terminal.rs` (`toggle_terminal`, `terminal_key`,
 `terminal_mouse`, `poll_terminal`, `terminal_running`, `terminal_visible`, …),
 with no-op stand-ins in `terminal_off.rs` for a build without the `terminal`
@@ -298,9 +403,18 @@ closing, and scrollback paging, the cap and wheel scrolling.
   a control directory path too long for a socket) it makes a new connection.
 - Tabs are numbered, not named: `vt100` 0.16 no longer exposes the window title
   the shell sets.
-- OSC 7 is only seen when the shell prints it; Vix does not inject a prompt
-  hook. A remote (SSH) terminal reports the remote directory, which Ctrl+click
-  resolves through the workspace authority.
+- OSC 7 and the command marks are only seen when the shell prints them:
+  Vix's integration covers local zsh, bash and fish; other shells, and a
+  remote (SSH) or container shell, need their own. A remote terminal reports
+  the remote directory, which Ctrl+click resolves through the workspace
+  authority.
+- Lines are counted by how far `vt100` moves a view one line back, which is
+  exact while one piece of output scrolls fewer lines than the scrollback
+  holds. A newline scrolls at most one, but a scroll sequence (`ESC [ 99 S`)
+  scrolls a whole screen in five bytes, so a program that sends many of them
+  at once with a small scrollback can shift the marks that follow.
+- Select Command Output selects only what the view shows of a command taller
+  than the view; Copy Command Output copies all of it.
 - Ctrl+click maps the click to a character column, so a row with wide (CJK)
   characters before the path can pick the neighboring word.
 - Clicking a tab in the strip does not switch to it; use `Ctrl+PgUp`/`Ctrl+PgDn`

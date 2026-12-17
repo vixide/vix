@@ -805,10 +805,14 @@ A handful of ids are dynamically suffixed (`view.theme:Dark`, `script:my_script`
 | `tab.prev` | Previous Tab | Menu |
 | `terminal.close` | Close Terminal | Menu |
 | `terminal.copy` | Copy Terminal Text | Menu |
+| `terminal.copy_output` | Copy Command Output | Menu |
 | `terminal.new` | New Terminal | Menu |
 | `terminal.next` | Next Terminal | Menu |
+| `terminal.next_command` | Next Command | Menu |
 | `terminal.prev` | Previous Terminal | Menu |
+| `terminal.prev_command` | Previous Command | Menu |
 | `terminal.restart` | Restart Terminal | Menu |
+| `terminal.select_output` | Select Command Output | Menu |
 | `terminal.send_selection` | Send Selection to Terminal | Menu |
 | `terminal.toggle_capture` | Toggle Terminal Key Capture | Menu |
 | `toggle_diff_gutter` | Toggle Diff Gutter | Catalog |
@@ -1073,4 +1077,4 @@ A handful of ids are dynamically suffixed (`view.theme:Dark`, `script:my_script`
 | `workspace.open` | Open Workspace from File… | Menu |
 | `workspace.save` | Save Workspace into File… | Menu |
 
-**1066 actions.**
+**1070 actions.**

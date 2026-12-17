@@ -12300,13 +12300,26 @@ what applies to Vix is in
   as the session, say so in the Cowork spec and the threat model. Then
   choose: wait for a maintained hybrid Noise, or carry the session over TLS
   1.3 with the hybrid. Needs the maintainer's decision.
-- [ ] **T956 — Show the negotiated key exchange beyond HL7.** The guidance's
+- [x] **T956 — Show the negotiated key exchange beyond HL7.** The guidance's
   rule 9: a fallback must be seen. Advice: add the group to the database
   connection information (PostgreSQL: `pg_stat_ssl` has no group, so check
   what `sqlx` exposes first), and to the HTTP reply header block if `ureq`
   exposes it; where a library does not expose it, record that in the
   inventory rather than guessing. Also add loopback checks for the MySQL
   driver and the Matrix helper.
+  Done: the REST client's reply tab ends its header block with
+  `TLS key exchange: <group>` (`ui.http_key_exchange`). `ureq` does not
+  expose its connection, so the agent's `aws-lc-rs` provider has each group
+  wrapped to note the one whose key exchange completes
+  (`crates/vix-http-client/src/key_exchange.rs`, with in-memory handshakes
+  checked against `rustls`'s own answer, fallbacks included). Not shown,
+  and recorded in the inventory and the owning specs: the databases
+  (`sqlx` 0.9.1 builds its own `rustls` configuration and keeps the
+  connection private) and the Matrix helper (`reqwest`'s `TlsInfo` has only
+  the certificate). New loopback `ClientHello` checks: the MySQL driver
+  (`tui/tests/post_quantum.rs`) and the Matrix helper's login (in
+  `matrix/vix-matrix/src/session.rs`). The FHIR, AI and IRC clients still
+  do not show the group.
 
 ## Run AUDIT: the 2026-11-25 and 2026-12-03 audits
 
@@ -13505,7 +13518,14 @@ and T1039, then T1038; T1040 needs the maintainer.
   (`tui/tests/script_smoke.rs`). Left: the GUIs' hosts, the CI workflow,
   the VHS demo from a script, the control socket, Windows.
 
-- [ ] **T1038 — Terminal shell integration.** Acceptance: `vix-terminal`
+- [x] **T1038 — Terminal shell integration.** (Done: `vix-terminal`'s
+  `ShellMarks` reads OSC 133 marks through the parser; marks beside each
+  prompt; `terminal.prev_command`/`next_command` (`Ctrl+Up`/`Ctrl+Down`),
+  `terminal.select_output` and `terminal.copy_output`; zsh (`ZDOTDIR`), bash
+  (`--init-file`) and fish (`-C`) integration from Vix's state directory,
+  off with `terminal_shell_integration`; recorded zsh 5.9, bash 5 and bash 3.2
+  sessions in `crates/vix-terminal/tests/fixtures/osc133`; spec and docs.)
+  Acceptance: `vix-terminal`
   reads OSC 133 prompt, command and exit marks; a mark beside each prompt
   shows whether its command succeeded, failed or still runs; actions jump to
   the previous and next command, select a command's output, and copy the
@@ -13702,6 +13722,28 @@ taken. Order: T1054 (small), then T1053, then T1055.
   to an unrelated line; tests cover each status and the export; the
   vix-review spec describes it.
 
+## Run ALLOC — jemalloc for the MUSL build (2026-12-10)
+
+- [x] **T1056 — Replace mimalloc with jemalloc (the tikv crates).** The
+  maintainer's rule: a project that uses mimalloc switches to the tikv
+  jemalloc crates. (Done: the static MUSL build's `#[global_allocator]` is
+  `tikv_jemallocator::Jemalloc` in `tui/src/main.rs` and in the umbrella
+  package's `gui/vix/src/bin/vix.rs`, still under
+  `cfg(target_env = "musl")`; `tikv-jemalloc-ctl` has a real use: the new
+  `--doctor` / Help → Run Diagnostics **allocator** row
+  (`tui/src/allocator.rs`) reports jemalloc's allocated and resident bytes on
+  MUSL and names the system allocator elsewhere. Both crates use `stats`.
+  `mimalloc`/`libmimalloc-sys` are gone from `Cargo.lock` and
+  `gui/Cargo.lock`. Licenses: the crates are MIT OR Apache-2.0 and the bundled
+  jemalloc C is BSD-2-Clause, all already allowed by `deny.toml` and leaving
+  every binary license unchanged. Specs: `spec/main-rs-and-lib-rs-boilerplate`,
+  `spec/rust-cargo-config-toml-musl`, `spec/index`, `spec/ci`,
+  `crates/vix-doctor/spec`, `gui/vix/spec`. Not verified on macOS: a MUSL
+  build, jemalloc's configure under the musl cross-toolchain, and the static
+  link; the next `musl-alpine-check.yml` / `ssh.yml` run confirms them. The
+  `tikv-jemalloc-ctl` calls the MUSL-only code makes were compiled and run on
+  the macOS host in a scratch crate on 2026-12-17.)
+
 - [x] **T1057 — Fold each member crate's integration tests into one binary.**
   As T875 did for `vix-tui`: a crate with several files in `tests/` links
   one test binary (`tests/main.rs`, `autotests = false`) instead of one per
@@ -13734,15 +13776,13 @@ Where work stood when this session ended (after the 033a485b landing). Each item
 - **T1053 and T1055 (Run AND): approved, not started.** The maintainer said yes to both on 2026-12-17, then asked to hand off first. Each is one worktree branch; T1053 touches `tui/src/mcp.rs` and the T1048 socket, T1055 touches `vix-review`, so they can run side by side.
 - **T1054: not tried in real clients.** The manifests pass `tui/tests/agent_client_manifests.rs`, but `claude plugin validate`, `mcpb pack` and an install in Cursor, Gemini CLI and Claude Desktop have not been run.
 - **T1037: stage 1 is on main** (`vix --script`, `--size`, `--config-dir`, `scripts/smoke.script`, `scripts/smoke-terminal.script`). Left: stage 2 (the GUI hosts play scripts) and stage 3 (a CI workflow, the control socket, a VHS demo made from a script, Windows). The checkbox should become `- [~]` when next touched.
-- **vix-data-grid semver check.** Commit `96127679` on `feat/grid-multisort-export` (worktree `../vix-wt-grid-d`) removes vix-data-grid from the semver exclusions in `scripts/check` and `ci.yml`. Land it once vix-data-grid 3.2.0 is two days old on crates.io (about 2026-12-18), with a full gate run and no age override; the rest of that branch is already on main, so cherry-pick the one commit and then remove the worktree.
+- **vix-data-grid semver check.** Commit `96127679` (kept as `refs/archive/feat/grid-multisort-export`; the branch and worktree were removed on 2026-12-17) takes vix-data-grid out of the semver exclusions in `scripts/check` and `ci.yml`. Land it once vix-data-grid 3.2.0 is two days old on crates.io (about 2026-12-18): `git cherry-pick 96127679` on a new branch, then a full gate run with no age override. The rest of that branch is already on main.
 - **Minimum publish age.** The maintainer allowed `CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE=allow` for gate runs only until about 2026-12-18 12:00 UTC, two days after the 3.3.0 publish. After that, run the gate without it.
-- **Stopped loop worktrees, awaiting the maintainer** (stopped on 2026-12-16 when the maintainer narrowed work to the data grid; none reviewed or gated):
-  - `../vix-wt-loop-c1` (`fix/T1036-line-breaks`): uncommitted edits in `vix-edit-plan`.
-  - `../vix-wt-loop-c2` (`feat/T1022-T1025-undo`): one commit, T1022 (Undo and Redo restore every caret).
-  - `../vix-wt-loop-c3` (`feat/T1038-shell-integration`): uncommitted new modules in `vix-terminal` (`encode`, `integration`, `marks`, `shell/`).
+- **Stopped loop work, recovered and landed (2026-12-17).** Branches and worktrees had been deleted with uncommitted work in them. The work was rebuilt from the agents' session transcripts, finished, gated and landed: T1036 line breaks (8bf70eca), T1057 one integration-test binary per crate (9ce79d40), T1038 terminal shell integration (b7e2809a), T1056 jemalloc on the static MUSL build (6af6ca86; T1002 was renumbered because main had reused it) and T956 negotiated key exchange (45a3fb1e). Codeberg pushes still fail (repository missing); the other three forges have each landing.
+- **Follow-ups in progress (2026-12-17), each on its own worktree branch, not landed yet:** T1036, Git revert hunk and stage hunk with lone-CR line endings (`fix/T1036-hunk-lone-cr`); T1056, build and run the shipped x86_64 MUSL binary here, so far only aarch64 was checked (`chore/T1056-x86-musl-check`); T1038, fish tested live, including answering the terminal queries fish 4 waits for (`fix/T1038-fish-live`).
 - **Maintainer decisions still open:** T1035 (more grid views) and T1040 (Claude Code and Gemini CLI in Vix's terminal).
 - **Outward, the maintainer's to do:** the GitHub Releases page still marks 3.1.0 as Latest (no binary release for 3.2.0 or 3.3.0; the Homebrew formula is 3.1.0). Done since: the site is published (the JSON-LD and FAQ page are live), it uses `brew install vixide/tap/vix` and `brew install --cask vixide/tap/<gui>` as the README and `spec/brew` do, and its `AGENTS.md` and home page say 3.3.0 is on crates.io while the installers serve 3.1.0.
-- **Older worktrees from earlier sessions**, not looked at in this one: `../vix-wt-guicore`, `../vix-wt-omz-int`, `../vix-wt-update` and six under `.claude/worktrees/`.
+- **Unlanded branches, archived (2026-12-17).** All other local branches and worktrees were removed; their commits are kept under `refs/archive/` (restore with `git branch <name> refs/archive/<name>`): `feat/T1022-T1025-undo` (T1022, one commit), `integrate/omz-wave1` with `docs/T1007-org-parity-table`, `feat/T1008-org-splices` and `test/T1009-org-goldens` (Run OMZ wave 1, not landed), `chore/update-2026-12-10` (Run UPD; its T1002-T1006 numbers now clash with main), `audit/codex-2026-12-07` (the Codex audit reports), `spike/vix-gui-core` (T834 design spike) and `feat/grid-multisort-export`.
 
 ## Ideas backlog (unscoped)
 
@@ -13849,7 +13889,7 @@ scratch each time they come up.
 
 Generated by `cargo run --example list_commands -p vix-tui -- --write` (T888) from the checkboxes in this file, subtasks included: `- [x]` ticked, `- [~]` partial (started, some of it done), `- [ ]` open. A test fails when this block is stale.
 
-**625 tasks: 555 ticked, 15 partial, 55 open.**
+**626 tasks: 558 ticked, 15 partial, 53 open.**
 
 | Heading | Ticked | Partial | Open | Partial and open tasks |
 |---|---:|---:|---:|---|
@@ -13888,7 +13928,7 @@ Generated by `cargo run --example list_commands -p vix-tui -- --write` (T888) fr
 | Run PARITY: partial rows of the IDE parity ledger (T905) | 5 | 0 | 0 | — |
 | Run DOCS: bugs found while writing docs (T828) | 2 | 0 | 0 | — |
 | Run DEC: maintainer decisions (2026-12-04) | 0 | 0 | 10 | T944, T945, T946, T947, T948, T949, T950, T951, T952, T953 |
-| Run PQC: post-quantum key exchange (2026-12-04) | 1 | 0 | 2 | T955, T956 |
+| Run PQC: post-quantum key exchange (2026-12-04) | 2 | 0 | 1 | T955 |
 | Run AUDIT: the 2026-11-25 and 2026-12-03 audits | 26 | 0 | 0 | — |
 | Run AUDIT-2: the 2026-12-07 audits | 7 | 0 | 2 | T992, T993 |
 | Run RX — lessons from Romacs (2026-12-09) | 4 | 5 | 2 | T996, T997 (partial), T998, T999 (partial), T1001 (partial), T1002 (partial), T1003 (partial) |
@@ -13896,11 +13936,12 @@ Generated by `cargo run --example list_commands -p vix-tui -- --write` (T888) fr
 | Run TX — lessons from Texist (2026-12-14) | 0 | 0 | 4 | T1021, T1022, T1023, T1024 |
 | Run TD — lessons from text-document (2026-12-14) | 1 | 0 | 2 | T1025, T1026 |
 | Run GRID — vix-data-grid (2026-12-14) | 9 | 0 | 1 | T1035 |
-| Run KU — lessons from Kuana (2026-12-14) | 2 | 0 | 4 | T1037, T1038, T1039, T1040 |
+| Run KU — lessons from Kuana (2026-12-14) | 3 | 0 | 3 | T1037, T1039, T1040 |
 | Run LODE — lessons from Lode (2026-12-15) | 6 | 0 | 0 | — |
 | Run TTT — lessons from TTT (2026-12-15) | 1 | 0 | 2 | T1049, T1050 |
-| Run AND — lessons from Andesine (2026-12-16) | 2 | 0 | 2 | T1053, T1055 |
-| **All** | 555 | 15 | 55 | |
+| Run AND — lessons from Andesine (2026-12-16) | 1 | 0 | 2 | T1053, T1055 |
+| Run ALLOC — jemalloc for the MUSL build (2026-12-10) | 2 | 0 | 0 | — |
+| **All** | 558 | 15 | 53 | |
 
 <!-- status:end -->
 
@@ -14120,7 +14161,7 @@ CI-discovered rounds to get genuinely right on Windows).
 When a task is finished: check its box here, note the branch/merge commit,
 and record anything learned that changes later tasks.
 
-33. **Run PQC and Run AUDIT (2026-12-04):** T954 is done. Next T957 and
+33. **Run PQC and Run AUDIT (2026-12-04):** T954 and T956 are done. Next T957 and
     T958, then T959–T961 (all can lose or corrupt work), then T962–T969,
     then T970–T972. T971 is done (2026-12-05); T955 waits for the maintainer.
 

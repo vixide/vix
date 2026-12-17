@@ -441,8 +441,6 @@ rest.
   undo step (T1025).
 - **Org TODO keyword keys** — Org → TODO Keywords has no Shift-arrow keys,
   and no fast selection by key letter yet (T1010).
-- **Terminal shell integration** — the built-in terminal does not mark
-  prompts or the commands that ran (T1038).
 
 ## FAQ
 

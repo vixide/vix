@@ -995,6 +995,24 @@ it, and the sqlx `any` feature is gone (no new dependencies or features).
   (`tui/tests/db_smoke.rs`), every export format and `db_query`. No test
   reaches a PostgreSQL or MySQL server.
 
+## TLS key exchange: not shown (T956)
+
+The PostgreSQL and MySQL drivers offer the post-quantum hybrid
+`X25519MLKEM768` first ([inventory](../../../spec/post-quantum-cryptography/vix.md)),
+but the workbench cannot say which group a connection negotiated, so it
+says nothing rather than guess. `sqlx` 0.9.1 builds its own `rustls`
+`ClientConfig` from `aws_lc_rs::default_provider()` inside
+`sqlx_core::net::tls::tls_rustls::connector`, with no way to pass a provider
+in, and keeps the `ClientConnection` in a private field of
+`RustlsSocket`; `PgConnection` and `MySqlConnection` expose no TLS details.
+Nor can the server be asked: PostgreSQL's `pg_stat_ssl` has the protocol
+version, cipher and bits but no group (MySQL's server-side status variables
+have not been checked for one). What is offered is checked:
+`tui/tests/post_quantum.rs` reads the `ClientHello` of both drivers
+(`tui/tests/post_quantum.rs::the_postgres_driver_offers_the_hybrid_first`,
+`tui/tests/post_quantum.rs::the_mysql_driver_offers_the_hybrid_first`). Showing the group
+needs `sqlx` to expose the connection or accept a provider.
+
 ## Errors (T610)
 
 `session::SessionError`; `Session::connect`, `send`, `restart` and `run`, and

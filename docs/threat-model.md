@@ -317,7 +317,7 @@ read in a file.
   `http://` is refused before any connection unless you opted in with
   `[http] allow_local_cookie = true`, and even then it may go only to
   `localhost`, `127.0.0.0/8` or `::1` (T930, `plain_cookie_refusal` in
-  `crates/vix-http-client/src/lib.rs`, checked again after variables expand
+  `crates/vix-http-client/src/plain_cookie.rs`, checked again after variables expand
   in `tui/src/app/http.rs`); a settings bundle cannot turn the opt-in on
   (`crates/vix-settings-bundle/src/lib.rs`). Any request with a credential
   header follows no redirect.

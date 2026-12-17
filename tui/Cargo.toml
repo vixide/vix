@@ -546,10 +546,13 @@ name = "render_ops"
 harness = false
 
 # Faster allocator for the MUSL static target (glibc's allocator is fine, but
-# musl's is slow). Used as the global allocator in lib.rs/main.rs under the same
-# cfg, so it is only pulled in — and its C code only compiled — for musl builds.
+# musl's is slow): jemalloc, through the tikv crates (T1056). `tikv-jemallocator`
+# is the global allocator in main.rs; `tikv-jemalloc-ctl` reads its statistics
+# for the `--doctor` allocator row (capability.rs). Both sit under the same cfg,
+# so they are only pulled in, and jemalloc's C code only built, for musl builds.
 [target.'cfg(target_env = "musl")'.dependencies]
-mimalloc = { workspace = true }
+tikv-jemallocator = { workspace = true }
+tikv-jemalloc-ctl = { workspace = true }
 
 # The OS keyring store (T790): `use_system_keyring` installs the one platform
 # credential store as `keyring-core`'s process default, which `vix-ai-core`
