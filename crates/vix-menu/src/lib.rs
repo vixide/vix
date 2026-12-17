@@ -68,8 +68,7 @@ pub struct Item {
     pub action: &'static str,
     /// Keyboard shortcut shown right-aligned; never translated.
     pub shortcut: &'static str,
-    /// When set, selecting this item opens a nested submenu instead of running
-    /// an action.
+    /// When set, selecting this item opens a nested submenu instead of running an action.
     pub submenu: Option<&'static [Item]>,
     /// Override for the label key `.help` is derived from (see
     /// [`Item::help`]). `None` (the common case) derives help from `label`
@@ -1525,27 +1524,6 @@ const TOOLS_ABOUT: &[Item] = &[
     Item::leaf("menu.item.tools.about.system", "tools.system_info", ""),
 ];
 
-/// Tools → Terminal (T631): several integrated terminals as tabs.
-const TOOLS_TERMINAL: &[Item] = &[
-    Item::leaf("menu.item.terminal.toggle", "tools.terminal", ""),
-    Item::leaf("menu.item.terminal.new", "terminal.new", ""),
-    Item::leaf("menu.item.terminal.next", "terminal.next", ""),
-    Item::leaf("menu.item.terminal.prev", "terminal.prev", ""),
-    Item::leaf("menu.item.terminal.copy", "terminal.copy", ""),
-    Item::leaf(
-        "menu.item.terminal.send_selection",
-        "terminal.send_selection",
-        "",
-    ),
-    Item::leaf("menu.item.terminal.restart", "terminal.restart", ""),
-    Item::leaf(
-        "menu.item.terminal.toggle_capture",
-        "terminal.toggle_capture",
-        "",
-    ),
-    Item::leaf("menu.item.terminal.close", "terminal.close", ""),
-];
-
 /// The Tools menu: palette, insert/convert/format/checksum helpers, panels,
 /// terminal, LSP, Cowork. Its large submenu tree is built from the
 /// `TOOLS_*` slices above.
@@ -1564,7 +1542,7 @@ const TOOLS: &[Item] = &[
     ),
     Item::leaf("menu.item.tools.test_rerun", "tools.test_rerun", ""),
     Item::leaf("menu.item.tools.test_output", "tools.test_output", ""),
-    Item::sub("menu.item.tools.terminal", TOOLS_TERMINAL),
+    Item::sub("menu.item.tools.terminal", terminal::TOOLS_TERMINAL),
     Item::sub("menu.item.tools.compare", TOOLS_COMPARE),
     SEP,
     Item::sub("menu.item.tools.about", TOOLS_ABOUT),
@@ -2191,6 +2169,7 @@ const ORG_SHOWHIDE: &[Item] = &[
     SEP,
     Item::leaf("menu.item.org.sparse_todo", "org.sparse.todo", ""),
     Item::leaf("menu.item.org.sparse_match", "org.sparse.match", "C-c /"),
+    Item::leaf("menu.item.org.sparse_tags", "org.sparse.tags", ""),
 ];
 
 /// Heading motions, grouped under Org → Navigate.
@@ -3619,6 +3598,7 @@ impl Menu {
 mod notes;
 mod org_todo;
 mod path;
+mod terminal;
 pub use path::menu_path;
 
 #[cfg(test)]

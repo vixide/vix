@@ -930,6 +930,43 @@ Not adopted: semantic search through Ollama, a paid sync service, Bases,
 Dataview, Canvas and flashcards (for now), engines downloaded at run time, a
 WebView front end, and any code (AGPL).
 
+## Lessons from TTT (assessed 2026-12-15)
+
+[TTT](https://github.com/eugenioenko/ttt) is a Go terminal IDE (MIT, about
+1,300 stars) and Vix's closest peer: mouse-first menus, a palette, Git,
+language servers, a debugger, a terminal. Its lessons are about fitting into
+a terminal day and about being easy to drive. Full study:
+[`spec/lessons/ttt`](spec/lessons/ttt/index.md).
+
+| Takeaway | Where it fits | Tasks |
+| --- | --- | --- |
+| `vix FILE` in Vix's own terminal opens a tab there; `--wait` for `EDITOR` | The built-in terminal | T1048 |
+| An audit-decisions ledger with a test per won't-fix item | Audits and agents | T1049 |
+| Review a GitHub pull request from its URL | `vix-review` | T1050 |
+| A command set for driving the real binary: wait-for, screen text, a JSON state dump | Release smoke and agents | T1037 (extended) |
+
+Not adopted: TextMate grammars, Lua plugins, interface animations, a
+source-control provider interface for Jujutsu (an idea for later), and a
+control port on by default.
+
+## Lessons from Andesine (assessed 2026-12-16)
+
+[Andesine](https://github.com/vriteio/andesine) (formerly Vrite) is a web
+content workspace: knowledge base, headless CMS and docs (AGPL-3.0, about
+2,100 stars). It is not a file editor; its lessons are about agents: an
+agent's edit is a suggestion against a known version, reviewed where people
+already review, and installing its MCP server is one command in each client.
+Full study: [`spec/lessons/andesine`](spec/lessons/andesine/index.md).
+
+| Takeaway | Where it fits | Tasks |
+| --- | --- | --- |
+| MCP clients propose edits against a content hash; the person reviews them in Vix | `vix-mcp-server`, `vix-acp` review | T1053 |
+| One-command install of `vix --mcp` in Claude Code, Cursor, Gemini CLI, Claude Desktop | Agent users' first minute | T1054 |
+| Review comments anchored to quoted text, with outdated and orphaned states | `vix-review` | T1055 |
+
+Not adopted: a web CMS, hosted docs sites, two-way Git-host sync, cloud AI
+answers, and any AGPL or Elastic-licensed code.
+
 ## Sequencing & dependencies
 
 - Phase 0 first, in full — it is cheap (~days) and everything else leans on

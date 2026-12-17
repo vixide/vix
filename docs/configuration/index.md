@@ -40,6 +40,8 @@ their defaults, so it is safe to delete or hand-edit.
 | `show_bottom_dock` | bool | `false` | Show the bottom dock (log/output/data panel).                        |
 | `bottom_dock_height` | int | `9`   | Height (rows) of the bottom dock; drag its top edge to resize.       |
 | `scrollback`    | int    | `1000`   | Maximum lines kept in the bottom dock; the oldest are dropped past this. |
+| `terminal_forward` | bool | `true` | `vix FILE` (or `git commit`) typed in Vix's terminal opens in this Vix rather than a second one inside it; the terminal also sets `EDITOR`/`GIT_EDITOR` to `vix --wait` unless you set an editor. Applies to terminals opened afterwards. See [Command line](../cli/index.md#inside-vixs-terminal). |
+| `terminal_shell_integration` | bool | `true` | Start zsh, bash and fish in Vix's terminal with shell integration: a mark beside each prompt says whether its command succeeded, and `Ctrl+Up`/`Ctrl+Down` go between commands. Your own startup files still run and are never edited. Applies to terminals opened afterwards. See [Integrated Terminal](../terminal/index.md#commands-and-their-output). |
 | `terminal_scrollback` | int | `2000` | Lines of scrollback each integrated terminal keeps (`Shift+PgUp` scrolls back). At most `50000`; `0` keeps none. Applies to terminals opened afterwards. See [Integrated Terminal](../terminal/index.md#scrollback). |
 | `preview_tabs`  | bool   | `true`   | Open single-clicked / arrow-scanned files in an ephemeral preview tab. |
 | `show_welcome_dialog` | bool | `true` | Show the welcome dialog on launch. Vix sets it to `false` and saves once the dialog has been shown, so it appears on the first run only; set it back to `true` to see it again. |
@@ -111,6 +113,10 @@ their defaults, so it is safe to delete or hand-edit.
 | `time_zone`     | string | `UTC`    | Active IANA time zone (e.g. `America/New_York`), chosen via **Tools → Time Zone…**. |
 | `calendar_first_weekday` | string | `"monday"` | The day the calendar's weeks start on: `"monday"` through `"sunday"` (or `"mon"`..`"sun"`), independent of the UI language. Missing or unrecognized means Monday. |
 | `org_agenda_files` | list of strings | `[]` | The Org agenda's explicit file list (workspace-relative). Empty means every `.org` file in the project. |
+| `org_deadline_warning_days` | integer | `14` | How many days ahead the agenda warns of a deadline (a deadline's own `-3d` cookie wins). |
+| `org_todo_keywords` | string | `"TODO \| DONE"` | The TODO keywords of an Org file that has no `#+TODO:` line, such as `"TODO NEXT \| DONE CANCELLED"`; several sets separated by `;`. A file's own `#+TODO:` line wins. |
+| `org_log_done` | bool | `false` | Marking an Org task done adds a `CLOSED: [now]` line, unless the file's `#+STARTUP:` says `nologdone`. |
+| `org_log_into_drawer` | bool | `false` | Org state-change notes go into a `:LOGBOOK:` drawer, unless the file's `#+STARTUP:` says `nologdrawer`. |
 | `org_capture_templates` | list of tables | `Anything`, `Task`, `Babel`, `Note`, `Contact` | Org-capture templates for **Org → Capture**. See `crates/vix-org-capture/spec/index.md`. |
 | `org_priority_highest` | char | `0`  | Highest `[#X]` priority cookie character (Vix defaults to numeric `0`..`9`, unlike Emacs's `A`..`C`). |
 | `org_priority_lowest` | char | `9`   | Lowest priority cookie character. |

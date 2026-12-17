@@ -95,8 +95,9 @@ covers how this subproject publishes.
 - Label a version, and every feature in it, as not released until it is:
   features in the `[Unreleased]` section of the `vix` repo's
   `CHANGELOG.md` are marked "not released yet" wherever they appear, and a
-  released version's features are described as released (3.1.0 is the
-  current release; the "New in 2.0" lists on `/features/` and the home page
+  released version's features are described as released (3.3.0 is the
+  current release on crates.io; 3.1.0 is the latest binary release, the
+  one Homebrew, npm and the installers serve; the "New in 2.0" lists on `/features/` and the home page
   are released features). Install channels that are templates or not
   public (`packaging/index.md`: winget, Scoop, AUR, Nix, mise, the untested
   `cargo binstall`, and the ghcr.io image, which is built but not public
@@ -123,6 +124,12 @@ covers how this subproject publishes.
   `svelte.config.js` fails the build on an unreachable route or broken link)
   before pushing to `main` — that's also what the deploy workflow runs.
 - Run `pnpm run check` (svelte-check) before committing changes to `src/`.
+- **Structured data**: the Schema.org JSON-LD (`src/lib/jsonld.ts`, see
+  "Structured data" in [index.md](index.md)) states only facts the main repo
+  states, never an email address; when the current release changes, update
+  `currentRelease` in `src/lib/site.ts` with the home page. The `/faq/`
+  answers (`src/lib/faq.ts`) are plain text, each linked to its source page,
+  and feed both the page and its FAQPage, so edit them in one place.
 
 ---
 

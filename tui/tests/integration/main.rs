@@ -50,6 +50,7 @@ mod im;
 mod keybindings;
 mod keymaps;
 mod large_file;
+mod line_breaks;
 // The language smoke (T902, T903): real servers, toolchains and adapters,
 // every test ignored but one that checks its data files.
 #[cfg(all(unix, feature = "lsp", feature = "dap", feature = "tasks"))]
@@ -95,5 +96,5 @@ mod undo_tree;
 mod vim_exercise;
 mod vim_parity;
 mod workspace;
-#[cfg(feature = "lsp")]
+#[cfg(all(feature = "lsp", unix))] // its one test needs a Unix file mode
 mod workspace_edit;

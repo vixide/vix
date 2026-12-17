@@ -77,7 +77,7 @@ fn sparse_folds(text: &str, pred: impl Fn(&str) -> bool) -> Vec<(usize, usize)> 
     let lines: Vec<&str> = text.split('\n').collect();
     let mut folds = Vec::new();
     let mut i = 0;
-    while i < lines.len() {
+    while lines.get(i).is_some() {
         if let Some((s, e)) = subtree_range(&lines, i) {
             if lines.get(s..e).unwrap_or(&[]).iter().any(|l| pred(l)) {
                 i = next(i); // a match inside: descend, folding only its misses
@@ -110,6 +110,21 @@ pub fn todo_tree_folds(text: &str) -> Vec<(usize, usize)> {
 pub fn occur_folds(text: &str, query: &str) -> Vec<(usize, usize)> {
     let q = query.to_lowercase();
     sparse_folds(text, |l| l.to_lowercase().contains(&q))
+}
+
+/// Sparse-tree folds showing only headlines whose own tags match `query` (Org
+/// `C-c / m`, without tag inheritance): `+tag` or a bare `tag` required,
+/// `-tag` excluded, case-insensitive; an empty query keeps every tagged one.
+#[must_use]
+pub fn tags_tree_folds(text: &str, query: &str) -> Vec<(usize, usize)> {
+    let (required, excluded) = crate::agenda::parse_tag_query(query);
+    sparse_folds(text, |l| {
+        let tags = crate::agenda::headline_tags(l);
+        crate::headline_level(l).is_some()
+            && !tags.is_empty()
+            && required.iter().all(|r| tags.contains(r))
+            && !excluded.iter().any(|e| tags.contains(e))
+    })
 }
 
 // ----- Footnotes -------------------------------------------------------------
@@ -343,9 +358,55 @@ pub fn column_view(text: &str) -> String {
     out
 }
 
+#[path = "words.rs"]
+mod words;
+pub use words::{ProseCount, file_word_goal, heading_word_goal, prose_count};
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A text-match sparse tree folds exactly the subtrees without the text
+    /// (case-insensitive), and a headline with no body gets no fold.
+    #[test]
+    fn occur_folds_fold_exactly_the_misses() {
+        let doc = "* A\nfoo\nmore\n* B\nbar\n";
+        assert_eq!(occur_folds(doc, "bar"), vec![(0, 2)]);
+        assert_eq!(occur_folds(doc, "FOO"), vec![(3, 5)]);
+        assert!(
+            occur_folds("* A\n* B\nbar", "bar").is_empty(),
+            "nothing to hide under A"
+        );
+    }
+
+    /// On a definition, the jump goes to the first reference elsewhere, even
+    /// one at the very start of its line.
+    #[test]
+    fn a_definition_jumps_to_a_reference_at_a_line_start() {
+        let text = "[fn:1] the note\n[fn:1] cited first\n";
+        let (out, at) = footnote(text, 2);
+        assert_eq!(out, text);
+        assert_eq!(at, 16, "the start of line 1");
+    }
+
+    /// A tag-match sparse tree keeps the matching headlines and their
+    /// ancestors, and folds every other subtree to its headline.
+    #[test]
+    fn tags_tree_folds_keep_only_matching_headlines() {
+        let text = "* Work :work:\nbody\n* Home\n** Chore :boss:\nmore\n* Boss :work:boss:\nx\n";
+        // "* Home" holds "** Chore :boss:", so only it is descended into.
+        assert_eq!(tags_tree_folds(text, "work"), vec![(2, 4)]);
+        assert_eq!(tags_tree_folds(text, "+work-boss"), vec![(2, 4), (5, 7)]);
+        assert_eq!(
+            tags_tree_folds(text, "BOSS"),
+            vec![(0, 1)],
+            "case-insensitive"
+        );
+        assert!(
+            tags_tree_folds(text, "").is_empty(),
+            "no query keeps every tagged one"
+        );
+    }
 
     // T559: `id_location`/`src_begin` used to check byte *length* before
     // slicing at a fixed byte offset, not that the offset was actually a

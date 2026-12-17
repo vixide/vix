@@ -4,6 +4,12 @@ use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|data: &[u8]| {
     if let Ok(s) = std::str::from_utf8(data) {
+        // The host's Org settings (T1010) come from the input too: its first
+        // line is the default keyword sets, its length picks the logging
+        // defaults, so every invariant below holds under any of them.
+        let first = s.lines().next().unwrap_or_default();
+        vix_org::set_default_todo_keywords(Some(first));
+        vix_org::set_default_logging(first.len() % 2 == 0, first.len() % 3 == 0);
         let lines: Vec<&str> = s.lines().collect();
         // Fold ranges are inside the buffer and span at least two lines.
         for (first, last) in vix_org::fold_ranges(&lines) {
@@ -14,6 +20,11 @@ fuzz_target!(|data: &[u8]| {
             );
         }
         let split: Vec<&str> = s.split('\n').collect();
+        // #+STARTUP folds (T1015) are folds the buffer offers.
+        let offered = vix_org::fold_ranges(&split);
+        for fold in vix_org::startup_folds(s) {
+            assert!(offered.contains(&fold), "{fold:?} is a fold range");
+        }
         for line in 0..lines.len().min(16) {
             if let Some((start, end)) = vix_org::subtree_range(&lines, line) {
                 assert!(start == line && end > start && end <= lines.len());
@@ -77,6 +88,33 @@ fuzz_target!(|data: &[u8]| {
                 }
                 assert!(vix_org::headline_level(after[line]).is_some());
             }
+        }
+        // Sparse trees (TODO, text match and tag match, the queries taken from
+        // the input's second line) fold whole subtrees: each fold starts on a
+        // headline, stays inside the buffer, and comes after the previous one.
+        let query = s.lines().nth(1).unwrap_or_default();
+        for folds in [
+            vix_org::todo_tree_folds(s),
+            vix_org::occur_folds(s, query),
+            vix_org::tags_tree_folds(s, query),
+        ] {
+            let mut end = None;
+            for (first, last) in folds {
+                assert!(first <= last && last < split.len(), "({first}, {last})");
+                assert!(vix_org::headline_level(split[first]).is_some());
+                assert!(end.is_none_or(|e| first > e), "folds overlap");
+                end = Some(last);
+            }
+        }
+        // Prose (T1017) is never longer than the text (a link's description
+        // is inside it), and a word goal from the file or a heading never
+        // panics.
+        let prose = vix_org::prose_count(s);
+        assert!(prose.chars <= s.chars().count());
+        assert!(prose.words == 0 || prose.chars >= prose.words);
+        let _ = vix_org::file_word_goal(s);
+        for line in 0..split.len().min(32) {
+            let _ = vix_org::heading_word_goal(s, line);
         }
     }
 });

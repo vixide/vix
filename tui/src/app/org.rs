@@ -186,6 +186,7 @@ impl App {
             "org.sort_children" => self.org_rewrite_line(crate::org::sort_children),
             "org.refile" => self.open_refile_chooser(),
             "org.sparse.todo" => self.org_sparse_todo(),
+            "org.sparse.tags" => self.org_sparse_tags_prompt(),
             "org.sparse.match" => {
                 if self.editor.active_tab().is_some() {
                     self.prompt = Some(Prompt::new(
@@ -282,8 +283,7 @@ impl App {
     /// list item with a checkbox, toggle it; otherwise recompute the buffer's
     /// statistics cookies and checkbox parents (matching how Org's `C-c C-c`
     /// "does the right thing" for the common editing cases). In a `src`
-    /// block, with the `jupyter` capability built in, it evaluates the block
-    /// instead (T734e).
+    /// block, with the `jupyter` capability built in, it evaluates the block instead (T734e).
     fn org_ctrl_c_ctrl_c(&mut self) {
         if self.jupyter_org_ctrl_c() || self.org_table_recalc() {
             return;
@@ -560,8 +560,7 @@ impl App {
         }
     }
 
-    /// Fold the buffer into a sparse tree showing only TODO entries
-    /// (Org `C-c / t`).
+    /// Fold the buffer into a sparse tree showing only TODO entries (Org `C-c / t`).
     fn org_sparse_todo(&mut self) {
         let Some(tab) = self.editor.active_tab() else {
             return;
@@ -1041,13 +1040,13 @@ impl App {
     }
 
     /// Dispatch a submitted Org prompt (schedule / deadline / refile / link /
-    /// tags / property). Extracted to keep [`App::accept_prompt`] within the
-    /// line limit.
+    /// tags / property). Extracted to keep [`App::accept_prompt`] within the line limit.
     pub(super) fn accept_org_prompt(&mut self, kind: PromptKind, input: &str) {
         match kind {
             PromptKind::OrgSchedule => self.org_plan("SCHEDULED", input),
             PromptKind::OrgDeadline => self.org_plan("DEADLINE", input),
             PromptKind::OrgSparseMatch => self.org_sparse_match(input),
+            PromptKind::OrgSparseTags => self.org_sparse_tags(input),
             PromptKind::OrgLinkTarget => {
                 if !input.is_empty() {
                     self.pending_link_target = Some(input.to_string());
@@ -1068,8 +1067,7 @@ impl App {
     }
 
     /// Handle a completed agenda-restriction prompt (`raw` is the trimmed
-    /// input). Grouped out of [`App::accept_prompt`] to keep it within the
-    /// line limit.
+    /// input). Grouped out of [`App::accept_prompt`] to keep it within the line limit.
     pub(super) fn accept_org_agenda_prompt(&mut self, kind: PromptKind, raw: &str) {
         match kind {
             PromptKind::OrgAgendaMatch => self.open_view(&AgendaKind::Match(raw.to_string())),
@@ -1685,7 +1683,7 @@ impl App {
     }
 
     /// Mutable active tab when its path has an `.org` extension.
-    fn active_org_tab_mut(&mut self) -> Option<&mut crate::editor::Tab> {
+    pub(in crate::app) fn active_org_tab_mut(&mut self) -> Option<&mut crate::editor::Tab> {
         self.editor.active_tab_mut().filter(|t| {
             t.path
                 .as_deref()
@@ -1739,8 +1737,7 @@ impl App {
         true
     }
 
-    /// Org `S-Tab`: fold every headline and drawer (an overview), or unfold
-    /// everything when something is folded. Returns `true` in an `.org` buffer.
+    /// Org `S-Tab`: fold all headlines and drawers, or unfold all if any is folded; `true` in Org.
     fn org_cycle_global(&mut self) -> bool {
         let Some(t) = self.active_org_tab_mut() else {
             return false;
@@ -1850,6 +1847,8 @@ impl App {
 
 mod agenda_span;
 mod archive;
+mod sparse_tags;
+mod startup;
 mod todo_keys;
 
 #[cfg(test)]

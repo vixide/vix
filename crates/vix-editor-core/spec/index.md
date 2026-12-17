@@ -62,6 +62,46 @@ is an O(1) structural share, which is how the Vi motions and operators read
 the buffer without copying it (T843, `crates/vix-modal/spec/index.md` §
 Design: motions).
 
+## Line breaks (T1036)
+
+A line ends at `\n`, at `\r\n` and at a lone `\r`, the three line ends
+the LSP specification counts, and nowhere else. Ropey is built with
+`default-features = false` and the features `cr_lines` and `simd` (the
+workspace `Cargo.toml`; the GUI workspace under `gui/` reaches the same
+Ropey through its path dependencies). Ropey's default `unicode_lines` also
+broke lines at VT, form feed, NEL, U+2028 and U+2029, which made Vix's line
+N differ from a language server's, Git's and Tree-sitter's after any of them
+(a diagnostic or a definition one line off after a form feed in GNU C or
+Emacs Lisp).
+
+- **Text, not breaks.** VT, form feed, NEL, U+2028 and U+2029 are characters
+  of their line. The text area draws a C0 control character as its control
+  picture (form feed `␌`, VT `␋`, U+2400 to U+241F), DEL as `␡`, and NEL,
+  U+2028 and U+2029 as `␤` (U+2424), each in the one cell the cursor math
+  gives it (`shown.rs`), unwrapped, soft-wrapped and with whitespace shown.
+  A terminal would drop a raw control character and shift the rest of the
+  line left of the cursor.
+- **Who agrees.** The gutter numbers, go to line, the LSP conversions both
+  ways (`lsp_pos_to_char` and `char_to_lsp_pos` in the App, incremental
+  sync in `vix-lsp-core`, edits to unopened files in `vix-edit-plan`), the
+  Git gutter and its hunks (`vix-git` diffs with `similar`, whose lines end
+  at the same three) all count lines the same way.
+- **The lone CR mismatch, by choice.** A lone `\r` (classic Mac OS line
+  ends) ends a line for Vix and for a language server, but Git, ripgrep
+  (workspace search) and Tree-sitter count lines at `\n` only. After a lone
+  CR, `git blame` on Vix's line N reports Git's line N (the line below),
+  and a search hit opens one line early; Tree-sitter's row for a node is
+  less than Vix's line, which does no harm, since highlighting, folding and
+  structural selection go by byte offsets. Ropey 1.x cannot end lines at LF
+  and CRLF only while keeping CRLF as one break and also agree with the
+  servers, so the servers win. Tests pin each of these down
+  (`crates/vix-editor-core/src/line_breaks_tests.rs`,
+  `tui/src/app/line_breaks_tests.rs`, `tui/tests/integration/line_breaks.rs`).
+- **Widest line.** `Code::max_line_chars` counts as `str::lines` does, so a
+  lone CR is text to it (an over-estimate of the horizontal scroll extent
+  at worst); `Code::newline_lines_around` walks back over the rope lines a
+  lone CR started, the only breaks left that do not follow a `\n`.
+
 ## Grapheme segmentation across rope chunks
 
 `code::RopeGraphemes` walks a `RopeSlice` one grapheme cluster at a time

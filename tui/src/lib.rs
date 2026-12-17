@@ -53,15 +53,19 @@ extern crate vix_i18n;
 // expansion (which references `crate::_rust_i18n_try_translate`) resolves here.
 vix_i18n::surface!();
 
-// The MUSL static build uses mimalloc as its global allocator; that lives in the
-// `vix` binary (main.rs) so it applies once to the whole program. Declaring it
-// here too would conflict (two `#[global_allocator]` in one binary).
+// The MUSL static build uses jemalloc (`tikv-jemallocator`) as its global
+// allocator; that lives in the `vix` binary (main.rs) so it applies once to the
+// whole program. Declaring it here too would conflict (two `#[global_allocator]`
+// in one binary). The library only reads its statistics, through
+// `tikv-jemalloc-ctl`, for the `--doctor` allocator row (capability.rs).
 
+pub mod allocator;
 pub mod app;
 pub mod capability;
 pub mod cli;
 pub mod crash;
 pub mod entry;
+pub mod forward_cli;
 pub mod frame_gate;
 pub mod frame_signal;
 pub(crate) mod geo;
@@ -70,6 +74,7 @@ pub(crate) mod graphics_probe;
 pub mod mcp;
 #[cfg(feature = "network-canary")]
 mod network_canary;
+pub mod playback;
 pub mod profile;
 pub mod remote;
 pub mod stall;

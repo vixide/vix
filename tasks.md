@@ -12300,13 +12300,26 @@ what applies to Vix is in
   as the session, say so in the Cowork spec and the threat model. Then
   choose: wait for a maintained hybrid Noise, or carry the session over TLS
   1.3 with the hybrid. Needs the maintainer's decision.
-- [ ] **T956 — Show the negotiated key exchange beyond HL7.** The guidance's
+- [x] **T956 — Show the negotiated key exchange beyond HL7.** The guidance's
   rule 9: a fallback must be seen. Advice: add the group to the database
   connection information (PostgreSQL: `pg_stat_ssl` has no group, so check
   what `sqlx` exposes first), and to the HTTP reply header block if `ureq`
   exposes it; where a library does not expose it, record that in the
   inventory rather than guessing. Also add loopback checks for the MySQL
   driver and the Matrix helper.
+  Done: the REST client's reply tab ends its header block with
+  `TLS key exchange: <group>` (`ui.http_key_exchange`). `ureq` does not
+  expose its connection, so the agent's `aws-lc-rs` provider has each group
+  wrapped to note the one whose key exchange completes
+  (`crates/vix-http-client/src/key_exchange.rs`, with in-memory handshakes
+  checked against `rustls`'s own answer, fallbacks included). Not shown,
+  and recorded in the inventory and the owning specs: the databases
+  (`sqlx` 0.9.1 builds its own `rustls` configuration and keeps the
+  connection private) and the Matrix helper (`reqwest`'s `TlsInfo` has only
+  the certificate). New loopback `ClientHello` checks: the MySQL driver
+  (`tui/tests/post_quantum.rs`) and the Matrix helper's login (in
+  `matrix/vix-matrix/src/session.rs`). The FHIR, AI and IRC clients still
+  do not show the group.
 
 ## Run AUDIT: the 2026-11-25 and 2026-12-03 audits
 
@@ -13000,8 +13013,11 @@ and T1015; then T1016–T1018; T1019 needs the maintainer.
   under `logging/`). `shift_todo_at` and `switch_todo_set_at`
   step and switch sets as `S-`/`C-S-` arrows do (11 goldens), from Org →
   TODO Keywords (`org.todo.next`, `.previous`, `.next_set`,
-  `.previous_set`). Left: keys for them (Shift+arrows select text today), the `org_todo_keywords` and `org_log_into_drawer`
-  settings, fast selection, and the `@` note prompt.)
+  `.previous_set`). The `org_todo_keywords` setting is the set of a file that declares none
+  (`vix_org::set_default_todo_keywords`). Left: keys for them (Shift+arrows
+  select text today), fast selection, and the `@` note prompt. The
+  `org_log_done` and `org_log_into_drawer` settings are the defaults for a
+  file whose `#+STARTUP:` does not say, `vix_org::set_default_logging`.)
 
 - [~] **T1011 — Repeating tasks.** (Started: `vix_org::cycle_todo_at`
   repeats a task marked done whose planning line has a `+`, `++` or `.+`
@@ -13036,8 +13052,9 @@ and T1015; then T1016–T1018; T1019 needs the maintainer.
   aligned tags; 29 goldens under `agenda/`, all matching. Org →
   Agenda shows it for a week from today, with `d`/`w`/`m`, `f`/`b` and `.`
   in the agenda buffer (`tui/src/app/org/agenda_span.rs`) and `t` on its
-  lines. Left: the `org_deadline_warning_days` setting and the which-key
-  hints for the span keys.) Acceptance: the agenda
+  lines. The `org_deadline_warning_days` setting (default 14) sets how far a
+  deadline warns. The status line names the span keys when the agenda opens
+  and after each one.) Acceptance: the agenda
   shows a deadline from `org_deadline_warning_days` (default 14) before it,
   or from its own `-Nd` cookie, with "In N d." / "N d. ago"; a past
   `SCHEDULED` item stays on today with "Sched. Nx:" until done; repeaters
@@ -13085,7 +13102,12 @@ and T1015; then T1016–T1018; T1019 needs the maintainer.
   `C-u C-c C-w` jumps to a target instead of moving; T1009 goldens for the
   in-file cases; spec updated.
 
-- [ ] **T1015 — Narrow to subtree, `#+STARTUP`, remembered folds.**
+- [~] **T1015 — Narrow to subtree, `#+STARTUP`, remembered folds.**
+  (Started: opening an `.org` file applies `#+STARTUP: overview | content
+  | showall | showeverything` (`fold`, `nofold`) through
+  `vix_org::startup_folds` and `tui/src/app/org/startup.rs`; nothing is
+  folded by default, as in Org. Left: narrowing, remembered folds, and
+  `content` hiding a parent's own text.)
   Acceptance: `org.narrow_subtree` (`C-x n s`) shows only the subtree at
   point and `org.widen` (`C-x n w`) restores; edits, search and motion stay
   inside the narrowed range; the status bar shows "Narrowed"; opening an Org
@@ -13106,7 +13128,12 @@ and T1015; then T1016–T1018; T1019 needs the maintainer.
   codes documented; the user docs show binding it to a desktop shortcut;
   spec in [`crates/vix-org-capture/spec`](crates/vix-org-capture/spec/index.md).
 
-- [ ] **T1017 — Writing stats with word goals.** Acceptance: the File
+- [~] **T1017 — Writing stats with word goals.** (Started: `vix_org::prose_count`
+  counts prose as below, with a test per excluded element, and
+  `file_word_goal` / `heading_word_goal` read the goals; vix-org spec
+  "Writing statistics". The File Information panel shows them for
+  an Org buffer, with reading time, in every locale. Left: live counts
+  that update as you type, and screen-reader wording.) Acceptance: the File
   Information panel (or a new Org section of it) shows words, characters
   and reading time for the file, the heading at point and the selection,
   counting prose only (headline text yes; keywords, drawers, planning lines,
@@ -13223,7 +13250,8 @@ first-hour UX), then T1026, then T1027.
   names an action that now runs; a new editing action without coverage
   fails the test.
 
-- [ ] **T1027 — A monthly beta-toolchain run.** Acceptance: a scheduled
+- [x] **T1027 — A monthly beta-toolchain run.** (Done: `.github/workflows/beta.yml`,
+  spec/ci "Beta toolchain"; a failing scheduled run opens an issue.) Acceptance: a scheduled
   workflow (monthly, and on manual dispatch) builds and tests the workspace
   and runs clippy with `-D warnings` on the beta toolchain on Linux, macOS
   and Windows; it never blocks a merge; a failure is filed as a task; the CI
@@ -13392,8 +13420,8 @@ same in the TUI and the GUIs.
   (Done: hand widths in `View` (min 3, no max), `=` fits, `S` and
   Shift+click add a key (`add_sort_key`, numbered markers); the Table
   Editor and Column View keep a list of keys; widths saved under the
-  session's `grid_widths` key. Left: the results grid sorts by one key,
-  as `vix-db`'s public `Grid::sort` is a single key.)
+  session's `grid_widths` key. The results grid's several keys came with
+  T1051.)
 
 - [ ] **T1035 — More grid views (maintainer decision).** Candidates, each
   reusing T1029: open a CSV or TSV too large to load as a whole (through
@@ -13404,6 +13432,34 @@ same in the TUI and the GUIs.
   and a spec section, and record the others as declined in the
   `vix-data-grid` spec.
 
+- [x] **T1051 — Several sort keys in the database results grid.** The
+  results grid sorts by one key because `vix-db`'s published `Grid::sort`
+  holds one. Acceptance: `S`/Shift+click add a key and `s`/a click go back
+  to one, as in the Table Editor, with numbered header markers; stable,
+  NULLs and numbers ordered as the single-key sort orders them; no
+  semver break in `vix-db` (`Grid::sort` stays meaningful as the first
+  key); tests for two keys, the second reversed, NULLs, a key removed and
+  the header markers. (Done: `Browser::sort_results`,
+  `results_sort_keys`, `shown_rows`, `shown_selected_*` and
+  `Grid::filtered_by` in `crates/vix-db/src/results/sort.rs`; every
+  workbench caller and `DbCells` read the full key list; the one-key note
+  is gone.)
+
+- [x] **T1052 — Export Selected Rows to a file.** `grid.export_rows` puts
+  the rows as CSV in a new untitled tab. Acceptance: it asks for a path
+  seeded with `<table or file stem>-rows.csv` in the project folder; a
+  `.tsv` name writes TSV; the write goes through the workspace authority
+  and is crash-safe; an existing file is not replaced without a yes; the
+  result is reported in Messages; the old behavior stays as its own
+  action; tests for CSV and TSV content, quoting, the overwrite refusal,
+  the seeded name, from each grid. (Done: `tui/src/app/grid_export.rs`
+  (prompt `PromptKind::GridExport`, seed, `write_atomic`, Messages),
+  `overwrite.rs` (the Save As question reused,
+  `ConfirmKind::GridExportOverwrite`), `read_only_paths` and read-only
+  folders refused, the `GridQuestion` overlay row over
+  the grids, `vix_data_grid::tsv_file`, `GridAction::ExportRowsToTab`
+  (`grid.export_rows_tab`), `Browser::results_table`.)
+
 ## Run KU — lessons from Kuana (2026-12-14)
 
 Source: [`spec/lessons/kuana-editor`](spec/lessons/kuana-editor/index.md), a
@@ -13411,7 +13467,7 @@ read-only study of berkayakin/kuana-editor at `c65d7f4` (0.4.2). Ideas only.
 Order: T1036 first (wrong positions today), then T1041 (small), then T1037
 and T1039, then T1038; T1040 needs the maintainer.
 
-- [ ] **T1036 — Lines end where language servers, Git and Tree-sitter end
+- [x] **T1036 — Lines end where language servers, Git and Tree-sitter end
   them.** The rope uses Ropey's default `unicode_lines`, so a form feed,
   VT, NEL, U+2028, U+2029 and a lone CR also end a line; for `a<FF>b\nc\n`
   `Code` has 4 lines and its line 1 is `b` (probe in the study), while a
@@ -13429,6 +13485,11 @@ and T1039, then T1038; T1040 needs the maintainer.
   workspace search results; `newline_lines_around` and the other code that
   works around the extra breaks is simplified; the vix-editor-core spec gains
   the rule under "Positions and edits" (T1021) or its own section.
+  Done: Ropey built with `cr_lines` and `simd` only; control pictures for
+  the characters that are now text (`vix-editor-core` `shown.rs`); LSP
+  edits to unopened files and Git hunk head text cut lines the same way;
+  the lone CR mismatch with Git, ripgrep and Tree-sitter tested and stated
+  in the vix-editor-core spec, "Line breaks (T1036)".
 
 - [ ] **T1037 — A scripted session the real binaries play.** Acceptance: the
   TUI and each GUI accept `--script <file>` (or an environment variable)
@@ -13442,8 +13503,30 @@ and T1039, then T1038; T1040 needs the maintainer.
   every tag and weekly, uploading screenshots and logs; the spec in
   [`spec/test`](spec/test/index.md) describes it; one VHS demo is
   reproduced from a script to show it can replace a tape.
+  Also (from [`spec/lessons/ttt`](spec/lessons/ttt/index.md)): the script
+  language has `wait-for TEXT [timeout=MS]`, a screen-text capture and a
+  JSON dump of the App's state (focus, tabs, cursor, overlays); a fixed
+  `--size` and an isolated config folder; each step is acknowledged after
+  the redraw and any failure exits non-zero; an optional local control
+  socket (off by default, owner-only) lets an agent drive a running Vix.
+  Stage 1 done: `vix --script` (or `VIX_SCRIPT`) plays `key`, `type`,
+  `action`, `wait-for TEXT [timeout=MS]`, `screenshot`, `state` (JSON,
+  schema version 1), `assert-file` and `quit` headless on a `--size`
+  screen with an isolated `--config-dir` (`VIX_CONFIG_DIR`), each step
+  acknowledged after the redraw, failing with `FILE:LINE: message`
+  (`vix::playback`, shared with the GUIs; `vix_fileops::user_dirs::set_root`);
+  `scripts/smoke.script` runs under `cargo test`
+  (`tui/tests/script_smoke.rs`). Left: the GUIs' hosts, the CI workflow,
+  the VHS demo from a script, the control socket, Windows.
 
-- [ ] **T1038 — Terminal shell integration.** Acceptance: `vix-terminal`
+- [x] **T1038 — Terminal shell integration.** (Done: `vix-terminal`'s
+  `ShellMarks` reads OSC 133 marks through the parser; marks beside each
+  prompt; `terminal.prev_command`/`next_command` (`Ctrl+Up`/`Ctrl+Down`),
+  `terminal.select_output` and `terminal.copy_output`; zsh (`ZDOTDIR`), bash
+  (`--init-file`) and fish (`-C`) integration from Vix's state directory,
+  off with `terminal_shell_integration`; recorded zsh 5.9, bash 5 and bash 3.2
+  sessions in `crates/vix-terminal/tests/fixtures/osc133`; spec and docs.)
+  Acceptance: `vix-terminal`
   reads OSC 133 prompt, command and exit marks; a mark beside each prompt
   shows whether its command succeeded, failed or still runs; actions jump to
   the previous and next command, select a command's output, and copy the
@@ -13551,6 +13634,157 @@ and T1044, then T1045 and T1043; T1047 any time.
   `agents/workflow.md`, linked from `AGENTS.md`; `scripts/check-docs` check 11
   with a self-test; `spec/test` and `CHANGELOG.md` updated.)
 
+## Run TTT — lessons from TTT (2026-12-15)
+
+Source: [`spec/lessons/ttt`](spec/lessons/ttt/index.md), a read-only study
+of eugenioenko/ttt at `269f6fd`. Ideas only. Order: T1048, then T1049, then
+T1050; T1037 carries the harness lesson.
+
+- [x] **T1048 — Open files in the Vix that owns the terminal.** Typing
+  `vix FILE`, or running `git commit`, in Vix's built-in terminal starts a
+  second Vix inside the first. Acceptance: each terminal Vix starts exports
+  `VIX_FORWARD_SOCKET` naming an owner-only Unix socket (a named pipe on
+  Windows) for that Vix; `vix` started with it set sends its file and
+  folder arguments (with `:LINE:COL`) to that Vix, prints where they went
+  and exits, or starts normally when the socket does not answer; `--wait`
+  blocks until every forwarded tab is closed, so `EDITOR="vix --wait"` and
+  `GIT_EDITOR` work, and the terminal sets `EDITOR`/`GIT_EDITOR` that way
+  unless the user already set them; `--new-window` opts out; nothing is
+  forwarded from outside Vix's terminals; tests cover forwarding, `--wait`,
+  a dead socket and a refused one; the vix-terminal spec and `docs/cli`
+  describe it.
+  Done: `vix_terminal::forward` (versioned line-delimited JSON, a Unix
+  socket `Server` with 0700/0600 modes and peer-credential checks, a
+  `Client`), `Terminal::open_command_env`, the App's `app/forward.rs`
+  (socket, `VIX_FORWARD_SOCKET`/`EDITOR`/`GIT_EDITOR` for local terminals,
+  requests handled in `App::tick`, `--wait` ending on tab close or quit),
+  `forward_cli.rs` (`--wait`, `--new-window`, fallback to a normal start),
+  the `terminal_forward` setting; Unix only, Windows starts normally (no
+  named pipe without a new dependency).
+
+- [ ] **T1049 — An audit-decisions ledger.** Acceptance:
+  `spec/audit-decisions/index.md` lists behavior that is by design, items
+  that will not be fixed (each with its reason and the task, memory or
+  commit that decided it) and what not to report, plus how to run an audit
+  (the real binary, a clean config, reproduce twice, a minimal repro);
+  `AGENTS.md` tells agents to read it before reporting; each won't-fix row
+  names a test that shows the current behavior and fails when it changes;
+  `scripts/check-docs` checks every named test exists.
+
+- [ ] **T1050 — Review a GitHub pull request from its URL.** Acceptance:
+  `vix https://github.com/OWNER/REPO/pull/N` (and a palette action taking a
+  URL) fetches the pull request read-only through the user's `gh` login
+  (never commenting, approving or pushing), into the current clone when its
+  remote matches or a cache folder otherwise, and opens it in `vix-review`
+  commit by commit and as a whole; without `gh` or a login it says how to
+  set one up; tests run against a recorded `gh` and a local bare repository;
+  the vix-review spec describes it.
+
+## Run AND — lessons from Andesine (2026-12-16)
+
+Source: [`spec/lessons/andesine`](spec/lessons/andesine/index.md), a
+read-only study of vriteio/andesine at `5e1fe72`. Ideas only; no code is
+taken. Order: T1054 (small), then T1053, then T1055.
+
+- [ ] **T1053 — MCP clients propose edits for review.** `vix --mcp` is
+  read-only. Acceptance: an opt-in flag (off by default) adds a
+  `suggest_edit` tool whose input names a file, the content hash
+  `read_buffer`/`read_file` now return, and the replacement ranges; a stale
+  hash fails with a hint to read again; a suggestion never writes a file: it
+  is queued under the project's state folder and opens in the running Vix
+  (through T1048's socket when it is there, else on the next start) in the
+  same hunk review as ACP agents' writes, accepted or rejected per hunk;
+  `tools/list` shows the tool only when the flag is on; project trust,
+  `read_only_paths` and a size cap apply; tests cover a suggestion end to
+  end, a stale hash, a refused path and the flag off; `spec/mcp-server`
+  describes it.
+
+- [x] **T1054 — One-command install of Vix's MCP server in agent clients.**
+  Acceptance: the repository carries a Claude Code plugin marketplace
+  (`.claude-plugin/marketplace.json` and a plugin whose `.mcp.json` runs
+  `vix --mcp`, with a skill saying when to use its tools), a Cursor plugin, a
+  Gemini CLI extension manifest and an MCPB manifest for Claude Desktop
+  (the installed `vix` binary, a workspace folder as user setting); a test
+  checks each manifest's JSON, that every command named exists in `vix
+  --help`, and that versions equal the workspace version; `spec/mcp-server`
+  gives the install command for each client; publishing to any public
+  marketplace is left to the maintainer.
+  Done: `.claude-plugin/marketplace.json` and `plugins/vix/` (Claude Code
+  plugin, `.mcp.json`, skill, Cursor plugin, MCPB manifest), the root
+  `.cursor-plugin/marketplace.json` and `gemini-extension.json`, the
+  `agent_client_manifests` test, install sections in `spec/mcp-server` and
+  `docs/mcp-server`, and the bump step in `docs/release`.
+
+- [ ] **T1055 — Review comments that follow the code.** Acceptance: a
+  `vix-review` comment also records the quoted line text and a little
+  context; after a re-diff or a new range it is placed by that quote, and
+  shown as outdated when the quoted text changed or orphaned when it is
+  gone (kept, listed, and exported with its status), never silently moved
+  to an unrelated line; tests cover each status and the export; the
+  vix-review spec describes it.
+
+## Run ALLOC — jemalloc for the MUSL build (2026-12-10)
+
+- [x] **T1056 — Replace mimalloc with jemalloc (the tikv crates).** The
+  maintainer's rule: a project that uses mimalloc switches to the tikv
+  jemalloc crates. (Done: the static MUSL build's `#[global_allocator]` is
+  `tikv_jemallocator::Jemalloc` in `tui/src/main.rs` and in the umbrella
+  package's `gui/vix/src/bin/vix.rs`, still under
+  `cfg(target_env = "musl")`; `tikv-jemalloc-ctl` has a real use: the new
+  `--doctor` / Help → Run Diagnostics **allocator** row
+  (`tui/src/allocator.rs`) reports jemalloc's allocated and resident bytes on
+  MUSL and names the system allocator elsewhere. Both crates use `stats`.
+  `mimalloc`/`libmimalloc-sys` are gone from `Cargo.lock` and
+  `gui/Cargo.lock`. Licenses: the crates are MIT OR Apache-2.0 and the bundled
+  jemalloc C is BSD-2-Clause, all already allowed by `deny.toml` and leaving
+  every binary license unchanged. Specs: `spec/main-rs-and-lib-rs-boilerplate`,
+  `spec/rust-cargo-config-toml-musl`, `spec/index`, `spec/ci`,
+  `crates/vix-doctor/spec`, `gui/vix/spec`. Not verified on macOS: a MUSL
+  build, jemalloc's configure under the musl cross-toolchain, and the static
+  link; the next `musl-alpine-check.yml` / `ssh.yml` run confirms them. The
+  `tikv-jemalloc-ctl` calls the MUSL-only code makes were compiled and run on
+  the macOS host in a scratch crate on 2026-12-17.)
+
+- [x] **T1057 — Fold each member crate's integration tests into one binary.**
+  As T875 did for `vix-tui`: a crate with several files in `tests/` links
+  one test binary (`tests/main.rs`, `autotests = false`) instead of one per
+  file, with every current test still running exactly once, a test that
+  changes process-wide state kept apart, and every script, workflow, doc and
+  spec that names an old `--test` target updated.
+  (Done: `vix-authority`, `vix-cowork`, `vix-cowork-net`, `vix-editor`, `vix-editor-core`, `vix-git`, `vix-git-graph`, `vix-hl7`, `vix-http-client`, `vix-im-irc`, `vix-jupyter`, `vix-jupyter-core`, `vix-large-file`, `vix-oci`, `vix-script`, `vix-tasks`; `vix-matrix-protocol` left as it was. Feature-only files
+  get `#[cfg(feature = …)]` on their `mod` line instead of
+  `required-features`; `support/script.rs` is declared once at each root and
+  `use crate::script`d, and `vix-editor`, `vix-jupyter` and `vix-tasks`
+  now write their fake tools through their own copy of it, since one binary
+  forks from more threads. `vix-editor`'s `untitled_locale` (sets the global
+  locale) keeps its own `[[test]]`. No crate had insta snapshots, and no test
+  re-executes its own binary. `cargo test -p <crate> --test '*' -- --list`,
+  default and `--all-features`, on main and on the branch: the same names in
+  every crate modulo the module path (vix-authority 69/146, vix-cowork-net 24,
+  vix-cowork 16, vix-editor-core 10, vix-editor 73, vix-git-graph 5, vix-git 37,
+  vix-hl7 13/27, vix-http-client 12, vix-im-irc 7/12, vix-jupyter-core 39,
+  vix-jupyter 22, vix-large-file 35, vix-oci 11, vix-script 19/27, vix-tasks
+  17). `.github/workflows/ssh.yml`, `k8s.yml`, `scripts/flaky-hunt`,
+  `scripts/test-ssh-local`, `scripts/test-ssh-alpine`, `spec/test`,
+  `docs/remote-editing`, the vix-authority container spec and the
+  `ipykernel_smoke` doc comment name `--test main` and the module path.)
+
+## Handoff — 2026-12-17
+
+Where work stood when this session ended (after the 033a485b landing). Each item says what is left and where it lives.
+
+- **T1048 follow-up: `GIT_EDITOR` defers to git's `core.editor`.** Decided by the maintainer on 2026-12-17: Vix's terminal leaves `GIT_EDITOR` unset when git (run in the workspace root) has a `core.editor`. The `PRINT_ALLOWED` entry for `tui/src/forward_cli.rs` stays. Landed on main as 033a485b on 2026-12-17 (full gate passed); nothing left.
+- **T1053 and T1055 (Run AND): approved, not started.** The maintainer said yes to both on 2026-12-17, then asked to hand off first. Each is one worktree branch; T1053 touches `tui/src/mcp.rs` and the T1048 socket, T1055 touches `vix-review`, so they can run side by side.
+- **T1054: not tried in real clients.** The manifests pass `tui/tests/agent_client_manifests.rs`, but `claude plugin validate`, `mcpb pack` and an install in Cursor, Gemini CLI and Claude Desktop have not been run.
+- **T1037: stage 1 is on main** (`vix --script`, `--size`, `--config-dir`, `scripts/smoke.script`, `scripts/smoke-terminal.script`). Left: stage 2 (the GUI hosts play scripts) and stage 3 (a CI workflow, the control socket, a VHS demo made from a script, Windows). The checkbox should become `- [~]` when next touched.
+- **vix-data-grid semver check.** Commit `96127679` (kept as `refs/archive/feat/grid-multisort-export`; the branch and worktree were removed on 2026-12-17) takes vix-data-grid out of the semver exclusions in `scripts/check` and `ci.yml`. Land it once vix-data-grid 3.2.0 is two days old on crates.io (about 2026-12-18): `git cherry-pick 96127679` on a new branch, then a full gate run with no age override. The rest of that branch is already on main.
+- **Minimum publish age.** The maintainer allowed `CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE=allow` for gate runs only until about 2026-12-18 12:00 UTC, two days after the 3.3.0 publish. After that, run the gate without it.
+- **Stopped loop work, recovered and landed (2026-12-17).** Branches and worktrees had been deleted with uncommitted work in them. The work was rebuilt from the agents' session transcripts, finished, gated and landed: T1036 line breaks (8bf70eca), T1057 one integration-test binary per crate (9ce79d40), T1038 terminal shell integration (b7e2809a), T1056 jemalloc on the static MUSL build (6af6ca86; T1002 was renumbered because main had reused it) and T956 negotiated key exchange (45a3fb1e). Codeberg pushes still fail (repository missing); the other three forges have each landing.
+- **Follow-ups in progress (2026-12-17), each on its own worktree branch, not landed yet:** T1036, Git revert hunk and stage hunk with lone-CR line endings (`fix/T1036-hunk-lone-cr`); T1056, build and run the shipped x86_64 MUSL binary here, so far only aarch64 was checked (`chore/T1056-x86-musl-check`); T1038, fish tested live, including answering the terminal queries fish 4 waits for (`fix/T1038-fish-live`).
+- **Maintainer decisions still open:** T1035 (more grid views) and T1040 (Claude Code and Gemini CLI in Vix's terminal).
+- **Outward, the maintainer's to do:** the GitHub Releases page still marks 3.1.0 as Latest (no binary release for 3.2.0 or 3.3.0; the Homebrew formula is 3.1.0). Done since: the site is published (the JSON-LD and FAQ page are live), it uses `brew install vixide/tap/vix` and `brew install --cask vixide/tap/<gui>` as the README and `spec/brew` do, and its `AGENTS.md` and home page say 3.3.0 is on crates.io while the installers serve 3.1.0.
+- **Unlanded branches, archived (2026-12-17).** All other local branches and worktrees were removed; their commits are kept under `refs/archive/` (restore with `git branch <name> refs/archive/<name>`): `feat/T1022-T1025-undo` (T1022, one commit), `integrate/omz-wave1` with `docs/T1007-org-parity-table`, `feat/T1008-org-splices` and `test/T1009-org-goldens` (Run OMZ wave 1, not landed), `chore/update-2026-12-10` (Run UPD; its T1002-T1006 numbers now clash with main), `audit/codex-2026-12-07` (the Codex audit reports), `spike/vix-gui-core` (T834 design spike) and `feat/grid-multisort-export`.
+
 ## Ideas backlog (unscoped)
 
 Bigger or more speculative than the tasks above — not yet sized, not yet
@@ -13656,7 +13890,7 @@ scratch each time they come up.
 
 Generated by `cargo run --example list_commands -p vix-tui -- --write` (T888) from the checkboxes in this file, subtasks included: `- [x]` ticked, `- [~]` partial (started, some of it done), `- [ ]` open. A test fails when this block is stale.
 
-**616 tasks: 549 ticked, 13 partial, 54 open.**
+**626 tasks: 558 ticked, 15 partial, 53 open.**
 
 | Heading | Ticked | Partial | Open | Partial and open tasks |
 |---|---:|---:|---:|---|
@@ -13695,17 +13929,20 @@ Generated by `cargo run --example list_commands -p vix-tui -- --write` (T888) fr
 | Run PARITY: partial rows of the IDE parity ledger (T905) | 5 | 0 | 0 | — |
 | Run DOCS: bugs found while writing docs (T828) | 2 | 0 | 0 | — |
 | Run DEC: maintainer decisions (2026-12-04) | 0 | 0 | 10 | T944, T945, T946, T947, T948, T949, T950, T951, T952, T953 |
-| Run PQC: post-quantum key exchange (2026-12-04) | 1 | 0 | 2 | T955, T956 |
+| Run PQC: post-quantum key exchange (2026-12-04) | 2 | 0 | 1 | T955 |
 | Run AUDIT: the 2026-11-25 and 2026-12-03 audits | 26 | 0 | 0 | — |
 | Run AUDIT-2: the 2026-12-07 audits | 7 | 0 | 2 | T992, T993 |
 | Run RX — lessons from Romacs (2026-12-09) | 4 | 5 | 2 | T996, T997 (partial), T998, T999 (partial), T1001 (partial), T1002 (partial), T1003 (partial) |
-| Run OMZ — lessons from Org Mode Zero (2026-12-11) | 1 | 5 | 7 | T1008, T1009 (partial), T1010 (partial), T1011 (partial), T1012 (partial), T1013 (partial), T1014, T1015, T1016, T1017, T1018, T1019 |
-| Run TX — lessons from Texist (2026-12-14) | 1 | 0 | 3 | T1021, T1023, T1024 |
-| Run TD — lessons from text-document (2026-12-14) | 0 | 0 | 3 | T1025, T1026, T1027 |
-| Run GRID — vix-data-grid (2026-12-14) | 7 | 0 | 1 | T1035 |
-| Run KU — lessons from Kuana (2026-12-14) | 1 | 0 | 5 | T1036, T1037, T1038, T1039, T1040 |
+| Run OMZ — lessons from Org Mode Zero (2026-12-11) | 1 | 7 | 5 | T1008, T1009 (partial), T1010 (partial), T1011 (partial), T1012 (partial), T1013 (partial), T1014, T1015 (partial), T1016, T1017 (partial), T1018, T1019 |
+| Run TX — lessons from Texist (2026-12-14) | 0 | 0 | 4 | T1021, T1022, T1023, T1024 |
+| Run TD — lessons from text-document (2026-12-14) | 1 | 0 | 2 | T1025, T1026 |
+| Run GRID — vix-data-grid (2026-12-14) | 9 | 0 | 1 | T1035 |
+| Run KU — lessons from Kuana (2026-12-14) | 3 | 0 | 3 | T1037, T1039, T1040 |
 | Run LODE — lessons from Lode (2026-12-15) | 6 | 0 | 0 | — |
-| **All** | 549 | 13 | 54 | |
+| Run TTT — lessons from TTT (2026-12-15) | 1 | 0 | 2 | T1049, T1050 |
+| Run AND — lessons from Andesine (2026-12-16) | 1 | 0 | 2 | T1053, T1055 |
+| Run ALLOC — jemalloc for the MUSL build (2026-12-10) | 2 | 0 | 0 | — |
+| **All** | 558 | 15 | 53 | |
 
 <!-- status:end -->
 
@@ -13925,7 +14162,7 @@ CI-discovered rounds to get genuinely right on Windows).
 When a task is finished: check its box here, note the branch/merge commit,
 and record anything learned that changes later tasks.
 
-33. **Run PQC and Run AUDIT (2026-12-04):** T954 is done. Next T957 and
+33. **Run PQC and Run AUDIT (2026-12-04):** T954 and T956 are done. Next T957 and
     T958, then T959–T961 (all can lose or corrupt work), then T962–T969,
     then T970–T972. T971 is done (2026-12-05); T955 waits for the maintainer.
 

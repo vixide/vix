@@ -6,6 +6,9 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 description = "A minimal HTTP client driven by a `.http`-style buffer."
+# The integration tests are modules of one binary (the `[[test]]` entry
+# below), so cargo must not build one binary per file in `tests/`.
+autotests = false
 
 [dependencies]
 base64 = { workspace = true }
@@ -19,6 +22,16 @@ vix-authority = { workspace = true }
 
 [dev-dependencies]
 proptest = { workspace = true }
+# Mints a throwaway certificate for the in-memory handshakes that check the
+# negotiated key exchange is noted (T956).
+rcgen = { workspace = true }
 
 [lints]
 workspace = true
+
+# Every integration test file is a module of one binary (`tests/main.rs`): one
+# link step and one process instead of one per file. A new file is a new `mod`
+# line there, never a new `[[test]]` entry.
+[[test]]
+name = "main"
+path = "tests/main.rs"

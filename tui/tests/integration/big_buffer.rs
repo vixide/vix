@@ -120,7 +120,9 @@ fn resident_kib() -> u64 {
         .unwrap_or(0)
 }
 
+#[cfg(unix)]
 const CHILD_ENV: &str = "VIX_T749_MEMORY_CHILD";
+#[cfg(unix)]
 const FILE_MB: usize = 20;
 
 /// Run in a process of its own (see the test below): open a ~20 MB log,
@@ -499,6 +501,7 @@ fn a_keystroke_and_its_frame_make_no_whole_buffer_pass() {
     let _ = fs::remove_dir_all(&dir);
 }
 
+#[cfg(unix)]
 const TYPING_CHILD_ENV: &str = "VIX_T858_TYPING_CHILD";
 
 /// Run in a process of its own (see the test below): open a ~20 MB file,

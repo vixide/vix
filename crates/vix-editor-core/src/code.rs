@@ -894,8 +894,8 @@ impl Code {
         let len = self.content.len_chars();
         let a = chars.start.min(len);
         let b = chars.end.min(len).max(a);
-        // Rope lines also break at a lone `\r` and Unicode separators: walk
-        // back to one that follows a `\n`.
+        // Rope lines also break at a lone `\r` (T1036), text to `str::lines`:
+        // walk back to one that follows a `\n`.
         let mut line = self.content.char_to_line(a);
         let start = loop {
             let s = self.content.line_to_char(line);

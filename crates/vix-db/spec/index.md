@@ -232,8 +232,13 @@ TUI), fitted to Vix's persistent sqlx session (`db::session`):
   `Ctrl+A` or a click on the header box every shown row; the pane title
   shows "N of M selected", and a new result clears the selection. The
   mouse selects rows (click, drag, Shift and Ctrl clicks; T1032), a header
-  click sorts and a header border resizes (T1034; one sort key only, a
-  second says so), and a right click, `Menu` or `Shift+F10` opens the grid
+  click sorts and a header border resizes (T1034); `S` or Shift+click adds
+  a further sort key, numbered in the header (`▲1`, `▼2`), as in the
+  Table Editor (T1051: the public `Grid::sort` stays the first key for
+  existing callers, `Browser::results_sort_keys` gives every key,
+  `Browser::shown_rows` the rows in that order and `Grid::filtered_by`
+  sorts by a list; `crates/vix-db/src/results/sort.rs`; `Browser::results_table`
+  names the previewed table for Export Selected Rows, T1052), and a right click, `Menu` or `Shift+F10` opens the grid
   menu (T1033) with Copy as SQL INSERT (in the connection's dialect, empty
   cells `NULL`) and Delete Rows, which stages deletes for `W` and is
   refused on a read-only result (`crates/vix-db/src/results/control.rs`). A hand width is
@@ -989,6 +994,24 @@ it, and the sqlx `any` feature is gone (no new dependencies or features).
   through the session, a free-form query and preview
   (`tui/tests/db_smoke.rs`), every export format and `db_query`. No test
   reaches a PostgreSQL or MySQL server.
+
+## TLS key exchange: not shown (T956)
+
+The PostgreSQL and MySQL drivers offer the post-quantum hybrid
+`X25519MLKEM768` first ([inventory](../../../spec/post-quantum-cryptography/vix.md)),
+but the workbench cannot say which group a connection negotiated, so it
+says nothing rather than guess. `sqlx` 0.9.1 builds its own `rustls`
+`ClientConfig` from `aws_lc_rs::default_provider()` inside
+`sqlx_core::net::tls::tls_rustls::connector`, with no way to pass a provider
+in, and keeps the `ClientConnection` in a private field of
+`RustlsSocket`; `PgConnection` and `MySqlConnection` expose no TLS details.
+Nor can the server be asked: PostgreSQL's `pg_stat_ssl` has the protocol
+version, cipher and bits but no group (MySQL's server-side status variables
+have not been checked for one). What is offered is checked:
+`tui/tests/post_quantum.rs` reads the `ClientHello` of both drivers
+(`tui/tests/post_quantum.rs::the_postgres_driver_offers_the_hybrid_first`,
+`tui/tests/post_quantum.rs::the_mysql_driver_offers_the_hybrid_first`). Showing the group
+needs `sqlx` to expose the connection or accept a provider.
 
 ## Errors (T610)
 

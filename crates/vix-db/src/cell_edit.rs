@@ -209,7 +209,7 @@ impl Browser {
     /// text viewer (psql's expanded `\x` display), for wide rows.
     pub(super) fn expand_row(&mut self) {
         use std::fmt::Write as _;
-        let Some(row) = self.grid.selected_row() else {
+        let Some(row) = self.shown_selected_row() else {
             return;
         };
         let width = self
@@ -240,7 +240,7 @@ impl Browser {
         let (Some(table), Some(column), Some(value)) = (
             self.last_table.clone(),
             self.grid.headers.get(self.grid.cur_col).cloned(),
-            self.grid.selected_cell().map(str::to_string),
+            self.shown_selected_cell().map(str::to_string),
         ) else {
             return;
         };
@@ -289,7 +289,7 @@ impl Browser {
             self.message = Some(t!("msg.db_edit_readonly").to_string());
             return;
         }
-        let (Some(row), col) = (self.grid.selected_index(), self.grid.cur_col) else {
+        let (Some(row), col) = (self.shown_selected_index(), self.grid.cur_col) else {
             return;
         };
         if self.staged.row_kind(&self.edits, row) == Some(staging::ChangeKind::Deleted) {
@@ -384,10 +384,10 @@ impl Browser {
         self.staged.insert_row(row);
         // A live `/` filter would hide the blank row; drop it so the new row
         // is visible and selectable.
-        if !self.grid.filtered().contains(&row) {
+        if !self.shown_rows().contains(&row) {
             self.grid.filter.clear();
         }
-        if let Some(pos) = self.grid.filtered().iter().position(|&r| r == row) {
+        if let Some(pos) = self.shown_rows().iter().position(|&r| r == row) {
             self.grid.sel = pos;
             self.grid.ensure_visible(page.max(1));
         }
@@ -406,7 +406,7 @@ impl Browser {
             self.message = Some(t!("msg.db_edit_readonly").to_string());
             return;
         }
-        let Some(row) = self.grid.selected_index() else {
+        let Some(row) = self.shown_selected_index() else {
             return;
         };
         if self.staged.is_inserted(row) {
@@ -423,7 +423,7 @@ impl Browser {
     /// Un-stage every change to the selected row (`u`): its cell edits and
     /// its deletion, or the whole row when it is new.
     pub(super) fn discard_row_changes(&mut self) {
-        let Some(row) = self.grid.selected_index() else {
+        let Some(row) = self.shown_selected_index() else {
             return;
         };
         if self.staged.is_inserted(row) {
@@ -440,7 +440,7 @@ impl Browser {
     pub(crate) fn discard_new_row(&mut self, row: usize) {
         self.staged
             .remove_inserted(&mut self.edits, row, &mut self.grid.rows);
-        let visible = self.grid.filtered().len();
+        let visible = self.shown_rows().len();
         self.grid.sel = self.grid.sel.min(sub_or(visible, 1, 0));
         self.grid.scroll = self.grid.scroll.min(self.grid.sel);
         self.message = Some(t!("msg.db_edit_row_discarded").to_string());

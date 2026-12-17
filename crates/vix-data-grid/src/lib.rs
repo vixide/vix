@@ -54,7 +54,7 @@ pub use control::{
     ACTIONS, ActionOutcome, GridAction, GridControl, MENU, Surface, extend_by_key, refusal, run,
     select,
 };
-pub use export::{csv, json};
+pub use export::{csv, json, tsv_file};
 pub use keys::{Binding, GridCommand, GridKey, KEYS, command, moved};
 pub use notes::{
     Refusal, copied, not_found, one_sort_key, refused, rows_deleted, rows_duplicated, selected,

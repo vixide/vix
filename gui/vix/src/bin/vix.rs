@@ -7,8 +7,8 @@
 #[global_allocator]
 /// The process-wide allocator for static MUSL builds, whose default malloc is
 /// slow. Declared in the binary, as `vix-tui`'s own `main.rs` does: a
-/// library must not declare one.
-static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+/// library must not declare one. jemalloc, through `tikv-jemallocator` (T1056).
+static GLOBAL: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
 
 /// Run the terminal editor; see [`vix_tui::entry::run`].
 fn main() -> std::io::Result<()> {

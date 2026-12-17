@@ -29,6 +29,24 @@ pub fn csv(header: &[String], rows: &[Vec<String>]) -> String {
     out
 }
 
+/// The header line and then each row as TSV, lines ending in `\n` (what
+/// Export Selected Rows writes to a `.tsv` file, T1052). TSV has no
+/// quoting, so a tab or line break inside a cell is written as one space
+/// and every line keeps its columns.
+#[must_use]
+pub fn tsv_file(header: &[String], rows: &[Vec<String>]) -> String {
+    let mut out = String::new();
+    for line in std::iter::once(header).chain(rows.iter().map(Vec::as_slice)) {
+        let fields: Vec<String> = line
+            .iter()
+            .map(|c| c.replace("\r\n", " ").replace(['\t', '\n', '\r'], " "))
+            .collect();
+        out.push_str(&fields.join("\t"));
+        out.push('\n');
+    }
+    out
+}
+
 /// `text` as a JSON string literal.
 fn json_string(text: &str) -> String {
     let mut out = String::from("\"");
@@ -89,6 +107,19 @@ mod tests {
         assert_eq!(
             csv(&header, &rows),
             "name,note\nAda,\"a, b\"\n\"O\"\"Hara\",\" x\"\n"
+        );
+    }
+
+    #[test]
+    fn tsv_files_keep_their_columns_and_take_no_quotes() {
+        let header = strings(&["name", "note"]);
+        let rows = vec![
+            strings(&["Ada", "a\tb"]),
+            strings(&["O\"Hara", "two\r\nlines\n"]),
+        ];
+        assert_eq!(
+            tsv_file(&header, &rows),
+            "name\tnote\nAda\ta b\nO\"Hara\ttwo lines \n"
         );
     }
 

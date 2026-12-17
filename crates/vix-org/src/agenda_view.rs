@@ -9,7 +9,7 @@
 use crate::todo_meta::keywords::{is_done, keyword_of, sets_of_lines};
 use std::fmt::Write as _;
 
-use crate::{headline_level, line_at, next};
+use crate::{headline_level, next};
 
 /// `a + b`, saturating (day numbers and urgencies stay far from the bounds).
 fn add(a: i64, b: i64) -> i64 {
@@ -98,12 +98,12 @@ fn minutes(hm: &str) -> Option<i64> {
 
 /// Whether `stamp` (with its repeater) falls on `day`.
 fn occurs_on(stamp: &Stamp, day: i64) -> bool {
-    if day == stamp.day {
-        return true;
+    if day <= stamp.day {
+        return day == stamp.day; // a repeater never reaches back before its date
     }
     match stamp.repeat {
-        Some((n, false)) if n > 0 && day > stamp.day => rem(sub(day, stamp.day), n) == 0,
-        Some((n, true)) if n > 0 && day > stamp.day => {
+        Some((n, false)) if n > 0 => rem(sub(day, stamp.day), n) == 0,
+        Some((n, true)) if n > 0 => {
             let (Some((y0, m0, d0)), Some((y, m, d))) = (
                 vix_civil_date::civil_from_days(stamp.day),
                 vix_civil_date::civil_from_days(day),
@@ -111,7 +111,7 @@ fn occurs_on(stamp: &Stamp, day: i64) -> bool {
                 return false;
             };
             let months = add(sub(y, y0).saturating_mul(12), sub(m, m0));
-            d == d0 && months > 0 && rem(months, n) == 0
+            d == d0 && rem(months, n) == 0 // a later day on the same date is a later month
         }
         _ => false,
     }
@@ -185,10 +185,11 @@ fn entries(index: usize, file: &str, text: &str) -> Vec<Entry> {
         let Some(level) = headline_level(head) else {
             continue;
         };
-        let mut end = next(h);
-        while end < lines.len() && headline_level(line_at(&lines, end)).is_none() {
-            end = next(end);
-        }
+        let end = lines
+            .iter()
+            .skip(next(h))
+            .position(|l| headline_level(l).is_some())
+            .map_or(lines.len(), |p| next(h).saturating_add(p));
         let tags_re = &crate::properties_and_dates::TAGS;
         let tags = tags_re
             .captures(head)
@@ -276,23 +277,29 @@ fn time_field(start: Option<i64>, end: Option<i64>) -> String {
 }
 
 /// The lines `entry` gives day `day` when today is `today`.
-fn lines_for(entry: &Entry, day: i64, today: i64) -> Vec<DayLine> {
+fn lines_for(entry: &Entry, day: i64, today: i64, warn_days: i64) -> Vec<DayLine> {
     let mut out = Vec::new();
     if let Some(dl) = entry.deadline {
         if day == today {
-            let occ = if entry.done || dl.day < today {
+            // Done or overdue: its own date; else the next time it falls due.
+            let occ = if entry.done {
                 Some(dl.day)
             } else {
-                next_occurrence(&dl, today)
+                next_occurrence(&dl, today.min(dl.day))
             };
             if let Some(occ) = occ {
                 let diff = sub(occ, today);
-                let warn = dl.warn.unwrap_or(14);
-                let leader = match diff {
-                    0 => Some("Deadline:  ".to_string()),
-                    d if d < 0 && !entry.done => Some(format!("{:2} d. ago: ", d.saturating_neg())),
-                    d if d > 0 && d <= warn && !entry.done => Some(format!("In {d:3} d.: ")),
-                    _ => None,
+                let warn = dl.warn.unwrap_or(warn_days);
+                let leader = match diff.cmp(&0) {
+                    std::cmp::Ordering::Equal => Some("Deadline:  ".to_string()),
+                    _ if entry.done => None,
+                    std::cmp::Ordering::Less => {
+                        Some(format!("{:2} d. ago: ", diff.saturating_neg()))
+                    }
+                    std::cmp::Ordering::Greater if diff <= warn => {
+                        Some(format!("In {diff:3} d.: "))
+                    }
+                    std::cmp::Ordering::Greater => None,
                 };
                 if let Some(l) = leader {
                     out.push((
@@ -400,7 +407,8 @@ fn iso_week(day: i64) -> i64 {
 
 /// The agenda of `files` (`(name, text)`) for `days` days from `start`
 /// (`(year, month, day)`), today being `today`, as `org-agenda-list` writes
-/// it with no time grid, starting on `start`; tags end at column `width - 1`.
+/// it with no time grid, starting on `start`; tags end at column `width - 1`, and a
+/// deadline without its own `-Nd` warns `warn_days` days ahead (Org's default is 14).
 #[must_use]
 pub fn agenda_view(
     files: &[(String, String)],
@@ -408,19 +416,20 @@ pub fn agenda_view(
     days: usize,
     today: (i64, i64, i64),
     width: usize,
+    warn_days: i64,
 ) -> String {
-    agenda_view_mapped(files, start, days, today, width).0
+    agenda_view_mapped(files, start, days, today, width, warn_days).0
 }
 
 /// The sorted lines of day `day` for every entry of `all`.
-fn day_lines(all: &[Entry], day: i64, today: i64, width: usize) -> Vec<Line> {
+fn day_lines(all: &[Entry], day: i64, today: i64, width: usize, warn_days: i64) -> Vec<Line> {
     // Deadlines, then scheduled, then plain timestamps, each in file
     // order (Org's org-agenda-entry-types), sorted stably by time and
     // urgency.
     let mut lines: Vec<Line> = Vec::new();
     for pass in 0..3 {
         for entry in all {
-            for (time, leader, urgency) in lines_for(entry, day, today) {
+            for (time, leader, urgency) in lines_for(entry, day, today, warn_days) {
                 let is_kind = match pass {
                     0 => {
                         leader.starts_with("Deadline")
@@ -486,6 +495,7 @@ pub fn agenda_view_mapped(
     days: usize,
     today: (i64, i64, i64),
     width: usize,
+    warn_days: i64,
 ) -> (String, Vec<Option<(usize, usize)>>) {
     let mut map: Vec<Option<(usize, usize)>> = Vec::new();
     let Some(first) = vix_civil_date::days_from_civil(start.0, start.1, start.2) else {
@@ -529,7 +539,7 @@ pub fn agenda_view_mapped(
         let name = WEEKDAYS.get(weekday(day)).copied().unwrap_or_default();
         let _ = writeln!(out, "{name:<10} {d:>2} {month} {y:>4}{week}");
         map.push(None);
-        let lines = day_lines(&all, day, today, width);
+        let lines = day_lines(&all, day, today, width, warn_days);
         for line in lines {
             out.push_str(&line.text);
             out.push('\n');
@@ -547,15 +557,58 @@ mod tests {
         vix_civil_date::days_from_civil(y, m, d).unwrap()
     }
 
+    /// Repeaters by day, week, month and year fall on their dates and never
+    /// before the first; `+0d` does not repeat; a week cookie warns 7 days.
+    #[test]
+    fn stamps_repeat_and_warn_by_their_units() {
+        let stamp = |s: &str| parse_stamp(s).unwrap();
+        let weekly = stamp("2026-12-14 Mon +2w");
+        assert!(occurs_on(&weekly, day(2026, 12, 28)) && !occurs_on(&weekly, day(2026, 12, 21)));
+        let yearly = stamp("2026-12-14 Mon +1y");
+        assert!(occurs_on(&yearly, day(2027, 12, 14)) && !occurs_on(&yearly, day(2027, 1, 14)));
+        let daily = stamp("2026-12-14 Mon +1d");
+        assert!(
+            !occurs_on(&daily, day(2026, 12, 13)),
+            "not before its first date"
+        );
+        let never = stamp("2026-12-14 Mon +0d");
+        assert!(!occurs_on(&never, day(2026, 12, 15)));
+        assert!(!occurs_on(&stamp("2026-12-14 Mon +0m"), day(2027, 1, 14)));
+        assert_eq!(stamp("2026-12-14 Mon -1w").warn, Some(7));
+        assert!(is_month(day(2026, 12, 1), 31));
+        assert!(!is_month(day(2026, 12, 1), 7), "a week from the 1st");
+        assert!(
+            !is_month(day(2026, 12, 2), 31),
+            "a month's length not from the 1st"
+        );
+    }
+
     #[test]
     fn the_map_ties_each_entry_line_to_its_headline() {
         let files = [(
             "a.org".to_string(),
             "* x\n* TODO Due\nDEADLINE: <2026-12-14 Mon>\n".to_string(),
         )];
-        let (text, map) = agenda_view_mapped(&files, (2026, 12, 14), 1, (2026, 12, 14), 80);
+        let (text, map) = agenda_view_mapped(&files, (2026, 12, 14), 1, (2026, 12, 14), 80, 14);
         assert_eq!(text.lines().count(), map.len());
         assert_eq!(map, vec![None, None, Some((0, 1))]);
+    }
+
+    /// `org_deadline_warning_days`: how far ahead a deadline without its own
+    /// `-Nd` warns on today.
+    #[test]
+    fn the_warning_days_reach_as_far_as_asked() {
+        let files = [(
+            "a.org".to_string(),
+            "* TODO Far\nDEADLINE: <2027-01-03 Sun>\n".to_string(),
+        )];
+        let warned = |days| agenda_view(&files, (2026, 12, 14), 1, (2026, 12, 14), 80, days);
+        assert!(!warned(14).contains("Far"), "20 days out is past Org's 14");
+        assert!(
+            warned(30).contains("In  20 d.:  TODO Far"),
+            "{}",
+            warned(30)
+        );
     }
 
     #[test]

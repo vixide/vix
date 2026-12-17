@@ -34,14 +34,14 @@ mod headline_nav;
 use headline_nav::{governing, relevel};
 pub use headline_nav::{
     governing_subtree, headlines, nav_backward_same, nav_forward_same, nav_next, nav_parent,
-    nav_prev, new_heading, paste_subtree, refile, sort_children,
+    nav_prev, new_heading, paste_subtree, refile, sort_children, startup_folds,
 };
 
 mod todo_meta;
 pub use todo_meta::{
     close_headline, cycle_todo_at, has_checkbox, move_subtree_down, move_subtree_up, priority,
-    priority_down, priority_up, set_priority, shift_todo_at, switch_todo_set_at, toggle_checkbox,
-    update_statistics,
+    priority_down, priority_up, set_default_logging, set_default_todo_keywords, set_priority,
+    shift_todo_at, switch_todo_set_at, toggle_checkbox, update_statistics,
 };
 use todo_meta::{headline_todo, strip_priority};
 
@@ -54,8 +54,9 @@ pub use properties_and_dates::{
 
 mod text_refs;
 pub use text_refs::{
-    column_view, footnote, id_location, link_at, link_pos, occur_folds, replace_src_body,
-    src_block_at, todo_tree_folds,
+    ProseCount, column_view, file_word_goal, footnote, heading_word_goal, id_location, link_at,
+    link_pos, occur_folds, prose_count, replace_src_body, src_block_at, tags_tree_folds,
+    todo_tree_folds,
 };
 
 mod agenda;
@@ -143,8 +144,7 @@ pub fn fold_ranges(lines: &[&str]) -> Vec<(usize, usize)> {
 /// The name of a `:NAME:` line — a colon, a run of non-colon, non-whitespace
 /// characters, a closing colon, and nothing else after trimming — or `None`.
 /// Matches a drawer header (`:PROPERTIES:`, `:LOGBOOK:`) or the `:END:`
-/// terminator, but not a property line like `:foo: 123` (which does not end
-/// with a colon).
+/// terminator, but not a property line like `:foo: 123` (which does not end with a colon).
 fn drawer_name(line: &str) -> Option<&str> {
     let inner = line.trim().strip_prefix(':')?.strip_suffix(':')?;
     if inner.is_empty() || inner.contains([':', ' ', '\t']) {

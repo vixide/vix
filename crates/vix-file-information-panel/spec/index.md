@@ -198,3 +198,14 @@ The crate follows the `rust-checked-arithmetic` spec and, outside tests, denies 
 | ID | Failure | Declared fallback | Why it is correct |
 | -- | ------- | ----------------- | ----------------- |
 | `FILEINFO-F1` | A division or remainder by a constant fails | `0` | The divisors are constants above zero, so this cannot happen. |
+
+## Writing statistics (T1017)
+
+`prose_rows(file, heading, selection)` builds the writing-statistics rows from
+[`Prose`] counts the host made (for Org, `vix_org::prose_count`): **Prose
+words** (`366 of 600` when the file sets `#+WORD_GOAL:`), **Prose
+characters**, **Reading time** (words at 200 a minute, rounded up), then
+**Heading words** for the heading at point (against its `WORD_GOAL`
+property) and **Selection words** when text is selected. The App appends them
+to the panel for an Org buffer only. Counts are made when the panel opens, not
+per keystroke.

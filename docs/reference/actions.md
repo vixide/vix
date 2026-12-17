@@ -329,6 +329,7 @@ A handful of ids are dynamically suffixed (`view.theme:Dark`, `script:my_script`
 | `grid.delete_rows` | Grid: Delete Rows | Palette |
 | `grid.duplicate_rows` | Grid: Duplicate Rows | Palette |
 | `grid.export_rows` | Grid: Export Selected Rows | Palette |
+| `grid.export_rows_tab` | Grid: Export Selected Rows to New Tab | Palette |
 | `grid.select_all` | Grid: Select All Rows | Palette |
 | `half_page_down` | Half Page Down | Catalog |
 | `half_page_up` | Half Page Up | Catalog |
@@ -624,6 +625,7 @@ A handful of ids are dynamically suffixed (`view.theme:Dark`, `script:my_script`
 | `org.set_tags` | Set Tags… | Menu |
 | `org.sort_children` | Sort Children | Menu |
 | `org.sparse.match` | Sparse Tree Match… | Menu |
+| `org.sparse.tags` | Sparse Tree by Tags… | Menu |
 | `org.sparse.todo` | Sparse TODO Tree | Menu |
 | `org.subtree.copy` | Copy Subtree | Menu |
 | `org.subtree.cut` | Cut Subtree | Menu |
@@ -803,10 +805,14 @@ A handful of ids are dynamically suffixed (`view.theme:Dark`, `script:my_script`
 | `tab.prev` | Previous Tab | Menu |
 | `terminal.close` | Close Terminal | Menu |
 | `terminal.copy` | Copy Terminal Text | Menu |
+| `terminal.copy_output` | Copy Command Output | Menu |
 | `terminal.new` | New Terminal | Menu |
 | `terminal.next` | Next Terminal | Menu |
+| `terminal.next_command` | Next Command | Menu |
 | `terminal.prev` | Previous Terminal | Menu |
+| `terminal.prev_command` | Previous Command | Menu |
 | `terminal.restart` | Restart Terminal | Menu |
+| `terminal.select_output` | Select Command Output | Menu |
 | `terminal.send_selection` | Send Selection to Terminal | Menu |
 | `terminal.toggle_capture` | Toggle Terminal Key Capture | Menu |
 | `toggle_diff_gutter` | Toggle Diff Gutter | Catalog |
@@ -1071,4 +1077,4 @@ A handful of ids are dynamically suffixed (`view.theme:Dark`, `script:my_script`
 | `workspace.open` | Open Workspace from File… | Menu |
 | `workspace.save` | Save Workspace into File… | Menu |
 
-**1064 actions.**
+**1070 actions.**

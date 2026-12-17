@@ -141,7 +141,7 @@ echo "test-ssh-local: sshd up on 127.0.0.1:$port"
 cd "$root"
 status=0
 PATH="$dir/bin:$PATH" VIX_TEST_SSH_HOST=vix-test-sshd \
-	cargo test -p vix-authority --features ssh --test ssh -- --exact a_real_host_conforms --nocapture ||
+	cargo test -p vix-authority --features ssh --test main -- --exact ssh::a_real_host_conforms --nocapture ||
 	status=$?
 if [ "$status" -ne 0 ]; then
 	echo "test-ssh-local: sshd log:" >&2
