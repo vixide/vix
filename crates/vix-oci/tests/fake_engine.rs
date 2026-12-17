@@ -7,8 +7,7 @@
     reason = "tests fail loudly on a broken fixture"
 )]
 
-#[path = "support/script.rs"]
-mod script;
+use crate::script;
 
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard};

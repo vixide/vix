@@ -58,7 +58,7 @@ jobs:
           # builds check for the privilege-separation directory regardless.
           sudo mkdir -p -m 0755 /run/sshd
       - name: build the test
-        run: cargo test -p vix-authority --features ssh --test ssh --no-run
+        run: cargo test -p vix-authority --features ssh --test main --no-run
       - name: run the conformance suite over sshd
         run: scripts/test-ssh-local
 
@@ -90,6 +90,6 @@ jobs:
           cargo build --profile dist --locked -p vix-tui --target x86_64-unknown-linux-musl
           sh scripts/check-static-binary target/x86_64-unknown-linux-musl/dist/vix
       - name: build the test
-        run: cargo test -p vix-authority --features ssh --test ssh --no-run
+        run: cargo test -p vix-authority --features ssh --test main --no-run
       - name: shell scripts and the uploaded agent on Alpine
         run: scripts/test-ssh-alpine target/x86_64-unknown-linux-musl/dist/vix

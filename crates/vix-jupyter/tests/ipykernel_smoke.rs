@@ -4,7 +4,7 @@
 //!
 //! ```sh
 //! python3 -m venv /tmp/vix-ipykernel && /tmp/vix-ipykernel/bin/pip install ipykernel
-//! VIX_JUPYTER_PYTHON=/tmp/vix-ipykernel/bin/python cargo test -p vix-jupyter --test ipykernel_smoke
+//! VIX_JUPYTER_PYTHON=/tmp/vix-ipykernel/bin/python cargo test -p vix-jupyter --test main ipykernel_smoke::
 //! ```
 //!
 //! CI never sets it; the fake kernel (`tests/fake_kernel.rs`) covers the
