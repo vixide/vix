@@ -47,6 +47,13 @@ at startup. `matrix-sdk`'s default features are off, which keeps its
 built from source (`bundled-sqlite`), so a binary does not depend on the
 system's SQLite version.
 
+The test `the_login_offers_the_hybrid_first` in `src/session.rs` checks this on the wire
+(T956): the login, pointed at a loopback listener, must offer the hybrid
+first in its `ClientHello`. The listener is not a Matrix server and nothing
+leaves the machine. The negotiated group is not reported to Vix: `reqwest`'s
+`TlsInfo` holds only the peer certificate, and `matrix-sdk` keeps its
+`reqwest` client to itself.
+
 Measured on 2026-11-10 (aarch64-apple-darwin, Apple M4 Max, rustc 1.99.1,
 `[profile.release]` with `opt-level = "z"`, thin LTO and strip, sources
 prefetched): a clean release build takes **79 s** wall clock, and the

@@ -20,16 +20,31 @@ offers, and that is all.
 - `ring` is banned in `deny.toml` and built by none of the four workspaces
   (their lock files still list it, as an optional dependency nothing enables).
 - The HL7 reply tab shows the group actually negotiated beside the protocol
-  version, so a fallback is seen (rule 9). The other clients do not show it.
+  version, and the REST client's reply tab ends its header block with it
+  (T956), so a fallback is seen (rule 9). Where the others stand is under
+  "Where the negotiated group is shown".
 - `tui/tests/post_quantum.rs` reads the `ClientHello` of the REST, AI,
-  PostgreSQL and IRC clients and fails when the hybrid is not offered first;
-  `crates/vix-hl7/tests/tls_loopback.rs` checks the negotiated group. The same
-  file fails when a lock file gains a cryptography package that this page does
+  PostgreSQL, MySQL and IRC clients and fails when the hybrid is not offered
+  first; the Matrix helper's own test does the same for its login
+  (`matrix/vix-matrix/src/session.rs`, run by the Matrix workflow).
+  `crates/vix-hl7/tests/tls_loopback.rs` and the REST client's
+  `src/key_exchange.rs` tests check the negotiated group. `post_quantum.rs`
+  also fails when a lock file gains a cryptography package that this page does
   not name (rule 11), and when a workspace builds `ring` or OpenSSL.
 
-Not tested directly: the MySQL driver (the same `sqlx` connector as
-PostgreSQL) and the Matrix helper (`reqwest` takes the process provider that
-`main` installs).
+## Where the negotiated group is shown
+
+Checked 2026-12-10 (T956). Where a library does not expose the group, Vix
+shows nothing rather than a guess.
+
+| Client | Shown | Why, or how |
+|---|---|---|
+| HL7 over TLS | Yes, in the reply tab | Vix drives `rustls` itself: `negotiated_key_exchange_group` |
+| REST client | Yes, the last line of the reply's header block | `ureq` 3.5 keeps its `rustls` connection private, so the agent's `aws-lc-rs` provider has each group wrapped to note the one whose key exchange completes; calls are forwarded unchanged ([HTTP client spec](../../crates/vix-http-client/spec/index.md#the-negotiated-key-exchange-t956)) |
+| FHIR client | No | Same HTTP client; its replies have no header block to put it in |
+| PostgreSQL, MySQL | No | `sqlx` 0.9.1 builds its own `rustls` configuration from `aws_lc_rs::default_provider()` with no way to pass a provider in, and keeps the connection private; `pg_stat_ssl` has no group column ([DB spec](../../crates/vix-db/spec/index.md#tls-key-exchange-not-shown-t956)) |
+| Matrix helper | No | `reqwest`'s `TlsInfo` holds only the peer certificate, and `matrix-sdk` keeps its client private |
+| AI providers, IRC | No | Not attempted in T956 |
 
 ## Inventory of uses
 
@@ -79,7 +94,8 @@ marks it as cryptography.
   hand, and `snow` has no maintained ML-KEM resolver (T955).
 - **Matrix end-to-end encryption** follows the Matrix protocol; Vix cannot
   change it alone.
-- **Only HL7 shows the negotiated group** (T956).
+- **Only HL7 and the REST client show the negotiated group.** The database
+  drivers and the Matrix helper do not expose it (above).
 - **Signatures** have not moved: certificates, releases and commits wait for
   libraries and verifiers (the guidance's order of work, step 7).
 - **Server settings** are the operator's. For PostgreSQL with OpenSSL 3.5 or

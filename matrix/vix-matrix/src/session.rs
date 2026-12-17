@@ -612,6 +612,65 @@ mod tests {
 
     use super::*;
 
+    /// The helper's login, pointed at a loopback listener, offers the
+    /// post-quantum hybrid first in its `ClientHello` (T956,
+    /// `spec/post-quantum-cryptography/vix.md`): the provider `main`
+    /// installs is the one `matrix-sdk`'s reqwest uses.
+    #[test]
+    fn the_login_offers_the_hybrid_first() {
+        use std::net::TcpListener;
+        use std::time::Duration;
+
+        use rustls::NamedGroup;
+
+        crate::install_tls_provider();
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let dir = std::env::temp_dir().join(format!("vix-matrix-pq-{}", std::process::id()));
+        let store = dir.clone();
+        let (done_tx, done_rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let runtime = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap();
+            let homeserver = format!("https://127.0.0.1:{port}");
+            let failed = runtime
+                .block_on(fresh_login(&homeserver, "u", "p", &store))
+                .is_err();
+            let _ = done_tx.send(failed);
+        });
+        let (mut tcp, _) = listener.accept().unwrap();
+        drop(listener);
+        tcp.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
+        let mut acceptor = rustls::server::Acceptor::default();
+        let offered = loop {
+            assert!(
+                acceptor.read_tls(&mut tcp).unwrap() > 0,
+                "closed before a ClientHello"
+            );
+            if let Some(accepted) = acceptor.accept().map_err(|(e, _)| e).unwrap() {
+                break accepted.client_hello().named_groups().unwrap().to_vec();
+            }
+        };
+        drop(tcp);
+        assert_eq!(
+            offered.first(),
+            Some(&NamedGroup::X25519MLKEM768),
+            "offered: {offered:?}"
+        );
+        assert!(
+            offered.contains(&NamedGroup::X25519),
+            "a classical group stays for old peers: {offered:?}"
+        );
+        // The login fails (nothing answers); wait for it before removing
+        // its store.
+        if let Ok(failed) = done_rx.recv_timeout(Duration::from_secs(60)) {
+            assert!(failed, "a login with no homeserver cannot succeed");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn only_cross_signed_devices_count_as_verified() {
         assert!(cross_signed(&VerificationState::Verified));

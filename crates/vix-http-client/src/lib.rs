@@ -42,6 +42,7 @@
 
 pub mod aad;
 pub mod env;
+mod key_exchange;
 pub mod rest;
 mod xpath;
 
@@ -424,15 +425,42 @@ impl Response {
     /// then the body.
     #[must_use]
     pub fn format(&self) -> String {
+        self.format_with_note(None)
+    }
+
+    /// Like [`Response::format`], with `note` as one more line at the end of
+    /// the header block when there is one (T956: the reply tab's line naming
+    /// the negotiated key exchange). A note is not a header the server sent;
+    /// the caller words it so that it cannot be read as one.
+    #[must_use]
+    pub fn format_with_note(&self, note: Option<&str>) -> String {
         use std::fmt::Write as _;
         let mut out = format!("{} {} {}\n", self.version, self.status, self.reason);
         for (name, value) in &self.headers {
             let _ = writeln!(out, "{name}: {value}");
         }
+        if let Some(note) = note {
+            let _ = writeln!(out, "{note}");
+        }
         out.push('\n');
         out.push_str(&self.body);
         out
     }
+}
+
+/// A response with what was learned about the connection that carried it
+/// (T956).
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Exchange {
+    /// The response.
+    pub response: Response,
+    /// The TLS key exchange group the connection negotiated, such as
+    /// `X25519MLKEM768` (the post-quantum hybrid) or `X25519` (a server
+    /// without it: the request still succeeds, so it is shown). `None` when
+    /// the final hop was plain `http://`. After a redirect it is the last
+    /// connection's.
+    pub key_exchange: Option<String>,
 }
 
 /// Perform `req` (blocking) and format the response as text: a status line, the
@@ -481,15 +509,33 @@ pub fn send_response_with_policy(
     timeouts: Timeouts,
     policy: PlainCookiePolicy,
 ) -> Result<Response, HttpError> {
-    run_request(req, timeouts, policy).map(read_response)
+    send_exchange_with_policy(req, timeouts, policy).map(|e| e.response)
+}
+
+/// Perform `req` (blocking) like [`send_response_with_policy`], and also
+/// report the TLS key exchange its connection negotiated (T956).
+///
+/// # Errors
+/// As [`send_response_with_policy`].
+pub fn send_exchange_with_policy(
+    req: &Request,
+    timeouts: Timeouts,
+    policy: PlainCookiePolicy,
+) -> Result<Exchange, HttpError> {
+    let (resp, key_exchange) = run_request(req, timeouts, policy)?;
+    Ok(Exchange {
+        response: read_response(resp),
+        key_exchange,
+    })
 }
 
 /// Send `req` and wait for the response head; the body is still unread.
+/// Also the key exchange group the final connection negotiated, if it was TLS.
 fn run_request(
     req: &Request,
     timeouts: Timeouts,
     policy: PlainCookiePolicy,
-) -> Result<ureq::http::Response<ureq::Body>, HttpError> {
+) -> Result<(ureq::http::Response<ureq::Body>, Option<String>), HttpError> {
     // A cookie over plain HTTP only with the opt-in, and only to this
     // machine (T930): refused here, before any connection is made.
     if let Some(why) = plain_cookie_refusal(req, policy) {
@@ -528,10 +574,9 @@ fn run_request(
         .tls_config(
             ureq::tls::TlsConfig::builder()
                 // `aws-lc-rs`, which offers the hybrid `X25519MLKEM768` first
-                // (spec/post-quantum-cryptography/vix.md).
-                .unversioned_rustls_crypto_provider(std::sync::Arc::new(
-                    rustls::crypto::aws_lc_rs::default_provider(),
-                ))
+                // (spec/post-quantum-cryptography/vix.md), with its groups
+                // noting the one negotiated (T956).
+                .unversioned_rustls_crypto_provider(key_exchange::provider())
                 .build(),
         );
     if has_custom_secret_header {
@@ -547,8 +592,18 @@ fn run_request(
     let request = builder
         .body(req.body.clone())
         .map_err(|e| HttpError::InvalidRequest(e.to_string()))?;
-    match agent.run(request) {
-        Ok(resp) => Ok(resp),
+    key_exchange::reset();
+    let sent = agent.run(request);
+    let negotiated = key_exchange::take();
+    match sent {
+        Ok(resp) => {
+            use ureq::ResponseExt as _;
+            // Only a TLS hop has a key exchange; a redirect to plain
+            // `http://` must not keep the earlier hop's group.
+            let tls = resp.get_uri().scheme_str() == Some("https");
+            let group = negotiated.filter(|_| tls).map(|g| format!("{g:?}"));
+            Ok((resp, group))
+        }
         Err(ureq::Error::Timeout(stage)) => Err(HttpError::Timeout(stage.to_string())),
         Err(e) if never_connected(&e) => Err(HttpError::NotConnected(e.to_string())),
         Err(e) => Err(HttpError::Transport(e.to_string())),
@@ -605,7 +660,7 @@ pub fn send_response_capped(
     timeouts: Timeouts,
     max_body: u64,
 ) -> Result<CappedResponse, HttpError> {
-    let resp = run_request(req, timeouts, PlainCookiePolicy::Refuse)?;
+    let (resp, _) = run_request(req, timeouts, PlainCookiePolicy::Refuse)?;
     Ok(read_capped(resp, max_body))
 }
 
@@ -749,6 +804,11 @@ mod tests {
             body: "nope".into(),
         };
         assert_eq!(r.format(), "HTTP/1.1 404 Not Found\nA: b\n\nnope");
+        assert_eq!(r.format_with_note(None), r.format());
+        assert_eq!(
+            r.format_with_note(Some("TLS key exchange: X25519MLKEM768")),
+            "HTTP/1.1 404 Not Found\nA: b\nTLS key exchange: X25519MLKEM768\n\nnope"
+        );
     }
 
     #[test]

@@ -34,6 +34,38 @@ forwarded to a redirect target; the 3xx response itself is returned and shown.
 An `< file` body is canonicalized (symbolic links resolved) and must still lie
 inside the `.http` file's folder (`BodyFileError::Outside` otherwise).
 
+## The negotiated key exchange (T956)
+
+The reply tab's header block ends with one line naming the TLS key exchange
+group the connection negotiated, such as `TLS key exchange: X25519MLKEM768`
+(`ui.http_key_exchange`). A server without the post-quantum hybrid falls back
+to a classical group such as `X25519` and the request still succeeds, so the
+fallback is shown rather than assumed ([the guidance's rule
+9](../../../spec/post-quantum-cryptography/index.md)). Plain `http://` has no
+such line, and neither does a redirect whose final hop is plain. After a
+redirect between TLS hosts it is the last connection's group. The line has
+spaces in its name, so it cannot be read as a header the server sent.
+
+`ureq` keeps its `rustls` connection private, so the group cannot be asked
+for after the handshake. The agent's `aws-lc-rs` provider instead has each
+key exchange group wrapped (`key_exchange::provider`): every call is
+forwarded unchanged, and the group whose key exchange completes is noted for
+the sending thread, which is where `ureq` handshakes. Only the negotiated
+group completes, including the classical half of the hybrid offer. The
+groups, their order and their arithmetic stay `aws-lc-rs`'s.
+`send_exchange_with_policy` returns the `Exchange` (the `Response` and
+`key_exchange`); `Response::format_with_note` adds the line. The FHIR client
+and `send_response_capped` do not report it.
+
+Tests, in `src/key_exchange.rs`: `a_server_with_the_hybrid_negotiates_it`
+and `a_server_without_the_hybrid_is_seen_falling_back` (in-memory handshakes
+against servers with only `X25519`, only `secp384r1` and only TLS 1.2, each
+compared with the group `rustls` reports) and
+`the_wrapped_provider_keeps_aws_lc_rs_groups_in_order`; in `src/lib.rs`,
+`formats_a_response_as_status_headers_body`. Untested: the line in the reply
+tab end to end, since `ureq` trusts only the web roots and a loopback server
+cannot present a certificate they sign.
+
 ## Cookies over plain HTTP (T930)
 
 Rule (maintainer, 2026-12-02): the local-HTTP cookie is an explicit opt-in,
