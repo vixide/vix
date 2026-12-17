@@ -450,6 +450,12 @@ jobs:
           key: ${{ matrix.os }}
       - name: cargo build --all-targets
         run: cargo build --workspace --all-targets
+      # The per-push `check` job lints on Linux only, so code compiled only
+      # on macOS or Windows (cfg(not(unix)) stubs, Unix-only test helpers left
+      # unused) was never linted there until the beta run found 40-odd
+      # warnings (T1027).
+      - name: cargo clippy -D warnings
+        run: scripts/ci clippy
       - name: cargo test
         # fetch: post_quantum.rs reads every target's dependency tree offline.
         run: cargo fetch --locked && cargo test --workspace --no-fail-fast
