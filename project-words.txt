@@ -895,6 +895,7 @@ basedpyright
 flamegraph
 samply
 reexec
+readelf
 licence
 travelling
 underflows
