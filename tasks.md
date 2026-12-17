@@ -13715,7 +13715,9 @@ taken. Order: T1054 (small), then T1053, then T1055.
   `spec/rust-cargo-config-toml-musl`, `spec/index`, `spec/ci`,
   `crates/vix-doctor/spec`, `gui/vix/spec`. Not verified on macOS: a MUSL
   build, jemalloc's configure under the musl cross-toolchain, and the static
-  link; the next `musl-alpine-check.yml` / `ssh.yml` run confirms them.)
+  link; the next `musl-alpine-check.yml` / `ssh.yml` run confirms them. The
+  `tikv-jemalloc-ctl` calls the MUSL-only code makes were compiled and run on
+  the macOS host in a scratch crate on 2026-12-17.)
 
 ## Handoff — 2026-12-17
 

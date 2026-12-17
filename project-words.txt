@@ -461,6 +461,7 @@ invariantly
 Kakoune
 keypresses
 langserver
+libmimalloc
 libsqlite
 libyaml
 linewise
