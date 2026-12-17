@@ -377,3 +377,73 @@ fn a_terminal_names_the_socket_of_its_vix() {
     drop(app);
     let _ = std::fs::remove_dir_all(&socket_dir);
 }
+
+/// T1038: the commands a shell marks with OSC 133 (here printed by
+/// `printf`, so the typed echo carries no marks) are jumped between, their
+/// output selected and copied, and Ctrl+Up/Down walk them.
+#[test]
+fn marked_commands_are_jumped_to_selected_and_copied() {
+    let dir = unique_dir("t1038-marks");
+    let mut app = app_at(&dir);
+    app.run_action("tools.terminal");
+    app.run_action("terminal.copy_output");
+    assert_eq!(app.status, t!("status.terminal_no_output").to_string());
+    run_line(
+        &mut app,
+        r"printf '\033]133;A\007$ one\r\n\033]133;C\0071a\r\n1b\r\n\033]133;D;0\007\033]133;A\007$ two\r\n\033]133;C\0072a\r\n\033]133;D;1\007\033]133;A\007$ \n'",
+    );
+    wait_until(
+        &mut app,
+        |_| {},
+        |a| {
+            a.terminals
+                .active()
+                .is_some_and(|t| t.commands().len() >= 3)
+        },
+        Duration::from_secs(10),
+    );
+    settle(&app);
+    let term = app.terminals.active().unwrap();
+    let ran: Vec<_> = term
+        .commands()
+        .iter()
+        .filter_map(vix::terminal::Command::status)
+        .collect();
+    assert_eq!(
+        ran,
+        [
+            vix::terminal::CommandStatus::Succeeded,
+            vix::terminal::CommandStatus::Failed(1)
+        ],
+        "{:?}",
+        term.commands()
+    );
+    app.run_action("terminal.copy_output");
+    assert_eq!(app.status, t!("status.terminal_output_copied").to_string());
+
+    // Ctrl+Up twice reaches `one`; its output is selected and copied.
+    app.on_key(with_mods(KeyCode::Up, KeyModifiers::CONTROL));
+    app.run_action("terminal.prev_command");
+    app.run_action("terminal.select_output");
+    assert_eq!(
+        app.status,
+        t!("status.terminal_output_selected").to_string()
+    );
+    let term = app.terminals.active().unwrap();
+    assert_eq!(term.copy_text().trim_end(), "1a\n1b");
+    assert_eq!(term.copy_output().as_deref(), Some("1a\n1b"));
+    // Ctrl+Down goes on to `two`, and typing returns to the live prompt.
+    app.on_key(with_mods(KeyCode::Down, KeyModifiers::CONTROL));
+    assert_eq!(
+        app.terminals.active().unwrap().copy_output().as_deref(),
+        Some("2a")
+    );
+    type_str(&mut app, " ");
+    app.run_action("terminal.next_command");
+    assert_eq!(
+        app.terminals.active().unwrap().copy_output().as_deref(),
+        Some("2a"),
+        "back to the last command"
+    );
+    app.run_action("terminal.close");
+}

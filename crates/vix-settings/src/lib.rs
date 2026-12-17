@@ -37,6 +37,7 @@ use serde::{Deserialize, Serialize};
 
 mod layers;
 mod model;
+mod toggles;
 pub use layers::{
     LANGUAGE_KEYS, LayerError, deep_merge, language_key_problems, merge_layer,
     project_settings_path, read_layer, unknown_keys, unmerge,
@@ -45,6 +46,7 @@ pub use model::{
     CaptureTemplate, Connection, DebugAdapter, EntryType, Environment, Kind,
     default_capture_templates,
 };
+pub use toggles::{GridSettings, ScrollbarSettings, TerminalSettings};
 
 /// Application name used by [`confy`] to locate the config directory.
 const APP_NAME: &str = "vix";
@@ -123,6 +125,9 @@ pub struct Settings {
     /// The grids: Table Editor, Column View, results grid (T1031).
     #[serde(flatten)]
     pub grid: GridSettings,
+    /// The integrated terminal's shell integration (T1038).
+    #[serde(flatten)]
+    pub terminal: TerminalSettings,
     /// How the file explorer's Delete acts: `"trash"` (default — move to the
     /// OS trash/Recycle Bin, undoable from there) or `"hard"` (remove
     /// outright, `fs::remove_file`/`remove_dir_all`, no undo). Any other
@@ -651,26 +656,6 @@ impl Default for LanguageFeatureSettings {
     }
 }
 
-/// What the editor's scroll bar shows beyond the thumb (T578). Kept apart from
-/// [`ViewportSettings`], which is already at `clippy::struct_excessive_bools`'s
-/// limit of three.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(default)]
-#[non_exhaustive]
-pub struct ScrollbarSettings {
-    /// Mark the scroll bar track where git changes, diagnostics and search
-    /// matches are.
-    pub show_scrollbar_markers: bool,
-}
-
-impl Default for ScrollbarSettings {
-    fn default() -> Self {
-        ScrollbarSettings {
-            show_scrollbar_markers: true,
-        }
-    }
-}
-
 /// Editor-adjacent chrome visibility: the scroll bar, minimap, and menu
 /// tooltips (T149).
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -720,17 +705,6 @@ impl Default for MiscSettings {
             ai_diff_review: true,
         }
     }
-}
-
-/// The row-and-column grids (`vix-data-grid`, T1031).
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-#[serde(default)]
-#[non_exhaustive]
-pub struct GridSettings {
-    /// Draw the checkbox column in Org Column View, so its rows can be
-    /// selected with Space, Ctrl+A or a click (T1031). Off by default; the
-    /// Table Editor and the database results grid always have it.
-    pub column_view_checkboxes: bool,
 }
 
 /// Channels for surfacing a state change outside the visible screen (T557,
@@ -1134,6 +1108,7 @@ impl Default for Settings {
             completion: CompletionSettings::default(),
             accessibility: AccessibilitySettings::default(),
             grid: GridSettings::default(),
+            terminal: TerminalSettings::default(),
             explorer_delete: "trash".to_string(),
             review_view: "inline".to_string(),
             remote_agent: "installed".to_string(),

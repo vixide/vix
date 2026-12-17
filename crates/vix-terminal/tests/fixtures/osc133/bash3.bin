@@ -1,0 +1,13 @@
+
+The default interactive shell is now zsh.
+To update your account to use zsh, please run `chsh -s /bin/zsh`.
+For more details, please visit https://support.apple.com/kb/HT208050.
+]7;file://host/home/user[?1034h]133;A$ echo hello
+]133;Chello
+]133;D;0]7;file://host/home/user]133;A$ [Kfalse
+]133;C]133;D;1]7;file://host/home/user]133;A$ printf 'a\nb\nc\n'
+]133;Ca
+b
+c
+]133;D;0]7;file://host/home/user]133;A$ [Kexit
+]133;Cexit

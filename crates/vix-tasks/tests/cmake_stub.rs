@@ -70,12 +70,10 @@ echo '[]' > "$build/compile_commands.json"
 
 /// Install the stub as `cmake` in `dir/bin`; returns the bin directory.
 fn install_stub(dir: &Path) -> PathBuf {
-    use std::os::unix::fs::PermissionsExt;
     let bin = dir.join("bin");
     let path = bin.join("cmake");
     std::fs::create_dir_all(&bin)
-        .and_then(|()| std::fs::write(&path, STUB))
-        .and_then(|()| std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)))
+        .and_then(|()| crate::script::write(&path, STUB))
         .unwrap_or_else(|e| panic!("stub: {e}"));
     bin
 }
