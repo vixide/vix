@@ -6,6 +6,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Fixed: **Org → Paste Subtree** into an empty buffer puts the subtree on the first line, as Org does (`* X` and a newline), instead of after a blank line.
 - Fixed: the Nix flake builds again with current nixpkgs, which tells `aws-lc-sys` to use a system AWS-LC: the flake now provides `pkgs.aws-lc` (it failed on every lockfile change since Vix gained rustls' AWS-LC backend).
 - Added: **Org → Show/Hide → Sparse Tree by Tags…** asks for a tag query (`work`, `+work-boss`) and folds every subtree without a headline whose own tags match, as Org's `C-c / m` does (without tag inheritance).
 - Contributors: the weekly macOS and Windows CI jobs run clippy with `-D warnings`, so code compiled only on those platforms is linted there too; the beta-toolchain run now passes on all three platforms (T1027).

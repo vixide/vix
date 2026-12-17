@@ -78,14 +78,13 @@ pub fn set_priority(text: &str, line: usize, priority: Option<char>) -> Option<S
 /// The valid priority characters from `highest` to `lowest` inclusive, in
 /// that order (so index 0 is always `highest`).
 fn priority_range(highest: char, lowest: char) -> Vec<char> {
-    let (lo, hi) = if highest <= lowest {
-        (u32::from(highest), u32::from(lowest))
-    } else {
-        (u32::from(lowest), u32::from(highest))
-    };
+    let (lo, hi) = (
+        u32::from(highest.min(lowest)),
+        u32::from(highest.max(lowest)),
+    );
     let mut chars: Vec<char> = (lo..=hi).filter_map(char::from_u32).collect();
-    if highest > lowest {
-        chars.reverse();
+    if chars.first() != Some(&highest) {
+        chars.reverse(); // highest first, whichever way the range runs
     }
     chars
 }
@@ -214,10 +213,11 @@ pub fn close_headline(text: &str, line: usize, now: &str, note: &str) -> Option<
         let mut entry: Vec<String> = vec![format!("- Note taken on [{now}] \\\\")];
         entry.extend(note.split('\n').map(|l| format!("  {l}")));
         // The subtree body runs until the next headline of the same/higher level.
-        let mut end = next(closed_idx);
-        while end < lines.len() && headline_level(owned_at(&lines, end)).is_none_or(|l| l > level) {
-            end = next(end);
-        }
+        let end = lines
+            .iter()
+            .skip(next(closed_idx))
+            .position(|l| headline_level(l).is_some_and(|l| l <= level))
+            .map_or(lines.len(), |p| next(closed_idx).saturating_add(p));
         if let Some(lb) = (next(closed_idx)..end)
             .find(|&i| owned_at(&lines, i).trim().eq_ignore_ascii_case(":LOGBOOK:"))
         {
@@ -469,10 +469,9 @@ fn update_headline_cookies(lines: &mut [String], sets: &[keywords::TodoSet]) {
             && COOKIE.is_match(slot)
         {
             // The subtree runs until the next headline of the same or higher level.
-            let mut end = next(h);
-            while end < levels.len() && level_at(end).is_none_or(|l| l > level) {
-                end = next(end);
-            }
+            let end = (next(h)..levels.len())
+                .find(|&i| level_at(i).is_some_and(|l| l <= level))
+                .unwrap_or(levels.len());
             let sub_len = sub_or(end, next(h), 0);
             let subtree = rest.get(..sub_len).unwrap_or(&[]);
             let body_end = (next(h)..end)
@@ -595,6 +594,21 @@ pub use repeat::{cycle_todo_at, shift_todo_at, switch_todo_set_at};
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A closing note goes into its own entry, never a following sibling's
+    /// `:LOGBOOK:`; a cookie counts only its own subtree, up to the next
+    /// sibling.
+    #[test]
+    fn notes_and_cookies_stop_at_the_next_sibling() {
+        let doc = "* TODO a\n* b\n:LOGBOOK:\n:END:\n";
+        let out = close_headline(doc, 0, "2026-12-14 Mon 09:00", "why").unwrap();
+        let (own, rest) = out.split_once("* b").unwrap();
+        assert!(own.contains("- Note taken on"), "{out}");
+        assert!(!rest.contains("Note taken"), "{out}");
+        let stats = update_statistics("* A [/]\n- [X] x\n* B\n- [ ] y\n");
+        assert!(stats.starts_with("* A [1/1]\n"), "{stats}");
+        assert_eq!(priority_range('0', '0'), vec!['0']);
+    }
 
     #[test]
     fn checkbox_mark_plain_line_and_move_up_past_nested_sibling() {
