@@ -7,7 +7,8 @@
 # the Makefile's `build-windows`/`build-linux` rely on exactly this.
 #
 # On macOS the plain `musl-gcc` wrapper targets the host and cannot produce Linux
-# objects, so vendored C dependencies (libmimalloc-sys, tree-sitter grammars,
+# objects, so vendored C dependencies (tikv-jemalloc-sys, which runs jemalloc's
+# own configure and make with the CC_ compiler below; tree-sitter grammars;
 # image codecs) fail to compile without a real cross-toolchain. Install via
 # Homebrew:
 #   brew install mingw-w64                            # Windows (GNU)

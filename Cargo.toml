@@ -151,7 +151,12 @@ tree-sitter-yaml = { version = "0.7" }
 sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "tls-rustls-aws-lc-rs", "sqlite", "postgres", "mysql"] }
 tokio = { version = "1.54.1", features = ["rt", "net", "time", "sync", "macros"] }
 futures-util = { version = "0.3", default-features = false }
-mimalloc = "0.1"
+# The global allocator of the static MUSL build (musl's own malloc is slow),
+# and its control/introspection API, which the `--doctor` allocator row reads
+# (T1056, spec/main-rs-and-lib-rs-boilerplate). `stats` builds jemalloc with
+# the statistics that row reports.
+tikv-jemallocator = { version = "0.8", features = ["stats"] }
+tikv-jemalloc-ctl = { version = "0.8", features = ["stats"] }
 # Fast byte search (newline counting and substring search) for the Large
 # File Viewer (T733). Already in the tree through regex/aho-corasick.
 memchr = "2"

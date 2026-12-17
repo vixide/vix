@@ -54,9 +54,9 @@ so (T644). This package replaces that stub (its old sources,
   `windows_subsystem` in release builds). `vix-tui`'s library is named
   `vix`, this package's name, so the dependency is declared with
   `package = "vix-tui"` and reached as `vix_tui`.
-- The `vix` binary declares the same MUSL `#[global_allocator]` (mimalloc)
-  as `tui/src/main.rs`, under the same `cfg(target_env = "musl")`: a library
-  must not declare one.
+- The `vix` binary declares the same MUSL `#[global_allocator]` (jemalloc,
+  through `tikv-jemallocator`; T1056) as `tui/src/main.rs`, under the same
+  `cfg(target_env = "musl")`: a library must not declare one.
 - No feature forwards `vix-tui`'s or a GUI's own features (grammars,
   `ai-agents`, `screenshot`): those builds use the per-program crate
   (`cargo install vix-tui --features …`), and the README says so.

@@ -20,6 +20,11 @@ confy
 hunspell
 spellbook
 mimalloc
+jemalloc
+jemallocator
+Jemalloc
+tikv
+mallctl
 serde
 jiff
 toml
