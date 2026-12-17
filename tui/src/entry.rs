@@ -20,9 +20,7 @@ use crossterm::event::{
 use crossterm::event::{
     KeyboardEnhancementFlags, PopKeyboardEnhancementFlags, PushKeyboardEnhancementFlags,
 };
-use crossterm::terminal::{
-    BeginSynchronizedUpdate, EndSynchronizedUpdate, EnterAlternateScreen, enable_raw_mode,
-};
+use crossterm::terminal::{BeginSynchronizedUpdate, EndSynchronizedUpdate};
 use crossterm::{execute, queue};
 
 use crate::app::{App, AppFlags};
@@ -658,8 +656,8 @@ fn suspend(terminal: &mut ratatui::DefaultTerminal, cursor: TerminalCursor) {
         // Re-enter raw mode and the alternate screen directly instead of
         // calling `ratatui::init()`, which would stack another panic hook in
         // front of `crash::install_hook()` on every Ctrl+Z cycle.
-        let _ = enable_raw_mode();
-        let _ = execute!(io::stdout(), EnterAlternateScreen);
+        let _ = crossterm::terminal::enable_raw_mode();
+        let _ = execute!(io::stdout(), crossterm::terminal::EnterAlternateScreen);
         let _ = terminal.clear();
         enable_extra_terminal_modes();
         set_cursor_shape(cursor);

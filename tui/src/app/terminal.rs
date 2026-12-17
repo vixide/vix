@@ -524,6 +524,7 @@ mod shell_missing_tests {
 }
 
 #[cfg(test)]
+#[cfg(unix)] // its one test runs `cat` on a PTY
 mod k4_terminal_tests {
     use crate::app::cov4::{app_at, temp};
     use ratatui::layout::Rect;

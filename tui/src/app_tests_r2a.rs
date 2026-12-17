@@ -776,9 +776,9 @@ fn save_as_prompt_writes_a_new_file_and_confirms_before_overwriting() {
 #[test]
 fn save_as_refuses_a_dangling_symlink() {
     let dir = tmp("save-as-link");
-    let link = dir.join("dangling");
     #[cfg(unix)]
     {
+        let link = dir.join("dangling");
         std::os::unix::fs::symlink(dir.join("nowhere"), &link).unwrap();
         let mut a = app_in(&dir);
         a.editor.new_tab_with_content("x");
@@ -5401,7 +5401,7 @@ fn selecting_an_html_entity_with_nothing_open_does_nothing() {
 }
 
 /// Run `a`'s command to its end.
-#[cfg(feature = "tasks")]
+#[cfg(all(feature = "tasks", unix))]
 fn t817_finish(a: &mut App) {
     let start = std::time::Instant::now();
     while a.running_command.is_some() && start.elapsed().as_secs() < 20 {

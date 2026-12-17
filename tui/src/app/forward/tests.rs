@@ -1,11 +1,9 @@
 //! T1048: the App's half of forwarding, against a real socket in a short
 //! temp directory (never the user's runtime directory).
 
-use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
+use std::path::Path;
 
 use super::{editor_command, terminal_env};
-use crate::app::cov4::{app_at, temp};
 
 #[test]
 fn the_terminal_gets_the_socket_and_an_editor_only_where_the_user_chose_none() {
@@ -60,6 +58,9 @@ fn the_editor_command_quotes_the_path_only_when_it_must() {
 #[cfg(unix)]
 mod socket {
     use super::*;
+    use crate::app::cov4::{app_at, temp};
+    use std::path::PathBuf;
+    use std::time::{Duration, Instant};
     use vix_terminal::forward::{Client, FileTarget, Message, WaitError};
 
     /// A short directory for the socket (socket paths are short).

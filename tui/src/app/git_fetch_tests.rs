@@ -6,7 +6,7 @@
 use vix_input::KeyCode;
 
 use crate::app::App;
-use crate::app::git::tests::{app_at, git, goto_line, key, last_error, repo, temp};
+use crate::app::git::tests::{app_at, git, goto_line, key, last_error, repo};
 
 /// A repository whose `a.txt` has three commits, and an app with it open.
 fn three_commits(tag: &str) -> (std::path::PathBuf, App) {
@@ -142,7 +142,7 @@ fn a_real_partial_clone_is_detected_and_blames_on_a_worker() {
     std::fs::write(origin.join("a.txt"), "one\ntwo\n").unwrap();
     git(&origin, &["commit", "-qam", "second"]);
     git(&origin, &["config", "uploadpack.allowFilter", "true"]);
-    let parent = temp("gf-clone");
+    let parent = crate::app::git::tests::temp("gf-clone");
     let url = format!("file://{}", origin.display());
     if let Err(e) = crate::git::run(
         &parent,
