@@ -445,8 +445,6 @@ rest.
 - **Org TODO keyword keys** — Org → TODO Keywords has no Shift-arrow keys,
   and there is no fast selection by key letter or global keyword setting
   yet (T1010).
-- **Terminal shell integration** — the built-in terminal does not mark
-  prompts or the commands that ran (T1038).
 
 ## FAQ
 
