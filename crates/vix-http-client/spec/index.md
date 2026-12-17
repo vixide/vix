@@ -60,7 +60,9 @@ and `send_response_capped` do not report it.
 Tests, in `crates/vix-http-client/src/key_exchange.rs`: `a_server_with_the_hybrid_negotiates_it`
 and `a_server_without_the_hybrid_is_seen_falling_back` (in-memory handshakes
 against servers with only `X25519`, only `secp384r1` and only TLS 1.2, each
-compared with the group `rustls` reports) and
+compared with the group `rustls` reports; the TLS 1.2 case expects the first
+group in `aws-lc-rs`'s order that TLS 1.2 can use, which is `secp384r1` since
+rustls 0.23.48 moved it ahead of `X25519`) and
 `the_wrapped_provider_keeps_aws_lc_rs_groups_in_order`; in `crates/vix-http-client/src/lib.rs`,
 `formats_a_response_as_status_headers_body`. Untested: the line in the reply
 tab end to end, since `ureq` trusts only the web roots and a loopback server

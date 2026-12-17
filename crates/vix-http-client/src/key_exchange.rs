@@ -268,10 +268,15 @@ mod tests {
             handshake(&[NamedGroup::secp384r1], tls13),
             Some(NamedGroup::secp384r1)
         );
-        // TLS 1.2 has no hybrid at all.
-        assert_eq!(
-            handshake(&[], &[&rustls::version::TLS12]),
-            Some(NamedGroup::X25519)
-        );
+        // TLS 1.2 has no hybrid at all: the first group in `aws-lc-rs`'s
+        // order that TLS 1.2 can use (`secp384r1` since rustls 0.23.48,
+        // `X25519` before), whichever that is.
+        let first_for_tls12 = provider()
+            .kx_groups
+            .iter()
+            .find(|g| g.usable_for_version(ProtocolVersion::TLSv1_2))
+            .map(|g| g.name());
+        assert_ne!(first_for_tls12, Some(NamedGroup::X25519MLKEM768));
+        assert_eq!(handshake(&[], &[&rustls::version::TLS12]), first_for_tls12);
     }
 }
