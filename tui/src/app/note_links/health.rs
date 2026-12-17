@@ -52,11 +52,17 @@ impl App {
         NoteTexts { notes, texts }
     }
 
-    /// `path` as the results list shows it: from the project root.
+    /// `path` as the results list shows it: from the project root, with `/`
+    /// between folders on every platform (Windows too).
     pub(in crate::app) fn note_rel(&self, notes: &Notes, path: &Path) -> String {
         path.strip_prefix(notes.root()).map_or_else(
             |_| self.root_relative(path),
-            |r| r.to_string_lossy().into_owned(),
+            |r| {
+                r.components()
+                    .map(|c| c.as_os_str().to_string_lossy())
+                    .collect::<Vec<_>>()
+                    .join("/")
+            },
         )
     }
 

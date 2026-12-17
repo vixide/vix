@@ -53,7 +53,13 @@
           # SQLite for the DB workbench (sqlx). Cargo asks for the bundled
           # copy, but the Nix build linked `-lsqlite3` from the system
           # (Packaging run 42533263758, nixpkgs 2026-11-07), so provide it.
-          buildInputs = [ pkgs.sqlite ];
+          # AWS-LC for rustls (aws-lc-sys): nixpkgs' Rust builder sets
+          # AWS_LC_SYS_USE_SYSTEM=1, so the build fails without a system copy
+          # (Packaging run 49751842823, nixpkgs 2026-12-13).
+          buildInputs = [
+            pkgs.sqlite
+            pkgs.aws-lc
+          ];
 
           # The test suite is `scripts/check`'s job, on every forge's CI.
           doCheck = false;

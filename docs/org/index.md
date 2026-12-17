@@ -70,6 +70,9 @@ level.
 - **Org → Show/Hide → Sparse TODO Tree** folds every subtree that has no
   `TODO` headline; **Sparse Tree Match…** asks *"Sparse tree: show subtrees
   containing"* and folds every subtree without that text (case-insensitive).
+  **Sparse Tree by Tags…** asks for a tag query, as the agenda's tag match
+  takes it (`work`, `+work-boss`), and keeps only the headlines whose own
+  tags match it (tags are not inherited from parents, unlike Emacs).
   The status line reports *"Sparse tree: N subtree(s) folded"*.
 
 Folding never edits the text, and it needs no language server: the ranges come
@@ -103,7 +106,7 @@ description is underlined and its brackets and target are dimmed; the full
 highlighting, Drawer folding, Menu); crates/vix-menu/src/lib.rs (the Show/Hide,
 Navigate Headings and Edit Structure submenus); crates/vix-i18n/locales/status.yml
 (status.org_sparse, org_subtree_copied, org_no_subtree_clip, org_refiled);
-crates/vix-i18n/locales/prompt.yml (prompt.org_sparse_match);
+crates/vix-i18n/locales/prompt.yml (prompt.org_sparse_match, prompt.org_sparse_tags);
 tui/tests/integration/org.rs (tab_folds_an_org_headline_without_a_language_server,
 org_tab_folds_drawer_under_cursor, org_subtree_copy_cut_and_paste,
 org_menu_edits_headlines_and_exports); tui/src/app/org/tests.rs
@@ -116,9 +119,18 @@ sorting_children_reorders_the_subtree_under_the_cursor). -->
 - **Org → Cycle TODO** cycles a headline: none, `TODO`, `DONE`, none. A file
   can name its own keywords as Org does, one set per line, for example
   `#+TODO: TODO NEXT | DONE CANCELLED` (states after the `|` are done);
-  Cycle TODO then steps through that set. **Org → TODO Keywords** steps to
+  Cycle TODO then steps through that set. The `org_todo_keywords` setting
+  gives the keywords of every file that names none, in the same syntax
+  (several sets separated by `;`). **Org → TODO Keywords** steps to
   the next or previous keyword across all the sets, or to the first keyword
   of the next or previous set, as Emacs's Shift and Ctrl+Shift arrows do.
+- State changes are logged as Org logs them. A keyword marked `!` in its
+  set, such as `NEXT(n!)`, adds a line `- State "NEXT" from "TODO" [now]`
+  under the headline when entered (`/!` when left). `#+STARTUP: logdone`
+  adds `CLOSED: [now]` when a task becomes done, and `#+STARTUP: logdrawer`
+  puts state lines in a `:LOGBOOK:` drawer. The `org_log_done` and
+  `org_log_into_drawer` settings do the same for files whose `#+STARTUP:`
+  does not say (`nologdone` and `nologdrawer` turn them off for one file).
 - **Org → Mark Done with Note…** asks for a *"Closing note (Alt+Enter =
   newline)"*, then marks the headline `DONE`, adds a `CLOSED: [now]` line
   and logs the note in the headline's `:LOGBOOK:` drawer.
@@ -217,13 +229,15 @@ tui/tests/integration/org.rs (org_capture_inserts_todo_and_time_report_tabulates
 
 | Item | Shows |
 | --- | --- |
-| **Weekly/Daily Agenda** | A week from today, laid out as Emacs Org's agenda: deadlines warn up to 14 days ahead (or their own `-3d` cookie), overdue deadlines and past scheduled items stay on today, repeating tasks show on every day they fall on. In the agenda, **d**, **w** and **m** show a day, a week or the month, **f** and **b** move forward and back, and **.** returns to today. |
+| **Weekly/Daily Agenda** | A week from today, laid out as Emacs Org's agenda: deadlines warn up to 14 days ahead (the `org_deadline_warning_days` setting, or their own `-3d` cookie), overdue deadlines and past scheduled items stay on today, repeating tasks show on every day they fall on. In the agenda, **d**, **w** and **m** show a day, a week or the month, **f** and **b** move forward and back, and **.** returns to today. |
 | **Global TODO List** | Every `TODO` headline that is not `DONE`. |
 | **Match Tags/Property…** | Headlines whose tags match a query such as `work-boss`: `+tag` requires, `-tag` excludes, a bare `tag` requires (case-insensitive). |
 | **Search…** | Headlines whose entry contains **all** the keywords you type. |
 | **Stuck Projects** | Headlines that are not `DONE`, have children, and have no child that is not `DONE` (no next action). |
 
-The status line reports *"Agenda view: N item(s)"*. Every view is
+The status line reports *"Agenda view: N item(s)"*; the weekly agenda's
+says *"Agenda: N item(s). d day, w week, m month, f/b next/previous, . today,
+t TODO state"*, since those keys have no menu. Every view is
 interactive: press **t** on a task line to cycle that task's TODO state in its
 source `.org` file on disk. Vix reloads an open, unmodified buffer of that
 file and rebuilds the same view in place (*"Task state cycled in its source
@@ -247,7 +261,7 @@ file"*).
 
 <!-- Sources: crates/vix-org/spec/index.md (Agenda scope, Agenda views);
 crates/vix-menu/src/lib.rs (ORG_AGENDA, ORG_AGENDA_FILES);
-crates/vix-i18n/locales/status.yml (status.org_agenda_view, org_agenda_toggled,
+crates/vix-i18n/locales/status.yml (status.org_agenda_view, org_agenda_span_keys, org_agenda_toggled,
 org_agenda_locked, org_agenda_files_all); crates/vix-i18n/locales/prompt.yml
 (prompt.org_agenda_match, org_agenda_search); tui/tests/integration/org.rs
 (org_agenda_t_cycles_task_in_its_source_file,

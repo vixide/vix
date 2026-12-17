@@ -47,15 +47,13 @@ pub(crate) enum OverlayId {
     WorkspaceSearch,
     /// The `KeybindingEditor` layer.
     KeybindingEditor,
-    /// The `GitPanel` layer (below `Confirm`: its Discard and smart-commit
-    /// confirmations open over it).
+    /// The `GitPanel` layer (below `Confirm`: its Discard and smart-commit confirmations open over it).
     GitPanel,
     /// The `GitRebase` layer (below `Prompt`: its reword prompt opens over it).
     GitRebase,
     /// The `GitMerge` layer: the three-pane merge editor (T937).
     GitMerge,
-    /// The `Notebook` layer (T804; below `Prompt` and `Confirm`: the
-    /// Jupyter trust question and the kernel picker open over it).
+    /// The `Notebook` layer (T804; below `Prompt` and `Confirm`: the Jupyter trust question and the kernel picker open over it).
     Notebook,
     /// The `Prompt` layer.
     Prompt,
@@ -164,6 +162,8 @@ pub(crate) enum OverlayId {
     Db,
     /// The `ContextMenu` layer.
     ContextMenu,
+    /// Export Selected Rows' path prompt and overwrite question, above the grids it asks over (T1052).
+    GridQuestion,
     /// The `MediaTypePanel` layer.
     MediaTypePanel,
     /// The `EncodingChooser` layer.
@@ -364,11 +364,9 @@ pub(crate) const OVERLAYS: &[Overlay] = &[
     unit!(Palette, palette, palette_key),
     unit!(WorkspaceSearch, workspace_search, workspace_search_key),
     unit!(KeybindingEditor, keybinding_editor, keybinding_editor_key),
-    // Below `Confirm`: `d` (Discard) and `c` with nothing staged (T577) open
-    // a confirmation over the panel, and the confirmation has to win the key.
+    // Below `Confirm`: `d` (Discard) and `c` with nothing staged (T577) open a confirmation over the panel, and the confirmation has to win the key.
     unit!(GitPanel, git_panel, git_panel_key),
-    // Below `Prompt`: `r` opens a reword prompt over the rebase overlay, and the
-    // prompt has to win the key.
+    // Below `Prompt`: `r` opens a reword prompt over the rebase overlay, and the prompt has to win the key.
     unit!(GitRebase, git_rebase, git_rebase_key),
     unit!(GitMerge, git_merge, git_merge_key),
     Overlay {
@@ -432,10 +430,7 @@ pub(crate) const OVERLAYS: &[Overlay] = &[
                 )
             })
         },
-        key: Key::Handler(|a, k| {
-            a.confirm_key(k);
-            true
-        }),
+        key: Key::Handler(App::raised_confirm_key),
     },
     Overlay {
         id: OverlayId::AiDiff,
@@ -479,6 +474,11 @@ pub(crate) const OVERLAYS: &[Overlay] = &[
     },
     unit!(Db, db, db_key),
     unit!(ContextMenu, context_menu, context_menu_key),
+    Overlay {
+        id: OverlayId::GridQuestion,
+        open: App::grid_question_open,
+        key: Key::Handler(App::grid_question_key),
+    },
     info_panel!(MediaTypePanel, media_type_panel, media_type_key),
     chooser!(EncodingChooser, encoding, encoding_key),
     chooser!(MacroChooser, macros, macro_key),

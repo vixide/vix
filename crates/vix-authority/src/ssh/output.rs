@@ -67,6 +67,7 @@ fn wait_capped_with(mut child: Child, out_cap: u64, err_cap: u64) -> io::Result<
 }
 
 #[cfg(test)]
+#[cfg(unix)] // every test here needs a Unix shell or file mode
 mod tests {
     use super::wait_capped_with;
     use std::process::{Command, Stdio};

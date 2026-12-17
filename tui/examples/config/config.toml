@@ -186,6 +186,15 @@ org_agenda_files = []
 # How many days ahead the Org agenda warns of a deadline (Org's
 # org-deadline-warning-days); a deadline's own -3d cookie wins.
 org_deadline_warning_days = 14
+# The TODO keywords of an Org file that has no #+TODO: line (Org's
+# org-todo-keywords): states after the | are done; several sets separated by
+# ";". A file's own #+TODO: line wins.
+org_todo_keywords = "TODO | DONE"
+# Marking an Org task done adds a CLOSED: [now] line (Org's org-log-done),
+# and state-change lines go into a :LOGBOOK: drawer (org-log-into-drawer);
+# a file's #+STARTUP: logdone/nologdone and logdrawer/nologdrawer win.
+org_log_done = false
+org_log_into_drawer = false
 # Active time zone as an IANA canonical name (e.g. "UTC",
 # "America/New_York"). Chosen via Tools -> Time Zone....
 time_zone = "UTC"

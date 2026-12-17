@@ -116,9 +116,8 @@ pub struct Settings {
     /// Language-server completion behavior (T612).
     #[serde(flatten)]
     pub completion: CompletionSettings,
-    /// Channels for surfacing state changes outside the visible screen —
-    /// e.g. a terminal bell, for someone not looking at the screen when a
-    /// background command finishes (T557).
+    /// Channels for surfacing state changes off screen, e.g. a terminal bell
+    /// when a background command finishes for someone not looking (T557).
     #[serde(flatten)]
     pub accessibility: AccessibilitySettings,
     /// The grids: Table Editor, Column View, results grid (T1031).
@@ -144,8 +143,7 @@ pub struct Settings {
     /// operating system and machine match, or, for a Linux machine this
     /// build cannot run on, the static musl build from the local agent
     /// store `~/.local/share/vix/agents/<version>/<target>/vix` (T801); the
-    /// copy's SHA-256 is checked on the remote side before it is made
-    /// executable) or `"off"` (shell
+    /// copy's SHA-256 is checked on the remote side before it is made executable) or `"off"` (shell
     /// commands only). Any other value behaves as `"installed"`.
     pub remote_agent: String,
     /// What the editor's change gutter compares against (T664): `"head"`
@@ -221,22 +219,18 @@ pub struct Settings {
     /// scroll bar swap sides): `"auto"` (default; on when the UI language is
     /// right-to-left), `"on"` or `"off"` (T564).
     pub mirror_layout: String,
-    /// Keyboard navigation style id: `"apple"` (default), `"vscode"`, `"emacs"`,
-    /// or `"vi"`.
+    /// Keyboard navigation style id: `"apple"` (default), `"vscode"`, `"emacs"`, or `"vi"`.
     pub keymap: String,
-    /// Width (columns) of the left dock (file explorer); drag its right edge to
-    /// resize.
+    /// Width (columns) of the left dock (file explorer); drag its right edge to resize.
     pub explorer_width: u16,
-    /// Width (columns) of the right dock (message drawer); drag its left edge to
-    /// resize.
+    /// Width (columns) of the right dock (message drawer); drag its left edge to resize.
     pub messages_width: u16,
     /// Width (columns) of the code-outline sidebar.
     pub outline_width: u16,
     /// Width (columns) of the debugger panel (call stack / variables / watch).
     pub debug_width: u16,
     /// Recently opened files, most-recent first (absolute paths). Capped to
-    /// [`recent_files_max`](Self::recent_files_max); surfaced by **File → Open
-    /// Recent…**.
+    /// [`recent_files_max`](Self::recent_files_max); surfaced by **File → Open Recent…**.
     pub recent_files: Vec<String>,
     /// How many entries to keep in [`recent_files`](Self::recent_files).
     pub recent_files_max: usize,
@@ -279,28 +273,25 @@ pub struct Settings {
     pub org_priority_lowest: char,
     /// Priority given to a headline with no cookie yet, by **Org → Priority → Increase/Decrease**.
     pub org_priority_default: char,
-    /// The Org agenda's explicit file list (workspace-relative paths), managed by **Org → Agenda →
-    /// File List**. Empty (the default) means every `.org` file in the project — the pre-list
-    /// behavior.
+    /// The Org agenda's file list (workspace-relative), from **Org → Agenda → File List**; empty
+    /// (the default) means every `.org` file in the project.
     pub org_agenda_files: Vec<String>,
     /// Days the agenda warns ahead of a deadline (Org's `org-deadline-warning-days`; `-Nd` wins).
     pub org_deadline_warning_days: u32,
-    /// Active time zone as an IANA canonical name (e.g. `"UTC"`,
-    /// `"America/New_York"`). Chosen via Tools → Time Zone…; used app-wide
-    /// (e.g. the clock panel).
+    /// Org TODO keyword sets for a file with no `#+TODO` line (Org's `org-todo-keywords`).
+    pub org_todo_keywords: String,
+    /// Org: entering a done state stamps `CLOSED:` (`org-log-done`; `#+STARTUP: nologdone` wins).
+    pub org_log_done: bool,
+    /// Org: state-change lines go into `:LOGBOOK:` (`org-log-into-drawer`; `#+STARTUP` wins).
+    pub org_log_into_drawer: bool,
+    /// Active time zone, an IANA name (`"UTC"`, `"America/New_York"`), from Tools → Time Zone….
     pub time_zone: String,
-    /// The day the calendar box's weeks start on (T797): `"monday"` (default)
-    /// through `"sunday"`, or a three-letter abbreviation, in any case. It is
-    /// independent of the UI language. Missing from older config files, it
-    /// keeps the Monday start; any other value behaves as `"monday"`.
+    /// The day the calendar box's weeks start on (T797): `"monday"` (default) through `"sunday"`,
+    /// or a three-letter abbreviation, in any case; any other value or none is `"monday"`.
     pub calendar_first_weekday: String,
-    /// The AI optional switch (T730): `"on"` (default) or `"off"`. Off hides
-    /// the AI menu and every AI palette entry and refuses every AI request at
-    /// run time — the AI menu's actions, the chat panel, the generated commit
-    /// message and the DB workbench assistant — so no prompt ever leaves Vix.
-    /// It needs no rebuild (the `ai` Cargo feature is the build-time switch).
-    /// Any value other than `"on"` counts as `"off"`, failing closed. See
-    /// [`Settings::ai_enabled`].
+    /// The AI switch (T730): `"on"` (default) or `"off"`, which hides the AI menu and palette
+    /// entries and refuses every AI request (menu, chat panel, commit message, DB assistant) at
+    /// run time, no rebuild needed; anything but `"on"` is off. See [`Settings::ai_enabled`].
     pub ai: String,
     /// Command template the **AI** menu runs over editor text. The placeholder
     /// `{prompt}` is replaced with the action's instruction; if the template also
@@ -945,6 +936,11 @@ pub struct EditorBehaviorSettings {
     /// Path globs the session never records (T662), such as Git's
     /// `COMMIT_EDITMSG`, so they never reopen at a stale cursor.
     pub ephemeral_paths: Vec<String>,
+    /// `vix FILE` (or `git commit`) typed in Vix's own terminal opens in this
+    /// Vix instead of a second one inside it (T1048): new terminals get
+    /// `VIX_FORWARD_SOCKET`, and `EDITOR`/`GIT_EDITOR` set to `vix --wait`
+    /// unless already set. On by default; read when a terminal opens.
+    pub terminal_forward: bool,
 }
 
 /// Default `read_only_paths`: Rust, Nix, Homebrew, Node and Python dependency
@@ -975,6 +971,7 @@ impl Default for EditorBehaviorSettings {
             stall_threshold_ms: 500,
             read_only_paths: default_read_only_paths(),
             ephemeral_paths: vec!["**/.git/**".to_string()],
+            terminal_forward: true,
         }
     }
 }
@@ -1177,6 +1174,9 @@ impl Default for Settings {
             org_priority_default: '0',
             org_agenda_files: Vec::new(),
             org_deadline_warning_days: 14,
+            org_todo_keywords: "TODO | DONE".to_string(),
+            org_log_done: false,
+            org_log_into_drawer: false,
             time_zone: "UTC".to_string(),
             calendar_first_weekday: "monday".to_string(),
             // Placeholders are quoted by `ai_command_line` (single-quoted on
@@ -1453,10 +1453,9 @@ pub fn unquote_placeholders(template: &str) -> String {
     out
 }
 
-/// Quote `s` as a single POSIX shell token using single quotes, escaping any
-/// embedded single quote as `'\''`. The result is inert under `sh -c`: nothing
-/// inside is expanded, so it is safe to interpolate untrusted text into a
-/// command line.
+/// Quote `s` as one POSIX shell token in single quotes, an embedded quote as `'\''`: inert
+/// under `sh -c` (nothing inside expands), so safe for untrusted text in a command line.
+#[cfg(any(not(windows), test))]
 fn sh_single_quote(s: &str) -> String {
     // SET-F1: the capacity is only a hint, so a size that does not fit is 0.
     let mut out = String::with_capacity(s.len().checked_add(2).unwrap_or(0));

@@ -187,7 +187,7 @@ fn every_grid_item_is_an_action_with_one_undo_step_in_the_table_editor() {
         assert_eq!(app.status, note.to_string(), "{id}");
     }
     let tabs = app.editor.tabs.len();
-    app.run_action("grid.export_rows");
+    app.run_action("grid.export_rows_tab");
     assert_eq!(app.editor.tabs.len(), tabs + 1, "a new tab");
     let export = app.editor.tabs.last().unwrap().text();
     assert_eq!(export, "name,n\nada,1\nbob,2\n");

@@ -65,6 +65,13 @@ afterwards.
   which zsh, bash and fish integrations send from the prompt), relative paths
   resolve against it. Without that, they resolve against the directory the
   terminal started in.
+- **`vix` in the terminal opens here.** `vix FILE[:LINE[:COL]]` or `vix FOLDER`
+  typed in the terminal opens the file (or adds the folder) in this Vix instead
+  of starting a second one inside it, and `git commit` opens its message here,
+  finishing when you close the tab (the terminal sets `EDITOR` and
+  `GIT_EDITOR` to `vix --wait` unless you chose an editor). `--new-window`
+  starts a Vix there anyway; the `terminal_forward` setting turns it off. Not
+  on Windows. See [Command line](../cli/index.md#inside-vixs-terminal).
 - **Send Selection to Terminal** (`terminal.send_selection`) runs the editor's
   selection, or its current line, in the active terminal and presses Enter. It
   opens a terminal if none is open.
