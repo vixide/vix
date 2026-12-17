@@ -37,7 +37,8 @@ use vix::settings::Settings;
 use vix_action_catalog::dispatch_scan::every_dispatchable_action_id;
 use vix_input::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 
-/// The fake `docker` in the sandbox's `PATH` (see [`in_sandbox`]).
+/// The fake `docker` in the sandbox's `PATH` (see [`in_sandbox`]), a shell script, so Unix only.
+#[cfg(unix)]
 const FAKE_DOCKER: &str = r#"#!/bin/sh
 case "$1 $2" in
   "ps "*) echo '{"ID":"abc123def456","Names":"web","Image":"nginx:latest","State":"running","Status":"Up 2 hours","Ports":"0.0.0.0:8080->80/tcp"}'
@@ -105,7 +106,8 @@ fn make_workspace(root: &Path) {
     }
 }
 
-/// The program `name` on this process's `PATH`, if any.
+/// The program `name` on this process's `PATH`, if any (only the Unix sandbox looks).
+#[cfg(unix)]
 fn find_on_path(name: &str) -> Option<PathBuf> {
     std::env::split_paths(&std::env::var_os("PATH")?)
         .map(|dir| dir.join(name))
