@@ -51,6 +51,7 @@ pub(crate) fn read_full(file: &File, buf: &mut [u8], offset: u64) -> io::Result<
 }
 
 #[cfg(test)]
+#[cfg(unix)] // every test here needs a Unix shell or file mode
 mod tests {
     use super::*;
 

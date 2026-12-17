@@ -57,9 +57,23 @@ This is the part most "Emacs alternatives" skip. Vix has a real Org menu:
   capture, and transclusion.
 - Org tables, clocking in/out, and contacts (org-contacts style, with vCard
   import/export).
+- **An agenda laid out as `org-agenda-list` lays it out**: deadline warnings,
+  overdue and repeating tasks, day, week and month spans on `d`, `w` and `m`,
+  `f`/`b` and `.` to move, `t` to change a task's state.
+- **Your keywords and logging**: `#+TODO:` sets (with `!` logging), repeaters
+  (`+1w`, `++1m`, `.+1d`), `#+STARTUP:` folding, `logdone` and `logdrawer`,
+  and the `org_todo_keywords`, `org_log_done` and `org_log_into_drawer`
+  settings for files that do not say — Emacs's `org-todo-keywords`,
+  `org-log-done` and `org-log-into-drawer`.
 
-It is not org-agenda — there is no agenda view yet — but for notes, TODO lists,
-and Zettelkasten-style linking, it covers the daily loop.
+What Org commands write is checked against Emacs itself: cases recorded in
+`emacs --batch` with Org 9.8.7 are replayed in Vix's tests, so a file edited
+in either reads the same in the other. Vix also respects Emacs's file locks:
+saving a file Emacs is editing asks first.
+
+It is not all of Org — the Org spec's [comparison with Org](../../crates/vix-org/spec/index.md#compared-with-org)
+says, area by area, what is done, partial or missing — but for notes, TODO lists, an agenda and
+Zettelkasten-style linking, it covers the daily loop.
 
 ## Where Vix beats a stock Emacs
 
@@ -84,7 +98,7 @@ We will not insult you:
 - **Elisp.** Emacs is a programmable environment; Vix is an editor with good
   defaults. There is no extension language. If your workflow *is* your
   `init.el`, Vix is a companion, not a replacement.
-- **The ecosystem.** Magit, org-agenda, TRAMP, dired's depths, mu4e, ERC —
+- **The ecosystem.** Magit, the rest of Org, TRAMP, dired's depths, mu4e, ERC —
   decades of accumulated capability. Vix's git tooling is good (hunk staging,
   blame, branches, stash, merge-conflict resolution); it is not Magit.
 - **The mark and the region.** Vix selects with `Shift`+motion (and has

@@ -32,12 +32,16 @@ pub enum GridAction {
     DeleteRows,
     /// Insert a copy of each row after it (Table Editor).
     DuplicateRows,
-    /// Open the header and the rows as CSV in a new tab, to save anywhere.
+    /// Write the header and the rows to a file the host asks for (CSV, or
+    /// TSV for a `.tsv` name, T1052); [`run`] gives the CSV text.
     ExportRows,
     /// Select every shown row.
     SelectAll,
     /// Clear the selection.
     ClearSelection,
+    /// Open the header and the rows as CSV in a new tab, to save anywhere
+    /// (what Export Selected Rows did before T1052).
+    ExportRowsToTab,
 }
 
 /// The menu, top to bottom, as `(label key, action)`; `None` is a
@@ -51,6 +55,7 @@ pub const MENU: &[Option<GridAction>] = &[
     Some(GridAction::DeleteRows),
     Some(GridAction::DuplicateRows),
     Some(GridAction::ExportRows),
+    Some(GridAction::ExportRowsToTab),
     None,
     Some(GridAction::SelectAll),
     Some(GridAction::ClearSelection),
@@ -65,6 +70,7 @@ pub const ACTIONS: &[GridAction] = &[
     GridAction::DeleteRows,
     GridAction::DuplicateRows,
     GridAction::ExportRows,
+    GridAction::ExportRowsToTab,
     GridAction::SelectAll,
     GridAction::ClearSelection,
 ];
@@ -83,6 +89,7 @@ impl GridAction {
             GridAction::ExportRows => "grid.export_rows",
             GridAction::SelectAll => "grid.select_all",
             GridAction::ClearSelection => "grid.clear_selection",
+            GridAction::ExportRowsToTab => "grid.export_rows_tab",
         }
     }
 
@@ -99,6 +106,7 @@ impl GridAction {
             GridAction::ExportRows => "menu.item.grid.export_rows",
             GridAction::SelectAll => "menu.item.grid.select_all",
             GridAction::ClearSelection => "menu.item.grid.clear_selection",
+            GridAction::ExportRowsToTab => "menu.item.grid.export_rows_tab",
         }
     }
 
@@ -259,7 +267,7 @@ pub fn run(grid: &mut dyn GridControl, action: GridAction) -> Result<ActionOutco
             Some(note) => ActionOutcome::Note(note),
             None => return Err("ui.grid_reason_table_editor_only"),
         },
-        GridAction::ExportRows => ActionOutcome::Export(
+        GridAction::ExportRows | GridAction::ExportRowsToTab => ActionOutcome::Export(
             crate::csv(&grid.headers(), &rows),
             t!("status.grid_exported_rows", count = count).to_string(),
         ),

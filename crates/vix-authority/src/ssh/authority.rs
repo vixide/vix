@@ -950,7 +950,7 @@ fn own_uid() -> io::Result<u32> {
 
 #[cfg(not(unix))]
 fn own_uid() -> io::Result<u32> {
-    Ok(0)
+    Err(io::ErrorKind::Unsupported.into()) // no user ids; multiplexing is Unix-only
 }
 
 /// Create `dir` as 0700, or check that the existing one is a real directory
@@ -989,7 +989,7 @@ fn private_dir(dir: &Path) -> io::Result<()> {
 
 #[cfg(not(unix))]
 fn private_dir(_dir: &Path) -> io::Result<()> {
-    Ok(())
+    Err(io::ErrorKind::Unsupported.into()) // never reached: multiplexing is Unix-only
 }
 
 /// `ControlPath=<dir>/%C`, or `None` (no sharing) when the directory's name

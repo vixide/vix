@@ -329,6 +329,7 @@ A handful of ids are dynamically suffixed (`view.theme:Dark`, `script:my_script`
 | `grid.delete_rows` | Grid: Delete Rows | Palette |
 | `grid.duplicate_rows` | Grid: Duplicate Rows | Palette |
 | `grid.export_rows` | Grid: Export Selected Rows | Palette |
+| `grid.export_rows_tab` | Grid: Export Selected Rows to New Tab | Palette |
 | `grid.select_all` | Grid: Select All Rows | Palette |
 | `half_page_down` | Half Page Down | Catalog |
 | `half_page_up` | Half Page Up | Catalog |
@@ -624,6 +625,7 @@ A handful of ids are dynamically suffixed (`view.theme:Dark`, `script:my_script`
 | `org.set_tags` | Set Tags… | Menu |
 | `org.sort_children` | Sort Children | Menu |
 | `org.sparse.match` | Sparse Tree Match… | Menu |
+| `org.sparse.tags` | Sparse Tree by Tags… | Menu |
 | `org.sparse.todo` | Sparse TODO Tree | Menu |
 | `org.subtree.copy` | Copy Subtree | Menu |
 | `org.subtree.cut` | Cut Subtree | Menu |
@@ -1071,4 +1073,4 @@ A handful of ids are dynamically suffixed (`view.theme:Dark`, `script:my_script`
 | `workspace.open` | Open Workspace from File… | Menu |
 | `workspace.save` | Save Workspace into File… | Menu |
 
-**1064 actions.**
+**1066 actions.**

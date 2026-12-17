@@ -1773,7 +1773,7 @@ mod host_tests {
         );
         a.poll_acp();
         let p = a.prompt.as_ref().expect("the permission is asked");
-        assert!(p.kind == PromptKind::AcpPermission);
+        assert_eq!(p.kind, PromptKind::AcpPermission);
         assert!(a.acp_parked_panel.is_some(), "the chat panel steps aside");
         // Esc closes the prompt: the next poll treats it as a denial.
         a.prompt_key(k(KeyCode::Esc));
@@ -1895,7 +1895,7 @@ mod host_tests {
         );
         a.poll_acp();
         let p = a.prompt.as_ref().expect("the request is asked");
-        assert!(p.kind == PromptKind::AcpPermission);
+        assert_eq!(p.kind, PromptKind::AcpPermission);
         let expected = format!("GREETING='it'\\''s here' sh -c '{hidden}' '<U+202E>txt.exe' ''");
         assert_eq!(p.preview.as_deref(), Some(expected.as_str()));
         // Plain words stay unquoted; control characters are spelled out.

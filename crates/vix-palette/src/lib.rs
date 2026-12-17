@@ -51,8 +51,7 @@ fn sub_or(a: usize, b: usize, fallback: usize) -> usize {
     a.checked_sub(b).unwrap_or(fallback)
 }
 
-/// `a + b`, or the declared `fallback` when the sum does not fit (see
-/// `sub_or` for why the fallback is a parameter).
+/// `a + b`, or the declared `fallback` when the sum does not fit (see `sub_or` for why).
 fn add_or(a: usize, b: usize, fallback: usize) -> usize {
     a.checked_add(b).unwrap_or(fallback)
 }
@@ -528,6 +527,7 @@ pub const COMMANDS: &[(&str, &str)] = &[
     ("cmd.grid_delete_rows", "grid.delete_rows"),
     ("cmd.grid_duplicate_rows", "grid.duplicate_rows"),
     ("cmd.grid_export_rows", "grid.export_rows"),
+    ("cmd.grid_export_rows_tab", "grid.export_rows_tab"),
     ("cmd.grid_select_all", "grid.select_all"),
     ("cmd.grid_clear_selection", "grid.clear_selection"),
     ("cmd.edit_outline", "tools.edit_outline"),

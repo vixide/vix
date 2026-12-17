@@ -79,7 +79,10 @@ A crates.io release of a workspace crate is ready when:
    file — plus the few members that keep an explicit `path`/`version` line
    because they set `default-features = false` (`grep -rn 'version = "OLD"'
    Cargo.toml crates/*/Cargo.toml` finds all of them). Check with
-   `cargo publish --dry-run -p <a leaf crate>`.
+   `cargo publish --dry-run -p <a leaf crate>`. The agent-client manifests
+   (`plugins/vix/` and the root `gemini-extension.json` and
+   `*-plugin/marketplace.json`) carry the version too; `docs/release` lists
+   them and a test fails until they match.
 
 2. **`CHANGELOG.md` is updated** — the user-visible changes since the last
    release are recorded under the right heading, not left in `[Unreleased]`.

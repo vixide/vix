@@ -18,7 +18,7 @@ impl Browser {
         let Some(command) = vix_data_grid::command(key) else {
             return false;
         };
-        let shown = self.grid.filtered();
+        let shown = self.shown_rows();
         let at = (self.grid.sel, self.grid.cur_col);
         let size = (shown.len(), self.grid.headers.len());
         if command.is_extend() {
@@ -33,18 +33,15 @@ impl Browser {
             return true;
         }
         match command {
-            GridCommand::Sort => self.grid.cycle_sort(),
-            GridCommand::AddSort => {
-                let col = self.grid.cur_col;
-                self.message = GridControl::sort_by(self, col, true);
-            }
+            GridCommand::Sort => self.sort_results(self.grid.cur_col, false),
+            GridCommand::AddSort => self.sort_results(self.grid.cur_col, true),
             GridCommand::FitColumn => GridControl::fit_column(self, self.grid.cur_col),
             GridCommand::Filter => self.grid.filtering = true,
             GridCommand::FindNext => self.find_in_results(&shown, true),
             GridCommand::FindPrevious => self.find_in_results(&shown, false),
             GridCommand::Widen => self.grid_view.adjust_width(self.grid.cur_col, 1),
             GridCommand::Narrow => self.grid_view.adjust_width(self.grid.cur_col, -1),
-            GridCommand::CopyCell => match self.grid.selected_cell().map(str::to_string) {
+            GridCommand::CopyCell => match self.shown_selected_cell().map(str::to_string) {
                 Some(text) => self.yank_with(&text, vix_data_grid::copied(command, 1)),
                 None => self.message = Some(vix_data_grid::refused(Refusal::NothingToCopy)),
             },
@@ -122,6 +119,7 @@ impl Browser {
     /// selection, whose ids named the old result's rows.
     pub(crate) fn set_results(&mut self, headers: Vec<String>, rows: Vec<Vec<String>>) {
         self.grid.set(headers, rows);
+        self.sort_keys.clear();
         self.grid_view.selection_mut().clear();
         self.grid_view.set_anchor(None);
     }
@@ -131,14 +129,13 @@ impl Browser {
     pub fn results_selection(&self) -> SelectionCount {
         self.grid_view
             .selection()
-            .count(&ids_of(&self.grid.filtered()))
+            .count(&ids_of(&self.shown_rows()))
     }
 
     /// Toggle the selection of shown row `n` (a click on its box).
     pub fn toggle_result_row(&mut self, n: usize) {
         if let Some(id) = self
-            .grid
-            .filtered()
+            .shown_rows()
             .get(n)
             .and_then(|r| RowId::try_from(*r).ok())
         {
@@ -148,7 +145,7 @@ impl Browser {
 
     /// Select every shown row, or clear them (a click on the header's box).
     pub fn toggle_all_result_rows(&mut self) {
-        let ids = ids_of(&self.grid.filtered());
+        let ids = ids_of(&self.shown_rows());
         self.grid_view.selection_mut().toggle_all(&ids);
     }
 }

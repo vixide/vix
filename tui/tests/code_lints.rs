@@ -65,6 +65,12 @@ const PRINT_ALLOWED: &[(&str, usize, &str)] = &[
         "`vix --mcp`: stdout carries the protocol and there is no TUI, so a start-up failure \
          goes to stderr (a `t!` string)",
     ),
+    (
+        "tui/src/forward_cli.rs",
+        4,
+        "`vix` in a Vix terminal (T1048) forwards its files and exits before any TUI \
+         exists: where they went, the wait and its failure go to stderr (all `t!` strings)",
+    ),
 ];
 
 /// `(file, the start of the offending statement, why it is not user-facing)`.

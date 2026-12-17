@@ -81,4 +81,7 @@ pub enum ConfirmKind {
     /// Save [`Confirm::paths`] (one file) although an Emacs lock
     /// (`.#name`) beside it says Emacs is editing it (T1013).
     EmacsLock,
+    /// Replace [`Confirm::paths`] (one file), which exists, with the rows
+    /// Export Selected Rows is writing (T1052).
+    GridExportOverwrite,
 }
