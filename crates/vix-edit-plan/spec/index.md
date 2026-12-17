@@ -40,7 +40,11 @@ means the end of that line, before its `\n` or `\r\n`, a column inside a
 character means the character after it, a range given end-first is put in
 order, and the edits apply from the last to the first so earlier positions
 stay valid. Edits that start at one position read in their order in the
-array, and a replacement there never consumes an insertion (T960).
+array, and a replacement there never consumes an insertion (T960). Lines
+end where the LSP specification ends them, as in the editor's buffer
+([`vix-editor-core`](../../vix-editor-core/spec/index.md#line-breaks-t1036)):
+at `\n`, `\r\n` and a lone `\r`; a form feed, VT, NEL, U+2028 and
+U+2029 are text (T1036).
 
 ## Applying a plan
 

@@ -360,8 +360,8 @@ impl Editor {
                 if !(text_x < right_edge && draw_y < area.top().plus(area.height)) {
                     // off the right edge / below the view
                 } else if hints.is_empty() {
-                    let displayed_line = visible_chars.to_string().replace('\t', " ");
-                    buf.set_string(text_x, draw_y, &displayed_line, default_text_style);
+                    let shown: String = visible_chars.chars().map(crate::shown_char).collect();
+                    buf.set_string(text_x, draw_y, &shown, default_text_style);
                 } else {
                     self.draw_line_with_inlays(
                         buf,
@@ -531,7 +531,7 @@ impl Editor {
                 '\t' => '\u{2192}', // → tab
                 ' ' => '\u{00B7}',  // · space
                 '\r' => '\u{240D}', // ␍ carriage return
-                other => other,
+                other => crate::control_picture(other),
             })
             .collect();
         if text_x < right_edge && draw_y < area.top().plus(area.height) {
@@ -689,7 +689,7 @@ impl Editor {
                 disp_col = disp_col.plus(w);
                 hi = hi.plus(1);
             }
-            let c = if ch == '\t' { ' ' } else { ch };
+            let c = crate::shown_char(ch);
             displayed.push(c);
             disp_col = disp_col.plus(UnicodeWidthChar::width(c).unwrap_or(1));
         }
