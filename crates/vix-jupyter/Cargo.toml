@@ -6,6 +6,9 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 description = "Jupyter kernel transport: kernelspec discovery, kernel launch with a private connection file, and a signed ZeroMQ client on a worker thread."
+# The integration tests are modules of one binary (the `[[test]]` entry
+# below), so cargo must not build one binary per file in `tests/`.
+autotests = false
 
 [features]
 default = ["process"]
@@ -35,21 +38,12 @@ zeromq = { workspace = true }
 [target.'cfg(unix)'.dev-dependencies]
 zeromq = { workspace = true, features = ["ipc-transport"] }
 
-[[test]]
-name = "fake_kernel"
-required-features = ["process"]
-
-[[test]]
-name = "ipykernel_smoke"
-required-features = ["process"]
-
-[[test]]
-name = "launched_kernel"
-required-features = ["process"]
-
-[[test]]
-name = "scripted_kernel"
-required-features = ["process"]
-
 [lints]
 workspace = true
+
+# Every integration test file is a module of one binary (`tests/main.rs`): one
+# link step and one process instead of one per file. A new file is a new `mod`
+# line there, never a new `[[test]]` entry.
+[[test]]
+name = "main"
+path = "tests/main.rs"

@@ -113,12 +113,10 @@ fn a_file_over_the_size_limit_is_not_read() {
 /// A fake tool: a shell script in the isolated test scratch directory.
 #[cfg(unix)]
 fn fake_tool(name: &str, body: &str) -> PathBuf {
-    use std::os::unix::fs::PermissionsExt as _;
     let dir = vix_fileops::user_dirs::temp_dir().join(format!("pdf-{name}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join(name);
-    std::fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    crate::script::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
     path
 }
 

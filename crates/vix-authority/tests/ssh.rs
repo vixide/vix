@@ -9,8 +9,7 @@
     reason = "benches, examples and tests fail loudly on a broken fixture"
 )]
 
-#[path = "support/script.rs"]
-mod script;
+use crate::script;
 
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
