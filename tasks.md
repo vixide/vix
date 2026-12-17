@@ -13406,8 +13406,8 @@ same in the TUI and the GUIs.
   (Done: hand widths in `View` (min 3, no max), `=` fits, `S` and
   Shift+click add a key (`add_sort_key`, numbered markers); the Table
   Editor and Column View keep a list of keys; widths saved under the
-  session's `grid_widths` key. Left: the results grid sorts by one key,
-  as `vix-db`'s public `Grid::sort` is a single key.)
+  session's `grid_widths` key. The results grid's several keys came with
+  T1051.)
 
 - [ ] **T1035 — More grid views (maintainer decision).** Candidates, each
   reusing T1029: open a CSV or TSV too large to load as a whole (through
@@ -13417,6 +13417,34 @@ same in the TUI and the GUIs.
   per candidate with its cost; build only those approved, each with tests
   and a spec section, and record the others as declined in the
   `vix-data-grid` spec.
+
+- [x] **T1051 — Several sort keys in the database results grid.** The
+  results grid sorts by one key because `vix-db`'s published `Grid::sort`
+  holds one. Acceptance: `S`/Shift+click add a key and `s`/a click go back
+  to one, as in the Table Editor, with numbered header markers; stable,
+  NULLs and numbers ordered as the single-key sort orders them; no
+  semver break in `vix-db` (`Grid::sort` stays meaningful as the first
+  key); tests for two keys, the second reversed, NULLs, a key removed and
+  the header markers. (Done: `Browser::sort_results`,
+  `results_sort_keys`, `shown_rows`, `shown_selected_*` and
+  `Grid::filtered_by` in `crates/vix-db/src/results/sort.rs`; every
+  workbench caller and `DbCells` read the full key list; the one-key note
+  is gone.)
+
+- [x] **T1052 — Export Selected Rows to a file.** `grid.export_rows` puts
+  the rows as CSV in a new untitled tab. Acceptance: it asks for a path
+  seeded with `<table or file stem>-rows.csv` in the project folder; a
+  `.tsv` name writes TSV; the write goes through the workspace authority
+  and is crash-safe; an existing file is not replaced without a yes; the
+  result is reported in Messages; the old behavior stays as its own
+  action; tests for CSV and TSV content, quoting, the overwrite refusal,
+  the seeded name, from each grid. (Done: `tui/src/app/grid_export.rs`
+  (prompt `PromptKind::GridExport`, seed, `write_atomic`, Messages),
+  `overwrite.rs` (the Save As question reused,
+  `ConfirmKind::GridExportOverwrite`), `read_only_paths` and read-only
+  folders refused, the `GridQuestion` overlay row over
+  the grids, `vix_data_grid::tsv_file`, `GridAction::ExportRowsToTab`
+  (`grid.export_rows_tab`), `Browser::results_table`.)
 
 ## Run KU — lessons from Kuana (2026-12-14)
 
@@ -13462,6 +13490,15 @@ and T1039, then T1038; T1040 needs the maintainer.
   `--size` and an isolated config folder; each step is acknowledged after
   the redraw and any failure exits non-zero; an optional local control
   socket (off by default, owner-only) lets an agent drive a running Vix.
+  Stage 1 done: `vix --script` (or `VIX_SCRIPT`) plays `key`, `type`,
+  `action`, `wait-for TEXT [timeout=MS]`, `screenshot`, `state` (JSON,
+  schema version 1), `assert-file` and `quit` headless on a `--size`
+  screen with an isolated `--config-dir` (`VIX_CONFIG_DIR`), each step
+  acknowledged after the redraw, failing with `FILE:LINE: message`
+  (`vix::playback`, shared with the GUIs; `vix_fileops::user_dirs::set_root`);
+  `scripts/smoke.script` runs under `cargo test`
+  (`tui/tests/script_smoke.rs`). Left: the GUIs' hosts, the CI workflow,
+  the VHS demo from a script, the control socket, Windows.
 
 - [ ] **T1038 — Terminal shell integration.** Acceptance: `vix-terminal`
   reads OSC 133 prompt, command and exit marks; a mark beside each prompt
@@ -13577,7 +13614,7 @@ Source: [`spec/lessons/ttt`](spec/lessons/ttt/index.md), a read-only study
 of eugenioenko/ttt at `269f6fd`. Ideas only. Order: T1048, then T1049, then
 T1050; T1037 carries the harness lesson.
 
-- [ ] **T1048 — Open files in the Vix that owns the terminal.** Typing
+- [x] **T1048 — Open files in the Vix that owns the terminal.** Typing
   `vix FILE`, or running `git commit`, in Vix's built-in terminal starts a
   second Vix inside the first. Acceptance: each terminal Vix starts exports
   `VIX_FORWARD_SOCKET` naming an owner-only Unix socket (a named pipe on
@@ -13590,6 +13627,14 @@ T1050; T1037 carries the harness lesson.
   forwarded from outside Vix's terminals; tests cover forwarding, `--wait`,
   a dead socket and a refused one; the vix-terminal spec and `docs/cli`
   describe it.
+  Done: `vix_terminal::forward` (versioned line-delimited JSON, a Unix
+  socket `Server` with 0700/0600 modes and peer-credential checks, a
+  `Client`), `Terminal::open_command_env`, the App's `app/forward.rs`
+  (socket, `VIX_FORWARD_SOCKET`/`EDITOR`/`GIT_EDITOR` for local terminals,
+  requests handled in `App::tick`, `--wait` ending on tab close or quit),
+  `forward_cli.rs` (`--wait`, `--new-window`, fallback to a normal start),
+  the `terminal_forward` setting; Unix only, Windows starts normally (no
+  named pipe without a new dependency).
 
 - [ ] **T1049 — An audit-decisions ledger.** Acceptance:
   `spec/audit-decisions/index.md` lists behavior that is by design, items
@@ -13628,7 +13673,7 @@ taken. Order: T1054 (small), then T1053, then T1055.
   end, a stale hash, a refused path and the flag off; `spec/mcp-server`
   describes it.
 
-- [ ] **T1054 — One-command install of Vix's MCP server in agent clients.**
+- [x] **T1054 — One-command install of Vix's MCP server in agent clients.**
   Acceptance: the repository carries a Claude Code plugin marketplace
   (`.claude-plugin/marketplace.json` and a plugin whose `.mcp.json` runs
   `vix --mcp`, with a skill saying when to use its tools), a Cursor plugin, a
@@ -13638,6 +13683,11 @@ taken. Order: T1054 (small), then T1053, then T1055.
   --help`, and that versions equal the workspace version; `spec/mcp-server`
   gives the install command for each client; publishing to any public
   marketplace is left to the maintainer.
+  Done: `.claude-plugin/marketplace.json` and `plugins/vix/` (Claude Code
+  plugin, `.mcp.json`, skill, Cursor plugin, MCPB manifest), the root
+  `.cursor-plugin/marketplace.json` and `gemini-extension.json`, the
+  `agent_client_manifests` test, install sections in `spec/mcp-server` and
+  `docs/mcp-server`, and the bump step in `docs/release`.
 
 - [ ] **T1055 — Review comments that follow the code.** Acceptance: a
   `vix-review` comment also records the quoted line text and a little
@@ -13752,7 +13802,7 @@ scratch each time they come up.
 
 Generated by `cargo run --example list_commands -p vix-tui -- --write` (T888) from the checkboxes in this file, subtasks included: `- [x]` ticked, `- [~]` partial (started, some of it done), `- [ ]` open. A test fails when this block is stale.
 
-**622 tasks: 549 ticked, 15 partial, 58 open.**
+**624 tasks: 553 ticked, 15 partial, 56 open.**
 
 | Heading | Ticked | Partial | Open | Partial and open tasks |
 |---|---:|---:|---:|---|
@@ -13798,12 +13848,12 @@ Generated by `cargo run --example list_commands -p vix-tui -- --write` (T888) fr
 | Run OMZ — lessons from Org Mode Zero (2026-12-11) | 1 | 7 | 5 | T1008, T1009 (partial), T1010 (partial), T1011 (partial), T1012 (partial), T1013 (partial), T1014, T1015 (partial), T1016, T1017 (partial), T1018, T1019 |
 | Run TX — lessons from Texist (2026-12-14) | 0 | 0 | 4 | T1021, T1022, T1023, T1024 |
 | Run TD — lessons from text-document (2026-12-14) | 1 | 0 | 2 | T1025, T1026 |
-| Run GRID — vix-data-grid (2026-12-14) | 7 | 0 | 1 | T1035 |
+| Run GRID — vix-data-grid (2026-12-14) | 9 | 0 | 1 | T1035 |
 | Run KU — lessons from Kuana (2026-12-14) | 1 | 0 | 5 | T1036, T1037, T1038, T1039, T1040 |
 | Run LODE — lessons from Lode (2026-12-15) | 6 | 0 | 0 | — |
-| Run TTT — lessons from TTT (2026-12-15) | 0 | 0 | 3 | T1048, T1049, T1050 |
-| Run AND — lessons from Andesine (2026-12-16) | 0 | 0 | 3 | T1053, T1054, T1055 |
-| **All** | 549 | 15 | 58 | |
+| Run TTT — lessons from TTT (2026-12-15) | 1 | 0 | 2 | T1049, T1050 |
+| Run AND — lessons from Andesine (2026-12-16) | 1 | 0 | 2 | T1053, T1055 |
+| **All** | 553 | 15 | 56 | |
 
 <!-- status:end -->
 

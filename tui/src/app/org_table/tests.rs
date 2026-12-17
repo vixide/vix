@@ -550,7 +550,10 @@ fn column_view_opens_handles_keys_and_closes() {
     // S-M-Right asks for the new column's property name.
     app.column_view_key(key(KeyCode::Right, alt_shift()));
     if app.prompt.is_some() {
-        assert!(app.prompt.as_ref().unwrap().kind == PromptKind::OrgColumnsInsertColumn);
+        assert_eq!(
+            app.prompt.as_ref().unwrap().kind,
+            PromptKind::OrgColumnsInsertColumn
+        );
         app.prompt = None;
         app.org_columns_insert_column("  ");
         app.org_columns_insert_column("EFFORT");
@@ -571,7 +574,10 @@ fn dynamic_blocks_insert_update_and_update_all() {
     let mut app = app_with("dblock", COLS, true);
     goto(&mut app, 0);
     app.org_action("org.columns.insert_dblock");
-    assert!(app.prompt.as_ref().unwrap().kind == PromptKind::OrgColumnsInsertDblock);
+    assert_eq!(
+        app.prompt.as_ref().unwrap().kind,
+        PromptKind::OrgColumnsInsertDblock
+    );
     app.prompt = None;
     app.accept_org_prompt(PromptKind::OrgColumnsInsertDblock, "");
     assert_eq!(
