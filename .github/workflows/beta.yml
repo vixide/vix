@@ -1,0 +1,82 @@
+# Beta toolchain (T1027; spec/ci/index.md, "Beta toolchain"): once a month,
+# and on demand, build, test and lint the workspace with Rust's beta channel
+# on Linux, macOS and Windows, so a change in the next stable release shows up
+# about six weeks before it lands. It never blocks a merge: it runs only on its
+# schedule or by hand, and no required check depends on it. A failing run
+# opens an issue (one at a time) so the breakage becomes a task.
+# GitHub only.
+
+name: Beta toolchain
+
+on:
+  schedule:
+    # The 3rd of each month, 06:30 UTC.
+    - cron: "30 6 3 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: beta-${{ github.workflow }}-${{ github.event_name == 'schedule' && 'schedule' || github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  # rust-toolchain.toml pins a stable release; RUSTUP_TOOLCHAIN takes
+  # precedence over it, so every cargo call below runs on beta.
+  RUSTUP_TOOLCHAIN: beta
+
+jobs:
+  beta:
+    name: beta (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@beta
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: beta-${{ matrix.os }}
+      - name: rustc --version
+        run: rustc --version && cargo --version
+      - name: cargo build --all-targets
+        run: cargo build --workspace --all-targets
+      - name: cargo clippy -D warnings
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: cargo test
+        run: cargo fetch --locked && cargo test --workspace --no-fail-fast
+
+  # A failure becomes a task: open an issue unless one is already open.
+  report:
+    name: file the failure
+    needs: beta
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: open an issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="Beta toolchain run failed"
+          open=$(gh issue list --state open --search "in:title \"$title\"" --json number --jq 'length')
+          if [ "$open" = 0 ]; then
+            gh issue create --title "$title" --body "The monthly beta-toolchain run failed: $RUN_URL. Build, clippy or tests broke on the next stable release; see spec/ci/index.md, \"Beta toolchain\" (T1027)."
+          else
+            echo "an issue is already open"
+          fi

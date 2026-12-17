@@ -1685,7 +1685,7 @@ impl App {
     }
 
     /// Mutable active tab when its path has an `.org` extension.
-    fn active_org_tab_mut(&mut self) -> Option<&mut crate::editor::Tab> {
+    pub(in crate::app) fn active_org_tab_mut(&mut self) -> Option<&mut crate::editor::Tab> {
         self.editor.active_tab_mut().filter(|t| {
             t.path
                 .as_deref()
@@ -1739,8 +1739,7 @@ impl App {
         true
     }
 
-    /// Org `S-Tab`: fold every headline and drawer (an overview), or unfold
-    /// everything when something is folded. Returns `true` in an `.org` buffer.
+    /// Org `S-Tab`: fold all headlines and drawers, or unfold all if any is folded; `true` in Org.
     fn org_cycle_global(&mut self) -> bool {
         let Some(t) = self.active_org_tab_mut() else {
             return false;
@@ -1850,6 +1849,7 @@ impl App {
 
 mod agenda_span;
 mod archive;
+mod startup;
 mod todo_keys;
 
 #[cfg(test)]

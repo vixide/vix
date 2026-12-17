@@ -1,0 +1,91 @@
+//! The y/n questions before a file is replaced: Save As onto an existing
+//! file (T654) and Export Selected Rows onto one (T1052). Both name the
+//! file with `confirm.save_as_overwrite`; `n` or Esc writes nothing.
+
+use vix_input::{KeyCode, KeyEvent};
+
+use super::{App, ConfirmKind, PromptKind};
+
+impl App {
+    /// A confirm raised over the tool surfaces (Cowork's terminal sharing):
+    /// it takes every key.
+    pub(super) fn raised_confirm_key(&mut self, key: KeyEvent) -> bool {
+        self.confirm_key(key);
+        true
+    }
+
+    /// Whether Export Selected Rows is asking for a path or whether to
+    /// replace a file (T1052): the `GridQuestion` overlay, drawn over the
+    /// grid it was asked from.
+    pub(super) fn grid_question_open(&self) -> bool {
+        self.prompt
+            .as_ref()
+            .is_some_and(|p| p.kind == PromptKind::GridExport)
+            || self.confirm.as_ref().map(|c| c.kind) == Some(ConfirmKind::GridExportOverwrite)
+    }
+
+    /// A key for the `GridQuestion` overlay: the prompt's or the confirm's.
+    pub(super) fn grid_question_key(&mut self, key: KeyEvent) -> bool {
+        if self.prompt.is_some() {
+            self.prompt_key(key);
+        } else {
+            self.confirm_key(key);
+        }
+        true
+    }
+
+    /// Answer the Save As overwrite question, when it is the open confirm.
+    /// True when `key` was taken.
+    pub(super) fn save_as_confirm_key(&mut self, key: KeyEvent) -> bool {
+        let Some(target) = self.save_as_overwrite.clone() else {
+            return false;
+        };
+        let asking = self
+            .confirm
+            .as_ref()
+            .is_some_and(|c| c.paths.as_slice() == std::slice::from_ref(&target));
+        if !asking {
+            // A different confirm replaced it: forget the stale target.
+            self.save_as_overwrite = None;
+            return false;
+        }
+        match key.code {
+            KeyCode::Char('y' | 'Y') => {
+                self.confirm = None;
+                self.save_as_overwrite = None;
+                self.save_active_as_now(target);
+            }
+            KeyCode::Char('n' | 'N') | KeyCode::Esc => {
+                self.confirm = None;
+                self.save_as_overwrite = None;
+                self.status = t!("status.save_as_cancelled").into();
+            }
+            _ => {}
+        }
+        true
+    }
+
+    /// Answer the grid export's overwrite question (T1052): `y` writes the
+    /// rows over the file, `n` or Esc writes nothing. True when `key` was
+    /// taken.
+    pub(super) fn grid_export_confirm_key(&mut self, key: KeyEvent) -> bool {
+        if self.confirm.as_ref().map(|c| c.kind) != Some(ConfirmKind::GridExportOverwrite) {
+            return false;
+        }
+        match key.code {
+            KeyCode::Char('y' | 'Y') => {
+                let path = self.confirm.take().and_then(|c| c.paths.into_iter().next());
+                if let Some(path) = path {
+                    self.write_grid_export(&path);
+                }
+            }
+            KeyCode::Char('n' | 'N') | KeyCode::Esc => {
+                self.confirm = None;
+                self.grid_host.export = None;
+                self.status = t!("status.grid_export_cancelled").into();
+            }
+            _ => {}
+        }
+        true
+    }
+}

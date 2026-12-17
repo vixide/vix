@@ -968,11 +968,12 @@ fn agenda_views_list_tasks_and_search() {
         assert!(app.agenda.is_some(), "{action}");
         assert!(app.editor.active_tab().unwrap().read_only, "{action}");
         let count = app.agenda.as_ref().unwrap().items.len();
-        assert_eq!(
-            app.status,
-            t!("status.org_agenda_view", count = count).to_string(),
-            "{action}"
-        );
+        let key = if action == "org.agenda" {
+            "status.org_agenda_span_keys" // a span agenda also names its keys
+        } else {
+            "status.org_agenda_view"
+        };
+        assert_eq!(app.status, t!(key, count = count).to_string(), "{action}");
     }
     app.org_action("org.agenda.todo");
     assert!(text(&app).contains("write docs"), "{}", text(&app));

@@ -151,6 +151,60 @@ pub fn rows(info: &FileInfo) -> Vec<Row> {
     rows
 }
 
+/// Words and characters of prose with an optional word goal, as the host
+/// counted them (T1017; for Org, `vix_org::prose_count`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Prose {
+    /// Words of prose.
+    pub words: usize,
+    /// Characters of prose.
+    pub chars: usize,
+    /// The word goal, when one is set (`#+WORD_GOAL:`, a `WORD_GOAL` property).
+    pub goal: Option<usize>,
+}
+
+/// `words` alone, or `words of goal` when there is a goal.
+fn words_value(prose: Prose) -> String {
+    match prose.goal {
+        Some(goal) => t!("info.words_of_goal", words = prose.words, goal = goal).to_string(),
+        None => prose.words.to_string(),
+    }
+}
+
+/// The writing-statistics rows (T1017): the file's prose words (against its
+/// goal), characters and reading time at 200 words a minute (rounded up), the
+/// heading at point's prose words when there is one, and the selection's when
+/// something is selected.
+///
+/// # Examples
+/// ```
+/// use vix_file_information_panel::{prose_rows, Prose};
+///
+/// let file = Prose { words: 366, chars: 2000, goal: Some(600) };
+/// let rows = prose_rows(file, None, None);
+/// assert_eq!(rows.len(), 3);
+/// assert!(rows[0].value.contains("366") && rows[0].value.contains("600"));
+/// ```
+#[must_use]
+pub fn prose_rows(file: Prose, heading: Option<Prose>, selection: Option<Prose>) -> Vec<Row> {
+    let minutes = file.words.div_ceil(200);
+    let mut rows = vec![
+        Row::new(&t!("info.prose_words"), words_value(file)),
+        Row::new(&t!("info.prose_characters"), file.chars.to_string()),
+        Row::new(
+            &t!("info.reading_time"),
+            t!("info.reading_minutes", minutes = minutes).to_string(),
+        ),
+    ];
+    if let Some(h) = heading {
+        rows.push(Row::new(&t!("info.heading_words"), words_value(h)));
+    }
+    if let Some(s) = selection {
+        rows.push(Row::new(&t!("info.selection_words"), words_value(s)));
+    }
+    rows
+}
+
 /// The **Code owners** row (T800i): who owns the file, from the repository's
 /// `CODEOWNERS` file. Each group is a GitLab section name (`None` for rules
 /// before any `[Section]` header) and its owners; the groups are joined with

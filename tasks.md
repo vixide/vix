@@ -13000,8 +13000,11 @@ and T1015; then T1016–T1018; T1019 needs the maintainer.
   under `logging/`). `shift_todo_at` and `switch_todo_set_at`
   step and switch sets as `S-`/`C-S-` arrows do (11 goldens), from Org →
   TODO Keywords (`org.todo.next`, `.previous`, `.next_set`,
-  `.previous_set`). Left: keys for them (Shift+arrows select text today), the `org_todo_keywords` and `org_log_into_drawer`
-  settings, fast selection, and the `@` note prompt.)
+  `.previous_set`). The `org_todo_keywords` setting is the set of a file that declares none
+  (`vix_org::set_default_todo_keywords`). Left: keys for them (Shift+arrows
+  select text today), fast selection, and the `@` note prompt. The
+  `org_log_done` and `org_log_into_drawer` settings are the defaults for a
+  file whose `#+STARTUP:` does not say, `vix_org::set_default_logging`.)
 
 - [~] **T1011 — Repeating tasks.** (Started: `vix_org::cycle_todo_at`
   repeats a task marked done whose planning line has a `+`, `++` or `.+`
@@ -13036,8 +13039,9 @@ and T1015; then T1016–T1018; T1019 needs the maintainer.
   aligned tags; 29 goldens under `agenda/`, all matching. Org →
   Agenda shows it for a week from today, with `d`/`w`/`m`, `f`/`b` and `.`
   in the agenda buffer (`tui/src/app/org/agenda_span.rs`) and `t` on its
-  lines. Left: the `org_deadline_warning_days` setting and the which-key
-  hints for the span keys.) Acceptance: the agenda
+  lines. The `org_deadline_warning_days` setting (default 14) sets how far a
+  deadline warns. The status line names the span keys when the agenda opens
+  and after each one.) Acceptance: the agenda
   shows a deadline from `org_deadline_warning_days` (default 14) before it,
   or from its own `-Nd` cookie, with "In N d." / "N d. ago"; a past
   `SCHEDULED` item stays on today with "Sched. Nx:" until done; repeaters
@@ -13085,7 +13089,12 @@ and T1015; then T1016–T1018; T1019 needs the maintainer.
   `C-u C-c C-w` jumps to a target instead of moving; T1009 goldens for the
   in-file cases; spec updated.
 
-- [ ] **T1015 — Narrow to subtree, `#+STARTUP`, remembered folds.**
+- [~] **T1015 — Narrow to subtree, `#+STARTUP`, remembered folds.**
+  (Started: opening an `.org` file applies `#+STARTUP: overview | content
+  | showall | showeverything` (`fold`, `nofold`) through
+  `vix_org::startup_folds` and `tui/src/app/org/startup.rs`; nothing is
+  folded by default, as in Org. Left: narrowing, remembered folds, and
+  `content` hiding a parent's own text.)
   Acceptance: `org.narrow_subtree` (`C-x n s`) shows only the subtree at
   point and `org.widen` (`C-x n w`) restores; edits, search and motion stay
   inside the narrowed range; the status bar shows "Narrowed"; opening an Org
@@ -13106,7 +13115,12 @@ and T1015; then T1016–T1018; T1019 needs the maintainer.
   codes documented; the user docs show binding it to a desktop shortcut;
   spec in [`crates/vix-org-capture/spec`](crates/vix-org-capture/spec/index.md).
 
-- [ ] **T1017 — Writing stats with word goals.** Acceptance: the File
+- [~] **T1017 — Writing stats with word goals.** (Started: `vix_org::prose_count`
+  counts prose as below, with a test per excluded element, and
+  `file_word_goal` / `heading_word_goal` read the goals; vix-org spec
+  "Writing statistics". The File Information panel shows them for
+  an Org buffer, with reading time, in every locale. Left: live counts
+  that update as you type, and screen-reader wording.) Acceptance: the File
   Information panel (or a new Org section of it) shows words, characters
   and reading time for the file, the heading at point and the selection,
   counting prose only (headline text yes; keywords, drawers, planning lines,
@@ -13222,7 +13236,8 @@ first-hour UX), then T1026, then T1027.
   names an action that now runs; a new editing action without coverage
   fails the test.
 
-- [ ] **T1027 — A monthly beta-toolchain run.** Acceptance: a scheduled
+- [x] **T1027 — A monthly beta-toolchain run.** (Done: `.github/workflows/beta.yml`,
+  spec/ci "Beta toolchain"; a failing scheduled run opens an issue.) Acceptance: a scheduled
   workflow (monthly, and on manual dispatch) builds and tests the workspace
   and runs clippy with `-D warnings` on the beta toolchain on Linux, macOS
   and Windows; it never blocks a merge; a failure is filed as a task; the CI
@@ -13391,8 +13406,8 @@ same in the TUI and the GUIs.
   (Done: hand widths in `View` (min 3, no max), `=` fits, `S` and
   Shift+click add a key (`add_sort_key`, numbered markers); the Table
   Editor and Column View keep a list of keys; widths saved under the
-  session's `grid_widths` key. Left: the results grid sorts by one key,
-  as `vix-db`'s public `Grid::sort` is a single key.)
+  session's `grid_widths` key. The results grid's several keys came with
+  T1051.)
 
 - [ ] **T1035 — More grid views (maintainer decision).** Candidates, each
   reusing T1029: open a CSV or TSV too large to load as a whole (through
@@ -13402,6 +13417,34 @@ same in the TUI and the GUIs.
   per candidate with its cost; build only those approved, each with tests
   and a spec section, and record the others as declined in the
   `vix-data-grid` spec.
+
+- [x] **T1051 — Several sort keys in the database results grid.** The
+  results grid sorts by one key because `vix-db`'s published `Grid::sort`
+  holds one. Acceptance: `S`/Shift+click add a key and `s`/a click go back
+  to one, as in the Table Editor, with numbered header markers; stable,
+  NULLs and numbers ordered as the single-key sort orders them; no
+  semver break in `vix-db` (`Grid::sort` stays meaningful as the first
+  key); tests for two keys, the second reversed, NULLs, a key removed and
+  the header markers. (Done: `Browser::sort_results`,
+  `results_sort_keys`, `shown_rows`, `shown_selected_*` and
+  `Grid::filtered_by` in `crates/vix-db/src/results/sort.rs`; every
+  workbench caller and `DbCells` read the full key list; the one-key note
+  is gone.)
+
+- [x] **T1052 — Export Selected Rows to a file.** `grid.export_rows` puts
+  the rows as CSV in a new untitled tab. Acceptance: it asks for a path
+  seeded with `<table or file stem>-rows.csv` in the project folder; a
+  `.tsv` name writes TSV; the write goes through the workspace authority
+  and is crash-safe; an existing file is not replaced without a yes; the
+  result is reported in Messages; the old behavior stays as its own
+  action; tests for CSV and TSV content, quoting, the overwrite refusal,
+  the seeded name, from each grid. (Done: `tui/src/app/grid_export.rs`
+  (prompt `PromptKind::GridExport`, seed, `write_atomic`, Messages),
+  `overwrite.rs` (the Save As question reused,
+  `ConfirmKind::GridExportOverwrite`), `read_only_paths` and read-only
+  folders refused, the `GridQuestion` overlay row over
+  the grids, `vix_data_grid::tsv_file`, `GridAction::ExportRowsToTab`
+  (`grid.export_rows_tab`), `Browser::results_table`.)
 
 ## Run KU — lessons from Kuana (2026-12-14)
 
@@ -13446,6 +13489,21 @@ and T1039, then T1038; T1040 needs the maintainer.
   every tag and weekly, uploading screenshots and logs; the spec in
   [`spec/test`](spec/test/index.md) describes it; one VHS demo is
   reproduced from a script to show it can replace a tape.
+  Also (from [`spec/lessons/ttt`](spec/lessons/ttt/index.md)): the script
+  language has `wait-for TEXT [timeout=MS]`, a screen-text capture and a
+  JSON dump of the App's state (focus, tabs, cursor, overlays); a fixed
+  `--size` and an isolated config folder; each step is acknowledged after
+  the redraw and any failure exits non-zero; an optional local control
+  socket (off by default, owner-only) lets an agent drive a running Vix.
+  Stage 1 done: `vix --script` (or `VIX_SCRIPT`) plays `key`, `type`,
+  `action`, `wait-for TEXT [timeout=MS]`, `screenshot`, `state` (JSON,
+  schema version 1), `assert-file` and `quit` headless on a `--size`
+  screen with an isolated `--config-dir` (`VIX_CONFIG_DIR`), each step
+  acknowledged after the redraw, failing with `FILE:LINE: message`
+  (`vix::playback`, shared with the GUIs; `vix_fileops::user_dirs::set_root`);
+  `scripts/smoke.script` runs under `cargo test`
+  (`tui/tests/script_smoke.rs`). Left: the GUIs' hosts, the CI workflow,
+  the VHS demo from a script, the control socket, Windows.
 
 - [ ] **T1038 — Terminal shell integration.** Acceptance: `vix-terminal`
   reads OSC 133 prompt, command and exit marks; a mark beside each prompt
@@ -13555,6 +13613,113 @@ and T1044, then T1045 and T1043; T1047 any time.
   `agents/workflow.md`, linked from `AGENTS.md`; `scripts/check-docs` check 11
   with a self-test; `spec/test` and `CHANGELOG.md` updated.)
 
+## Run TTT — lessons from TTT (2026-12-15)
+
+Source: [`spec/lessons/ttt`](spec/lessons/ttt/index.md), a read-only study
+of eugenioenko/ttt at `269f6fd`. Ideas only. Order: T1048, then T1049, then
+T1050; T1037 carries the harness lesson.
+
+- [x] **T1048 — Open files in the Vix that owns the terminal.** Typing
+  `vix FILE`, or running `git commit`, in Vix's built-in terminal starts a
+  second Vix inside the first. Acceptance: each terminal Vix starts exports
+  `VIX_FORWARD_SOCKET` naming an owner-only Unix socket (a named pipe on
+  Windows) for that Vix; `vix` started with it set sends its file and
+  folder arguments (with `:LINE:COL`) to that Vix, prints where they went
+  and exits, or starts normally when the socket does not answer; `--wait`
+  blocks until every forwarded tab is closed, so `EDITOR="vix --wait"` and
+  `GIT_EDITOR` work, and the terminal sets `EDITOR`/`GIT_EDITOR` that way
+  unless the user already set them; `--new-window` opts out; nothing is
+  forwarded from outside Vix's terminals; tests cover forwarding, `--wait`,
+  a dead socket and a refused one; the vix-terminal spec and `docs/cli`
+  describe it.
+  Done: `vix_terminal::forward` (versioned line-delimited JSON, a Unix
+  socket `Server` with 0700/0600 modes and peer-credential checks, a
+  `Client`), `Terminal::open_command_env`, the App's `app/forward.rs`
+  (socket, `VIX_FORWARD_SOCKET`/`EDITOR`/`GIT_EDITOR` for local terminals,
+  requests handled in `App::tick`, `--wait` ending on tab close or quit),
+  `forward_cli.rs` (`--wait`, `--new-window`, fallback to a normal start),
+  the `terminal_forward` setting; Unix only, Windows starts normally (no
+  named pipe without a new dependency).
+
+- [ ] **T1049 — An audit-decisions ledger.** Acceptance:
+  `spec/audit-decisions/index.md` lists behavior that is by design, items
+  that will not be fixed (each with its reason and the task, memory or
+  commit that decided it) and what not to report, plus how to run an audit
+  (the real binary, a clean config, reproduce twice, a minimal repro);
+  `AGENTS.md` tells agents to read it before reporting; each won't-fix row
+  names a test that shows the current behavior and fails when it changes;
+  `scripts/check-docs` checks every named test exists.
+
+- [ ] **T1050 — Review a GitHub pull request from its URL.** Acceptance:
+  `vix https://github.com/OWNER/REPO/pull/N` (and a palette action taking a
+  URL) fetches the pull request read-only through the user's `gh` login
+  (never commenting, approving or pushing), into the current clone when its
+  remote matches or a cache folder otherwise, and opens it in `vix-review`
+  commit by commit and as a whole; without `gh` or a login it says how to
+  set one up; tests run against a recorded `gh` and a local bare repository;
+  the vix-review spec describes it.
+
+## Run AND — lessons from Andesine (2026-12-16)
+
+Source: [`spec/lessons/andesine`](spec/lessons/andesine/index.md), a
+read-only study of vriteio/andesine at `5e1fe72`. Ideas only; no code is
+taken. Order: T1054 (small), then T1053, then T1055.
+
+- [ ] **T1053 — MCP clients propose edits for review.** `vix --mcp` is
+  read-only. Acceptance: an opt-in flag (off by default) adds a
+  `suggest_edit` tool whose input names a file, the content hash
+  `read_buffer`/`read_file` now return, and the replacement ranges; a stale
+  hash fails with a hint to read again; a suggestion never writes a file: it
+  is queued under the project's state folder and opens in the running Vix
+  (through T1048's socket when it is there, else on the next start) in the
+  same hunk review as ACP agents' writes, accepted or rejected per hunk;
+  `tools/list` shows the tool only when the flag is on; project trust,
+  `read_only_paths` and a size cap apply; tests cover a suggestion end to
+  end, a stale hash, a refused path and the flag off; `spec/mcp-server`
+  describes it.
+
+- [x] **T1054 — One-command install of Vix's MCP server in agent clients.**
+  Acceptance: the repository carries a Claude Code plugin marketplace
+  (`.claude-plugin/marketplace.json` and a plugin whose `.mcp.json` runs
+  `vix --mcp`, with a skill saying when to use its tools), a Cursor plugin, a
+  Gemini CLI extension manifest and an MCPB manifest for Claude Desktop
+  (the installed `vix` binary, a workspace folder as user setting); a test
+  checks each manifest's JSON, that every command named exists in `vix
+  --help`, and that versions equal the workspace version; `spec/mcp-server`
+  gives the install command for each client; publishing to any public
+  marketplace is left to the maintainer.
+  Done: `.claude-plugin/marketplace.json` and `plugins/vix/` (Claude Code
+  plugin, `.mcp.json`, skill, Cursor plugin, MCPB manifest), the root
+  `.cursor-plugin/marketplace.json` and `gemini-extension.json`, the
+  `agent_client_manifests` test, install sections in `spec/mcp-server` and
+  `docs/mcp-server`, and the bump step in `docs/release`.
+
+- [ ] **T1055 — Review comments that follow the code.** Acceptance: a
+  `vix-review` comment also records the quoted line text and a little
+  context; after a re-diff or a new range it is placed by that quote, and
+  shown as outdated when the quoted text changed or orphaned when it is
+  gone (kept, listed, and exported with its status), never silently moved
+  to an unrelated line; tests cover each status and the export; the
+  vix-review spec describes it.
+
+## Handoff — 2026-12-17
+
+Where work stood when this session ended (after the 033a485b landing). Each item says what is left and where it lives.
+
+- **T1048 follow-up: `GIT_EDITOR` defers to git's `core.editor`.** Decided by the maintainer on 2026-12-17: Vix's terminal leaves `GIT_EDITOR` unset when git (run in the workspace root) has a `core.editor`. The `PRINT_ALLOWED` entry for `tui/src/forward_cli.rs` stays. Landed on main as 033a485b on 2026-12-17 (full gate passed); nothing left.
+- **T1053 and T1055 (Run AND): approved, not started.** The maintainer said yes to both on 2026-12-17, then asked to hand off first. Each is one worktree branch; T1053 touches `tui/src/mcp.rs` and the T1048 socket, T1055 touches `vix-review`, so they can run side by side.
+- **T1054: not tried in real clients.** The manifests pass `tui/tests/agent_client_manifests.rs`, but `claude plugin validate`, `mcpb pack` and an install in Cursor, Gemini CLI and Claude Desktop have not been run.
+- **T1037: stage 1 is on main** (`vix --script`, `--size`, `--config-dir`, `scripts/smoke.script`, `scripts/smoke-terminal.script`). Left: stage 2 (the GUI hosts play scripts) and stage 3 (a CI workflow, the control socket, a VHS demo made from a script, Windows). The checkbox should become `- [~]` when next touched.
+- **vix-data-grid semver check.** Commit `96127679` on `feat/grid-multisort-export` (worktree `../vix-wt-grid-d`) removes vix-data-grid from the semver exclusions in `scripts/check` and `ci.yml`. Land it once vix-data-grid 3.2.0 is two days old on crates.io (about 2026-12-18), with a full gate run and no age override; the rest of that branch is already on main, so cherry-pick the one commit and then remove the worktree.
+- **Minimum publish age.** The maintainer allowed `CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE=allow` for gate runs only until about 2026-12-18 12:00 UTC, two days after the 3.3.0 publish. After that, run the gate without it.
+- **Stopped loop worktrees, awaiting the maintainer** (stopped on 2026-12-16 when the maintainer narrowed work to the data grid; none reviewed or gated):
+  - `../vix-wt-loop-c1` (`fix/T1036-line-breaks`): uncommitted edits in `vix-edit-plan`.
+  - `../vix-wt-loop-c2` (`feat/T1022-T1025-undo`): one commit, T1022 (Undo and Redo restore every caret).
+  - `../vix-wt-loop-c3` (`feat/T1038-shell-integration`): uncommitted new modules in `vix-terminal` (`encode`, `integration`, `marks`, `shell/`).
+- **Maintainer decisions still open:** T1035 (more grid views) and T1040 (Claude Code and Gemini CLI in Vix's terminal).
+- **Outward, the maintainer's to do:** publish the site (`make publish-github-pages`; the Schema.org JSON-LD and FAQ page, b48638da, are not live yet). The GitHub Releases page still marks 3.1.0 as Latest; the README says `brew install vixide/tap/vix` while the site says `vixide/homebrew-tap/vix-tui`; the site's `AGENTS.md` still says 3.1.0 is current.
+- **Older worktrees from earlier sessions**, not looked at in this one: `../vix-wt-guicore`, `../vix-wt-omz-int`, `../vix-wt-update` and six under `.claude/worktrees/`.
+
 ## Ideas backlog (unscoped)
 
 Bigger or more speculative than the tasks above — not yet sized, not yet
@@ -13660,7 +13825,7 @@ scratch each time they come up.
 
 Generated by `cargo run --example list_commands -p vix-tui -- --write` (T888) from the checkboxes in this file, subtasks included: `- [x]` ticked, `- [~]` partial (started, some of it done), `- [ ]` open. A test fails when this block is stale.
 
-**616 tasks: 549 ticked, 13 partial, 54 open.**
+**624 tasks: 554 ticked, 15 partial, 55 open.**
 
 | Heading | Ticked | Partial | Open | Partial and open tasks |
 |---|---:|---:|---:|---|
@@ -13703,13 +13868,15 @@ Generated by `cargo run --example list_commands -p vix-tui -- --write` (T888) fr
 | Run AUDIT: the 2026-11-25 and 2026-12-03 audits | 26 | 0 | 0 | — |
 | Run AUDIT-2: the 2026-12-07 audits | 7 | 0 | 2 | T992, T993 |
 | Run RX — lessons from Romacs (2026-12-09) | 4 | 5 | 2 | T996, T997 (partial), T998, T999 (partial), T1001 (partial), T1002 (partial), T1003 (partial) |
-| Run OMZ — lessons from Org Mode Zero (2026-12-11) | 1 | 5 | 7 | T1008, T1009 (partial), T1010 (partial), T1011 (partial), T1012 (partial), T1013 (partial), T1014, T1015, T1016, T1017, T1018, T1019 |
+| Run OMZ — lessons from Org Mode Zero (2026-12-11) | 1 | 7 | 5 | T1008, T1009 (partial), T1010 (partial), T1011 (partial), T1012 (partial), T1013 (partial), T1014, T1015 (partial), T1016, T1017 (partial), T1018, T1019 |
 | Run TX — lessons from Texist (2026-12-14) | 0 | 0 | 4 | T1021, T1022, T1023, T1024 |
-| Run TD — lessons from text-document (2026-12-14) | 0 | 0 | 3 | T1025, T1026, T1027 |
-| Run GRID — vix-data-grid (2026-12-14) | 7 | 0 | 1 | T1035 |
+| Run TD — lessons from text-document (2026-12-14) | 1 | 0 | 2 | T1025, T1026 |
+| Run GRID — vix-data-grid (2026-12-14) | 9 | 0 | 1 | T1035 |
 | Run KU — lessons from Kuana (2026-12-14) | 2 | 0 | 4 | T1037, T1038, T1039, T1040 |
 | Run LODE — lessons from Lode (2026-12-15) | 6 | 0 | 0 | — |
-| **All** | 549 | 13 | 54 | |
+| Run TTT — lessons from TTT (2026-12-15) | 1 | 0 | 2 | T1049, T1050 |
+| Run AND — lessons from Andesine (2026-12-16) | 1 | 0 | 2 | T1053, T1055 |
+| **All** | 554 | 15 | 55 | |
 
 <!-- status:end -->
 

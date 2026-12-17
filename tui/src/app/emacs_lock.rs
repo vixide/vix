@@ -140,9 +140,9 @@ impl App {
 
 #[cfg(test)]
 mod tests {
-    use super::emacs_lock_owner;
-    use crate::app::ConfirmKind;
-    use crate::app::cov4::{app_at, key, temp};
+    use crate::app::cov4::{app_at, temp};
+    #[cfg(unix)] // only the Unix tests make locks (symlinks)
+    use {super::emacs_lock_owner, crate::app::ConfirmKind, crate::app::cov4::key};
 
     /// A workspace with `a.org` open and edited, and the file's path.
     fn edited(tag: &str) -> (crate::app::App, std::path::PathBuf) {

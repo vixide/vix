@@ -55,6 +55,9 @@ impl App {
         debug_assert!(self.terminals.is_empty());
     }
 
+    /// No terminal, so nothing forwarded from one (T1048).
+    pub fn poll_forward(&mut self) {}
+
     /// Never running.
     #[must_use]
     pub fn terminal_running(&self) -> bool {

@@ -130,7 +130,7 @@ fn following_links_reaches_headings_blocks_and_creates_a_missing_note() {
     cursor_on(&mut app, "New Idea");
     app.run_action("nav.goto_definition");
     let prompt = app.prompt.as_ref().expect("create prompt");
-    assert!(prompt.kind == PromptKind::NoteCreate);
+    assert_eq!(prompt.kind, PromptKind::NoteCreate);
     assert_eq!(prompt.input, "New Idea.md");
     app.on_key(code(KeyCode::Enter));
     let created = dir.join("New Idea.md");
