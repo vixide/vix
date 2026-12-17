@@ -211,8 +211,8 @@ owns the terminal, as TTT's `TTT_FORWARD_SOCKET` does (ideas only,
   `EDITOR` is set to `<this executable> --wait` unless the user's
   environment (Vix's own, or the workspace's activated one) sets `EDITOR` or
   `VISUAL`, and `GIT_EDITOR` likewise unless it sets `GIT_EDITOR`,
-  `VISUAL` or `EDITOR`, or git (run in the workspace root) has a
-  `core.editor`: git's order is `GIT_EDITOR`, `core.editor`, `VISUAL`,
+  `VISUAL` or `EDITOR`, or git (run in the workspace root, in a
+  build with the `git` feature) has a `core.editor`: git's order is `GIT_EDITOR`, `core.editor`, `VISUAL`,
   `EDITOR`, so an editor the user chose still wins. `VISUAL` is never set. The path is single-quoted when it needs it
   (git runs the editor through `sh -c`). A remote workspace's terminal (its
   shell cannot reach this socket) and a terminal opened with the setting off

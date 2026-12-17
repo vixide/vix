@@ -297,15 +297,17 @@ pub(super) fn terminal_env(
 }
 
 /// Whether git, run in `root`, has a non-empty `core.editor` (the user's,
-/// system or repository config). No git, or no value, is `false`.
+/// system or repository config). No git, no value, or a build without the
+/// `git` feature is `false`.
+#[cfg(feature = "git")]
 fn git_core_editor_set(root: &Path) -> bool {
-    std::process::Command::new("git")
-        .args(["config", "--get", "core.editor"])
-        .current_dir(root)
-        .stdin(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .output()
-        .is_ok_and(|o| o.status.success() && !o.stdout.trim_ascii().is_empty())
+    crate::git::run(root, &["config", "--get", "core.editor"]).is_ok_and(|v| !v.trim().is_empty())
+}
+
+/// Without the `git` feature Vix does not run git: no `core.editor` is seen.
+#[cfg(not(feature = "git"))]
+fn git_core_editor_set(_root: &Path) -> bool {
+    false
 }
 
 /// `<exe> --wait` as a shell command line (git and most tools run `$EDITOR`
