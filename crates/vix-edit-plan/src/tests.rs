@@ -277,6 +277,29 @@ fn an_overlong_column_keeps_the_line_break() {
     assert_eq!(ranged("one\r\ntwo", &[(0, 0, 1, 0, "A")]), "Atwo");
 }
 
+/// T1036: lines end where the LSP specification ends them: at `\n`,
+/// `\r\n` and a lone `\r`; a form feed, VT, NEL, U+2028 and U+2029 are
+/// text on their line, as they are in the editor's buffer.
+#[test]
+fn lines_end_at_lf_crlf_and_a_lone_cr_only() {
+    for ch in ['\u{0B}', '\u{0C}', '\u{85}', '\u{2028}', '\u{2029}'] {
+        let text = format!("a{ch}b\nc\n");
+        assert_eq!(
+            ranged(&text, &[(1, 0, 1, 1, "C")]),
+            format!("a{ch}b\nC\n"),
+            "{ch:?}"
+        );
+        assert_eq!(
+            ranged(&text, &[(0, 2, 0, 3, "B")]),
+            format!("a{ch}B\nc\n"),
+            "{ch:?}"
+        );
+    }
+    assert_eq!(ranged("a\rb\nc", &[(1, 0, 1, 1, "B")]), "a\rB\nc");
+    assert_eq!(ranged("a\rb\nc", &[(0, 9, 0, 9, "!")]), "a!\rb\nc");
+    assert_eq!(ranged("a\r\nb\rc", &[(2, 0, 2, 1, "C")]), "a\r\nb\rC");
+}
+
 proptest! {
     #[test]
     fn no_ranges_leave_the_text_alone(text in ".{0,64}") {

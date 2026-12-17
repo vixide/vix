@@ -105,15 +105,11 @@ fn symbol_at(code: &Code, line: usize) -> Option<Symbol> {
 }
 
 /// `text` without the one line break it ends with, if any (the rope's line
-/// breaks: `\r\n` or one of `\n`, `\r`, VT, FF, NEL, LS, PS).
+/// breaks, T1036: `\r\n`, `\n` or a lone `\r`).
 fn strip_line_break(text: &str) -> &str {
-    if let Some(t) = text.strip_suffix("\r\n") {
-        return t;
-    }
-    text.strip_suffix([
-        '\n', '\r', '\u{0B}', '\u{0C}', '\u{85}', '\u{2028}', '\u{2029}',
-    ])
-    .unwrap_or(text)
+    text.strip_suffix("\r\n")
+        .or_else(|| text.strip_suffix(['\n', '\r']))
+        .unwrap_or(text)
 }
 
 #[cfg(test)]

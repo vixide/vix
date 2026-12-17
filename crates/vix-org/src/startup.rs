@@ -62,6 +62,10 @@ mod tests {
     #[test]
     fn startup_words_pick_the_folds() {
         let with = |word: &str| startup_folds(&format!("#+STARTUP: {word}\n{DOC}"));
+        assert!(
+            with("overview showeverything").is_empty(),
+            "a later showeverything undoes overview"
+        );
         assert_eq!(
             startup_folds(DOC),
             Vec::new(),

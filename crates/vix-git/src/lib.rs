@@ -396,7 +396,7 @@ pub fn diff_marks(head: &str, current: &str) -> Vec<(usize, LineMark)> {
                 }
             }
             DiffOp::Delete { new_index, .. } => {
-                let at = new_index.min(sub_or(current_lines, 1, 0));
+                let at = new_index.min(sub_or(diff.new_len(), 1, 0));
                 marks.push((at, LineMark::Deleted));
             }
             DiffOp::Equal { .. } => {}
@@ -445,7 +445,7 @@ pub fn hunks(head: &str, current: &str) -> Vec<Hunk> {
     let diff = TextDiff::configure()
         .algorithm(Algorithm::Myers)
         .diff_lines(head, current);
-    let head_lines: Vec<&str> = head.split_inclusive('\n').collect();
+    let head_lines = similar::DiffableStr::tokenize_lines(head); // the diff's own (T1036)
     let mut out: Vec<Hunk> = Vec::new();
     // Accumulated (new_lo, new_hi, old_lo, old_hi) for the run in progress.
     let mut run: Option<(usize, usize, usize, usize)> = None;
