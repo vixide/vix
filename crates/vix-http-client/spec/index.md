@@ -109,7 +109,7 @@ bundle cannot turn the opt-in on: `[http]` is held back like `[hl7]`
 ([settings bundle](../../vix-settings-bundle/spec/index.md)). **Copy as curl**
 still copies, since it sends nothing.
 
-Tests: `plain_cookie_tests` in `crates/vix-http-client/src/lib.rs` (hosts,
+Tests: `plain_cookie_tests` in `crates/vix-http-client/src/plain_cookie.rs` (hosts,
 policies, cases), `crates/vix-http-client/tests/plain_cookie.rs` against a loopback socket (refused with no
 connection made, sent with the opt-in, another host refused before
 connecting), `tui/src/app/tests_r3_http.rs` (the App's messages, the order
