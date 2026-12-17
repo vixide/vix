@@ -14,7 +14,6 @@
 //! bind port 0 themselves before Vix connects.
 #![cfg(unix)]
 
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::thread;
@@ -100,14 +99,13 @@ fn write_script(dir: &Path, body: &str) -> PathBuf {
 /// `setup` does is in place by the time they act on the kernel.
 fn write_script_with_setup(dir: &Path, setup: &str, body: &str) -> PathBuf {
     let path = dir.join("kernel.sh");
-    std::fs::write(
+    crate::script::write(
         &path,
         format!(
             "#!/bin/sh\n{setup}\ncp \"$1\" \"$DEST.tmp\" && mv \"$DEST.tmp\" \"$DEST\"\n{body}\n"
         ),
     )
     .must();
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).must();
     path
 }
 

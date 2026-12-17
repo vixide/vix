@@ -54,8 +54,8 @@ jobs:
           kubectl run vixpod --image=alpine:3 --restart=Never -- sleep 3600
           kubectl wait --for=condition=Ready pod/vixpod --timeout=180s
       - name: build the test
-        run: cargo test -p vix-authority --features ssh --test container --no-run
+        run: cargo test -p vix-authority --features ssh --test main --no-run
       - name: run the conformance suite through kubectl exec
         env:
           VIX_TEST_K8S: default/vixpod/vixpod
-        run: cargo test -p vix-authority --features ssh --test container a_real_kubernetes_container_conforms -- --nocapture
+        run: cargo test -p vix-authority --features ssh --test main container::a_real_kubernetes_container_conforms -- --nocapture
