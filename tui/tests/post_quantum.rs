@@ -6,6 +6,9 @@
 //! `X25519MLKEM768` is offered first. The upgrade fails quietly (an old
 //! library, a pinned group list or another provider removes the hybrid and the
 //! connection still succeeds), so what is offered is measured, not assumed.
+//! The MySQL driver is checked too, behind its plaintext handshake (T956). The
+//! Matrix helper is a separate workspace, so its check lives with it
+//! (`matrix/vix-matrix/src/session.rs`).
 //! The other kind keeps the inventory current: every cryptography package in
 //! every lock file must be named in it, and the libraries without a
 //! post-quantum key exchange must not come back.
@@ -246,6 +249,28 @@ mod offered {
             tcp.write_all(b"S").unwrap();
         });
         let url = format!("postgres://u@127.0.0.1:{port}/db?sslmode=require");
+        assert!(vix_db::session::Session::connect(&url, &[]).is_err());
+        assert_hybrid_first(server);
+    }
+
+    #[cfg(feature = "sql")]
+    #[test]
+    fn the_mysql_driver_offers_the_hybrid_first() {
+        // MySQL speaks first, in plaintext: its handshake (MySQL 8.0.18's, as
+        // `sqlx-mysql`'s own test has it) says the server can do TLS; the
+        // client answers with a 32-byte TLS request, then its ClientHello.
+        let (port, server) = listen(|tcp| {
+            const HANDSHAKE: &[u8] = b"\n8.0.18\x00\x19\x00\x00\x00\x114aB0c\x06g\x00\xff\xff\xff\x02\x00\xff\xc7\x15\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00tL\x03s\x0f[4\rl4. \x00caching_sha2_password\x00";
+            let length = u32::try_from(HANDSHAKE.len()).unwrap().to_le_bytes();
+            let mut packet = vec![length[0], length[1], length[2], 0];
+            packet.extend_from_slice(HANDSHAKE);
+            tcp.write_all(&packet).unwrap();
+            let mut header = [0u8; 4];
+            tcp.read_exact(&mut header).unwrap();
+            let mut ssl_request = vec![0u8; usize::from(header[0])];
+            tcp.read_exact(&mut ssl_request).unwrap();
+        });
+        let url = format!("mysql://u@127.0.0.1:{port}/db?ssl-mode=required");
         assert!(vix_db::session::Session::connect(&url, &[]).is_err());
         assert_hybrid_first(server);
     }

@@ -293,7 +293,7 @@ impl App {
         let (tx, rx) = std::sync::mpsc::channel();
         std::thread::spawn(move || {
             let _ = tx.send(
-                crate::http_client::send_response_with_policy(&req, timeouts, policy)
+                crate::http_client::send_exchange_with_policy(&req, timeouts, policy)
                     .map_err(|e| e.to_string()),
             );
         });
@@ -421,8 +421,15 @@ impl App {
         self.http_rx = None;
         let name = self.http_pending_name.take();
         match result {
-            Ok(resp) => {
-                let body = resp.format();
+            Ok(exchange) => {
+                // The negotiated key exchange closes the header block, so a
+                // server without the post-quantum hybrid is seen (T956).
+                let note = exchange
+                    .key_exchange
+                    .as_deref()
+                    .map(|group| t!("ui.http_key_exchange", group = group).to_string());
+                let resp = exchange.response;
+                let body = resp.format_with_note(note.as_deref());
                 if let Some(name) = name {
                     self.http_named.insert(name, resp);
                 }

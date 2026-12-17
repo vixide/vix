@@ -2506,7 +2506,7 @@ pub struct App {
     fhir_net: fhir_http::FhirNet,
     /// Receiver for an in-flight HTTP request's response (background `curl`).
     #[cfg(feature = "http")]
-    http_rx: Option<std::sync::mpsc::Receiver<Result<crate::http_client::Response, String>>>,
+    http_rx: Option<std::sync::mpsc::Receiver<Result<crate::http_client::Exchange, String>>>,
     /// The `# @name` of the in-flight HTTP request, if it has one.
     #[cfg(feature = "http")]
     http_pending_name: Option<String>,
