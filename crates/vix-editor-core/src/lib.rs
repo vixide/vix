@@ -40,4 +40,8 @@ pub mod virtual_text;
 mod brackets;
 mod lens;
 mod lines;
+mod shown;
+use shown::{control_picture, shown_char};
+#[cfg(test)]
+mod line_breaks_tests;
 mod wrap;
