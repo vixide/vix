@@ -23,10 +23,10 @@ Every other number (crates, tests, keys, allowlist entries) is exact.
 |---|---|
 | Workspace crates (`tui/` and `crates/`) | 151 |
 | Desktop GUI crates (`gui/`) | 7 |
-| Lines of Rust in `src/` | 419,000 |
+| Lines of Rust in `src/` | 420,000 |
 | Lines of Rust in `tests/` | 82,000 |
 | Lines of Rust elsewhere (`benches/`, `examples/`, `build.rs`) | 7,000 |
-| Test functions (`#[test]`, `#[tokio::test]`) | 8,312 |
+| Test functions (`#[test]`, `#[tokio::test]`) | 8,314 |
 | Property tests (`#[test]` in `proptest!`) | 137 in 62 blocks |
 | Fuzz targets (`fuzz/fuzz_targets/`) | 30 |
 | Criterion benchmark files (`benches/`) | 16 |
@@ -183,7 +183,7 @@ file of the crate, property tests included.
 | `vix-encoding` | 500 | 0 | 9 | 0 | 0 |
 | `vix-fhir` | 2,900 | 300 | 53 | 0 | 0 |
 | `vix-file-browser-panel` | 900 | 0 | 13 | 0 | 0 |
-| `vix-file-information-panel` | 500 | 0 | 6 | 0 | 0 |
+| `vix-file-information-panel` | 500 | 0 | 7 | 0 | 0 |
 | `vix-fileops` | 5,200 | 0 | 97 | 0 | 0 |
 | `vix-find-panel` | 1,200 | 100 | 29 | 4 | 0 |
 | `vix-format-tool` | 600 | 0 | 15 | 0 | 0 |
@@ -223,7 +223,7 @@ file of the crate, property tests included.
 | `vix-nerd-font-picker` | 500 | 0 | 6 | 0 | 0 |
 | `vix-oci` | 2,200 | 200 | 47 | 0 | 0 |
 | `vix-oci-panel` | 1,300 | 0 | 26 | 0 | 0 |
-| `vix-org` | 9,300 | 300 | 175 | 2 | 0 |
+| `vix-org` | 9,300 | 300 | 176 | 2 | 0 |
 | `vix-org-capture` | 1,300 | 300 | 35 | 0 | 0 |
 | `vix-org-contacts` | 400 | 0 | 17 | 2 | 0 |
 | `vix-org-table` | 2,800 | 500 | 74 | 2 | 0 |

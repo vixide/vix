@@ -409,6 +409,39 @@ impl Panel {
 mod tests {
     use super::*;
 
+    /// The panel's motions move and clamp the highlight, the scroll follows
+    /// it, and the highlighted row's value is what insertion takes.
+    #[test]
+    fn the_panel_moves_scrolls_and_reports_the_selected_value() {
+        let info = FileInfo {
+            name: "a.rs".into(),
+            lines: 3,
+            ..FileInfo::default()
+        };
+        let mut p = Panel::open(&info);
+        assert!(!p.is_empty() && p.len() == 7, "{}", p.len());
+        assert_eq!(p.selected_value(), "a.rs");
+        p.down();
+        p.down();
+        assert_eq!(p.selected, 2);
+        p.up();
+        assert_eq!(p.selected, 1);
+        p.page_down(10);
+        assert_eq!(p.selected, 6, "clamped to the last row");
+        assert_eq!(p.selected_value(), "3", "the Lines row");
+        p.ensure_visible(3);
+        assert_eq!(p.scroll, 4, "the last row at the bottom of a 3-row window");
+        p.page_up(4);
+        assert_eq!(p.selected, 2);
+        assert!(!p.select_index(99) && p.select_index(0));
+        let empty = Panel {
+            rows: Vec::new(),
+            selected: 0,
+            scroll: 0,
+        };
+        assert!(empty.is_empty() && empty.selected_value().is_empty());
+    }
+
     #[test]
     fn permission_bits_format() {
         assert_eq!(format_unix_mode(0o644), "rw-r--r--");
