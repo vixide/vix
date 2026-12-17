@@ -28,7 +28,7 @@ offers, and that is all.
   first; the Matrix helper's own test does the same for its login
   (`matrix/vix-matrix/src/session.rs`, run by the Matrix workflow).
   `crates/vix-hl7/tests/tls_loopback.rs` and the REST client's
-  `src/key_exchange.rs` tests check the negotiated group. `post_quantum.rs`
+  `crates/vix-http-client/src/key_exchange.rs` tests check the negotiated group. `post_quantum.rs`
   also fails when a lock file gains a cryptography package that this page does
   not name (rule 11), and when a workspace builds `ring` or OpenSSL.
 
