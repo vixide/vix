@@ -8,10 +8,10 @@
 //! by `cp`: the only write handle to the real file lives in `cp`'s own
 //! process, never in this one, so no fork here can inherit it.
 //!
-//! Shared by the test binaries that include it with
-//! `#[path = "support/script.rs"] mod script;`. Each published crate keeps
-//! its own copy (`tests/support/script.rs`), since a crate must build from its
-//! own files.
+//! The root of a crate's test binary (`tests/main.rs`) declares it with
+//! `#[path = "support/script.rs"] mod script;` and the modules that write a
+//! script `use crate::script`. Each published crate keeps its own copy
+//! (`tests/support/script.rs`), since a crate must build from its own files.
 
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;

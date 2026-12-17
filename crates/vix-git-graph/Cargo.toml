@@ -6,6 +6,9 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 description = "The interactive Git graph: commit lanes from parent links, ref decorations, paged log loading and per-commit actions."
+# The integration tests are modules of one binary (the `[[test]]` entry
+# below), so cargo must not build one binary per file in `tests/`.
+autotests = false
 
 [features]
 default = ["process"]
@@ -21,10 +24,12 @@ vix-list-state = { workspace = true }
 [dev-dependencies]
 proptest = { workspace = true }
 
-# The repository tests drive the real `git` through the `process` feature.
-[[test]]
-name = "git"
-required-features = ["process"]
-
 [lints]
 workspace = true
+
+# Every integration test file is a module of one binary (`tests/main.rs`): one
+# link step and one process instead of one per file. A new file is a new `mod`
+# line there, never a new `[[test]]` entry.
+[[test]]
+name = "main"
+path = "tests/main.rs"

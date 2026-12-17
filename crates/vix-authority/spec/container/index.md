@@ -325,7 +325,7 @@ throwaway `alpine` container there and removes it afterwards.
 `conformance::run` passes through `kubectl exec` against a real `kind`
 cluster (v0.33, Kubernetes 1.37, a pod of `alpine:3`), with
 `VIX_TEST_K8S=namespace/pod/container cargo test -p vix-authority --features
-ssh --test container a_real_kubernetes_container_conforms` (it starts and
+ssh --test main container::a_real_kubernetes_container_conforms` (it starts and
 removes nothing; the cluster and pod are the caller's), and in CI by the
 GitHub-only `.github/workflows/k8s.yml`.
 

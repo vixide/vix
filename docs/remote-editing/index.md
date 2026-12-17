@@ -319,18 +319,18 @@ Everything lives in one temporary directory that is removed afterwards
 in GitHub Actions whenever the SSH code changes.
 
 For containers, `VIX_TEST_DOCKER=1 cargo test -p vix-authority --features ssh
---test container a_real_docker_container_conforms` starts a throwaway
+--test main container::a_real_docker_container_conforms` starts a throwaway
 `alpine` container with your `docker` (Podman's `docker` works too), runs
 the same suite inside it, and removes it; `VIX_TEST_DOCKER=<name>` uses a
 running container instead.
 
 For a container on an SSH host, set `VIX_TEST_SSH_DOCKER` to a host your
 `ssh` reaches without a prompt and whose `docker` works for that user, and
-run `cargo test -p vix-authority --features ssh --test container
-an_ssh_hosted_docker_container_conforms`: it starts a throwaway `alpine`
+run `cargo test -p vix-authority --features ssh --test main
+container::an_ssh_hosted_docker_container_conforms`: it starts a throwaway `alpine`
 container there, runs the suite in it through both hops, and removes it.
 
 To test against another machine instead, set `VIX_TEST_SSH_HOST` to a host
 your `ssh` can reach without a prompt (`user@host` or `ssh://host:port`) and
-run `cargo test -p vix-authority --features ssh --test ssh a_real_host_conforms`.
+run `cargo test -p vix-authority --features ssh --test main ssh::a_real_host_conforms`.
 The suite creates and removes a scratch folder under `/tmp` there.

@@ -6,6 +6,9 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 description = "Pure real-time collaboration core: a CRDT text document, peers, presence, permissions and the wire messages."
+# The integration tests are modules of one binary (the `[[test]]` entry
+# below), so cargo must not build one binary per file in `tests/`.
+autotests = false
 
 [dependencies]
 loro = { workspace = true }
@@ -15,3 +18,10 @@ proptest = { workspace = true }
 
 [lints]
 workspace = true
+
+# Every integration test file is a module of one binary (`tests/main.rs`): one
+# link step and one process instead of one per file. A new file is a new `mod`
+# line there, never a new `[[test]]` entry.
+[[test]]
+name = "main"
+path = "tests/main.rs"
