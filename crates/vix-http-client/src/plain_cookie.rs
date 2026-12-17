@@ -12,8 +12,8 @@ use crate::Request;
 #[non_exhaustive]
 pub enum PlainCookiePolicy {
     /// Refuse every plain-`http://` request that carries a `Cookie` header:
-    /// the default, and what [`send_response_with`] and
-    /// [`send_response_capped`] use.
+    /// the default, and what [`send_response_with`](crate::send_response_with) and
+    /// [`send_response_capped`](crate::send_response_capped) use.
     #[default]
     Refuse,
     /// Allow one when the host is explicitly local: `localhost`, an address
