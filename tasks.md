@@ -13697,6 +13697,24 @@ taken. Order: T1054 (small), then T1053, then T1055.
   to an unrelated line; tests cover each status and the export; the
   vix-review spec describes it.
 
+## Handoff — 2026-12-17
+
+Where work stood when this session ended (after the 033a485b landing). Each item says what is left and where it lives.
+
+- **T1048 follow-up: `GIT_EDITOR` defers to git's `core.editor`.** Decided by the maintainer on 2026-12-17: Vix's terminal leaves `GIT_EDITOR` unset when git (run in the workspace root) has a `core.editor`. The `PRINT_ALLOWED` entry for `tui/src/forward_cli.rs` stays. Landed on main as 033a485b on 2026-12-17 (full gate passed); nothing left.
+- **T1053 and T1055 (Run AND): approved, not started.** The maintainer said yes to both on 2026-12-17, then asked to hand off first. Each is one worktree branch; T1053 touches `tui/src/mcp.rs` and the T1048 socket, T1055 touches `vix-review`, so they can run side by side.
+- **T1054: not tried in real clients.** The manifests pass `tui/tests/agent_client_manifests.rs`, but `claude plugin validate`, `mcpb pack` and an install in Cursor, Gemini CLI and Claude Desktop have not been run.
+- **T1037: stage 1 is on main** (`vix --script`, `--size`, `--config-dir`, `scripts/smoke.script`, `scripts/smoke-terminal.script`). Left: stage 2 (the GUI hosts play scripts) and stage 3 (a CI workflow, the control socket, a VHS demo made from a script, Windows). The checkbox should become `- [~]` when next touched.
+- **vix-data-grid semver check.** Commit `96127679` on `feat/grid-multisort-export` (worktree `../vix-wt-grid-d`) removes vix-data-grid from the semver exclusions in `scripts/check` and `ci.yml`. Land it once vix-data-grid 3.2.0 is two days old on crates.io (about 2026-12-18), with a full gate run and no age override; the rest of that branch is already on main, so cherry-pick the one commit and then remove the worktree.
+- **Minimum publish age.** The maintainer allowed `CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE=allow` for gate runs only until about 2026-12-18 12:00 UTC, two days after the 3.3.0 publish. After that, run the gate without it.
+- **Stopped loop worktrees, awaiting the maintainer** (stopped on 2026-12-16 when the maintainer narrowed work to the data grid; none reviewed or gated):
+  - `../vix-wt-loop-c1` (`fix/T1036-line-breaks`): uncommitted edits in `vix-edit-plan`.
+  - `../vix-wt-loop-c2` (`feat/T1022-T1025-undo`): one commit, T1022 (Undo and Redo restore every caret).
+  - `../vix-wt-loop-c3` (`feat/T1038-shell-integration`): uncommitted new modules in `vix-terminal` (`encode`, `integration`, `marks`, `shell/`).
+- **Maintainer decisions still open:** T1035 (more grid views) and T1040 (Claude Code and Gemini CLI in Vix's terminal).
+- **Outward, the maintainer's to do:** publish the site (`make publish-github-pages`; the Schema.org JSON-LD and FAQ page, b48638da, are not live yet). The GitHub Releases page still marks 3.1.0 as Latest; the README says `brew install vixide/tap/vix` while the site says `vixide/homebrew-tap/vix-tui`; the site's `AGENTS.md` still says 3.1.0 is current.
+- **Older worktrees from earlier sessions**, not looked at in this one: `../vix-wt-guicore`, `../vix-wt-omz-int`, `../vix-wt-update` and six under `.claude/worktrees/`.
+
 ## Ideas backlog (unscoped)
 
 Bigger or more speculative than the tasks above — not yet sized, not yet
