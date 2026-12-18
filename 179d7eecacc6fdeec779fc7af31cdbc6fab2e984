@@ -1,0 +1,62 @@
+vix-gate-attestation v2
+tree=179d7eecacc6fdeec779fc7af31cdbc6fab2e984
+tier=full
+scope=all
+gate-version=f59b75fa448004fbcceb0d849e6d9fb7db2cbb89
+toolchain=rustc 1.100.0 (0ef1bc386 2026-11-09)
+cargo=cargo 1.100.0 (3acc79c0c 2026-11-05)
+os=Darwin arm64
+result=pass
+check=identifiers run
+check=fmt run
+check=build run
+check=clippy run
+check=test run cargo test
+check=doc run
+check=each-feature run cargo-hack 0.6.48
+check=feature-combos run
+check=examples run
+check=reference-docs run
+check=man-page run
+check=smell-ratchet run
+check=semver run cargo-semver-checks 0.52.0, scope all
+check=packaging run
+check=spelling run cspell 10.4.0
+check=check-docs run
+check=test-attest run
+check=test-secret-scan-history run
+check=test-identifier-scan run
+check=test-ci run
+check=test-check-linux run
+check=test-check-alpine run
+check=test-build-linux-packages run
+check=test-build-package-repos run
+check=test-release-local run
+check=test-verify-release run
+check=test-desktop-apps run
+check=test-clean-room run
+check=test-check-groups run
+check=test-check-gui run
+check=test-run-examples run
+check=test-smell-ratchet run
+check=test-notes run
+check=test-publish run
+check=test-flaky-hunt run
+check=test-test-impact run
+check=test-bench-editors run
+check=test-bench-compare run
+check=test-bench-budgets run
+check=test-network-capture run
+check=gui run
+check=licenses run
+check=docs-links delegated forge job: scripts/ci docs-links (lychee)
+check=deny delegated forge job: security.yml (cargo-deny)
+check=secret-history delegated forge job: security.yml (scripts/ci secret-history)
+duration-secs=704
+finished=2026-12-16T08:12:54Z
+-----BEGIN SSH SIGNATURE-----
+U1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAg1786WOT3o2uRw0TKWFo8G2MA3m
+TzlonZwOXgWrlMkhIAAAAIdml4LWdhdGUAAAAAAAAABnNoYTUxMgAAAFMAAAALc3NoLWVk
+MjU1MTkAAABAVID3ofsK0uqPhBZYWA8BfrMI4gBBDg2iPxLX3c4Q8Ua9T/DVjFcJaeHr1c
+7o2DI56CdfL85loXa1VncPIBuwAg==
+-----END SSH SIGNATURE-----
