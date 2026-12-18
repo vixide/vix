@@ -2,8 +2,8 @@
 # spec/ci/index.md, "Smoke session"): the release `vix` binary plays
 # scripts/smoke.script (and, where there is a POSIX shell,
 # scripts/smoke-terminal.script) headless, on every version tag, weekly and on
-# demand, and the screens it saved are uploaded. Linux and macOS must pass;
-# Windows is advisory until the scripts run there. It never blocks a merge. A
+# demand, and the screens it saved are uploaded. All three systems must pass
+# (the terminal script is skipped on Windows). It never blocks a merge. A
 # failing scheduled run opens an issue (one at a time). GitHub only.
 
 name: Smoke session
@@ -31,7 +31,6 @@ jobs:
     name: smoke (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
-    continue-on-error: ${{ matrix.os == 'windows-latest' }}
     strategy:
       fail-fast: false
       matrix:
