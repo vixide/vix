@@ -6,6 +6,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Fixed: with several carets, undoing an edit made while the main cursor sat inside its selection (after Select All, say) brings back the whole selection, not just the part from the cursor to its end (T1022 follow-up).
 - Fixed: in a file whose lines end in a lone CR, Git conflict resolution (accepting ours, theirs or both, and the Conflict list and merge view) now finds the conflict on the lines the editor shows, as hunk actions already did (T1036 follow-up).
 - Fixed: Africa/Casablanca and Africa/El_Aaiun are on UTC+00:00 (tzdata 2026f, from 2026-09-20), not UTC+01:00. Contributors: `scripts/time-zones` refreshes the time-zone table from the system tz database for the year ahead, so such changes are one command away.
 - Fixed: the time-zone table follows tzdata 2026f for British Columbia, Alberta, the Northwest Territories' Inuvik and Manitoba, which keep daylight time all year from 2026-11-01: America/Vancouver is UTC−07:00, America/Edmonton and America/Inuvik UTC−06:00, and America/Winnipeg UTC−05:00, with no DST. Since that date Vix's clock showed those zones an hour behind.

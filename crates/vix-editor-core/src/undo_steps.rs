@@ -31,6 +31,12 @@ impl Editor {
     pub(crate) fn restore_step_carets(&mut self, state: Option<EditState>) -> bool {
         if let Some(carets) = self.code_mut().take_restored_carets() {
             self.scatter(carets);
+            // A caret is (cursor, anchor), which cannot say that the primary
+            // cursor sat inside its selection (after Select All): take the
+            // primary's exact selection from `state` when it is the same caret.
+            if let Some(state) = state.filter(|s| s.offset == self.get_cursor()) {
+                self.set_selection(state.selection);
+            }
             return true;
         }
         self.clear_carets();
@@ -214,6 +220,22 @@ mod tests {
         assert_eq!(e.caret_anchors(), before);
         e.redo();
         assert_eq!(e.caret_anchors(), after);
+    }
+
+    /// The primary cursor inside its selection (as Select All leaves it)
+    /// comes back with the whole selection, not one running from the cursor.
+    #[test]
+    fn undo_restores_a_selection_around_the_primary_cursor() {
+        let mut e = ed("abc def");
+        e.set_cursor(6);
+        e.add_caret_at(1); // the primary, at 1
+        e.set_selection(Some(crate::selection::Selection::new(0, 3)));
+        e.multi_insert("x");
+        e.undo();
+        assert_eq!(e.get_content(), "abc def");
+        assert_eq!(e.get_cursor(), 1);
+        assert_eq!(e.get_selection().map(|s| (s.start, s.end)), Some((0, 3)));
+        assert_eq!(e.caret_count(), 2);
     }
 
     /// A new multi-caret edit after an Undo starts a branch: Undo of it
