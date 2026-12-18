@@ -13252,6 +13252,13 @@ first-hour UX), then T1026, then T1027.
   coalesce the same way; tests for each sealing rule, and `undo_props.rs`
   extended so coalescing never changes the text any undo lands on, only the
   number of steps; the vix-editor-core spec documents the rules.
+  Progress 2026-12-18: single-caret typing, Backspace and Delete runs join
+  (`src/code/coalesce.rs`), sealed by a space or newline, any other edit, a
+  caret elsewhere, a change of kind, Undo/Redo, a restored history and a
+  1 s pause (`Code::set_undo_pause`); public `Code::seal_undo_step`, called by
+  the App on focus changes and each Vi Normal-mode command; tests per rule;
+  spec section. Still to do: multi-caret joining, the `editor.undo_pause_ms`
+  setting, sealing on save and tab change, and `undo_props.rs`.
 
 - [ ] **T1026 — Undo and redo tested for every editing action.** Acceptance:
   a test enumerates every action id in the action catalog that can change

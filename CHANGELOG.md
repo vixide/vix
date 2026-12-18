@@ -6,6 +6,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Changed: Undo takes back a typed word, not a letter (T1025). Characters typed in a row join one undo step until a space or newline, a caret move, another kind of edit or a pause of a second; Backspace runs join the same way. The Vi keymap's undo units are unchanged.
 - Fixed: with several carets, undoing an edit made while the main cursor sat inside its selection (after Select All, say) brings back the whole selection, not just the part from the cursor to its end (T1022 follow-up).
 - Fixed: in a file whose lines end in a lone CR, Git conflict resolution (accepting ours, theirs or both, and the Conflict list and merge view) now finds the conflict on the lines the editor shows, as hunk actions already did (T1036 follow-up). The merge editor's panes and the Conflict list's previews show those lines one by one, and accepting both sides no longer turns a side's last lone CR into CRLF.
 - Fixed: Africa/Casablanca and Africa/El_Aaiun are on UTC+00:00 (tzdata 2026f, from 2026-09-20), not UTC+01:00. Contributors: `scripts/time-zones` refreshes the time-zone table from the system tz database for the year ahead, so such changes are one command away.

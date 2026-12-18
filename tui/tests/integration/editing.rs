@@ -2941,7 +2941,7 @@ fn undo_tree_preserves_a_branch_after_a_new_edit() {
 #[test]
 fn ctrl_z_undoes_and_ctrl_shift_z_redoes() {
     let mut app = app_at(Path::new("."));
-    for c in "abc".chars() {
+    for c in "ab c".chars() {
         app.on_key(key(c));
     }
     let full = app.editor.active_tab().unwrap().lines()[0].len();
@@ -3831,14 +3831,14 @@ fn command_key_drives_the_control_bindings_on_macos() {
 
     // The rest of the chord survives the fold: Cmd+Z undoes, Cmd+Shift+Z redoes.
     buffer_with(&mut app, "", 0);
-    type_str(&mut app, "abc");
+    type_str(&mut app, "ab c"); // a word is one undo step (T1025)
     app.on_key(cmd('z'));
-    assert_eq!(app.editor.active_tab().unwrap().text(), "ab");
+    assert_eq!(app.editor.active_tab().unwrap().text(), "ab ");
     app.on_key(KeyEvent::new(
         KeyCode::Char('z'),
         KeyModifiers::SUPER | KeyModifiers::SHIFT,
     ));
-    assert_eq!(app.editor.active_tab().unwrap().text(), "abc");
+    assert_eq!(app.editor.active_tab().unwrap().text(), "ab c");
 }
 
 #[test]
