@@ -6,6 +6,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Changed: Undo and Redo after an edit at several carets put back every caret and its selection, as they were before the edit (Undo) or after it (Redo), where they used to collapse the carets into one; this survives a restart with persistent undo, and undo files from earlier versions still load (T1022).
 - Fixed: **Org → Paste Subtree** into an empty buffer puts the subtree on the first line, as Org does (`* X` and a newline), instead of after a blank line.
 - Fixed: **Git → Revert Hunk**, **Stage Hunk** and **Unstage Hunk** touch the right lines in a file with lone-CR (classic Mac OS) or mixed line ends. They cut lines at `\n` only while the hunk's line numbers also end a line at a lone `\r`, so revert pasted the committed text in the wrong place and stage refused with "index diverged" (T1036). [Stage hunk spec](crates/vix-git/spec/stage-hunk/index.md).
 - Changed: the static Linux MUSL build now uses jemalloc (the `tikv-jemallocator` crate) as its memory allocator instead of mimalloc, and `vix --doctor` (Help → Run Diagnostics) has a new **allocator** row: on that build, jemalloc's allocated and resident memory; elsewhere, the system allocator (T1056). [main.rs and lib.rs boilerplate](spec/main-rs-and-lib-rs-boilerplate/index.md#the-musl-allocator-jemalloc-t1056).

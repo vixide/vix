@@ -858,11 +858,9 @@ impl Action for Paste {
 
 /// Undoes the last edit in the code buffer.
 ///
-/// Restores both the cursor position and selection state
-/// from the saved editor snapshot if available.
-///
-/// Extra carets are dropped: the history stores only the primary caret, so
-/// any other caret would point at stale offsets.
+/// Restores every caret and selection as they were before the edit (T1022);
+/// for a one-caret edit, the cursor and selection from the saved snapshot,
+/// dropping any extra carets (they would point at stale offsets).
 pub struct Undo;
 
 impl Action for Undo {
@@ -877,14 +875,9 @@ impl Action for Undo {
         // 3. If nothing to undo, return
         let Some(batch) = edits else { return };
 
-        // The history records only the primary caret, so extra carets
-        // (now pointing at stale offsets) collapse into it.
-        editor.clear_carets();
-
-        // 4. Restore cursor and selection from saved state if possible
-        if let Some(before) = batch.state_before {
-            editor.set_cursor(before.offset);
-            editor.set_selection(before.selection);
+        // 4. Put back every caret as it was before the edit (T1022), or the
+        // primary from the saved state; carets with no record collapse.
+        if editor.restore_step_carets(batch.state_before) {
             return;
         }
 
@@ -907,9 +900,8 @@ impl Action for Undo {
 
 /// Redoes the last undone edit in the code buffer.
 ///
-/// Restores both the cursor position and selection state
-/// from the saved editor snapshot if available. Like [`Undo`], it collapses
-/// extra carets into the primary.
+/// Restores every caret and selection as they were after the edit (T1022),
+/// as [`Undo`] does for the state before it.
 pub struct Redo;
 
 impl Action for Redo {
@@ -924,14 +916,9 @@ impl Action for Redo {
         // 3. If nothing to redo, return
         let Some(batch) = edits else { return };
 
-        // The history records only the primary caret, so extra carets
-        // (now pointing at stale offsets) collapse into it.
-        editor.clear_carets();
-
-        // 4. Restore cursor and selection from saved state if possible
-        if let Some(after) = batch.state_after {
-            editor.set_cursor(after.offset);
-            editor.set_selection(after.selection);
+        // 4. Put back every caret as it was after the edit (T1022), or the
+        // primary from the saved state; carets with no record collapse.
+        if editor.restore_step_carets(batch.state_after) {
             return;
         }
 
