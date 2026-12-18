@@ -13768,7 +13768,17 @@ taken. Order: T1054 (small), then T1053, then T1055.
   build, jemalloc's configure under the musl cross-toolchain, and the static
   link; the next `musl-alpine-check.yml` / `ssh.yml` run confirms them. The
   `tikv-jemalloc-ctl` calls the MUSL-only code makes were compiled and run on
-  the macOS host in a scratch crate on 2026-12-17.)
+  the macOS host in a scratch crate on 2026-12-17. Verified on the shipped
+  target on 2026-12-17, from main at 45a3fb1e: `x86_64-unknown-linux-musl`
+  built with `cargo build --profile dist --locked -p vix-tui` and dist's
+  `CARGO_ENCODED_RUSTFLAGS` (`+crt-static`, `relocation-model=static`) in an
+  amd64 `rust:1.100.0-alpine` container under emulation on the arm64 Mac
+  (jemalloc's configure and make ran with Alpine's musl gcc; 11m 37s), then
+  run in plain amd64 `alpine:3` (3.25.1): `vix --version` printed
+  `vix 3.3.0` and `--doctor` showed `allocator -- jemalloc: 1.5 MiB
+  allocated, 5.5 MiB resident`; `file` says statically linked, `readelf`
+  shows type EXEC with no INTERP or DYNAMIC header, and
+  `scripts/check-static-binary` passes. Not run on real x86_64 hardware.)
 
 - [x] **T1057 — Fold each member crate's integration tests into one binary.**
   As T875 did for `vix-tui`: a crate with several files in `tests/` links

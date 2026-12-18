@@ -72,3 +72,14 @@ x86_64 Alpine (run 42127678554, 2026-11-06): "statically linked" and
 check; `linux-packages.yml` checks the release's musl archive afterwards. It
 caught 2.0.1's dynamic archive, and the next release must confirm the fix
 (T670a).
+
+**jemalloc on the shipped target (T1056).** On 2026-12-17 `vix-tui` was
+built for `x86_64-unknown-linux-musl` with the `dist` profile and dist's
+`CARGO_ENCODED_RUSTFLAGS`, in an amd64 `rust:1.100.0-alpine` container
+under emulation (jemalloc's `configure` and `make` used Alpine's musl
+`gcc`, symlinked to the `x86_64-linux-musl-*` names this file sets). In a
+plain amd64 `alpine:3` container the binary ran `--version` and
+`--doctor`, whose allocator row read jemalloc's statistics (`jemalloc:
+1.5 MiB allocated, 5.5 MiB resident`); `file`, `readelf` (type EXEC, no
+INTERP) and `scripts/check-static-binary` confirmed the static, non-PIE
+link.
