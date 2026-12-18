@@ -13192,12 +13192,25 @@ then T1023.
   coordinates, touching allowed, crossing rejected). T1008 maps its
   edits through this layer.
 
-- [ ] **T1022 — Undo restores every caret.** Undo and Redo now collapse
+- [x] **T1022 — Undo restores every caret.** Undo and Redo now collapse
   extra carets into the primary (vix-editor-core spec, Multiple carets).
   Acceptance: `EditState` stores every caret and selection (serde-default
   so persisted histories still load); Undo puts back the carets as they were
   before the edit and Redo as they were after it; tests for a two- and a
   three-caret edit; the spec bullet "Undo" updated.
+  Done: every caret and selection before and after a multi-caret step is kept beside its batch in the undo-tree state (`history/carets.rs`, `StepCarets`, optional `carets` field, written only for multi-caret states), not in `EditState`, whose new field would break the public API (semver); `Editor::begin_caret_step` records them for `edit_selections`, `indent_carets` and `multi_delete`, and `restore_step_carets` puts them back in `Undo`/`Redo`; squashing keeps the first state's carets before and the last's after; tests for two- and three-caret edits, a merging delete, one-caret steps, a redo onto a new branch, a whole-buffer edit (`set_content` and `delete_ranges_and_append` record every caret too) and old and new persisted histories (`src/undo_steps.rs`); the Vi keymap's `u`/`Ctrl-R` keep Vim's rule (one cursor, at the change's start); the undo code moved to `code/undo.rs`, pruning to `history/prune.rs`, `goto_undo_state` to `undo_steps.rs`.
+
+- [ ] **T1058 — Next major version: carets in `EditState`.** Decided by the
+  maintainer on 2026-12-18: T1022 lands for 3.x with the carets in a private
+  record beside each undo step (`history/carets.rs`, `StepCarets`), because a
+  new `EditState` field breaks the published `vix-editor-core` API. In the
+  next major version, do it as T1022's acceptance asked. Acceptance:
+  `EditState` gains the caret and selection list (serde-default so persisted
+  histories still load) and becomes `#[non_exhaustive]`; `StepCarets` and the
+  side record go away, and persisted histories with the old `carets` field
+  still load; the T1022 tests pass unchanged; the vix-editor-core spec's
+  Multiple carets and persistent-undo sections and the CHANGELOG's breaking
+  changes say so. Only in a major release.
 
 - [ ] **T1023 — Typed offsets where units meet.** Characters, bytes (regex,
   Tree-sitter) and UTF-16/UTF-8/UTF-32 columns (LSP) are all `usize`; there
@@ -13489,6 +13502,14 @@ and T1039, then T1038; T1040 needs the maintainer.
   edits to unopened files and Git hunk head text cut lines the same way;
   the lone CR mismatch with Git, ripgrep and Tree-sitter tested and stated
   in the vix-editor-core spec, "Line breaks (T1036)".
+  Follow-up (review, `fix/T1036-hunk-lone-cr`): revert, stage and unstage
+  hunk split the buffer and the index at `\n` only while the hunk's line
+  numbers came from `similar`, which also ends a line at a lone CR, so in a
+  lone-CR file they touched the wrong lines (or refused with "index
+  diverged"). `vix-git` now exposes the diff's own cut as `split_lines` and
+  `line_count`, the App uses them in all three actions, and the gutter's
+  size limit counts lines the same way; tests cover LF, CRLF, lone CR and a
+  mix (`tui/src/app/git/tests.rs`, `vix-git` unit tests).
 
 - [ ] **T1037 — A scripted session the real binaries play.** Acceptance: the
   TUI and each GUI accept `--script <file>` (or an environment variable)
@@ -13524,7 +13545,12 @@ and T1039, then T1038; T1040 needs the maintainer.
   `terminal.select_output` and `terminal.copy_output`; zsh (`ZDOTDIR`), bash
   (`--init-file`) and fish (`-C`) integration from Vix's state directory,
   off with `terminal_shell_integration`; recorded zsh 5.9, bash 5 and bash 3.2
-  sessions in `crates/vix-terminal/tests/fixtures/osc133`; spec and docs.)
+  sessions in `crates/vix-terminal/tests/fixtures/osc133`; spec and docs.
+  Follow-up, fish live: a real fish 4.9 waited 10 s for an answer to its
+  device attributes query before its first prompt, then warned; the
+  terminal now answers DA1, DSR 5 and DSR 6 (`vix-terminal` `Queries`),
+  a recorded fish 4.9 session joins the fixtures and the real-shell test
+  runs fish too, skipped when it is not installed.)
   Acceptance: `vix-terminal`
   reads OSC 133 prompt, command and exit marks; a mark beside each prompt
   shows whether its command succeeded, failed or still runs; actions jump to
@@ -13786,15 +13812,13 @@ Where work stood when this session ended (after the 033a485b landing). Each item
 - **T1053 and T1055 (Run AND): approved, not started.** The maintainer said yes to both on 2026-12-17, then asked to hand off first. Each is one worktree branch; T1053 touches `tui/src/mcp.rs` and the T1048 socket, T1055 touches `vix-review`, so they can run side by side.
 - **T1054: not tried in real clients.** The manifests pass `tui/tests/agent_client_manifests.rs`, but `claude plugin validate`, `mcpb pack` and an install in Cursor, Gemini CLI and Claude Desktop have not been run.
 - **T1037: stage 1 is on main** (`vix --script`, `--size`, `--config-dir`, `scripts/smoke.script`, `scripts/smoke-terminal.script`). Left: stage 2 (the GUI hosts play scripts) and stage 3 (a CI workflow, the control socket, a VHS demo made from a script, Windows). The checkbox should become `- [~]` when next touched.
-- **vix-data-grid semver check.** Commit `96127679` on `feat/grid-multisort-export` (worktree `../vix-wt-grid-d`) removes vix-data-grid from the semver exclusions in `scripts/check` and `ci.yml`. Land it once vix-data-grid 3.2.0 is two days old on crates.io (about 2026-12-18), with a full gate run and no age override; the rest of that branch is already on main, so cherry-pick the one commit and then remove the worktree.
+- **vix-data-grid semver check.** Commit `96127679` (kept as `refs/archive/feat/grid-multisort-export`; the branch and worktree were removed on 2026-12-17) takes vix-data-grid out of the semver exclusions in `scripts/check` and `ci.yml`. Land it once vix-data-grid 3.2.0 is two days old on crates.io (about 2026-12-18): `git cherry-pick 96127679` on a new branch, then a full gate run with no age override. The rest of that branch is already on main.
 - **Minimum publish age.** The maintainer allowed `CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE=allow` for gate runs only until about 2026-12-18 12:00 UTC, two days after the 3.3.0 publish. After that, run the gate without it.
-- **Stopped loop worktrees, awaiting the maintainer** (stopped on 2026-12-16 when the maintainer narrowed work to the data grid; none reviewed or gated):
-  - `../vix-wt-loop-c1` (`fix/T1036-line-breaks`): uncommitted edits in `vix-edit-plan`.
-  - `../vix-wt-loop-c2` (`feat/T1022-T1025-undo`): one commit, T1022 (Undo and Redo restore every caret).
-  - `../vix-wt-loop-c3` (`feat/T1038-shell-integration`): uncommitted new modules in `vix-terminal` (`encode`, `integration`, `marks`, `shell/`).
+- **Stopped loop work, recovered and landed (2026-12-17).** Branches and worktrees had been deleted with uncommitted work in them. The work was rebuilt from the agents' session transcripts, finished, gated and landed: T1036 line breaks (8bf70eca), T1057 one integration-test binary per crate (9ce79d40), T1038 terminal shell integration (b7e2809a), T1056 jemalloc on the static MUSL build (6af6ca86; T1002 was renumbered because main had reused it) and T956 negotiated key exchange (45a3fb1e). Codeberg pushes still fail (repository missing); the other three forges have each landing.
+- **Follow-ups in progress (2026-12-17), each on its own worktree branch, not landed yet:** T1036, Git revert hunk and stage hunk with lone-CR line endings (`fix/T1036-hunk-lone-cr`); T1056, build and run the shipped x86_64 MUSL binary here, so far only aarch64 was checked (`chore/T1056-x86-musl-check`); T1038, fish tested live, including answering the terminal queries fish 4 waits for (`fix/T1038-fish-live`).
 - **Maintainer decisions still open:** T1035 (more grid views) and T1040 (Claude Code and Gemini CLI in Vix's terminal).
 - **Outward, the maintainer's to do:** the GitHub Releases page still marks 3.1.0 as Latest (no binary release for 3.2.0 or 3.3.0; the Homebrew formula is 3.1.0). Done since: the site is published (the JSON-LD and FAQ page are live), it uses `brew install vixide/tap/vix` and `brew install --cask vixide/tap/<gui>` as the README and `spec/brew` do, and its `AGENTS.md` and home page say 3.3.0 is on crates.io while the installers serve 3.1.0.
-- **Older worktrees from earlier sessions**, not looked at in this one: `../vix-wt-guicore`, `../vix-wt-omz-int`, `../vix-wt-update` and six under `.claude/worktrees/`.
+- **Unlanded branches, archived (2026-12-17).** All other local branches and worktrees were removed; their commits are kept under `refs/archive/` (restore with `git branch <name> refs/archive/<name>`): `feat/T1022-T1025-undo` (T1022, one commit), `integrate/omz-wave1` with `docs/T1007-org-parity-table`, `feat/T1008-org-splices` and `test/T1009-org-goldens` (Run OMZ wave 1, not landed), `chore/update-2026-12-10` (Run UPD; its T1002-T1006 numbers now clash with main), `audit/codex-2026-12-07` (the Codex audit reports), `spike/vix-gui-core` (T834 design spike) and `feat/grid-multisort-export`.
 
 ## Ideas backlog (unscoped)
 
@@ -13901,7 +13925,7 @@ scratch each time they come up.
 
 Generated by `cargo run --example list_commands -p vix-tui -- --write` (T888) from the checkboxes in this file, subtasks included: `- [x]` ticked, `- [~]` partial (started, some of it done), `- [ ]` open. A test fails when this block is stale.
 
-**626 tasks: 558 ticked, 15 partial, 53 open.**
+**627 tasks: 559 ticked, 15 partial, 53 open.**
 
 | Heading | Ticked | Partial | Open | Partial and open tasks |
 |---|---:|---:|---:|---|
@@ -13945,7 +13969,7 @@ Generated by `cargo run --example list_commands -p vix-tui -- --write` (T888) fr
 | Run AUDIT-2: the 2026-12-07 audits | 7 | 0 | 2 | T992, T993 |
 | Run RX — lessons from Romacs (2026-12-09) | 4 | 5 | 2 | T996, T997 (partial), T998, T999 (partial), T1001 (partial), T1002 (partial), T1003 (partial) |
 | Run OMZ — lessons from Org Mode Zero (2026-12-11) | 1 | 7 | 5 | T1008, T1009 (partial), T1010 (partial), T1011 (partial), T1012 (partial), T1013 (partial), T1014, T1015 (partial), T1016, T1017 (partial), T1018, T1019 |
-| Run TX — lessons from Texist (2026-12-14) | 0 | 0 | 4 | T1021, T1022, T1023, T1024 |
+| Run TX — lessons from Texist (2026-12-14) | 1 | 0 | 4 | T1021, T1058, T1023, T1024 |
 | Run TD — lessons from text-document (2026-12-14) | 1 | 0 | 2 | T1025, T1026 |
 | Run GRID — vix-data-grid (2026-12-14) | 9 | 0 | 1 | T1035 |
 | Run KU — lessons from Kuana (2026-12-14) | 3 | 0 | 3 | T1037, T1039, T1040 |
@@ -13953,7 +13977,7 @@ Generated by `cargo run --example list_commands -p vix-tui -- --write` (T888) fr
 | Run TTT — lessons from TTT (2026-12-15) | 1 | 0 | 2 | T1049, T1050 |
 | Run AND — lessons from Andesine (2026-12-16) | 1 | 0 | 2 | T1053, T1055 |
 | Run ALLOC — jemalloc for the MUSL build (2026-12-10) | 2 | 0 | 0 | — |
-| **All** | 558 | 15 | 53 | |
+| **All** | 559 | 15 | 53 | |
 
 <!-- status:end -->
 

@@ -4720,7 +4720,7 @@ fn multi_caret_edit_undoes_in_one_step() {
     assert_eq!(app.editor.active_tab().unwrap().text(), "Xaa\nXbb\nXcc");
     app.run_action("edit.undo");
     assert_eq!(app.editor.active_tab().unwrap().text(), "aa\nbb\ncc");
-    assert_eq!(app.editor.active_tab().unwrap().editor.caret_count(), 1);
+    assert_eq!(app.editor.active_tab().unwrap().editor.caret_count(), 3); // T1022
 }
 
 #[test]

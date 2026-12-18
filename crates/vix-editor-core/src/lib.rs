@@ -41,6 +41,7 @@ mod brackets;
 mod lens;
 mod lines;
 mod shown;
+mod undo_steps;
 use shown::{control_picture, shown_char};
 #[cfg(test)]
 mod line_breaks_tests;

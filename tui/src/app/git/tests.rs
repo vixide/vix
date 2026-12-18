@@ -338,6 +338,82 @@ fn stage_and_unstage_hunk_touch_only_the_index() {
     );
 }
 
+/// Five `words`, each followed by its line end in `eols`.
+fn five_with(words: [&str; 5], eols: [&str; 5]) -> String {
+    words.iter().zip(eols).flat_map(|(w, e)| [*w, e]).collect()
+}
+
+/// The line-end mixes the hunk actions are tried with: LF and CRLF (which
+/// behaved before T1036's follow-up), lone CR (classic Mac OS), and a mix
+/// of all three.
+const EOL_CASES: [[&str; 5]; 4] = [
+    ["\n"; 5],
+    ["\r\n"; 5],
+    ["\r"; 5],
+    ["\r", "\n", "\r\n", "\r", "\n"],
+];
+
+/// Revert hunk cuts the buffer where the hunk's diff cut it (LF, CRLF and a
+/// lone CR; T1036), so in a lone-CR or mixed file it restores just the hunk
+/// under the cursor, as with LF and CRLF.
+#[test]
+fn revert_hunk_restores_the_right_lines_with_any_line_ends() {
+    for (i, eols) in EOL_CASES.into_iter().enumerate() {
+        let head = five_with(["one", "two", "three", "four", "five"], eols);
+        let edited = five_with(["one", "TWO", "three", "four", "FIVE"], eols);
+        let (_d, mut app) = app_with(&format!("revert-eol-{i}"), &[("a.txt", &head)]);
+        set_text(&mut app, &edited);
+        goto_line(&mut app, 1);
+        app.run_git_action("git.revert_hunk");
+        assert_eq!(
+            app.status,
+            t!("status.hunk_reverted").to_string(),
+            "{eols:?}"
+        );
+        let want = five_with(["one", "two", "three", "four", "FIVE"], eols);
+        assert_eq!(text(&app), want, "{eols:?}");
+        goto_line(&mut app, 4);
+        app.run_git_action("git.revert_hunk");
+        assert_eq!(text(&app), head, "{eols:?}");
+    }
+}
+
+/// Stage and unstage hunk cut the index and the buffer where the hunk's
+/// diff cut them, so with lone CRs and mixed line ends they stage and
+/// unstage exactly the hunk under the cursor (T1036).
+#[test]
+fn stage_and_unstage_hunk_touch_the_right_lines_with_any_line_ends() {
+    for (i, eols) in EOL_CASES.into_iter().enumerate() {
+        let head = five_with(["one", "two", "three", "four", "five"], eols);
+        let edited = five_with(["one", "TWO", "three", "four", "FIVE"], eols);
+        let (d, mut app) = app_with(&format!("stage-eol-{i}"), &[("a.txt", &head)]);
+        set_text(&mut app, &edited);
+        goto_line(&mut app, 1);
+        app.run_git_action("git.stage_hunk");
+        assert_eq!(app.status, t!("status.hunk_staged").to_string(), "{eols:?}");
+        let staged = five_with(["one", "TWO", "three", "four", "five"], eols);
+        assert_eq!(
+            crate::git::index_blob(&d, "a.txt").unwrap(),
+            staged,
+            "{eols:?}"
+        );
+        assert_eq!(text(&app), edited, "the buffer is untouched: {eols:?}");
+
+        goto_line(&mut app, 1);
+        app.run_git_action("git.unstage_hunk");
+        assert_eq!(
+            app.status,
+            t!("status.hunk_unstaged").to_string(),
+            "{eols:?}"
+        );
+        assert_eq!(
+            crate::git::index_blob(&d, "a.txt").unwrap(),
+            head,
+            "{eols:?}"
+        );
+    }
+}
+
 #[test]
 fn hunk_actions_refuse_a_file_outside_the_workspace() {
     let (_d, mut app) = app_with("hunk-outside", &[("a.txt", FIVE)]);

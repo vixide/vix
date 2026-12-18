@@ -85,7 +85,10 @@ Emacs Lisp).
   ways (`lsp_pos_to_char` and `char_to_lsp_pos` in the App, incremental
   sync in `vix-lsp-core`, edits to unopened files in `vix-edit-plan`), the
   Git gutter and its hunks (`vix-git` diffs with `similar`, whose lines end
-  at the same three) all count lines the same way.
+  at the same three) all count lines the same way. Revert, stage and unstage
+  hunk cut the buffer and the index with `vix_git::split_lines` (the diff's
+  own cut), not at `\n` only, so they touch the hunk's lines in a lone-CR
+  or mixed file.
 - **The lone CR mismatch, by choice.** A lone `\r` (classic Mac OS line
   ends) ends a line for Vix and for a language server, but Git, ripgrep
   (workspace search) and Tree-sitter count lines at `\n` only. After a lone
@@ -269,9 +272,23 @@ edit.
   `indent_carets(outdent)` indents (or, with `outdent`, removes one indent from) every line any caret
   touches once, keeping each caret on its text. `multi_insert` and the
   paste are built on `edit_selections`.
-- **Undo.** A multi-caret edit is one undo step. The history records only
-  the primary caret, so Undo and Redo collapse the carets into it, at its
-  position before (Undo) or after (Redo) the edit.
+- **Undo.** A multi-caret edit is one undo step, and the step records
+  every caret and its selection as they were before and after the edit
+  (T1022). Undo puts back the carets as they were before the edit, Redo as
+  they were after it, so two carets that a delete merged into one come back
+  as two on Undo. The record sits beside the step's batch in the history
+  (an optional `carets` field of the undo-tree state,
+  `crates/vix-editor-core/src/history/carets.rs`),
+  not in `EditState`: that is a public struct anyone may build, so a new
+  field there would break the public API. A whole-buffer edit that keeps
+  every caret on its text (`set_content`, `delete_ranges_and_append`)
+  records the carets the same way. A one-caret step records nothing
+  extra; its Undo and Redo drop any carets added since and restore the
+  primary from the step's `EditState`, as before. Persisted histories
+  (`vix-undo-store`, JSON) carry the field only on multi-caret steps:
+  a file written before T1022 loads as before (the field defaults to none),
+  and an older Vix reading a newer file ignores it, so the format needs no
+  version.
 - **Cowork and LSP.** Every multi-caret edit goes through the rope's
   `insert`/`remove`, so the edit log carries one splice per caret in order
   and a peer's replay reproduces the buffer; `apply_remote_edits` keeps each

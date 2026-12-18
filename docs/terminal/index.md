@@ -70,6 +70,10 @@ that prints these marks itself (fish 4, or your own iTerm2 or VS Code
 integration) works too, and so does any other shell set up to print them
 (OSC 133). A remote workspace's shell gets no integration from Vix.
 
+The terminal answers the device attributes, status and cursor position
+queries that shells and other programs send, so fish 4 draws its first
+prompt at once instead of waiting 10 seconds and printing a warning.
+
 ## Mouse and copy
 
 - **Select** text by dragging with the left button; letting go copies it to the

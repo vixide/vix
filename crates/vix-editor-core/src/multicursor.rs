@@ -231,7 +231,7 @@ impl Editor {
 
     /// All carets (primary first, then the extras in add order) as
     /// `(pos, anchor)` pairs.
-    fn gather(&self) -> Vec<(usize, Option<usize>)> {
+    pub(crate) fn gather(&self) -> Vec<(usize, Option<usize>)> {
         let mut v = vec![(self.cursor, self.primary_anchor())];
         v.extend(self.carets.iter().map(|c| (c.pos, c.anchor)));
         v
@@ -240,7 +240,7 @@ impl Editor {
     /// Install carets from `(pos, anchor)` pairs, keeping their order: the
     /// first becomes the primary cursor and the rest the extras. A caret on
     /// the same position as an earlier one is merged into it.
-    fn scatter(&mut self, carets: Vec<(usize, Option<usize>)>) {
+    pub(crate) fn scatter(&mut self, carets: Vec<(usize, Option<usize>)>) {
         let len = self.code_ref().len_chars();
         // Later carets on an already-seen position are dropped, so when carets
         // collide the earliest one (and its anchor) wins.
@@ -376,12 +376,9 @@ impl Editor {
             })
             .collect();
         items.sort_by_key(|&(_, range, _)| range);
-        let primary = (self.cursor, self.selection);
-        let code = self.code_mut();
-        // One transaction for all carets so a single Undo reverts the lot, and
-        // the undo state remembers the primary's cursor/selection.
-        code.tx();
-        code.set_state_before(primary.0, primary.1);
+        // One transaction for all carets so a single Undo reverts the lot and
+        // puts every caret back.
+        let code = self.begin_caret_step();
         let mut shift: isize = 0;
         // Indexed by the edit's slot so the given order survives the
         // position-sorted processing; merged-away carets stay `None`.
@@ -441,6 +438,7 @@ impl Editor {
         )]
         let (p, a) = result[0];
         code.set_state_after(p, a.map(|a| Selection::from_anchor_and_cursor(a, p)));
+        code.set_carets_after(result.clone());
         code.commit();
         self.scatter(result);
     }
@@ -465,10 +463,7 @@ impl Editor {
         rows.dedup();
         let indent = code.indent();
         let unit = indent.chars().count();
-        let primary = (self.cursor, self.selection);
-        let code = self.code_mut();
-        code.tx();
-        code.set_state_before(primary.0, primary.1);
+        let code = self.begin_caret_step();
         // `(line start, chars added or removed)`, in original offsets: the
         // rows go last to first, so an edit never moves a row still to come.
         let mut changes: Vec<(usize, usize)> = Vec::new();
@@ -512,6 +507,7 @@ impl Editor {
         )]
         let (p, a) = result[0];
         code.set_state_after(p, a.map(|a| Selection::from_anchor_and_cursor(a, p)));
+        code.set_carets_after(result.clone());
         code.commit();
         self.scatter(result);
     }
@@ -525,10 +521,7 @@ impl Editor {
         let mut items: Vec<(usize, (usize, Option<usize>))> =
             carets.into_iter().enumerate().collect();
         items.sort_by_key(|&(_, c)| range_start(c));
-        let primary = (self.cursor, self.selection);
-        let code = self.code_mut();
-        code.tx();
-        code.set_state_before(primary.0, primary.1);
+        let code = self.begin_caret_step();
         let mut shift: isize = 0;
         let mut result: Vec<Option<(usize, Option<usize>)>> = vec![None; items.len()];
         // Like `multi_replace`: a caret whose span starts inside text an earlier
@@ -567,6 +560,7 @@ impl Editor {
         )]
         let (p, _) = result[0];
         code.set_state_after(p, None);
+        code.set_carets_after(result.clone());
         code.commit();
         self.scatter(result);
     }
@@ -1469,7 +1463,7 @@ mod caret_tests {
         assert_eq!(e.get_content(), "aXYb\ncXYd");
         e.undo();
         assert_eq!(e.get_content(), "aXb\ncXd", "one undo per multi-caret edit");
-        assert!(!e.has_multi_carets(), "undo collapses to the primary caret");
+        assert_eq!(e.caret_count(), 2, "undo puts back both carets (T1022)");
         e.undo();
         assert_eq!(e.get_content(), "ab\ncd");
         e.redo();
