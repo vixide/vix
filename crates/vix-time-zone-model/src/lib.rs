@@ -158,6 +158,54 @@ pub fn active_offset_minutes() -> i32 {
 mod tests {
     use super::*;
 
+    /// Every offset is a whole quarter hour within UTC±14:00, each zone has an
+    /// abbreviation, no zone in the Americas is east of Greenwich, and the four Canadian
+    /// zones on permanent daylight time (tzdata 2026f, from 2026-11-01) have
+    /// their new offsets.
+    #[test]
+    fn zone_data_is_sane_and_current() {
+        for z in ZONES {
+            assert!(z.std_offset_minutes.abs() <= 14 * 60, "{}", z.name);
+            assert_eq!(z.std_offset_minutes % 15, 0, "{}", z.name);
+            assert!(!z.abbrev.is_empty(), "{}", z.name);
+            if z.name.starts_with("America/") {
+                assert!(z.std_offset_minutes <= 0, "{}", z.name); // Danmarkshavn is UTC
+            }
+        }
+        let zone = |n: &str| &ZONES[index_of(n).unwrap()];
+        for (name, minutes, abbrev) in [
+            ("America/Vancouver", -420, "MST"),
+            ("America/Edmonton", -360, "CST"),
+            ("America/Inuvik", -360, "CST"),
+            ("America/Winnipeg", -300, "EST"),
+            ("America/New_York", -300, "EST"),
+            ("Asia/Kolkata", 330, "IST"),
+            ("Asia/Kathmandu", 345, "+0545"),
+        ] {
+            let z = zone(name);
+            assert_eq!(
+                (z.std_offset_minutes, z.abbrev),
+                (minutes, abbrev),
+                "{name}"
+            );
+        }
+        assert!(!zone("America/Vancouver").has_dst && zone("America/New_York").has_dst);
+    }
+
+    /// The UTC zone's index, a zone's label, and the active zone's offset.
+    #[test]
+    fn utc_labels_and_the_active_offset() {
+        assert_eq!(ZONES[utc_index()].name, "UTC");
+        assert_eq!(
+            ZONES[index_of("Asia/Kolkata").unwrap()].offset_label(),
+            "UTC+05:30"
+        );
+        assert!(set_active("Asia/Kathmandu"));
+        assert_eq!(active_offset_minutes(), 345);
+        assert!(set_active("UTC"));
+        assert_eq!(active_offset_minutes(), 0);
+    }
+
     #[test]
     fn table_is_sorted_and_has_utc() {
         assert_ne!(ZONES, []);

@@ -1183,3 +1183,6 @@ guicore
 secp
 XTVERSION
 XTGETTCAP
+Inuvik
+tzdata
+zoneinfo
