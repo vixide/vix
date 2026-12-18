@@ -63,7 +63,9 @@
     { title: 'Org settings as in Emacs', text: 'org_todo_keywords sets the TODO keywords of every file without a #+TODO: line, and org_log_done and org_log_into_drawer stamp CLOSED: and keep state changes in a :LOGBOOK: drawer; a file’s own lines still win.' },
     { title: 'Agenda keys named', text: 'the Org agenda’s status line lists its keys: d, w and m for a day, week or month, f and b to move, . for today and t to change a task’s state.' },
     { title: 'Sparse tree by tags', text: 'Org → Show/Hide → Sparse Tree by Tags… keeps only the headlines tagged as you ask, such as +work-boss, and folds the rest, as Org’s C-c / m does.' },
-    { title: 'Time zones up to date', text: 'the clock’s zones follow tzdata 2026f: Vancouver, Edmonton, Inuvik and Winnipeg keep daylight time all year from 1 November 2026, and Casablanca is on UTC+00:00.' }
+    { title: 'Time zones up to date', text: 'the clock’s zones follow tzdata 2026f: Vancouver, Edmonton, Inuvik and Winnipeg keep daylight time all year from 1 November 2026, and Casablanca is on UTC+00:00.' },
+    { title: 'Undo a word, not a letter', text: 'characters typed in a row are one undo step until a space, a newline, a caret move or a pause (the undo_pause_ms setting, 1 s by default), with one caret or several; Backspace runs too.' },
+    { title: 'Orphaned review comments', text: 'a code review comment whose code is gone from the diff is listed and exported as orphaned, apart from one whose line only changed.' }
   ];
 
   // Their copy is in the message catalog (who.N.heading / who.N.text).
