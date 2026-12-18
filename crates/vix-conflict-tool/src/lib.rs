@@ -325,6 +325,25 @@ mod tests {
     }
 
     #[test]
+    fn blocks_are_counted_in_the_editors_lines_with_any_line_ends() {
+        // The text's own line ends, then those of the marker lines: git ends
+        // its markers at LF even in a file of lone CRs (T1036).
+        for (e, m) in [("\n", "\n"), ("\r\n", "\r\n"), ("\r", "\r"), ("\r", "\n")] {
+            let text = format!(
+                "a{e}b{e}<<<<<<< HEAD{m}o1{e}o2{e}======={m}t1{e}>>>>>>> x{m}mid{e}\
+                 <<<<<<< HEAD{m}o3{e}======={m}t2{e}>>>>>>> x{m}z{e}"
+            );
+            let all = find_all(&text);
+            let ranges: Vec<_> = all.iter().map(|c| (c.start, c.end)).collect();
+            assert_eq!(ranges, [(2, 8), (9, 14)], "{e:?} {m:?}");
+            assert_eq!(all[0].ours, format!("o1{e}o2{e}"));
+            assert_eq!(all[0].theirs, format!("t1{e}"));
+            assert_eq!(find(&text, 7).unwrap().start, 2, "{e:?} {m:?}");
+            assert_eq!(find(&text, 8).unwrap().start, 9, "{e:?} {m:?}");
+        }
+    }
+
+    #[test]
     fn find_all_is_empty_with_no_conflicts() {
         assert_eq!(find_all("plain\ntext\n"), [] as [Conflict; 0]);
     }

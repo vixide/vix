@@ -293,10 +293,10 @@ pub fn from_markers(text: &str) -> Vec<Chunk> {
     chunks
 }
 
-/// `text` with a line ending added when it has text but no final one, so
-/// the next part starts on its own line.
+/// `text` with a line ending added when it has text but no final one (a lone
+/// CR is one; T1036), so the next part starts on its own line.
 fn ended(text: &str) -> String {
-    if text.is_empty() || text.ends_with('\n') {
+    if text.is_empty() || text.ends_with(['\n', '\r']) {
         text.to_string()
     } else {
         format!("{text}\n")
@@ -527,8 +527,8 @@ impl MergeEditor {
                     placeholder: true,
                 });
             }
-            out.extend(text.lines().map(|l| PaneLine {
-                text: l.to_string(),
+            out.extend(lines(&text).into_iter().map(|l| PaneLine {
+                text: l.trim_end_matches(['\r', '\n']).to_string(),
                 chunk,
                 placeholder: false,
             }));
@@ -737,6 +737,28 @@ mod tests {
         let mut m = MergeEditor::new("f".into(), chunks, false);
         assert!(m.accept(Choice::Theirs));
         assert_eq!(m.result(), "a\nyours\nz\n");
+    }
+
+    #[test]
+    fn lone_cr_lines_merge_and_draw_line_by_line() {
+        let chunks = merge3("a\rb\rc\r", "A\rb\rc\r", "a\rb\rC\r");
+        assert_eq!(kinds(&chunks), [Kind::Yours, Kind::Stable, Kind::Theirs]);
+        let mut m = MergeEditor::new("f".into(), chunks, true);
+        assert_eq!(m.apply_non_conflicting(), 2);
+        assert_eq!(m.result(), "A\rb\rC\r");
+        // A stable run of several lines draws as several lines.
+        let m = MergeEditor::new("f".into(), merge3("a\rb\r\nc\n", "a\rb\r\nc\n", ""), true);
+        let lines = m.pane_lines(Pane::Yours);
+        let texts: Vec<_> = lines.iter().map(|l| l.text.as_str()).collect();
+        assert_eq!(texts, ["a", "b", "c"]);
+    }
+
+    #[test]
+    fn a_side_ending_in_a_lone_cr_is_already_ended() {
+        let mut m = MergeEditor::new("f".into(), merge3("a\r", "b\r", "c\r"), true);
+        assert_eq!(m.result(), "<<<<<<< yours\nb\r=======\nc\r>>>>>>> theirs\n");
+        assert!(m.accept(Choice::Both));
+        assert_eq!(m.result(), "b\rc\r");
     }
 
     #[test]

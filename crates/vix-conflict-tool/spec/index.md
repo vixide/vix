@@ -26,6 +26,12 @@ that line range with the chosen side (ours / theirs / both) via
 conflict_ours`/`theirs`/`both` plus `git.conflict_next` to jump linearly);
 it has no overview of how many conflicts remain or where they are.
 
+Lines are cut where the editor ends them: at `\n`, at `\r\n` and at a lone
+`\r` ([`split_lines`], T1036), so a block's line numbers match the cursor's in
+a file with lone-CR (classic Mac OS) or mixed line ends. The overlay's preview,
+the merge editor's panes and its result use the same cut: a side ending in a
+lone `\r` is already ended and gets no `\n` added when both sides are kept.
+
 ## Conflict overlay (T556)
 
 [`find_all`] walks the whole buffer once, collecting every conflict block
