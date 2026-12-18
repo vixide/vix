@@ -2,8 +2,8 @@
 //!
 //! Source: the system tz database `zone.tab` (canonical names) with the
 //! standard (non-DST) UTC offset, a DST flag, and the standard-period
-//! abbreviation computed via Python `zoneinfo`; four Canadian zones updated by
-//! hand to tzdata 2026f (`spec/index.md`, "Data and offsets").
+//! abbreviation computed via Python `zoneinfo`. Refresh it with
+//! `scripts/time-zones` (`spec/index.md`, "Data and offsets").
 
 use crate::Zone;
 
@@ -92,9 +92,9 @@ pub const ZONES: &[Zone] = &[
     },
     Zone {
         name: "Africa/Casablanca",
-        std_offset_minutes: 60,
+        std_offset_minutes: 0,
         has_dst: false,
-        abbrev: "+01",
+        abbrev: "+00",
     },
     Zone {
         name: "Africa/Ceuta",
@@ -134,9 +134,9 @@ pub const ZONES: &[Zone] = &[
     },
     Zone {
         name: "Africa/El_Aaiun",
-        std_offset_minutes: 60,
+        std_offset_minutes: 0,
         has_dst: false,
-        abbrev: "+01",
+        abbrev: "+00",
     },
     Zone {
         name: "Africa/Freetown",

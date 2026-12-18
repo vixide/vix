@@ -178,6 +178,7 @@ mod tests {
             ("America/Edmonton", -360, "CST"),
             ("America/Inuvik", -360, "CST"),
             ("America/Winnipeg", -300, "EST"),
+            ("Africa/Casablanca", 0, "+00"),
             ("America/New_York", -300, "EST"),
             ("Asia/Kolkata", 330, "IST"),
             ("Asia/Kathmandu", 345, "+0545"),

@@ -18,13 +18,19 @@ The chosen zone's canonical name is saved in `settings.time_zone` (default
 
 The model is the full IANA **canonical** zone list (one entry per name from the
 system tz database `zone.tab`), each carrying its **standard** (non-DST) UTC
-offset, a DST flag, and the standard-period abbreviation. The table was generated
-from the system tz database with Python `zoneinfo`; no generator script is
-checked in. Four entries were since updated by hand to tzdata 2026f, under which
-America/Vancouver, America/Edmonton, America/Inuvik and America/Winnipeg keep
-daylight time all year from 2026-11-01: their standard offsets are now
-UTC−07:00 (MST), UTC−06:00 (CST), UTC−06:00 (CST) and UTC−05:00 (EST), with no
-DST. A test pins those four, checks every offset is a whole quarter hour within
+offset, a DST flag, and the standard-period abbreviation, computed by
+`scripts/time-zones [YYYY-MM-DD]` from the system tz database (Python
+`zoneinfo`) for the twelve months from that date (default today): the lowest
+offset in that year is the standard one, the zone has DST when its offset
+changes within it, and the abbreviation is the one it has at that offset. The
+script keeps the zone names and rewrites only those fields, so its diff shows
+what the tz database changed. Run it when the system tz database is updated.
+
+Refreshed on 2026-12-18 with tzdata 2026f: America/Vancouver, America/Edmonton,
+America/Inuvik and America/Winnipeg keep daylight time all year from
+2026-11-01 (UTC−07:00 MST, UTC−06:00 CST, UTC−06:00 CST, UTC−05:00 EST), and
+Africa/Casablanca and Africa/El_Aaiun are on UTC+00:00 from 2026-09-20. A test
+pins those zones, checks every offset is a whole quarter hour within
 UTC±14:00, and that no zone in the Americas is east of Greenwich.
 
 Offsets are standard time and do **not** shift with daylight saving — the model
