@@ -13812,7 +13812,7 @@ Nothing is in flight: the work recovered on 2026-12-17 and its T1036 and T1022 f
 - **T1025** (undo a word, not a letter), then **T1026** (undo and redo tested for every editing action).
 - **T1053 and T1055:** approved, not started; they can run side by side.
 - **T1037** stages 2 and 3, and **T1054** tried in real clients.
-- **The gate's semver step has no retry (no task yet).** On 2026-12-18 one failed request to the crates.io index (`address not available`, at `vix-undo-tree-panel`) failed a 40-minute gate at its last third, and packaging, the GUIs and licenses never ran. Retry a registry failure in `semver_run` (`scripts/check`), and only that: a semver finding must still fail at once.
+- ~~**The gate's semver step has no retry (no task yet).**~~ Done 2026-12-18: `semver_try` in `scripts/check` retries a crates.io network failure up to three times; a finding fails at once. On 2026-12-18 one failed request to the crates.io index (`address not available`, at `vix-undo-tree-panel`) failed a 40-minute gate at its last third, and packaging, the GUIs and licenses never ran.
 - **T1038:** fish 3 not tried live; the cursor-position reply ignores origin mode; `ESC[?6n` is unanswered.
 - **The maintainer's to decide or do:** T1035, T1040, the missing Codeberg repository, and the GitHub Release and Homebrew formula still at 3.1.0.
 - **Next major version only:** T1058.

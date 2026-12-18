@@ -605,7 +605,12 @@ excludes were dropped). Earlier, `vix-matrix-protocol` was excluded until its
 first publish in 2.0.2, and `vix-input` and `vix-tui` until 1.8.0 (T644).
 `scripts/check` runs the
 same command and skips it with a note when `cargo-semver-checks` (>= 0.51) isn't
-installed. GitHub only for now: it needs network access to crates.io and
+installed. It tries a run up to three times when it fails reaching crates.io (a
+failed index query or download, a reset, refused or timed-out connection, a DNS
+or "address not available" error), waiting 20 seconds and then 40
+(`VIX_SEMVER_RETRY_DELAY` sets the first wait), so one bad request does not
+fail a long gate; a semver finding (`--- failure`) fails at once and is never
+retried. `scripts/test-check-groups` covers both. GitHub only for now: it needs network access to crates.io and
 nothing about it is forge-specific, so GitLab and Codeberg can add it later.
 
 ## GitLab

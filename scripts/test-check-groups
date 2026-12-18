@@ -11,7 +11,8 @@
 # finish), VIX_PARALLEL=0 keeps everything in the main target, an unknown scope
 # is refused, --scope changed narrows doc and semver to a crate and its
 # dependents and says it is not a full pass, and the fast tier tests a changed
-# crate's dependents too. HOME and the git config are
+# crate's dependents too, and a crates.io network failure in semver is retried
+# while a semver finding is not. HOME and the git config are
 # pointed away; nothing outside a temp directory is touched.
 set -u
 
@@ -68,6 +69,20 @@ hack)
 	;;
 esac
 echo "$sub target=${CARGO_TARGET_DIR:-none} xdg=${XDG_CONFIG_HOME:-unset} args=$*" >>"$VIX_TEST_LOG"
+# Semver failures: VIX_TEST_SEMVER_NET=N fails the first N runs as a crates.io
+# network error; VIX_TEST_SEMVER_FINDING=1 fails every run with a finding.
+if [ "$sub" = semver-checks ]; then
+	if [ "${VIX_TEST_SEMVER_FINDING:-}" = 1 ]; then
+		echo "--- failure function_missing: pub fn removed or renamed (index.crates.io) ---"
+		exit 1
+	fi
+	n=$(cat "$VIX_TEST_LOG.net" 2>/dev/null || echo 0)
+	if [ "$n" -lt "${VIX_TEST_SEMVER_NET:-0}" ]; then
+		echo $((n + 1)) >"$VIX_TEST_LOG.net"
+		echo "error: failed to query index: Address not available (os error 49)" >&2
+		exit 101
+	fi
+fi
 [ "${VIX_TEST_FAIL:-}" = "$sub" ] && {
 	echo "stub: $sub failed on purpose" >&2
 	exit 1
@@ -184,6 +199,19 @@ st=$(run fail VIX_TEST_FAIL=doc -- --tier full --scope all)
 [ "$st" != 0 ] && ok "a failing group fails the run" || bad "failing doc group exited 0"
 has "the other groups still finished" "$work/log.fail" "^semver-checks "
 has "the failing group's output is shown" "$work/out.fail" "stub: doc failed on purpose"
+
+# A crates.io network failure is retried (up to three tries); a semver
+# finding fails at once.
+st=$(run semnet VIX_TEST_SEMVER_NET=2 VIX_SEMVER_RETRY_DELAY=0 -- --tier full --scope all)
+[ "$st" = 0 ] && ok "two network failures, then a pass: the run passes" || bad "semver network retry run exit $st"
+[ "$(grep -c '^semver-checks ' "$work/log.semnet")" = 3 ] && ok "semver ran three times" || bad "semver ran $(grep -c '^semver-checks ' "$work/log.semnet") times, not 3"
+has "the retry is reported" "$work/out.semnet" "crates.io request failed, attempt 1 of 3"
+st=$(run semnet3 VIX_TEST_SEMVER_NET=5 VIX_SEMVER_RETRY_DELAY=0 -- --tier full --scope all)
+[ "$st" != 0 ] && ok "three network failures fail the run" || bad "three network failures exited 0"
+[ "$(grep -c '^semver-checks ' "$work/log.semnet3")" = 3 ] && ok "no more than three tries" || bad "semver ran $(grep -c '^semver-checks ' "$work/log.semnet3") times, not 3"
+st=$(run semfind VIX_TEST_SEMVER_FINDING=1 VIX_SEMVER_RETRY_DELAY=0 -- --tier full --scope all)
+[ "$st" != 0 ] && ok "a semver finding fails the run" || bad "a semver finding exited 0"
+[ "$(grep -c '^semver-checks ' "$work/log.semfind")" = 1 ] && ok "a finding is not retried" || bad "a finding ran semver $(grep -c '^semver-checks ' "$work/log.semfind") times"
 
 st=$(run badscope -- --scope nonsense)
 eq_ok=$([ "$st" = 2 ] && echo y || echo n)
