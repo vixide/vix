@@ -348,8 +348,7 @@ pub enum PromptKind {
     CoworkMute,
     /// Cowork (T756): which guest to remove from the session.
     CoworkRemove,
-    /// Pipe the selection (or buffer) through a shell command, replacing it
-    /// with the output (T659).
+    /// Pipe the selection (or buffer) through a shell command, replacing it with the output (T659).
     PipeSelection,
     /// A regex whose matches inside the current selections become the new
     /// carets (`edit.select_regex_in_selection`, T622).
@@ -4979,6 +4978,7 @@ impl App {
     /// files, then format on save through Prettier or the language server (a second save lands
     /// when the formatting edits arrive).
     fn save(&mut self) {
+        self.seal_typing(); // the next typed word is a new undo step (T1025)
         // A notebook cell's own tab (T804) saves into its notebook.
         if self.notebook_cell_finish() {
             return;

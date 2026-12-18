@@ -108,6 +108,19 @@ fn a_pause_seals_and_zero_turns_joining_off() {
 }
 
 #[test]
+fn the_thread_default_pause_applies_unless_a_buffer_has_its_own() {
+    crate::code::set_default_undo_pause(Duration::ZERO);
+    let mut e = ed("");
+    typed(&mut e, "ab");
+    assert_eq!(undos(&mut e), ["a", ""]);
+    let mut e = ed("");
+    e.code_mut().set_undo_pause(Duration::from_secs(60));
+    typed(&mut e, "ab");
+    assert_eq!(undos(&mut e), [""]);
+    crate::code::set_default_undo_pause(Duration::from_secs(1));
+}
+
+#[test]
 fn the_vi_squash_still_folds_a_whole_session() {
     let mut e = ed("x");
     let seq = e.code_ref().history().current();
