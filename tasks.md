@@ -13804,6 +13804,19 @@ taken. Order: T1054 (small), then T1053, then T1055.
   `docs/remote-editing`, the vix-authority container spec and the
   `ipykernel_smoke` doc comment name `--test main` and the module path.)
 
+## Handoff — 2026-12-18
+
+Nothing is in flight: the work recovered on 2026-12-17 and its T1036 and T1022 follow-ups are on main, and no branch or worktree holds unlanded work beyond `refs/archive/`. What remains, in the suggested order; the 2026-12-17 section below has the details.
+
+- **vix-data-grid semver check:** `git cherry-pick 96127679` on a new branch, then a full gate with no publish-age override (the override ends about 2026-12-18 12:00 UTC).
+- **T1025** (undo a word, not a letter), then **T1026** (undo and redo tested for every editing action).
+- **T1053 and T1055:** approved, not started; they can run side by side.
+- **T1037** stages 2 and 3, and **T1054** tried in real clients.
+- **The gate's semver step has no retry (no task yet).** On 2026-12-18 one failed request to the crates.io index (`address not available`, at `vix-undo-tree-panel`) failed a 40-minute gate at its last third, and packaging, the GUIs and licenses never ran. Retry a registry failure in `semver_run` (`scripts/check`), and only that: a semver finding must still fail at once.
+- **T1038:** fish 3 not tried live; the cursor-position reply ignores origin mode; `ESC[?6n` is unanswered.
+- **The maintainer's to decide or do:** T1035, T1040, the missing Codeberg repository, and the GitHub Release and Homebrew formula still at 3.1.0.
+- **Next major version only:** T1058.
+
 ## Handoff — 2026-12-17
 
 Where work stood when this session ended (after the 033a485b landing). Each item says what is left and where it lives.
@@ -13818,7 +13831,7 @@ Where work stood when this session ended (after the 033a485b landing). Each item
 - **Follow-ups landed (2026-12-17/18):** T1036 hunk actions cut lines at lone CRs (cb37194c); T1038 the terminal answers DA1 and DSR 5/6, so fish 4 starts at once, with a live fish fixture (32fe347c); T1056 the shipped x86_64 MUSL build verified with jemalloc (d1dad48a); T1022 Undo and Redo restore every caret (f8b42824), with T1058 planned for the next major version.
 - **Known gaps left by the 2026-12-17/18 work (not started):**
   - T1036: ~~conflict resolution cut lines at LF only~~ done 2026-12-18: `vix_conflict_tool::split_lines` cuts at LF, CRLF and a lone CR, as the editor and `similar` do, for finding conflicts, the merge view and `rebuild_with_resolution`. Second follow-up the same day: the merge panes, the Conflict list's previews, "accept both" and the `conflict` fuzz target, which still cut at LF only.
-  - T1022: when the main selection's cursor sits inside it rather than at one end (after Select All), Undo brings the selection back running from the cursor to the end. Predates T1022. T1025 (undo by word) is still open, and T1058 waits for the next major version.
+  - T1022: ~~Undo brought a selection around the primary cursor back running from the cursor~~ done 2026-12-18: `restore_step_carets` takes the primary's exact selection from the step's saved state. T1025 (undo by word) is still open, and T1058 waits for the next major version.
   - T1038: fish 3 was not tried live (only fish 4.9.3 is installed). The terminal's cursor-position reply counts from the screen's top because vt100 does not expose origin mode; `ESC[?6n` is left unanswered.
   - T1056: ~~the x86_64 MUSL build was checked under emulation only~~ confirmed 2026-12-18 on real x86_64 hardware: `musl-alpine-check.yml` run 50250025738 on GitHub passed ("static musl binary runs on Alpine"). The local podman tags `rust:1.100.0-alpine` and `alpine:3` now point at amd64 images.
   - Codeberg: every push failed (repository missing, since 2026-12-11); the maintainer has not said whether it was removed on purpose.
