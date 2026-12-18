@@ -459,6 +459,21 @@ nightly with `cargo fuzz`. Unlike mutation testing it is not advisory: a target 
 invariants, so a failure is a real bug. The job fails and uploads the crashing input as
 `fuzz-<target>`, to be turned into a unit test in the owning crate (`fuzz/README.md`).
 
+### Smoke session (T1037)
+
+`.github/workflows/smoke.yml` (GitHub only) builds the release `vix`
+(`cargo build --release --locked -p vix-tui --bin vix`) and plays
+`scripts/smoke.script` headless with it in a fresh folder (`--locale en
+--config-dir .vix-home --size 120x40 --script`, `SHELL=/bin/sh`), then
+`scripts/smoke-terminal.script` where there is a POSIX shell, on Linux, macOS
+and Windows, on every `v*` tag, on Mondays and on manual dispatch. The screens
+the scripts save (`smoke-out/`) are uploaded as one artifact per system, pass
+or fail. Linux and macOS must pass; Windows runs but is advisory
+(`continue-on-error`) until the scripts are brought up there. It never blocks a
+merge, and a failing scheduled run opens a GitHub issue, *"Smoke session run
+failed"*, unless one is already open. The same scripts run under `cargo test`
+(`tui/tests/script_smoke.rs`) on every push, against the debug build.
+
 ### Beta toolchain (T1027)
 
 `.github/workflows/beta.yml` (GitHub only) builds the workspace with every target, runs
