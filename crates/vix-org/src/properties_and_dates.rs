@@ -129,27 +129,24 @@ pub fn set_property(text: &str, line: usize, name: &str, value: &str) -> Option<
     let lines: Vec<&str> = text.split('\n').collect();
     let h = governing(&lines, line)?;
     let mut at = next(h);
-    if at < lines.len() && is_planning(line_at(&lines, at)) {
+    // Past the end `line_at` is "", which is neither planning nor a drawer.
+    if is_planning(line_at(&lines, at)) {
         at = next(at);
     }
     let mut out: Vec<String> = lines.iter().map(|s| (*s).to_string()).collect();
     // As Org writes it (checked against Org 9.8.7): at the drawer's (or the
     // planning line's) indentation, the name padded to 10 (`%-10s %s`).
-    let near = if at > next(h) {
-        line_at(&lines, next(h))
-    } else {
-        line_at(&lines, at)
-    };
+    // The planning line when there is one, else the drawer: both right under `h`.
+    let near = line_at(&lines, next(h));
     let indent: String = near
         .chars()
         .take_while(|c| *c == ' ' || *c == '\t')
         .collect();
     let entry = format!("{indent}{:<10} {value}", format!(":{name}:"));
     let needle = format!(":{}:", name.to_ascii_lowercase());
-    if at < lines.len()
-        && line_at(&lines, at)
-            .trim()
-            .eq_ignore_ascii_case(":PROPERTIES:")
+    if line_at(&lines, at)
+        .trim()
+        .eq_ignore_ascii_case(":PROPERTIES:")
     {
         let (_, end) = drawer_range(&lines, at)?;
         if let Some(i) = (next(at)..end).find(|&i| {
@@ -341,7 +338,7 @@ pub fn plan(text: &str, line: usize, keyword: &str, stamp: &str) -> Option<Strin
     let pl = next(h);
     let planning = line_at(&lines, pl);
     let mut out: Vec<String> = lines.iter().map(|s| (*s).to_string()).collect();
-    if pl < lines.len() && is_planning(planning) {
+    if is_planning(planning) {
         let re = Regex::new(&format!(r"{keyword}:\s*[<\[][^>\]]*[>\]]")).ok()?;
         *out.get_mut(pl)? = if re.is_match(planning) {
             re.replace(planning, format!("{keyword}: {stamp}").as_str())
@@ -360,6 +357,32 @@ pub fn plan(text: &str, line: usize, keyword: &str, stamp: &str) -> Option<Strin
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Only `YYYY-MM-DD` with a real month and day parses; a line's only
+    /// timestamp shifts even when the cursor is not on it.
+    #[test]
+    fn dates_parse_strictly_and_a_lone_stamp_shifts() {
+        assert_eq!(parse_ymd("2026-12-14"), Some((2026, 12, 14)));
+        for bad in [
+            "2026/12-14",
+            "2026-12/14",
+            "2026-12-1",
+            "2026-13-01",
+            "2026-00-10",
+            "2026-12-32",
+            "2026-12-00",
+        ] {
+            assert_eq!(parse_ymd(bad), None, "{bad}");
+        }
+        let text = "SCHEDULED: <2026-12-14 Mon>";
+        let (out, _) = shift_timestamp_at(text, 0, 1).unwrap();
+        assert_eq!(out, "SCHEDULED: <2026-12-15 Tue>");
+        assert_eq!(
+            shift_timestamp_at("<2026-12-14 Mon> <2026-12-20 Sun>", 17, 1),
+            None,
+            "two stamps, cursor on neither"
+        );
+    }
 
     /// T1009: tags end at column 77, as Org places them, counting display
     /// width; a heading too long for that keeps one space before them.
