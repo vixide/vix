@@ -26,7 +26,7 @@ Every other number (crates, tests, keys, allowlist entries) is exact.
 | Lines of Rust in `src/` | 423,000 |
 | Lines of Rust in `tests/` | 82,000 |
 | Lines of Rust elsewhere (`benches/`, `examples/`, `build.rs`) | 7,000 |
-| Test functions (`#[test]`, `#[tokio::test]`) | 8,400 |
+| Test functions (`#[test]`, `#[tokio::test]`) | 8,404 |
 | Property tests (`#[test]` in `proptest!`) | 137 in 62 blocks |
 | Fuzz targets (`fuzz/fuzz_targets/`) | 30 |
 | Criterion benchmark files (`benches/`) | 16 |
@@ -217,7 +217,7 @@ file of the crate, property tests included.
 | `vix-markdown-preview` | 500 | 0 | 13 | 0 | 0 |
 | `vix-matrix-protocol` | 1,100 | 400 | 19 | 4 | 0 |
 | `vix-mcp-server` | 2,600 | 0 | 43 | 0 | 0 |
-| `vix-media-type` | 400 | 0 | 6 | 1 | 0 |
+| `vix-media-type` | 400 | 0 | 7 | 1 | 0 |
 | `vix-menu` | 4,500 | 0 | 28 | 0 | 0 |
 | `vix-modal` | 4,100 | 0 | 110 | 1 | 0 |
 | `vix-nerd-font-picker` | 500 | 0 | 6 | 0 | 0 |
@@ -251,7 +251,7 @@ file of the crate, property tests included.
 | `vix-terminal` | 5,000 | 0 | 73 | 0 | 0 |
 | `vix-test-runner` | 1,500 | 0 | 23 | 0 | 0 |
 | `vix-text-information-panel` | 300 | 0 | 6 | 0 | 0 |
-| `vix-textops` | 2,000 | 0 | 51 | 4 | 0 |
+| `vix-textops` | 2,000 | 0 | 54 | 4 | 0 |
 | `vix-theme` | 600 | 0 | 14 | 0 | 0 |
 | `vix-theme-editor-panel` | 400 | 0 | 7 | 0 | 0 |
 | `vix-theme-model` | 1,200 | 0 | 13 | 0 | 0 |

@@ -184,11 +184,9 @@ fn is_sentence_closer(c: char) -> bool {
 /// neither the text behind it nor a decoded copy of it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum SentenceScan {
-    /// Only whitespace so far: the next non-space char starts the first
-    /// sentence.
+    /// Only whitespace so far: the next non-space char starts the first sentence.
     Leading,
-    /// In a run of non-space chars that ends in something other than a
-    /// closer.
+    /// In a run of non-space chars that ends in something other than a closer.
     Plain,
     /// In a run of closers; `ended` when the run holds a sentence end.
     Closers {
@@ -258,8 +256,7 @@ impl SentenceScan {
 /// (alphanumeric or `_`); after one, the search resumes at its end, after
 /// a rejected match at the char after its start, as Highlight Word always
 /// did. Empty `word` or `cap` of 0 finds nothing. Offsets are bytes into
-/// the whole text; a caller holding a rope converts them with
-/// `byte_to_char`.
+/// the whole text; a caller holding a rope converts them with `byte_to_char`.
 ///
 /// # Examples
 /// ```
@@ -1069,6 +1066,9 @@ pub fn tag_column(line: &str, tag: &str) -> Option<usize> {
     None
 }
 
+#[cfg(test)]
+#[path = "edge_tests.rs"]
+mod edge_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
