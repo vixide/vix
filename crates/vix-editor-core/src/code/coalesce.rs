@@ -9,7 +9,8 @@
 //! character typed anywhere but where the last one ended, which is also how a
 //! caret move or a click shows; when typing turns into deleting or back; after
 //! an Undo, a Redo or a restored history; after a pause longer than the undo
-//! pause (default 1 s, [`Code::set_undo_pause`]; zero turns joining off); and
+//! pause (default 1 s; [`set_default_undo_pause`] for the thread, [`Code::set_undo_pause`]
+//! for one buffer; zero turns joining off); and
 //! whenever the host calls [`Code::seal_undo_step`] (on a save, a focus or tab
 //! change, or the Vi keymap's Normal-mode keys).
 
@@ -17,24 +18,27 @@ use std::time::{Duration, Instant};
 
 use super::{Code, EditBatch, EditKind, add_or};
 
-/// The default undo pause: typing after a longer pause starts a new step.
-const DEFAULT_UNDO_PAUSE: Duration = Duration::from_secs(1);
+thread_local! {
+    /// This thread's undo pause for buffers without their own (1 s unless a
+    /// host sets it, from the `undo_pause_ms` setting in Vix).
+    static DEFAULT_PAUSE: std::cell::Cell<Duration> = const { std::cell::Cell::new(Duration::from_secs(1)) };
+}
+
+/// Set this thread's default undo pause (T1025): a character typed after a
+/// longer pause starts a new undo step, in every buffer that has no pause of
+/// its own ([`Code::set_undo_pause`]). `Duration::ZERO` makes every typed
+/// character its own step. Takes effect at the next typed character.
+pub fn set_default_undo_pause(pause: Duration) {
+    DEFAULT_PAUSE.with(|p| p.set(pause));
+}
 
 /// The open typing run, if any, and the pause that ends one.
+#[derive(Default)]
 pub(super) struct Typing {
     /// The run being typed: `None` when sealed.
     run: Option<Run>,
-    /// A longer pause between two keys seals the run; zero never joins.
-    pause: Duration,
-}
-
-impl Default for Typing {
-    fn default() -> Self {
-        Self {
-            run: None,
-            pause: DEFAULT_UNDO_PAUSE,
-        }
-    }
+    /// This buffer's own pause; `None` follows the thread's default.
+    pause: Option<Duration>,
 }
 
 /// An open run of typed characters.
@@ -128,7 +132,7 @@ impl Code {
     /// starts a new undo step. `Duration::ZERO` makes every typed
     /// character its own step, as before T1025.
     pub fn set_undo_pause(&mut self, pause: Duration) {
-        self.steps.typing.pause = pause;
+        self.steps.typing.pause = Some(pause);
         if pause.is_zero() {
             self.seal_undo_step();
         }
@@ -139,7 +143,8 @@ impl Code {
     /// open, extend or seal the run.
     pub(super) fn join_typing(&mut self, typed: Option<Typed>, before: usize) {
         let now = Instant::now();
-        let pause = self.steps.typing.pause;
+        let pause =
+            (self.steps.typing.pause).unwrap_or_else(|| DEFAULT_PAUSE.with(std::cell::Cell::get));
         let Some(typed) = typed.filter(|_| !pause.is_zero()) else {
             self.seal_undo_step();
             return;

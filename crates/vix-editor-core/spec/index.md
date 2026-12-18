@@ -552,15 +552,18 @@ new step):
   seal);
 - when typing turns into deleting or back;
 - after an Undo, a Redo or `set_history`;
-- after a pause longer than the undo pause, 1 s by default
-  (`Code::set_undo_pause`; `Duration::ZERO` makes every character its own
-  step, as before);
+- after a pause longer than the undo pause: the thread's default, 1 s unless
+  the host sets it with `code::set_default_undo_pause` (Vix does, from the
+  `undo_pause_ms` setting), or a buffer's own (`Code::set_undo_pause`);
+  `Duration::ZERO` makes every character its own step, as before;
 - whenever the host calls the public `Code::seal_undo_step`: the App does on a
-  focus change and at each Vi or Spacemacs Normal-mode command, so the Vi
+  save, a focus change and at each Vi or Spacemacs Normal-mode command, so the Vi
   keymap's `squash_history_since` folds exactly the session it did before.
 
 Folding uses `History::squash_since`; nothing is joined while the edit log is
-on. Tests: `crates/vix-editor-core/src/code/coalesce_tests.rs`, one per rule.
+on. Tests: `crates/vix-editor-core/src/code/coalesce_tests.rs`, one per rule, and
+`typing_joins_only_skip_states` in `crates/vix-editor-core/tests/undo_props.rs`:
+joined undo visits a subset of the per-character states, in order.
 
 ### History cap (`max_items`)
 

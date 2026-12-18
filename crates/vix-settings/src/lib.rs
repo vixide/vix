@@ -187,8 +187,7 @@ pub struct Settings {
     /// (default), `"lsp"` (`textDocument/inlineCompletion` from a language
     /// server) or `"ai"` (a fill-in-the-middle prompt to the configured AI
     /// provider, which sends the text around the cursor to it). Tab accepts,
-    /// Ctrl+Right takes one word, Esc dismisses. Any other value behaves as
-    /// `"off"`.
+    /// Ctrl+Right takes one word, Esc dismisses. Any other value behaves as `"off"`.
     pub inline_completion: String,
     /// Height (rows) of the bottom dock; drag its top edge to resize.
     pub bottom_dock_height: u16,
@@ -317,8 +316,7 @@ pub struct Settings {
     /// HTTP provider endpoint override (T124); empty uses the provider's own
     /// default (e.g. Anthropic's public Messages API, or
     /// `http://localhost:11434/api/generate` for Ollama; an override must be
-    /// the full URL). Ignored when `ai_provider` is
-    /// `"cli"`.
+    /// the full URL). Ignored when `ai_provider` is `"cli"`.
     pub ai_endpoint: String,
     /// HTTP provider model id override (T124); empty uses the provider's own
     /// default. Ignored when `ai_provider` is `"cli"`.
@@ -326,8 +324,7 @@ pub struct Settings {
     /// Command whose stdout is the HTTP provider's API key (T124), tried
     /// before the OS keyring — the same shape as `vix-db`'s
     /// `password_command` (e.g. `"pass show anthropic-api-key"`). Ignored
-    /// for `ai_provider = "cli"`; optional for `"ollama"` (a local server
-    /// needs no key by default).
+    /// for `ai_provider = "cli"`; optional for `"ollama"` (a local server needs no key by default).
     pub ai_api_key_command: String,
     /// Agent Client Protocol coding agents (T635): each entry is a command
     /// line (split on whitespace, run without a shell), e.g.
@@ -347,8 +344,7 @@ pub struct Settings {
     pub project_snippets: String,
     /// Default path to a coverage report (LCOV or Cobertura XML), pre-filled
     /// in the **Tools → Load Coverage File…** prompt. Empty means no
-    /// default; Vix never generates a coverage report itself. See the
-    /// `vix-coverage` crate spec.
+    /// default; Vix never generates a coverage report itself. See the `vix-coverage` crate spec.
     pub coverage_path: String,
     /// Width (columns) of the test-results panel.
     pub test_width: u16,
@@ -422,8 +418,7 @@ pub struct ImSettings {
     pub history_days: u32,
     /// Nicks whose messages and mentions are hidden.
     pub blocked: Vec<String>,
-    /// IRC and Matrix accounts for **IM → Connect…**, as `[[im.accounts]]`
-    /// tables.
+    /// IRC and Matrix accounts for **IM → Connect…**, as `[[im.accounts]]` tables.
     pub accounts: Vec<ImAccount>,
     /// The `vix-matrix` helper program for Matrix accounts. Empty (the
     /// default) looks for `vix-matrix` beside the `vix` executable, then on
@@ -903,6 +898,10 @@ pub struct EditorBehaviorSettings {
     /// state directory, local only, and a note in Messages the first time in a
     /// session. `0` turns the record off.
     pub stall_threshold_ms: u64,
+    /// Typed characters in a row are one undo step until a pause longer than
+    /// this many milliseconds, a space or newline, or a caret move (T1025).
+    /// `0` makes every typed character its own undo step.
+    pub undo_pause_ms: u64,
     /// Path globs that open read-only (T662): dependency and toolchain sources
     /// Go to Definition lands in. `~/` is the home directory and `**` spans
     /// directories; View → Read Only still unlocks a tab.
@@ -943,6 +942,7 @@ impl Default for EditorBehaviorSettings {
             local_history_keep: 50,
             large_file_mb: 50,
             stall_threshold_ms: 500,
+            undo_pause_ms: 1000,
             read_only_paths: default_read_only_paths(),
             ephemeral_paths: vec!["**/.git/**".to_string()],
             terminal_forward: true,

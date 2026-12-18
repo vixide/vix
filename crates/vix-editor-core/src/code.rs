@@ -16,6 +16,7 @@
 use crate::history::History;
 
 mod coalesce;
+pub use coalesce::set_default_undo_pause;
 mod undo;
 use crate::selection::Selection;
 use crate::utils::{calculate_end_position, comment as lang_comment, count_indent_units, indent};
@@ -134,8 +135,7 @@ type Injections = (
 /// The pieces of highlighting state that thread unchanged through the recursive
 /// [`Code::highlight`] walk: the theme map and the optional injection parser and
 /// query maps. Grouping them keeps `highlight` within the argument limit and
-/// lets the recursion reuse one value. All fields are references, so the struct
-/// is `Copy`.
+/// lets the recursion reuse one value. All fields are references, so the struct is `Copy`.
 struct HighlightCtx<'a, T> {
     /// Maps a capture name to the value the host wants applied to that span.
     theme: &'a HashMap<String, T>,

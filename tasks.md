@@ -13257,8 +13257,10 @@ first-hour UX), then T1026, then T1027.
   caret elsewhere, a change of kind, Undo/Redo, a restored history and a
   1 s pause (`Code::set_undo_pause`); public `Code::seal_undo_step`, called by
   the App on focus changes and each Vi Normal-mode command; tests per rule;
-  spec section. Still to do: multi-caret joining, the `editor.undo_pause_ms`
-  setting, sealing on save and tab change, and `undo_props.rs`.
+  spec section. Later the same day: the `undo_pause_ms` setting (thread
+  default, `code::set_default_undo_pause`), sealing on save, and
+  `typing_joins_only_skip_states` in `undo_props.rs`. Still to do:
+  multi-caret joining and sealing on a tab change.
 
 - [ ] **T1026 — Undo and redo tested for every editing action.** Acceptance:
   a test enumerates every action id in the action catalog that can change
