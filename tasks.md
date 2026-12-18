@@ -13808,7 +13808,7 @@ taken. Order: T1054 (small), then T1053, then T1055.
 
 Nothing is in flight: the work recovered on 2026-12-17 and its T1036 and T1022 follow-ups are on main, and no branch or worktree holds unlanded work beyond `refs/archive/`. What remains, in the suggested order; the 2026-12-17 section below has the details.
 
-- **vix-data-grid semver check:** `git cherry-pick 96127679` on a new branch, then a full gate with no publish-age override (the override ends about 2026-12-18 12:00 UTC).
+- ~~**vix-data-grid semver check**~~ Done 2026-12-18 (by hand; `96127679` was not in this clone): `vix-data-grid` and the published `vix-edit-plan` are out of the semver exclusions in `scripts/check` and `ci.yml`, passed by a full gate with no publish-age override.
 - **T1025** (undo a word, not a letter), then **T1026** (undo and redo tested for every editing action).
 - **T1053 and T1055:** approved, not started; they can run side by side.
 - **T1037** stages 2 and 3, and **T1054** tried in real clients.

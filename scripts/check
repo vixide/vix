@@ -365,7 +365,7 @@ main_target=${CARGO_TARGET_DIR:-$(pwd)/target}
 # worktree and kept warm; removing the worktree removes them. Crate sources come
 # from cargo's own registry cache, which is shared and safe under its lock.
 semver_target=${VIX_SEMVER_TARGET:-$(pwd)/target.semver}
-semver_excludes="--exclude vix-edit-plan --exclude vix-data-grid"
+semver_excludes=""
 
 # One cargo-semver-checks run in the semver target, tried up to three times
 # when it fails reaching crates.io (a failed index query or download, a reset
