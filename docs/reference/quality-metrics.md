@@ -26,7 +26,7 @@ Every other number (crates, tests, keys, allowlist entries) is exact.
 | Lines of Rust in `src/` | 425,000 |
 | Lines of Rust in `tests/` | 83,000 |
 | Lines of Rust elsewhere (`benches/`, `examples/`, `build.rs`) | 7,000 |
-| Test functions (`#[test]`, `#[tokio::test]`) | 8,436 |
+| Test functions (`#[test]`, `#[tokio::test]`) | 8,437 |
 | Property tests (`#[test]` in `proptest!`) | 138 in 62 blocks |
 | Fuzz targets (`fuzz/fuzz_targets/`) | 30 |
 | Criterion benchmark files (`benches/`) | 16 |
@@ -216,7 +216,7 @@ file of the crate, property tests included.
 | `vix-macros` | 400 | 0 | 4 | 0 | 0 |
 | `vix-markdown-preview` | 500 | 0 | 13 | 0 | 0 |
 | `vix-matrix-protocol` | 1,100 | 400 | 19 | 4 | 0 |
-| `vix-mcp-server` | 3,000 | 0 | 48 | 0 | 0 |
+| `vix-mcp-server` | 3,000 | 0 | 49 | 0 | 0 |
 | `vix-media-type` | 400 | 0 | 7 | 1 | 0 |
 | `vix-menu` | 4,500 | 0 | 28 | 0 | 0 |
 | `vix-modal` | 4,100 | 0 | 110 | 1 | 0 |
