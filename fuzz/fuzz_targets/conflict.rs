@@ -8,7 +8,7 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use vix_conflict_tool::{Resolution, find};
+use vix_conflict_tool::{Resolution, find, split_lines};
 
 fuzz_target!(|data: &[u8]| {
     let (head, text) = data.split_at(data.len().min(1));
@@ -16,7 +16,7 @@ fuzz_target!(|data: &[u8]| {
         return;
     };
     // `find` takes a 0-based *line*, and a cursor can sit past the last one.
-    let lines = text.split_inclusive('\n').count();
+    let lines = split_lines(text).len();
     let at = head.first().map_or(0, |b| usize::from(*b)) % (lines + 1);
 
     if let Some(conflict) = find(text, at) {

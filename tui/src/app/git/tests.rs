@@ -458,6 +458,40 @@ fn conflict_resolution_keeps_the_chosen_side() {
     }
 }
 
+/// The conflict actions cut the buffer where the editor ends its lines (LF,
+/// CRLF and a lone CR; T1036), so they act on the block under the cursor.
+#[test]
+fn conflict_actions_touch_the_right_block_with_any_line_ends() {
+    for (i, (e, m)) in [("\n", "\n"), ("\r\n", "\r\n"), ("\r", "\r"), ("\r", "\n")]
+        .into_iter()
+        .enumerate()
+    {
+        let second = format!("<<<<<<< HEAD{m}o2{e}======={m}t2{e}>>>>>>> x{m}");
+        let conflicted = format!(
+            "a{e}b{e}c{e}<<<<<<< HEAD{m}o1{e}======={m}t1{e}>>>>>>> x{m}mid{e}{second}z{e}"
+        );
+        let (_d, mut app) = app_with(&format!("conflict-eol-{i}"), &[("a.txt", "x\n")]);
+        set_text(&mut app, &conflicted);
+        goto_line(&mut app, 0);
+        app.run_git_action("git.conflict_next");
+        assert_eq!(cursor_line(&app), 3, "{e:?} {m:?}");
+        app.run_git_action("git.conflict_next");
+        assert_eq!(cursor_line(&app), 9, "{e:?} {m:?}");
+
+        goto_line(&mut app, 4);
+        app.run_git_action("git.conflict_ours");
+        let want = format!("a{e}b{e}c{e}o1{e}mid{e}{second}z{e}");
+        assert_eq!(text(&app), want, "{e:?} {m:?}");
+        assert_eq!(cursor_line(&app), 3, "{e:?} {m:?}");
+
+        app.run_git_action("git.conflict_list");
+        app.conflict_list_key(ch('t'));
+        let want = format!("a{e}b{e}c{e}o1{e}mid{e}t2{e}z{e}");
+        assert_eq!(text(&app), want, "{e:?} {m:?}");
+        assert!(app.conflict_list.is_none(), "none left: {e:?} {m:?}");
+    }
+}
+
 #[test]
 fn conflict_actions_report_when_there_is_no_conflict() {
     let (_d, mut app) = app_with("no-conflict", &[("a.txt", "x\ny\n")]);

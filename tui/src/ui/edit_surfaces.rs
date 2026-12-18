@@ -553,12 +553,11 @@ pub(super) fn draw_outline(app: &mut App, frame: &mut Frame, area: Rect) {
     };
 }
 
-/// The first line of `text` (with its ending stripped), truncated to `max`
-/// characters — a one-line preview of a conflict side for
-/// [`draw_conflict_list`]. Empty when `text` itself is empty (an empty
-/// side is valid, e.g. a conflict where one branch deleted the lines).
+/// The first line of `text` (no ending; a lone CR ends it too, T1036), cut to
+/// `max` characters: a conflict side's preview in [`draw_conflict_list`].
+/// Empty for an empty side (valid: one branch deleted the lines).
 fn preview_line(text: &str, max: usize) -> String {
-    let first = text.lines().next().unwrap_or("");
+    let first = text.split(['\r', '\n']).next().unwrap_or("");
     let truncated: String = first.chars().take(max).collect();
     if first.chars().count() > max {
         format!("{truncated}…")
@@ -792,7 +791,8 @@ mod tests {
 
     #[test]
     fn preview_line_keeps_the_first_line_and_marks_a_cut() {
-        assert_eq!(preview_line("short\nsecond", 10), "short");
+        let cut = ["short\nx", "short\r\nx", "short\rx"].map(|t| preview_line(t, 10));
+        assert_eq!(cut, ["short"; 3]);
         assert_eq!(preview_line("abcdefgh", 3), "abc…");
         assert_eq!(preview_line("", 3), "");
     }
