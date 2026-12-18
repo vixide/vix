@@ -79,8 +79,7 @@ fn add_or(a: usize, b: usize, fallback: usize) -> usize {
 /// Where a captured entry is filed, parsed from a template's `target` string.
 ///
 /// Mirrors the destinations of Emacs `org-capture-templates`; the payload
-/// strings are left unexpanded (no `~`, no relative-path resolution -- the
-/// host does that).
+/// strings are left unexpanded (no `~`, no relative-path resolution -- the host does that).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Target {
     /// Insert at the cursor in the active buffer (the default).
@@ -92,8 +91,7 @@ pub enum Target {
     /// File under a specific headline in a file, creating it if absent
     /// (`file+headline:<path>#<Headline>`).
     FileHeadline(String, String),
-    /// File under today's `Year > Month > Day` outline tree in a file
-    /// (`file+datetree:<path>`).
+    /// File under today's `Year > Month > Day` outline tree in a file (`file+datetree:<path>`).
     FileDatetree(String),
 }
 
@@ -181,7 +179,7 @@ pub fn extract_prompts(template: &str) -> Vec<FieldPrompt> {
     let chars: Vec<char> = template.chars().collect();
     let mut out = Vec::new();
     let mut i = 0;
-    while i < chars.len() {
+    while chars.get(i).is_some() {
         if ch(&chars, i) == '%'
             && chars.get(ahead(i, 1)) == Some(&'^')
             && chars.get(ahead(i, 2)) == Some(&'{')
@@ -426,8 +424,7 @@ fn simple_placeholder(c: char, ctx: &Context) -> Option<String> {
 }
 
 /// Handle a `%^...` sequence starting at `i` (`%^{Prompt}` or `%^g`/`%^G`),
-/// appending its substitution to `out` and returning the index to resume
-/// scanning from.
+/// appending its substitution to `out` and returning the index to resume scanning from.
 fn expand_caret(
     chars: &[char],
     i: usize,
@@ -581,14 +578,14 @@ fn after_stars(line: &str, stars: usize) -> &str {
 
 /// Strip a trailing ` :tag:tag:` block from a headline's text, if present.
 fn strip_tags(text: &str) -> &str {
-    // Org tags are `:a:b:` after a space; the character set check avoids eating
-    // a title that merely ends in a colon-bearing word.
+    // Org tags are `:a:b:` after a space, of letters, digits and `_@#%`; the check
+    // avoids eating a title that merely ends in a colon-bearing word.
     if let Some((head, tail)) = text.rsplit_once(" :")
         && let Some(tags) = tail.strip_suffix(':')
         && !tags.is_empty()
         && tags
             .chars()
-            .all(|c| c.is_alphanumeric() || c == '_' || c == ':')
+            .all(|c| c.is_alphanumeric() || matches!(c, '_' | '@' | '#' | '%' | ':'))
     {
         return head.trim_end();
     }
@@ -988,6 +985,9 @@ pub fn insert_datetree(
 
 pub use vix_settings::default_capture_templates as defaults;
 
+#[cfg(test)]
+#[path = "strip_tags_tests.rs"]
+mod strip_tags_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
