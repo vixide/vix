@@ -167,6 +167,8 @@ pub enum ToolError {
     /// The host failed (a refused statement, an unshared connection, a
     /// database error); its `Display` text is the message.
     Host(HostError),
+    /// A `suggest_edit` call was refused (T1053): the message says why.
+    Suggestion(String),
 }
 
 impl std::fmt::Display for ToolError {
@@ -180,6 +182,7 @@ impl std::fmt::Display for ToolError {
             Self::NotAString(name) => write!(f, "argument {name} must be a string"),
             Self::NoSqlCapability => f.write_str("this vix build has no `sql` capability"),
             Self::Host(e) => e.fmt(f),
+            Self::Suggestion(why) => f.write_str(why),
         }
     }
 }
@@ -218,7 +221,8 @@ pub fn call<H: Host>(root: &Path, host: &H, name: &str, args: &Value) -> Result<
         })),
         READ_BUFFER => {
             let (path, text) = read_text(root, required_path(args)?)?;
-            Ok(json!({"path": path, "text": text}))
+            let hash = crate::suggest::content_hash(&text);
+            Ok(json!({"path": path, "text": text, "hash": hash}))
         }
         DOCUMENT_SYMBOLS => {
             let (path, text) = read_text(root, required_path(args)?)?;

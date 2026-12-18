@@ -60,6 +60,7 @@ use std::io::{self, BufRead, Write};
 use std::path::{Path, PathBuf};
 
 mod markdown;
+pub mod suggest;
 pub mod tools;
 pub mod workspace;
 
@@ -235,6 +236,14 @@ pub trait Host {
         let _ = (connection, sql);
         None
     }
+
+    /// Why a `suggest_edit` (T1053) for the file at `path` (canonical,
+    /// inside `root`) is refused: a read-only path, an untrusted project.
+    /// `None` (the default) lets it be queued.
+    fn suggestion_refused(&self, root: &Path, path: &Path) -> Option<String> {
+        let _ = (root, path);
+        None
+    }
 }
 
 /// The protocol state for one stdio session.
@@ -252,6 +261,9 @@ pub struct Server<H: Host> {
     initialized: bool,
     /// The server's own version, reported in `serverInfo`.
     version: String,
+    /// Where `suggest_edit` queues suggestions; `None` (the default) leaves
+    /// the tool out (T1053).
+    suggestions: Option<PathBuf>,
 }
 
 impl<H: Host> Server<H> {
@@ -275,7 +287,28 @@ impl<H: Host> Server<H> {
             host,
             initialized: false,
             version: version.to_string(),
+            suggestions: None,
         })
+    }
+
+    /// Offer `suggest_edit` (T1053), queuing suggestions in `dir` for the
+    /// user to review in Vix. Off unless called.
+    #[must_use]
+    pub fn with_suggestions(mut self, dir: PathBuf) -> Self {
+        self.suggestions = Some(dir);
+        self
+    }
+
+    /// The `tools/list` result: the read-only tools, and `suggest_edit`
+    /// when suggestions are on.
+    fn tool_list(&self) -> Value {
+        let mut list = tools::list();
+        if self.suggestions.is_some()
+            && let Some(all) = list.get_mut("tools").and_then(Value::as_array_mut)
+        {
+            all.push(suggest::tool());
+        }
+        list
     }
 
     /// The canonical workspace root.
@@ -344,7 +377,7 @@ impl<H: Host> Server<H> {
             "ping" => Ok(json!({})),
             // Guard arm: everything below needs a completed handshake.
             _ if !self.initialized => Err((NOT_INITIALIZED, "server not initialized".into())),
-            "tools/list" => Ok(tools::list()),
+            "tools/list" => Ok(self.tool_list()),
             "tools/call" => self.call_tool(params),
             "resources/list" => Ok(self.list_resources()),
             "resources/read" => self.read_resource(params),
@@ -384,7 +417,8 @@ impl<H: Host> Server<H> {
             .ok_or((INVALID_PARAMS, "missing tool name".to_string()))?;
         // Unknown tool names are protocol errors; a *known* tool failing is
         // reported in-band as `isError`, so the model can see and react.
-        if !tools::list()
+        if !self
+            .tool_list()
             .get("tools")
             .and_then(Value::as_array)
             .is_some_and(|all| all.iter().any(|t| t["name"] == name))
@@ -395,7 +429,11 @@ impl<H: Host> Server<H> {
             .get("arguments")
             .cloned()
             .unwrap_or_else(|| json!({}));
-        Ok(match tools::call(&self.root, &self.host, name, &args) {
+        let result = match (&self.suggestions, name) {
+            (Some(dir), suggest::SUGGEST_EDIT) => suggest::call(&self.root, &self.host, dir, &args),
+            _ => tools::call(&self.root, &self.host, name, &args),
+        };
+        Ok(match result {
             Ok(result) => json!({
                 "content": [{"type": "text", "text": result.to_string()}],
                 // Both forms: text for clients that only show content,

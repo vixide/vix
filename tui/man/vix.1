@@ -4,7 +4,7 @@
 .SH NAME
 vix \- Vix: Simple Terminal Rust IDE
 .SH SYNOPSIS
-\fBvix\fR [\fB\-l\fR|\fB\-\-locale\fR] [\fB\-\-diff\fR] [\fB\-V\fR|\fB\-\-version\fR] [\fB\-\-json\fR] [\fB\-\-tutor\fR] [\fB\-\-doctor\fR] [\fB\-\-export\-settings\fR] [\fB\-\-import\-settings\fR] [\fB\-\-mcp\fR] [\fB\-\-remote\-agent\fR] [\fB\-\-plugin\fR] [\fB\-\-wait\fR] [\fB\-\-new\-window\fR] [\fB\-\-notebook\-text\fR] [\fB\-\-script\fR] [\fB\-\-size\fR] [\fB\-\-config\-dir\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fIFILES\fR] 
+\fBvix\fR [\fB\-l\fR|\fB\-\-locale\fR] [\fB\-\-diff\fR] [\fB\-V\fR|\fB\-\-version\fR] [\fB\-\-json\fR] [\fB\-\-tutor\fR] [\fB\-\-doctor\fR] [\fB\-\-export\-settings\fR] [\fB\-\-import\-settings\fR] [\fB\-\-mcp\fR] [\fB\-\-remote\-agent\fR] [\fB\-\-plugin\fR] [\fB\-\-wait\fR] [\fB\-\-new\-window\fR] [\fB\-\-notebook\-text\fR] [\fB\-\-script\fR] [\fB\-\-size\fR] [\fB\-\-config\-dir\fR] [\fB\-\-mcp\-suggest\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fIFILES\fR] 
 .SH DESCRIPTION
 Vix: Simple Terminal Rust IDE
 .SH OPTIONS
@@ -59,6 +59,9 @@ The screen a script plays on, in cells (default 120x40). Only with a script
 .TP
 \fB\-\-config\-dir\fR \fI<DIR>\fR
 Keep configuration, the session, recent files, history, data and state under `DIR` (`DIR/config/vix`, `DIR/data/vix`, `DIR/state/vix`) instead of the user\*(Aqs own folders, so a run neither reads nor changes them; such a run never forwards to a running Vix. `VIX_CONFIG_DIR` names the folder when the flag is not given
+.TP
+\fB\-\-mcp\-suggest\fR
+With \-\-mcp: also offer the suggest_edit tool, so a client can propose an edit that waits for your review in Vix; nothing is written until you accept it. Off by default. See `spec/mcp\-server` (T1053)
 .TP
 \fB\-h\fR, \fB\-\-help\fR
 Print help

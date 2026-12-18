@@ -13736,6 +13736,12 @@ taken. Order: T1054 (small), then T1053, then T1055.
   `read_only_paths` and a size cap apply; tests cover a suggestion end to
   end, a stale hash, a refused path and the flag off; `spec/mcp-server`
   describes it.
+  Progress 2026-12-18: the MCP side is done (`--mcp-suggest`, `read_buffer`
+  hashes, `suggest_edit` queuing in `.vix/suggestions/`, the `read_only_paths`
+  refusal, tests, spec). Still to do: Vix opening queued suggestions in the
+  hunk review (through T1048's socket, else on the next start), and a project
+  trust check (Vix's trust is per feature today; which one gates this needs
+  deciding).
 
 - [x] **T1054 — One-command install of Vix's MCP server in agent clients.**
   Acceptance: the repository carries a Claude Code plugin marketplace

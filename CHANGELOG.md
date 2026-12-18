@@ -6,6 +6,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Added: `vix --mcp --mcp-suggest` offers MCP clients a `suggest_edit` tool that queues a proposed edit for review in `.vix/suggestions/` without writing the file; `read_buffer` now returns a content hash the suggestion must match. Opening the queue in Vix's review is still to come (T1053).
 - Added: a review comment whose code is gone from the diff (its file, its line and its context all removed) is now marked orphaned rather than outdated, in the review buffer and in the Markdown and JSON exports; one whose line only changed stays outdated (T1055).
 - Fixed: in Org, one Undo after toggling a checkbox or cycling a TODO keyword takes back the whole change; it used to undo only the updated statistics cookie, leaving the box ticked (found by the new undo sweep, T1026).
 - Changed: typing with several carets also undoes a word at a time (T1025).
