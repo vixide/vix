@@ -4,8 +4,7 @@
 //! internal links (store/insert/follow), archive, tags/properties,
 //! timestamps/planning (SCHEDULED/DEADLINE), emphasis markup, capture
 //! end-to-end (chooser, template fields, review, filing, clock), and the
-//! built-in agenda (file scoping, view building, the agenda buffer's own
-//! key handling).
+//! built-in agenda (file scoping, view building, the agenda buffer's own key handling).
 //!
 //! Moved out of `app.rs` verbatim (T141, slice 9 -- the largest single
 //! slice of this epic, but unlike `git`/`scripts`/`lsp_dap` it turned out to
@@ -45,8 +44,7 @@ use super::{
 };
 
 impl App {
-    /// Dispatch an `org.*` action against the active buffer. Returns `true` if
-    /// `action` was an Org command.
+    /// Dispatch an `org.*` action against the active buffer. Returns `true` if `action` was an Org command.
     pub(super) fn org_action(&mut self, action: &str) -> bool {
         // A read-only buffer refuses every Org/node command that rewrites it
         // (or asks for input only to rewrite it), as `edit.*` does.
@@ -62,10 +60,7 @@ impl App {
             }
             "org.promote" => self.org_rewrite_line(crate::org::promote),
             "org.demote" => self.org_rewrite_line(crate::org::demote),
-            "org.cycle_todo" => {
-                self.org_rewrite_line(Self::cycle_todo_now);
-                self.org_refresh_statistics();
-            }
+            "org.cycle_todo" => self.org_rewrite(Self::cycle_todo_now, true),
             "org.priority.up" => self.org_priority(true),
             "org.priority.down" => self.org_priority(false),
             a @ ("org.todo.next"
@@ -74,10 +69,7 @@ impl App {
             | "org.todo.previous_set") => {
                 self.org_todo_step(a);
             }
-            "org.toggle_checkbox" => {
-                self.org_rewrite_line(crate::org::toggle_checkbox);
-                self.org_refresh_statistics();
-            }
+            "org.toggle_checkbox" => self.org_rewrite(crate::org::toggle_checkbox, true),
             "org.ctrl_c_ctrl_c" => self.org_ctrl_c_ctrl_c(),
             "org.close_note" => self.org_begin_close_note(),
             "org.update_statistics" => self.org_refresh_statistics(),
@@ -244,12 +236,23 @@ impl App {
     /// Run an Org transform that rewrites the buffer based on the cursor line
     /// (promote/demote/cycle-todo/toggle-checkbox), keeping the cursor's line.
     fn org_rewrite_line(&mut self, f: fn(&str, usize) -> Option<String>) {
+        self.org_rewrite(f, false);
+    }
+
+    /// [`Self::org_rewrite_line`], with every checkbox parent and statistics
+    /// cookie recomputed in the same edit when `statistics`, so one Undo takes back both (T1026).
+    fn org_rewrite(&mut self, f: fn(&str, usize) -> Option<String>, statistics: bool) {
         let Some(tab) = self.editor.active_tab_mut() else {
             return;
         };
         let line = tab.editor.cursor_line();
         let text = tab.editor.get_content();
         if let Some(new) = f(&text, line) {
+            let new = if statistics {
+                crate::org::update_statistics(&new)
+            } else {
+                new
+            };
             tab.editor.set_content(&new);
             tab.editor.set_cursor_line(line);
             tab.dirty = true;
@@ -1095,8 +1098,7 @@ impl App {
     /// Start capturing with the `org_capture_templates` entry whose `key`
     /// matches (the fixed **Capture → Anything…/Task…/Babel…/Note…/Contact…**
     /// menu items resolve to the built-in `"a"`/`"t"`/`"b"`/`"n"`/`"c"`
-    /// templates this way). Reports
-    /// a status message instead if no such template is configured.
+    /// templates this way). Reports a status message instead if no such template is configured.
     pub(super) fn start_capture_by_key(&mut self, key: &str) {
         let Some(template) = self
             .settings
@@ -1210,8 +1212,7 @@ impl App {
 
     /// Expand and wrap the active capture's template. Files it immediately
     /// when the template sets `immediate_finish`; otherwise opens a final
-    /// review buffer (multiline, Alt+Enter = newline) the user can edit
-    /// before filing.
+    /// review buffer (multiline, Alt+Enter = newline) the user can edit before filing.
     fn finish_capture(&mut self) {
         let Some(pc) = self.pending_capture.take() else {
             return;
@@ -1362,8 +1363,7 @@ impl App {
     }
 
     /// File `wrapped` under the headline/node carrying `:ID: id`, searching
-    /// every project `.org` file. Reports and returns `false` if no such id
-    /// is found.
+    /// every project `.org` file. Reports and returns `false` if no such id is found.
     fn file_capture_by_id(
         &mut self,
         id: &str,
