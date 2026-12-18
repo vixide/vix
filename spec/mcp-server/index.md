@@ -306,13 +306,24 @@ and a call is refused as an unknown tool.
   `.vix/suggestions/` under the workspace root, written whole or not at all,
   and the result names it. The tool is annotated `readOnlyHint: false`,
   `destructiveHint: false`.
-- Not yet: the running Vix opening queued suggestions in the hunk review ACP
-  agents' writes use (through T1048's socket, else on the next start). Until
-  then they wait in `.vix/suggestions/`.
+- Vix (a build with the `ai` feature) takes the oldest queued suggestion with
+  its once-a-second file check (`App::mcp_take_suggestion`,
+  `tui/src/app/mcp_suggestions.rs`), so one made while Vix runs opens within a
+  second and one made while it was closed opens at the next start. It opens
+  as a coding agent's write does (`acp_write`): a pending review of the whole
+  file, accepted or rejected hunk by hunk, with the same containment and
+  secret checks; one review at a time, the rest wait. A suggestion whose file
+  changed since the client read it (the hash differs from the file's text, or
+  its open buffer's) is dropped with a note (`status.mcp_suggestion_stale`).
+  A suggestion leaves the queue when taken, opened or not. The queue is read
+  rather than pushed through T1048's socket: the file check already runs, and
+  it also covers a Vix started later.
 
 Tests: `crates/vix-mcp-server/src/suggest_tests.rs` (a suggestion end to end,
-a stale hash, refused paths and bad edits, the flag off) and
-`tui/src/mcp_suggest.rs` (the `read_only_paths` refusal).
+a stale hash, refused paths and bad edits, the flag off),
+`tui/src/mcp_suggest.rs` (the `read_only_paths` refusal) and
+`tui/src/app/mcp_suggestions_tests.rs` (a queued suggestion opens for review,
+a stale one is dropped, one review at a time).
 
 ## Not in v1
 
