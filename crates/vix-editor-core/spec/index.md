@@ -535,6 +535,33 @@ or a folded state other than the last has another branch (folding would
 lose it). `Code::squash_history_since` wraps it and is refused while the
 edit log is on, as Undo is.
 
+### Typing is one undo step per word (T1025)
+
+`Code::commit` folds one-character insertions typed at the advancing caret
+into one undo state (`crates/vix-editor-core/src/code/coalesce.rs`), so one Undo takes back a word,
+not a letter, and the 1,000-state cap holds about 1,000 words; Backspace and
+Delete runs fold the same way. A run is sealed (the next character starts a
+new step):
+
+- after a typed space, tab or newline, which stays in the step it ends
+  (`hello world` undoes to `hello `, then to nothing);
+- at any edit that is not one typed or deleted character: a paste, a newline
+  with its indent, a replaced selection, a multi-caret edit;
+- at a character typed anywhere but where the last one ended, which is how a
+  caret move or click shows (a move away and back to the same place does not
+  seal);
+- when typing turns into deleting or back;
+- after an Undo, a Redo or `set_history`;
+- after a pause longer than the undo pause, 1 s by default
+  (`Code::set_undo_pause`; `Duration::ZERO` makes every character its own
+  step, as before);
+- whenever the host calls the public `Code::seal_undo_step`: the App does on a
+  focus change and at each Vi or Spacemacs Normal-mode command, so the Vi
+  keymap's `squash_history_since` folds exactly the session it did before.
+
+Folding uses `History::squash_since`; nothing is joined while the edit log is
+on. Tests: `crates/vix-editor-core/src/code/coalesce_tests.rs`, one per rule.
+
 ### History cap (`max_items`)
 
 `History::new(max_items)` bounds the number of live states (`0` means

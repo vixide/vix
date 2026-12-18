@@ -15,6 +15,7 @@
 
 use crate::history::History;
 
+mod coalesce;
 mod undo;
 use crate::selection::Selection;
 use crate::utils::{calculate_end_position, comment as lang_comment, count_indent_units, indent};
@@ -104,8 +105,7 @@ fn add_u64_or(a: u64, b: u64, fallback: u64) -> u64 {
     a.checked_add(b).unwrap_or(fallback)
 }
 
-/// Bump this thread's [`full_text_scans`] counter (called by the whole-buffer
-/// passes only).
+/// Bump this thread's [`full_text_scans`] counter (called by the whole-buffer passes only).
 fn note_full_text_scan() {
     // A diagnostic counter: after 2^64 scans it starts over at 0.
     FULL_TEXT_SCANS.with(|n| n.set(add_u64_or(n.get(), 1, 0)));

@@ -22,10 +22,19 @@ use super::App;
 use crate::settings::AutoSave;
 
 impl App {
+    /// End the active buffer's typing run, so the next typed character starts
+    /// a new undo step (T1025): on a focus change and each Vi Normal-mode key.
+    pub(super) fn seal_typing(&mut self) {
+        if let Some(tab) = self.editor.active_tab_mut() {
+            tab.editor.code_mut().seal_undo_step();
+        }
+    }
+
     /// The terminal window gained focus: run the external-change check
     /// (reload clean buffers, warn about dirty ones) now, bypassing its
     /// one-second throttle.
     pub fn on_focus_gained(&mut self) {
+        self.seal_typing();
         self.last_disk_poll = None;
         self.poll_file_changes();
     }
@@ -36,6 +45,7 @@ impl App {
     /// active; a failed write stops there and leaves its tab active. Any
     /// other `auto_save` mode does nothing here.
     pub fn on_focus_lost(&mut self) {
+        self.seal_typing();
         if self.settings.editor_behavior.auto_save != AutoSave::FocusLost {
             return;
         }

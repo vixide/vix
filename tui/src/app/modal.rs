@@ -105,9 +105,9 @@ impl App {
             && self.modal_operator_count == 1
         {
             self.modal_recording.clear();
-            // Where this command's change starts in the undo tree (T837):
-            // leaving the Insert mode it may go on into folds everything
-            // since into one undo step.
+            // Where this command's change starts in the undo tree (T837): leaving the Insert
+            // mode it may go on into folds everything since into one undo step (sealed, T1025).
+            self.seal_typing();
             self.modal_recording_seq = self.modal_history_seq();
         }
         self.modal_recording.push(key);
