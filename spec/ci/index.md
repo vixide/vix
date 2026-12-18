@@ -601,7 +601,7 @@ No crate is excluded today: every workspace crate has a crates.io release
 (the last ones excluded -- `vix-cowork*`, `vix-im*`, `vix-oci*`, `vix-jupyter*`,
 `vix-acp`, `vix-mcp-server`, `vix-authority`, `vix-large-file` and the rest --
 have been published since 2.0.0, and all passed against 3.1.0 when their
-excludes were dropped). Earlier, `vix-matrix-protocol` was excluded until its
+excludes were dropped; `vix-edit-plan` and `vix-data-grid` were the last two, dropped on 2026-12-18 once their 3.3.0 releases were two days old). Earlier, `vix-matrix-protocol` was excluded until its
 first publish in 2.0.2, and `vix-input` and `vix-tui` until 1.8.0 (T644).
 `scripts/check` runs the
 same command and skips it with a note when `cargo-semver-checks` (>= 0.51) isn't
