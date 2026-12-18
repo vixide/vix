@@ -158,8 +158,41 @@ fn without_the_flag_there_is_no_tool() {
 #[test]
 fn the_hash_is_fnv1a_of_the_bytes() {
     assert_eq!(crate::suggest::content_hash(""), "cbf29ce484222325");
+    // The published FNV-1a 64 test vectors.
+    assert_eq!(crate::suggest::content_hash("a"), "af63dc4c8601ec8c");
+    assert_eq!(crate::suggest::content_hash("foobar"), "85944171f73967e8");
     assert_ne!(
         crate::suggest::content_hash("a"),
         crate::suggest::content_hash("b")
     );
+}
+
+#[test]
+fn lines_out_of_range_and_the_size_cap_are_refused() {
+    let (mut s, root, queue) = server("ranges", true);
+    let hash = crate::suggest::content_hash(&fs::read_to_string(root.join("a.txt")).unwrap());
+    let one = |start: u64, end: u64, text: &str| json!({"path": "a.txt", "hash": hash, "edits": [{"start_line": start, "end_line": end, "text": text}]});
+    for (args, why) in [
+        (one(0, 1, "x\n"), "line 0"),
+        (one(3, 1, "x\n"), "end before start - 1"),
+    ] {
+        assert_eq!(
+            call(&mut s, "suggest_edit", &args)["result"]["isError"],
+            true,
+            "{why}"
+        );
+    }
+    assert!(!queue.exists());
+    // Exactly at the cap is queued; a byte over it is refused.
+    let cap = crate::suggest::MAX_SUGGESTION_BYTES;
+    let rest = "one\ntwo\n".len(); // lines 1 and 2 are kept
+    let fits = format!("{}\n", "y".repeat(cap - rest - 1));
+    assert_eq!(
+        call(&mut s, "suggest_edit", &one(3, 3, &fits))["result"]["isError"],
+        false
+    );
+    let over = format!("{}\n", "y".repeat(cap - rest));
+    let reply = call(&mut s, "suggest_edit", &one(3, 3, &over));
+    assert!(reply.to_string().contains("byte limit"), "{reply}");
+    assert_eq!(cap, 1024 * 1024);
 }
