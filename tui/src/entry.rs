@@ -60,8 +60,7 @@ fn background_from(
 const BACKGROUND_QUERY_TIMEOUT: Duration = Duration::from_millis(200);
 
 /// Feed one key event from an OSC 11 terminal background reply into `reply`.
-/// Returns `true` when a terminator (`BEL` / `Ctrl+G`, or `\` after `"rgb:"`)
-/// completes the reply.
+/// Returns `true` when a terminator (`BEL` / `Ctrl+G`, or `\` after `"rgb:"`) completes the reply.
 fn feed_osc11_key(reply: &mut String, key: crossterm::event::KeyEvent) -> bool {
     use crossterm::event::{KeyCode, KeyEventKind, KeyModifiers};
     if key.kind == KeyEventKind::Release {
@@ -119,7 +118,13 @@ fn query_background_colour() -> Option<(u8, u8, u8)> {
 /// clipboard; the keyring only for `--mcp`, and only when an MCP client uses
 /// a shared DB connection, T783): `--version`, `--remote-agent` and
 /// `--mcp`. Returns whether one ran; a failed server exits with status 1.
+#[cfg(test)]
 fn run_early_modes(cli: &Cli) -> bool {
+    run_early_modes_with(cli, false)
+}
+
+/// [`run_early_modes`], with `--mcp-suggest` (T1053) when `mcp_suggest`.
+fn run_early_modes_with(cli: &Cli, mcp_suggest: bool) -> bool {
     if let Some(text) = cli.version_text("vix", env!("CARGO_PKG_VERSION")) {
         println!("{text}");
         return true;
@@ -134,7 +139,7 @@ fn run_early_modes(cli: &Cli) -> bool {
     }
     // `--mcp` (T731).
     if cli.mcp {
-        if !crate::mcp::run(&cli.files, cli.locale.as_deref()) {
+        if !crate::mcp::run_with(&cli.files, cli.locale.as_deref(), mcp_suggest) {
             std::process::exit(1);
         }
         return true;
@@ -192,7 +197,7 @@ pub fn run() -> io::Result<()> {
         return Ok(());
     }
 
-    if run_early_modes(&cli) {
+    if run_early_modes_with(&cli, options.mcp_suggest) {
         return Ok(());
     }
     // `--script` (T1037) exits here, so a scripted session never forwards.
@@ -259,8 +264,7 @@ pub fn run() -> io::Result<()> {
     apply_settings_load_warning(&mut app, settings_load_error.as_deref());
     // Graphics support is probed the first time an image is shown, not here:
     // the probe is a round trip of terminal queries every launch would pay
-    // for (T749). Installed before `start`, which may open an image given
-    // on the command line.
+    // for (T749). Installed before `start`, which may open an image given on the command line.
     #[cfg(feature = "image")]
     {
         app.image_probe = Some(probe_terminal_graphics);
@@ -273,8 +277,7 @@ pub fn run() -> io::Result<()> {
     // image or PDF named on the command line runs the graphics probe, which
     // needs raw mode to read the answer. The library's probe (still used on
     // Windows) puts back the terminal mode it found from a thread when it
-    // finishes; if that were cooked mode, every key would echo and none would
-    // reach Vix.
+    // finishes; if that were cooked mode, every key would echo and none would reach Vix.
     let mut terminal = ratatui::init();
     // Wrap ratatui's panic hook so the extra terminal modes Vix turns on below
     // (hover mouse, mouse capture, bracketed paste, focus change, kitty
@@ -343,8 +346,7 @@ fn run_post_settings_modes(cli: &Cli, settings: &Settings) -> bool {
     handle_settings_bundle_flags(cli, settings)
 }
 
-/// `--notebook-text` (T804): the notebook at `path` as plain text, or why
-/// it cannot be read.
+/// `--notebook-text` (T804): the notebook at `path` as plain text, or why it cannot be read.
 fn notebook_text(path: &Path) -> Result<String, String> {
     use vix_jupyter_core::notebook::{self, MAX_NOTEBOOK_BYTES, Notebook};
     let size = std::fs::metadata(path).map_err(|e| e.to_string())?.len();
@@ -569,8 +571,7 @@ const MAX_EVENTS_PER_FRAME: usize = 512;
 const MAX_EVENT_BURST: Duration = Duration::from_millis(8);
 
 /// Forward one terminal event to the app: the one place crossterm events
-/// become backend-neutral `vix-input` events (the GUI front end converts its
-/// own).
+/// become backend-neutral `vix-input` events (the GUI front end converts its own).
 fn handle_event(app: &mut App, event: Event) {
     match event {
         Event::Key(key) => app.on_key(key.into()),
@@ -627,8 +628,7 @@ fn cursor_shape_change(from: TerminalCursor, to: TerminalCursor) -> Option<SetCu
 }
 
 /// Disable every extra terminal mode Vix enabled, plus synchronized update
-/// (in case a panic happened mid-frame). Safe to call from both normal
-/// teardown and the panic hook.
+/// (in case a panic happened mid-frame). Safe to call from both normal teardown and the panic hook.
 fn disable_extra_terminal_modes() {
     let _ = execute!(io::stdout(), EndSynchronizedUpdate);
     let _ = write!(io::stdout(), "\x1b[?1003l");

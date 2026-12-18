@@ -142,6 +142,8 @@ const SIZE: &str = "size";
 
 /// The id of `--config-dir` in [`command`]'s matches.
 const CONFIG_DIR: &str = "config_dir";
+/// The `--mcp-suggest` argument's id.
+const MCP_SUGGEST: &str = "mcp_suggest";
 
 /// The environment variable that names a script when `--script` is not
 /// given (T1037).
@@ -212,6 +214,8 @@ pub struct Options {
     /// `--config-dir DIR`, else [`CONFIG_DIR_ENV`]: keep configuration,
     /// data and state under `DIR` instead of the user's own folders.
     pub config_dir: Option<std::path::PathBuf>,
+    /// `--mcp-suggest` (with `--mcp`): offer MCP clients `suggest_edit` (T1053).
+    pub mcp_suggest: bool,
 }
 
 impl Options {
@@ -287,6 +291,17 @@ pub fn command() -> clap::Command {
                  when the flag is not given",
             ),
     )
+    .arg(
+        clap::Arg::new(MCP_SUGGEST)
+            .long("mcp-suggest")
+            .action(clap::ArgAction::SetTrue)
+            .requires("mcp")
+            .help(
+                "With --mcp: also offer the suggest_edit tool, so a client can propose an \
+                 edit that waits for your review in Vix; nothing is written until you accept \
+                 it. Off by default. See `spec/mcp-server` (T1053)",
+            ),
+    )
 }
 
 /// Parse `args` (the program name first) with [`command`]: the [`Cli`], and
@@ -320,6 +335,7 @@ where
         script: path(SCRIPT).or_else(|| from_env(SCRIPT_ENV)),
         size: matches.get_one::<ScreenSize>(SIZE).copied(),
         config_dir: path(CONFIG_DIR).or_else(|| from_env(CONFIG_DIR_ENV)),
+        mcp_suggest: matches.get_flag(MCP_SUGGEST),
     };
     if options.size.is_some() && options.script.is_none() {
         return Err(cmd.error(
