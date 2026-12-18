@@ -310,3 +310,65 @@ fn percent_coding_round_trips() {
     assert_eq!(percent_encode("a b#%.md", false), "a%20b%23%25.md");
     assert_eq!(percent_encode("a b.md", true), "a b.md");
 }
+
+/// The parser's edges: escapes and nesting in a link's text and destination,
+/// titles, fences and code spans, and wiki links that are not links.
+#[test]
+fn inline_and_wiki_link_edges() {
+    let one = |t: &str| {
+        let found = links(t);
+        assert_eq!(found.len(), 1, "{t}: {found:?}");
+        found.into_iter().next().unwrap()
+    };
+    assert_eq!(one(r"[a \] b](x.md)").label.as_deref(), Some(r"a \] b"));
+    assert_eq!(one("[a [b] c](x.md)").label.as_deref(), Some("a [b] c"));
+    assert_eq!(one(r"[t](a\)b.md)").path, r"a\)b.md");
+    assert_eq!(one("[t](a(b)c.md)").path, "a(b)c.md");
+    assert_eq!(one("[t](x.md 'T')").path, "x.md");
+    assert_eq!(one("[t](x.md (T))").path, "x.md");
+    assert!(
+        links("[t](x.md 'T)").is_empty(),
+        "a title that does not end"
+    );
+    assert!(links("[[]]").is_empty() && links("[[a[b]]").is_empty());
+    assert!(
+        links("``a`[l](y.md)`` text").is_empty(),
+        "inside a double-backtick span"
+    );
+    assert!(
+        links("~~~ `x`\n[l](y.md)\n~~~").is_empty(),
+        "a tilde fence may hold backticks"
+    );
+    assert_eq!(
+        links("```js`\n[l](y.md)").len(),
+        1,
+        "a backtick in a backtick info string: no fence"
+    );
+    assert_eq!(percent_encode("a<b>.md", true), "a%3Cb%3E.md");
+    for out in ["", "https://x.org", "mailto:a@b", "#head"] {
+        assert!(external(out), "{out}");
+    }
+    assert!(!external("a.md"));
+}
+
+/// A notes set reports when it is empty; a path written with a leading
+/// `./` under an empty root still names its note; an inline link without
+/// an extension, or to a URL, names no note.
+#[test]
+fn notes_emptiness_dot_paths_and_unresolved_links() {
+    assert!(notes(&[]).is_empty());
+    let set = notes(&["a.md", "b"]);
+    assert!(!set.is_empty());
+    assert!(!Notes::new("", [PathBuf::from("./a.md")]).is_empty());
+    let link = |t: &str| links(t).into_iter().next().unwrap();
+    assert_eq!(set.resolve(&p("x.md"), &link("[a](a.md)")), Some(p("a.md")));
+    assert_eq!(
+        set.resolve(&p("x.md"), &link("[b](b)")),
+        None,
+        "no extension"
+    );
+    assert_eq!(
+        set.resolve(&p("x.md"), &link("[w](https://x.org/a.md)")),
+        None
+    );
+}
