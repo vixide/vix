@@ -253,9 +253,12 @@ mod tests {
         false
     }
 
-    /// The integration a real zsh and bash start with marks each command,
-    /// read by the reader thread: the shell's own startup options and
-    /// environment, a home of its own (so no one's startup files run).
+    /// The integration a real zsh, bash and fish start with marks each
+    /// command, read by the reader thread: the shell's own startup options
+    /// and environment, a home of its own (so no one's startup files run).
+    /// A shell that is not installed is skipped. Fish 4 prints its own marks
+    /// and waits for the answer to its device attributes query before its
+    /// first prompt; unanswered, it gives up after 10 seconds and says so.
     #[test]
     fn real_shells_started_with_the_integration_mark_their_commands() {
         use crate::integration::{Shell, prepare};
@@ -264,7 +267,18 @@ mod tests {
         std::fs::create_dir_all(&home).unwrap();
         std::fs::write(home.join(".zshrc"), "PS1='%% '\n").unwrap();
         std::fs::write(home.join(".bashrc"), "PS1='$ '\n").unwrap();
-        for (program, shell) in [("bash", Shell::Bash), ("zsh", Shell::Zsh)] {
+        let fish_config = home.join(".config").join("fish");
+        std::fs::create_dir_all(&fish_config).unwrap();
+        std::fs::write(
+            fish_config.join("config.fish"),
+            "set -g fish_greeting\nfunction fish_prompt; printf '$ '; end\n",
+        )
+        .unwrap();
+        for (program, shell, answer) in [
+            ("bash", Shell::Bash, "echo vix-$((6*7))\r"),
+            ("zsh", Shell::Zsh, "echo vix-$((6*7))\r"),
+            ("fish", Shell::Fish, "echo vix-(math '6*7')\r"),
+        ] {
             let Some(path) = ["/bin", "/usr/bin", "/usr/local/bin", "/opt/homebrew/bin"]
                 .iter()
                 .map(|d| std::path::Path::new(d).join(program))
@@ -275,8 +289,14 @@ mod tests {
             let integration = prepare(shell, &dir.join("integration"), None).unwrap();
             let mut env = integration.env.clone();
             env.push(("HOME".into(), home.clone().into_os_string()));
+            for (key, dir) in [
+                ("XDG_CONFIG_HOME", ".config"),
+                ("XDG_DATA_HOME", ".local/share"),
+            ] {
+                env.push((key.into(), home.join(dir).into_os_string()));
+            }
             let mut term =
-                Terminal::open_command_env(&path, &integration.args, &env, &home, 10, 60, 200)
+                Terminal::open_command_env(&path, &integration.args, &env, &home, 30, 60, 200)
                     .expect("a shell on a PTY");
             assert!(
                 wait_for(&term, |c| !c.is_empty()),
@@ -290,7 +310,7 @@ mod tests {
                 "{program}: {:?}",
                 term.commands()
             );
-            term.send_bytes(b"echo vix-$((6*7))\r");
+            term.send_bytes(answer.as_bytes());
             assert!(
                 wait_for(&term, |c| c
                     .iter()
@@ -299,6 +319,11 @@ mod tests {
                 term.commands()
             );
             assert_eq!(term.copy_output().as_deref(), Some("vix-42"), "{program}");
+            let screen = term.lock().screen().contents();
+            assert!(
+                !screen.contains("Device Attribute"),
+                "{program} waited for an answer: {screen}"
+            );
         }
         let _ = std::fs::remove_dir_all(&dir);
     }

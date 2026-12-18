@@ -1180,3 +1180,5 @@ getpeereid
 multisort
 guicore
 secp
+XTVERSION
+XTGETTCAP

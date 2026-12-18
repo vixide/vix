@@ -1,0 +1,8 @@
+[?u[>0q]11;?\[?1049hP+q696e646e\P+q71756572792d6f732d6e616d65\[?1049l[0c]7;file://host/home/user]0;~\[m]11;?\[6n[0c[?2004h[?2031h[>4;1m=]133;A;click_events=1\$ ]133;B\[K[2Cecho [7C[?2004l[?2031l[>4;0m>hello[12C[10Decho [36mhello[39m[12C
+[m]133;C;cmdline_url=echo%20hello\]0;echo hello ~\[mhello
+]133;D;0\[?25h[2m⏎[m                                                                               ⏎ [K]7;file://host/home/user]0;~\[m]11;?\[6n[0c[?2004h[?2031h[>4;1m=]133;A;click_events=1\$ ]133;B\[K[2C[?2004l[?2031l[>4;0m>false[7C
+[m]133;C;cmdline_url=false\]0;false ~\[m]133;D;1\[?25h[2m⏎[m                                                                               ⏎ [K]7;file://host/home/user]0;~\[m]11;?\[6n[0c[?2004h[?2031h[>4;1m=]133;A;click_events=1\$ ]133;B\[K[2Cprintf [9C[?2004l[?2031l[>4;0m>'a\nb\nc\n'[20C[18Dprintf [33m'a\nb\nc\n'[39m[20C
+[m]133;C;cmdline_url=printf%20%27a%5Cnb%5Cnc%5Cn%27\]0;printf 'a\nb\nc\n' ~\[ma
+b
+c
+]133;D;0\[?25h[2m⏎[m                                                                               ⏎ [K]7;file://host/home/user]0;~\[m]11;?\[6n[0c[?2004h[?2031h[>4;1m=]133;A;click_events=1\$ ]133;B\[K[2Cexit[6C[4Dexit[6C[90m [39m[6C
