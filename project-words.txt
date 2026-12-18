@@ -1186,3 +1186,4 @@ XTGETTCAP
 Inuvik
 tzdata
 zoneinfo
+Aaiun

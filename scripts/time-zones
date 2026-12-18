@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+"""Refresh crates/vix-time-zone-model/src/zones.rs from the system tz database.
+
+    scripts/time-zones [YYYY-MM-DD]
+
+For every zone already in the table it recomputes, with Python's zoneinfo
+(the system tz database, or the `tzdata` package when there is none), the
+values for the twelve months from the given date (default: today), sampled on
+the 1st and 15th of each month at 12:00 UTC:
+
+- std_offset_minutes: the lowest offset in that year, the zone's clock when it
+  is not on daylight time;
+- has_dst: whether the offset changes within that year;
+- abbrev: the zone's abbreviation at the first sample with that offset.
+
+Zone names and their order are kept; only those three fields are rewritten,
+so the diff shows exactly what the tz database changed. See
+crates/vix-time-zone-model/spec/index.md, "Data and offsets".
+"""
+
+import re
+import sys
+from datetime import date, datetime, timezone
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+TABLE = Path(__file__).resolve().parent.parent / "crates/vix-time-zone-model/src/zones.rs"
+ENTRY = re.compile(
+    r'(name: "(?P<name>[^"]+)",\s*std_offset_minutes: )(?P<off>-?\d+)'
+    r'(,\s*has_dst: )(?P<dst>true|false)(,\s*abbrev: ")(?P<ab>[^"]*)(")'
+)
+
+
+def samples(start):
+    """The 1st and 15th of each of the twelve months from `start`, at noon UTC."""
+    year, month = start.year, start.month
+    for _ in range(12):
+        for day in (1, 15):
+            yield datetime(year, month, day, 12, tzinfo=timezone.utc)
+        month += 1
+        if month > 12:
+            year, month = year + 1, 1
+
+
+def values(name, start):
+    """(std_offset_minutes, has_dst, abbrev) of `name` for the year from `start`."""
+    zone = ZoneInfo(name)
+    seen = []
+    for t in samples(start):
+        local = t.astimezone(zone)
+        seen.append((int(local.utcoffset().total_seconds() // 60), local.tzname()))
+    low = min(off for off, _ in seen)
+    abbrev = next(ab for off, ab in seen if off == low)
+    return low, any(off != low for off, _ in seen), abbrev
+
+
+def main():
+    start = date.fromisoformat(sys.argv[1]) if len(sys.argv) > 1 else date.today()
+    text = TABLE.read_text()
+    changed = []
+
+    def refresh(m):
+        off, dst, ab = values(m["name"], start)
+        old = (int(m["off"]), m["dst"] == "true", m["ab"])
+        if (off, dst, ab) != old:
+            changed.append(f'{m["name"]}: {old} -> {(off, dst, ab)}')
+        return f'{m[1]}{off}{m[4]}{"true" if dst else "false"}{m[6]}{ab}{m[8]}'
+
+    TABLE.write_text(ENTRY.sub(refresh, text))
+    for line in changed:
+        print(line)
+    print(f"{len(changed)} zone(s) changed for the year from {start}")
+
+
+if __name__ == "__main__":
+    main()
