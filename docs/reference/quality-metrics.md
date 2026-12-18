@@ -26,7 +26,7 @@ Every other number (crates, tests, keys, allowlist entries) is exact.
 | Lines of Rust in `src/` | 424,000 |
 | Lines of Rust in `tests/` | 82,000 |
 | Lines of Rust elsewhere (`benches/`, `examples/`, `build.rs`) | 7,000 |
-| Test functions (`#[test]`, `#[tokio::test]`) | 8,406 |
+| Test functions (`#[test]`, `#[tokio::test]`) | 8,407 |
 | Property tests (`#[test]` in `proptest!`) | 137 in 62 blocks |
 | Fuzz targets (`fuzz/fuzz_targets/`) | 30 |
 | Criterion benchmark files (`benches/`) | 16 |
@@ -147,7 +147,7 @@ file of the crate, property tests included.
 | `vix-clock-panel` | 300 | 0 | 5 | 0 | 0 |
 | `vix-color-converter-tool` | 600 | 0 | 9 | 0 | 0 |
 | `vix-column-view` | 2,000 | 0 | 32 | 0 | 0 |
-| `vix-conflict-tool` | 1,200 | 0 | 34 | 0 | 0 |
+| `vix-conflict-tool` | 1,200 | 0 | 35 | 0 | 0 |
 | `vix-contact-panel` | 100 | 0 | 2 | 0 | 0 |
 | `vix-convert-from-csv-into-json-tool` | <50 | 0 | 1 | 0 | 0 |
 | `vix-convert-from-csv-into-tsv-tool` | <50 | 0 | 1 | 0 | 0 |

@@ -1853,7 +1853,7 @@ fn rebuild_with_resolution(
     conflict: &crate::conflict_tool::Conflict,
     how: crate::conflict_tool::Resolution,
 ) -> (String, usize) {
-    let lines: Vec<&str> = content.split_inclusive('\n').collect();
+    let lines = crate::conflict_tool::split_lines(content); // as the editor cuts (T1036)
     let mut rebuilt = lines.get(..conflict.start).unwrap_or_default().concat();
     rebuilt.push_str(&conflict.resolved(how));
     rebuilt.push_str(

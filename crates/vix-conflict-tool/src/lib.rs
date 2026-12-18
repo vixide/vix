@@ -104,8 +104,16 @@ impl Conflict {
 /// ```
 #[must_use]
 pub fn find_all(text: &str) -> Vec<Conflict> {
-    let lines: Vec<&str> = text.split_inclusive('\n').collect();
+    let lines = split_lines(text);
     blocks(&lines).collect()
+}
+
+/// Split `text` into its lines, each keeping its line end, where the editor
+/// and `similar`'s line diff cut: at `\n`, `\r\n` and a lone `\r` (T1036), so
+/// a conflict's line numbers match the editor's cursor line.
+#[must_use]
+pub fn split_lines(text: &str) -> Vec<&str> {
+    similar::DiffableStr::tokenize_lines(text)
 }
 
 /// Whether `line` is a conflict marker beginning with `marker`.
@@ -251,7 +259,7 @@ impl List {
 /// ```
 #[must_use]
 pub fn find(text: &str, at: usize) -> Option<Conflict> {
-    let lines: Vec<&str> = text.split_inclusive('\n').collect();
+    let lines = split_lines(text);
     // Blocks are in order and disjoint, so the first one ending after `at`
     // either contains `at` or is the first block beginning after it (the
     // "next conflict" fallback).
@@ -263,6 +271,20 @@ mod tests {
     use super::*;
 
     const SAMPLE: &str = "a\n<<<<<<< HEAD\nours1\nours2\n=======\ntheirs1\n>>>>>>> branch\nz\n";
+
+    /// In a file with lone-CR line ends (classic Mac OS) a conflict is found
+    /// on the lines the editor shows, and resolves to whole lines.
+    #[test]
+    fn a_lone_cr_file_has_its_conflicts_on_the_editors_lines() {
+        let text = "a\r<<<<<<< HEAD\rmine\r=======\ryours\r>>>>>>> b\rz\r";
+        let all = find_all(text);
+        assert_eq!(all.len(), 1);
+        assert_eq!((all[0].start, all[0].end), (1, 6));
+        assert_eq!(all[0].ours, "mine\r");
+        let c = find(text, 3).unwrap();
+        assert_eq!(c.resolved(Resolution::Theirs), "yours\r");
+        assert_eq!(split_lines("a\r\nb\rc\nd"), ["a\r\n", "b\r", "c\n", "d"]);
+    }
 
     #[test]
     fn finds_block_under_cursor() {

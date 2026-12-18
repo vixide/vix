@@ -138,9 +138,9 @@ struct Hunk {
     new: Range<usize>,
 }
 
-/// The lines of `text`, each with its ending.
+/// The lines of `text`, each with its ending, cut as `similar`'s diff cuts them.
 fn lines(text: &str) -> Vec<&str> {
-    text.split_inclusive('\n').collect()
+    crate::split_lines(text)
 }
 
 /// The non-equal hunks of a line diff from `base` to `other`.
