@@ -5,7 +5,7 @@
 //!
 //! A run ends (is sealed) after a typed space, tab or newline, which stays
 //! in the run it ends; at an edit that is not one typed character (a paste,
-//! a newline with its indent, a replaced selection, carets that merge); at a
+//! a newline with its indent, a replaced selection or several selections); at a
 //! character typed anywhere but where the last one ended, which is also how a
 //! caret move or a click shows; when typing turns into deleting or back; after
 //! an Undo, a Redo or a restored history; after a pause longer than the undo
@@ -83,7 +83,7 @@ pub(super) struct Typed {
 impl Typed {
     /// `batch` (with the carets around it, `carets`) as one typed or deleted
     /// character at every caret, or `None` for any other edit (longer text,
-    /// a replaced selection, carets that merged or split).
+    /// a replaced selection, a caret that had nothing to delete).
     pub(super) fn of(batch: &EditBatch, carets: &StepCarets) -> Option<Self> {
         if let (Some(before), Some(after)) = (&carets.before, &carets.after) {
             return Self::many(batch, before, after);

@@ -546,9 +546,10 @@ new step):
 - after a typed space, tab or newline, which stays in the step it ends
   (`hello world` undoes to `hello `, then to nothing);
 - at any edit that is not one typed or deleted character at each caret: a
-  paste, a newline with its indent, a replaced selection, carets that merge
-  (several carets continue a run when they start where the last step left
-  them, as recorded for Undo, T1022);
+  paste, a newline with its indent, a replaced or deleted selection (several
+  carets continue a run when they have no selections and start where the
+  last step left them, as recorded for Undo, T1022; carets that meet in a
+  Backspace still continue it);
 - at a character typed anywhere but where the last one ended, which is how a
   caret move or click shows (a move away and back to the same place does not
   seal);

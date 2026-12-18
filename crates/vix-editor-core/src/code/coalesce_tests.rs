@@ -159,3 +159,70 @@ fn a_restored_history_seals() {
     typed(&mut e, "c");
     assert_eq!(undos(&mut e), ["ab", ""]);
 }
+
+/// A caret one place left of where the last character went starts a new
+/// step (only Backspace continues from the character before).
+#[test]
+fn typing_one_place_back_is_a_new_step() {
+    let mut e = ed("");
+    typed(&mut e, "ab");
+    e.set_cursor(1);
+    typed(&mut e, "x");
+    assert_eq!(e.get_content(), "axb");
+    assert_eq!(undos(&mut e), ["ab", ""]);
+}
+
+/// Forward Delete runs join like Backspace runs.
+#[test]
+fn forward_delete_runs_join() {
+    let mut e = ed("abcd");
+    e.set_cursor(0);
+    e.delete();
+    e.delete();
+    e.delete();
+    assert_eq!(e.get_content(), "d");
+    assert_eq!(undos(&mut e), ["abcd"]);
+}
+
+/// Deleting a one-character selection is its own step, not more Backspace.
+#[test]
+fn deleting_a_selection_does_not_join_backspace() {
+    let mut e = ed("abc");
+    e.backspace(); // "ab"
+    e.set_selection(Some(crate::selection::Selection::new(1, 2)));
+    e.backspace(); // removes "b"
+    assert_eq!(e.get_content(), "a");
+    assert_eq!(undos(&mut e), ["ab", "abc"]);
+}
+
+/// With several carets, deleting their one-character selections is a step
+/// of its own, not part of the Backspace run after it; a Backspace whose
+/// carets meet still continues the run.
+#[test]
+fn multi_caret_selections_and_merges_end_a_run() {
+    let mut e = ed("abc\nabc");
+    e.set_caret_anchors(&[(1, 2), (5, 6)]); // "b" on each line selected
+    e.multi_delete(false);
+    e.multi_delete(false);
+    assert_eq!(e.get_content(), "c\nc");
+    assert_eq!(undos(&mut e).first().map(String::as_str), Some("ac\nac"));
+
+    let mut e = ed("abcd");
+    e.set_caret_anchors(&[(2, 2), (4, 4)]);
+    e.multi_delete(false); // "ac", carets at 1 and 2
+    e.multi_delete(false); // "", the two carets merge
+    assert_eq!((e.get_content().as_str(), e.caret_count()), ("", 1));
+    assert_eq!(undos(&mut e), ["abcd"]);
+}
+
+/// A multi-caret Backspace where one caret has nothing to delete (at the
+/// start of the buffer) is not one character at every caret: a new step.
+#[test]
+fn a_caret_with_nothing_to_delete_ends_a_multi_caret_run() {
+    let mut e = ed("xabc");
+    e.set_caret_anchors(&[(1, 1), (4, 4)]);
+    e.multi_delete(false); // "ab" (x and c gone), carets at 0 and 2
+    e.multi_delete(false); // only the second caret deletes
+    assert_eq!(e.get_content(), "a");
+    assert_eq!(undos(&mut e), ["ab", "xabc"]);
+}
