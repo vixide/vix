@@ -40,7 +40,8 @@ impl Code {
             self.notify_changes(&self.current_batch.edits);
             let batch = std::mem::take(&mut self.current_batch);
             let carets = std::mem::take(&mut self.steps.carets);
-            let typed = (self.edit_log.is_none()).then(|| super::coalesce::Typed::of(&batch));
+            let typed =
+                (self.edit_log.is_none()).then(|| super::coalesce::Typed::of(&batch, &carets));
             let before = self.history.current();
             self.history.push_with_carets(batch, carets);
             self.join_typing(typed.flatten(), before);
