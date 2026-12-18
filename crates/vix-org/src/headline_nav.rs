@@ -161,7 +161,8 @@ pub fn sort_children(text: &str, line: usize) -> Option<String> {
     };
     let mut blocks: Vec<(usize, usize)> = Vec::new();
     let mut i = start;
-    while i < end {
+    // Every step lands on `end` at the latest (a block ends there), never past it.
+    while i != end {
         if headline_level(line_at(&lines, i)) == Some(child_level) {
             let (s, e) = subtree_range(&lines, i)?;
             let e = e.min(end);
@@ -257,7 +258,8 @@ pub fn paste_subtree(text: &str, line: usize, clip: &str) -> Option<(String, usi
     };
     // The newline that ends the buffer is not a line of the last subtree:
     // paste before it, as Org does (T1009), not after it.
-    let at = if at == lines.len() && lines.len() > 1 && lines.last() == Some(&"") {
+    // An empty buffer too: Org 9.8.7 pastes there as "* X\n" on line 1.
+    let at = if at == lines.len() && lines.last() == Some(&"") {
         at.saturating_sub(1)
     } else {
         at
@@ -279,6 +281,39 @@ pub use startup::startup_folds;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Pasting into an empty buffer or one holding a newline gives what Org
+    /// 9.8.7 gives (checked in Emacs 31.1): "* X\n" on line 1, and
+    /// "\n* X\n" on line 2.
+    #[test]
+    fn pasting_into_an_empty_buffer_matches_org() {
+        assert_eq!(
+            paste_subtree("", 0, "* X\n"),
+            Some(("* X\n".to_string(), 0))
+        );
+        assert_eq!(
+            paste_subtree("\n", 0, "* X\n"),
+            Some(("\n* X\n".to_string(), 1))
+        );
+    }
+
+    /// Parent and previous headline: a body line's parent is its headline, a
+    /// headline's is the nearest above with a lower level (a sibling is not
+    /// one), and the previous headline is the nearest one above.
+    #[test]
+    fn parent_and_previous_headlines() {
+        let doc = "* A\n** B\nbody\n** C\n* D";
+        assert_eq!(nav_parent(doc, 2), Some(1), "a body line's headline");
+        assert_eq!(
+            nav_parent(doc, 3),
+            Some(0),
+            "C's parent is A, not its sibling B"
+        );
+        assert_eq!(nav_parent(doc, 4), None, "top level");
+        assert_eq!(nav_prev(doc, 3), Some(1));
+        assert_eq!(nav_prev(doc, 4), Some(3));
+        assert_eq!(nav_prev(doc, 0), None);
+    }
 
     #[test]
     fn refile_to_earlier_target_keeps_target_end_index() {
