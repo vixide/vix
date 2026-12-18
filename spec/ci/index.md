@@ -468,9 +468,9 @@ invariants, so a failure is a real bug. The job fails and uploads the crashing i
 `scripts/smoke-terminal.script` where there is a POSIX shell, on Linux, macOS
 and Windows, on every `v*` tag, on Mondays and on manual dispatch. The screens
 the scripts save (`smoke-out/`) are uploaded as one artifact per system, pass
-or fail. Linux and macOS must pass; Windows runs but is advisory
-(`continue-on-error`) until the scripts are brought up there. It never blocks a
-merge, and a failing scheduled run opens a GitHub issue, *"Smoke session run
+or fail. All three must pass: the first run (2026-12-18) played the smoke
+script on Windows too; only the terminal script, which types POSIX shell
+syntax, is skipped there. It never blocks a merge, and a failing scheduled run opens a GitHub issue, *"Smoke session run
 failed"*, unless one is already open. The same scripts run under `cargo test`
 (`tui/tests/script_smoke.rs`) on every push, against the debug build.
 

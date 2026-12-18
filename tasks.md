@@ -13551,10 +13551,10 @@ and T1039, then T1038; T1040 needs the maintainer.
   `scripts/smoke.script` runs under `cargo test`
   (`tui/tests/script_smoke.rs`). The CI workflow (TUI): 2026-12-18,
   `.github/workflows/smoke.yml` plays both smoke scripts with the release
-  build on Linux and macOS (Windows advisory) on tags, weekly and on demand,
-  uploading the screens (spec/ci "Smoke session"). Left: the GUIs' hosts and
-  their CI runs (Xvfb), the VHS demo from a script, the control socket,
-  Windows.
+  build on Linux, macOS and Windows (the smoke script passes on all three;
+  the terminal script is Unix-only) on tags, weekly and on demand, uploading
+  the screens (spec/ci "Smoke session"). Left: the GUIs' hosts and their CI
+  runs (Xvfb), the VHS demo from a script, the control socket.
 
 - [x] **T1038 — Terminal shell integration.** (Done: `vix-terminal`'s
   `ShellMarks` reads OSC 133 marks through the parser; marks beside each
