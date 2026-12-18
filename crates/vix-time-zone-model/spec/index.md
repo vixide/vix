@@ -18,9 +18,14 @@ The chosen zone's canonical name is saved in `settings.time_zone` (default
 
 The model is the full IANA **canonical** zone list (one entry per name from the
 system tz database `zone.tab`), each carrying its **standard** (non-DST) UTC
-offset, a DST flag, and the standard-period abbreviation. The table is generated
-from the system tz database (see `crates/vix-time-zone-model/spec/index.md` for the
-regeneration script).
+offset, a DST flag, and the standard-period abbreviation. The table was generated
+from the system tz database with Python `zoneinfo`; no generator script is
+checked in. Four entries were since updated by hand to tzdata 2026f, under which
+America/Vancouver, America/Edmonton, America/Inuvik and America/Winnipeg keep
+daylight time all year from 2026-11-01: their standard offsets are now
+UTC−07:00 (MST), UTC−06:00 (CST), UTC−06:00 (CST) and UTC−05:00 (EST), with no
+DST. A test pins those four, checks every offset is a whole quarter hour within
+UTC±14:00, and that no zone in the Americas is east of Greenwich.
 
 Offsets are standard time and do **not** shift with daylight saving — the model
 is pure data with no tz-rule engine. DST-accurate offsets would require the

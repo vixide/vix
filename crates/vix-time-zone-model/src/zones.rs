@@ -2,8 +2,8 @@
 //!
 //! Source: the system tz database `zone.tab` (canonical names) with the
 //! standard (non-DST) UTC offset, a DST flag, and the standard-period
-//! abbreviation computed via Python `zoneinfo`. Regenerate with the script in
-//! this crate's `spec/index.md`.
+//! abbreviation computed via Python `zoneinfo`; four Canadian zones updated by
+//! hand to tzdata 2026f (`spec/index.md`, "Data and offsets").
 
 use crate::Zone;
 
@@ -620,9 +620,9 @@ pub const ZONES: &[Zone] = &[
     },
     Zone {
         name: "America/Edmonton",
-        std_offset_minutes: -420,
-        has_dst: true,
-        abbrev: "MST",
+        std_offset_minutes: -360,
+        has_dst: false,
+        abbrev: "CST",
     },
     Zone {
         name: "America/Eirunepe",
@@ -764,9 +764,9 @@ pub const ZONES: &[Zone] = &[
     },
     Zone {
         name: "America/Inuvik",
-        std_offset_minutes: -420,
-        has_dst: true,
-        abbrev: "MST",
+        std_offset_minutes: -360,
+        has_dst: false,
+        abbrev: "CST",
     },
     Zone {
         name: "America/Iqaluit",
@@ -1166,9 +1166,9 @@ pub const ZONES: &[Zone] = &[
     },
     Zone {
         name: "America/Vancouver",
-        std_offset_minutes: -480,
-        has_dst: true,
-        abbrev: "PST",
+        std_offset_minutes: -420,
+        has_dst: false,
+        abbrev: "MST",
     },
     Zone {
         name: "America/Whitehorse",
@@ -1178,9 +1178,9 @@ pub const ZONES: &[Zone] = &[
     },
     Zone {
         name: "America/Winnipeg",
-        std_offset_minutes: -360,
-        has_dst: true,
-        abbrev: "CST",
+        std_offset_minutes: -300,
+        has_dst: false,
+        abbrev: "EST",
     },
     Zone {
         name: "America/Yakutat",

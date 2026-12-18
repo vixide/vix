@@ -26,7 +26,7 @@ Every other number (crates, tests, keys, allowlist entries) is exact.
 | Lines of Rust in `src/` | 423,000 |
 | Lines of Rust in `tests/` | 82,000 |
 | Lines of Rust elsewhere (`benches/`, `examples/`, `build.rs`) | 7,000 |
-| Test functions (`#[test]`, `#[tokio::test]`) | 8,388 |
+| Test functions (`#[test]`, `#[tokio::test]`) | 8,406 |
 | Property tests (`#[test]` in `proptest!`) | 137 in 62 blocks |
 | Fuzz targets (`fuzz/fuzz_targets/`) | 30 |
 | Criterion benchmark files (`benches/`) | 16 |
@@ -217,14 +217,14 @@ file of the crate, property tests included.
 | `vix-markdown-preview` | 500 | 0 | 13 | 0 | 0 |
 | `vix-matrix-protocol` | 1,100 | 400 | 19 | 4 | 0 |
 | `vix-mcp-server` | 2,600 | 0 | 43 | 0 | 0 |
-| `vix-media-type` | 400 | 0 | 6 | 1 | 0 |
+| `vix-media-type` | 400 | 0 | 7 | 1 | 0 |
 | `vix-menu` | 4,500 | 0 | 28 | 0 | 0 |
 | `vix-modal` | 4,100 | 0 | 110 | 1 | 0 |
 | `vix-nerd-font-picker` | 500 | 0 | 6 | 0 | 0 |
 | `vix-oci` | 2,200 | 200 | 47 | 0 | 0 |
 | `vix-oci-panel` | 1,300 | 0 | 26 | 0 | 0 |
-| `vix-org` | 9,400 | 300 | 181 | 2 | 0 |
-| `vix-org-capture` | 1,300 | 300 | 35 | 0 | 0 |
+| `vix-org` | 9,400 | 300 | 182 | 2 | 0 |
+| `vix-org-capture` | 1,300 | 300 | 36 | 0 | 0 |
 | `vix-org-contacts` | 400 | 0 | 17 | 2 | 0 |
 | `vix-org-table` | 2,900 | 500 | 77 | 2 | 0 |
 | `vix-outline-panel` | 200 | 0 | 4 | 0 | 0 |
@@ -235,7 +235,7 @@ file of the crate, property tests included.
 | `vix-regex-tool` | 200 | 0 | 5 | 0 | 0 |
 | `vix-review` | 2,500 | 0 | 31 | 0 | 0 |
 | `vix-right-dock` | 200 | 0 | 2 | 0 | 0 |
-| `vix-roam` | 2,900 | 0 | 36 | 0 | 0 |
+| `vix-roam` | 3,100 | 0 | 46 | 0 | 0 |
 | `vix-script` | 2,200 | 1,200 | 52 | 0 | 0 |
 | `vix-session` | 1,500 | 0 | 22 | 0 | 0 |
 | `vix-settings` | 2,900 | 0 | 30 | 0 | 0 |
@@ -251,11 +251,11 @@ file of the crate, property tests included.
 | `vix-terminal` | 5,000 | 0 | 73 | 0 | 0 |
 | `vix-test-runner` | 1,500 | 0 | 23 | 0 | 0 |
 | `vix-text-information-panel` | 300 | 0 | 6 | 0 | 0 |
-| `vix-textops` | 2,000 | 0 | 51 | 4 | 0 |
+| `vix-textops` | 2,000 | 0 | 54 | 4 | 0 |
 | `vix-theme` | 600 | 0 | 14 | 0 | 0 |
 | `vix-theme-editor-panel` | 400 | 0 | 7 | 0 | 0 |
 | `vix-theme-model` | 1,200 | 0 | 13 | 0 | 0 |
-| `vix-time-zone-model` | 2,700 | 0 | 4 | 0 | 0 |
+| `vix-time-zone-model` | 2,800 | 0 | 6 | 0 | 0 |
 | `vix-todo-tree` | 500 | 0 | 8 | 0 | 0 |
 | `vix-tui` | 151,200 | 58,800 | 3,279 | 0 | 9 |
 | `vix-tutor` | 500 | 0 | 14 | 0 | 0 |

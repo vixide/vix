@@ -260,6 +260,32 @@ impl Panel {
 mod tests {
     use super::*;
 
+    /// The query matches a row by its media type, its description or its
+    /// extension; the panel's motions move and clamp, the scroll follows,
+    /// and a query that matches nothing leaves it empty.
+    #[test]
+    fn query_fields_and_panel_motions() {
+        let png = all().iter().find(|m| m.media_type == "image/png").unwrap();
+        assert!(row_matches(png, "image/png") && row_matches(png, ".png"));
+        let word = png.description.to_ascii_lowercase();
+        assert!(row_matches(png, &word));
+        assert!(!row_matches(png, "zzz-no-such"));
+        let mut p = Panel::open();
+        assert!(!p.is_empty());
+        p.down();
+        p.down();
+        assert_eq!(p.selected, 2);
+        p.up();
+        assert_eq!(p.selected, 1);
+        p.ensure_visible(1);
+        assert_eq!(p.scroll, 1, "the selection at the top of a one-row window");
+        assert!(p.select_index(0) && !p.select_index(usize::MAX));
+        for c in "zzz-no-such".chars() {
+            p.push(c);
+        }
+        assert!(p.is_empty());
+    }
+
     #[test]
     fn table_parses_with_common_types() {
         let t = all();

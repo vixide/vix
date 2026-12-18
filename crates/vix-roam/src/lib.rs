@@ -9,8 +9,7 @@
 //! a Mermaid graph, and a node index). The host (`app`) wires these to the
 //! Org → Roam menu, prompting for input and reading/writing the files.
 //!
-//! All functions are pure so they can be unit-tested without a live editor or a
-//! filesystem.
+//! All functions are pure so they can be unit-tested without a live editor or a filesystem.
 //!
 //! # Layout
 //!
@@ -306,8 +305,7 @@ pub fn daily_filename(date: &str) -> Option<String> {
     is_valid_daily_date(date).then(|| format!("{date}.org"))
 }
 
-/// A fresh daily-note file titled with its date, with `id` in its property
-/// drawer.
+/// A fresh daily-note file titled with its date, with `id` in its property drawer.
 ///
 /// The caller supplies the `id` (the host generates it); `date` should already
 /// have passed [`is_valid_daily_date`].
@@ -553,8 +551,7 @@ pub fn graph(files: &[(String, String)]) -> String {
 /// and `#+filetags:`. Files without a `#+title:` are skipped.
 ///
 /// Rows are sorted by `(title, file, tags)` (byte-wise, so uppercase sorts
-/// before lowercase). Unlike [`graph`], a file need not have an `:ID:` to be
-/// listed.
+/// before lowercase). Unlike [`graph`], a file need not have an `:ID:` to be listed.
 #[must_use]
 pub fn index(files: &[(String, String)]) -> String {
     let mut rows: Vec<(String, String, String)> = Vec::new();
@@ -623,6 +620,9 @@ pub fn dead_links(files: &[(String, String)]) -> String {
     out
 }
 
+#[cfg(test)]
+#[path = "edge_tests.rs"]
+mod edge_tests;
 #[cfg(test)]
 mod tests {
     use super::*;

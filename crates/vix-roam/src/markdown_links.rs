@@ -623,7 +623,8 @@ impl Notes {
     /// The note an inline link's decoded `path` names from the note `from`
     /// (relative): the exact path, else one that differs only in case.
     fn inline_rel(&self, from: &str, path: &str) -> Option<&str> {
-        if external(path) || split_ext(file_name(path)).1.is_empty() {
+        // (A path without an extension needs no check: every note is a Markdown file.)
+        if external(path) {
             return None;
         }
         let want = match path.strip_prefix('/') {
