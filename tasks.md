@@ -13738,10 +13738,13 @@ taken. Order: T1054 (small), then T1053, then T1055.
   describes it.
   Progress 2026-12-18: the MCP side is done (`--mcp-suggest`, `read_buffer`
   hashes, `suggest_edit` queuing in `.vix/suggestions/`, the `read_only_paths`
-  refusal, tests, spec). Still to do: Vix opening queued suggestions in the
-  hunk review (through T1048's socket, else on the next start), and a project
-  trust check (Vix's trust is per feature today; which one gates this needs
-  deciding).
+  refusal, tests, spec). Later the same day: Vix opens queued suggestions in
+  the coding-agent review (`App::mcp_take_suggestion`, read with the
+  once-a-second file check rather than through T1048's socket, so a Vix
+  started later finds them too; stale ones are dropped with a note). Left for
+  the maintainer: which project trust, if any, gates suggestions (Vix's trust
+  is per feature today; a suggestion runs nothing and writes nothing until
+  accepted).
 
 - [x] **T1054 — One-command install of Vix's MCP server in agent clients.**
   Acceptance: the repository carries a Claude Code plugin marketplace
