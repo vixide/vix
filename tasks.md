@@ -13839,9 +13839,9 @@ taken. Order: T1054 (small), then T1053, then T1055.
 Nothing is in flight: the work recovered on 2026-12-17 and its T1036 and T1022 follow-ups are on main, and no branch or worktree holds unlanded work beyond `refs/archive/`. What remains, in the suggested order; the 2026-12-17 section below has the details.
 
 - ~~**vix-data-grid semver check**~~ Done 2026-12-18 (by hand; `96127679` was not in this clone): `vix-data-grid` and the published `vix-edit-plan` are out of the semver exclusions in `scripts/check` and `ci.yml`, passed by a full gate with no publish-age override.
-- **T1025** (undo a word, not a letter), then **T1026** (undo and redo tested for every editing action).
-- **T1053 and T1055:** approved, not started; they can run side by side.
-- **T1037** stages 2 and 3, and **T1054** tried in real clients.
+- ~~**T1025**, **T1026**~~ Done 2026-12-18: typing undoes a word at a time (one caret or several, `undo_pause_ms`), and `tui/tests/undo_sweep.rs` checks one Undo and one Redo for every editing action (it found Org's checkbox toggle taking two steps, fixed).
+- ~~**T1055**~~ Done 2026-12-18 (orphaned review comments). **T1053** done but for one decision for the maintainer: which project trust, if any, gates MCP suggestions (`--mcp-suggest`, `suggest_edit`, opened in the coding-agent review).
+- **T1037**: the smoke-session CI workflow is done (`.github/workflows/smoke.yml`, passing on Linux, macOS and Windows); left are the GUIs' hosts and their CI runs, the VHS demo from a script and the control socket. **T1054** tried in real clients.
 - ~~**The gate's semver step has no retry (no task yet).**~~ Done 2026-12-18: `semver_try` in `scripts/check` retries a crates.io network failure up to three times; a finding fails at once. On 2026-12-18 one failed request to the crates.io index (`address not available`, at `vix-undo-tree-panel`) failed a 40-minute gate at its last third, and packaging, the GUIs and licenses never ran.
 - **T1038:** fish 3 not tried live; the cursor-position reply ignores origin mode; `ESC[?6n` is unanswered.
 - **The maintainer's to decide or do:** T1035, T1040, the missing Codeberg repository, and the GitHub Release and Homebrew formula still at 3.1.0.

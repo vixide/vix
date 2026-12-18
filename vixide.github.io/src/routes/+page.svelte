@@ -65,6 +65,7 @@
     { title: 'Sparse tree by tags', text: 'Org → Show/Hide → Sparse Tree by Tags… keeps only the headlines tagged as you ask, such as +work-boss, and folds the rest, as Org’s C-c / m does.' },
     { title: 'Time zones up to date', text: 'the clock’s zones follow tzdata 2026f: Vancouver, Edmonton, Inuvik and Winnipeg keep daylight time all year from 1 November 2026, and Casablanca is on UTC+00:00.' },
     { title: 'Undo a word, not a letter', text: 'characters typed in a row are one undo step until a space, a newline, a caret move or a pause (the undo_pause_ms setting, 1 s by default), with one caret or several; Backspace runs too.' },
+    { title: 'MCP clients suggest edits', text: 'vix --mcp --mcp-suggest lets an agent propose an edit that opens in Vix for review, hunk by hunk; nothing is written until you accept it.' },
     { title: 'Orphaned review comments', text: 'a code review comment whose code is gone from the diff is listed and exported as orphaned, apart from one whose line only changed.' }
   ];
 
