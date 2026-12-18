@@ -13489,6 +13489,14 @@ and T1039, then T1038; T1040 needs the maintainer.
   edits to unopened files and Git hunk head text cut lines the same way;
   the lone CR mismatch with Git, ripgrep and Tree-sitter tested and stated
   in the vix-editor-core spec, "Line breaks (T1036)".
+  Follow-up (review, `fix/T1036-hunk-lone-cr`): revert, stage and unstage
+  hunk split the buffer and the index at `\n` only while the hunk's line
+  numbers came from `similar`, which also ends a line at a lone CR, so in a
+  lone-CR file they touched the wrong lines (or refused with "index
+  diverged"). `vix-git` now exposes the diff's own cut as `split_lines` and
+  `line_count`, the App uses them in all three actions, and the gutter's
+  size limit counts lines the same way; tests cover LF, CRLF, lone CR and a
+  mix (`tui/src/app/git/tests.rs`, `vix-git` unit tests).
 
 - [ ] **T1037 — A scripted session the real binaries play.** Acceptance: the
   TUI and each GUI accept `--script <file>` (or an environment variable)

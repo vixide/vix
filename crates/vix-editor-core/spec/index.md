@@ -85,7 +85,10 @@ Emacs Lisp).
   ways (`lsp_pos_to_char` and `char_to_lsp_pos` in the App, incremental
   sync in `vix-lsp-core`, edits to unopened files in `vix-edit-plan`), the
   Git gutter and its hunks (`vix-git` diffs with `similar`, whose lines end
-  at the same three) all count lines the same way.
+  at the same three) all count lines the same way. Revert, stage and unstage
+  hunk cut the buffer and the index with `vix_git::split_lines` (the diff's
+  own cut), not at `\n` only, so they touch the hunk's lines in a lone-CR
+  or mixed file.
 - **The lone CR mismatch, by choice.** A lone `\r` (classic Mac OS line
   ends) ends a line for Vix and for a language server, but Git, ripgrep
   (workspace search) and Tree-sitter count lines at `\n` only. After a lone

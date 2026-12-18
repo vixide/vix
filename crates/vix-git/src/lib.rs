@@ -40,6 +40,7 @@
 // leaving the pure parsers usable without spawning `git`.
 mod changelist;
 mod codeowners;
+mod hunk;
 #[cfg(feature = "process")]
 mod index_refresh;
 #[cfg(feature = "process")]
@@ -55,6 +56,7 @@ pub use codeowners::{
     CODEOWNERS_LOCATIONS, CodeOwners, MAX_CODEOWNERS_BYTES, OwnerMatch, OwnerRule, OwnerSection,
     codeowners_location,
 };
+pub use hunk::{Hunk, hunks, line_count, split_lines};
 #[cfg(feature = "process")]
 pub use index_refresh::{
     IndexRefresh, REFRESH_MIN_RACY_BYTES, REFRESH_MIN_RACY_ENTRIES, RacyEntries, racy_entries,
@@ -367,11 +369,11 @@ const GUTTER_DIFF_DEADLINE: std::time::Duration = std::time::Duration::from_mill
 pub fn diff_marks(head: &str, current: &str) -> Vec<(usize, LineMark)> {
     use similar::{Algorithm, DiffOp, TextDiff};
 
-    let current_lines = current.lines().count();
     // T574: this runs on the UI thread every refresh. Skip the gutter for
-    // huge buffers and put a deadline on Myers (O((N+M)·D)) so a heavily
-    // rewritten file degrades to a coarse diff instead of stalling a frame.
-    if current_lines.max(head.lines().count()) > GUTTER_DIFF_MAX_LINES {
+    // huge buffers (lines counted as the diff cuts them, T1036) and put a
+    // deadline on Myers (O((N+M)·D)) so a heavily rewritten file degrades to
+    // a coarse diff instead of stalling a frame.
+    if line_count(current).max(line_count(head)) > GUTTER_DIFF_MAX_LINES {
         return Vec::new();
     }
     let diff = TextDiff::configure()
@@ -403,103 +405,6 @@ pub fn diff_marks(head: &str, current: &str) -> Vec<(usize, LineMark)> {
         }
     }
     marks
-}
-
-/// A contiguous changed region between the committed text and the current
-/// buffer, for hunk navigation and revert.
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub struct Hunk {
-    /// First current-buffer line (0-based) the hunk covers.
-    pub current_start: usize,
-    /// One past the last current line the hunk covers. Equal to `current_start`
-    /// for a pure deletion (nothing remains in the current buffer there).
-    pub current_end: usize,
-    /// First HEAD line (0-based) the hunk's committed text begins at — used to
-    /// locate the region when staging the hunk into the index.
-    pub head_start: usize,
-    /// The committed (HEAD) text for this region, with line endings, used to
-    /// restore the hunk on revert. Empty for a pure addition.
-    pub head_text: String,
-}
-
-impl Hunk {
-    /// Whether current line `line` falls within this hunk (a pure deletion is
-    /// matched at its single anchor line).
-    #[must_use]
-    pub fn contains(&self, line: usize) -> bool {
-        if self.current_start == self.current_end {
-            line == self.current_start
-        } else {
-            line >= self.current_start && line < self.current_end
-        }
-    }
-}
-
-/// Group the line diff between committed text (`head`) and the current buffer
-/// into [`Hunk`]s — maximal runs of adjacent changed lines — in current-line
-/// order. Pairs with [`diff_marks`] (which colors individual gutter lines).
-#[must_use]
-pub fn hunks(head: &str, current: &str) -> Vec<Hunk> {
-    use similar::{Algorithm, DiffOp, TextDiff};
-
-    let diff = TextDiff::configure()
-        .algorithm(Algorithm::Myers)
-        .diff_lines(head, current);
-    let head_lines = similar::DiffableStr::tokenize_lines(head); // the diff's own (T1036)
-    let mut out: Vec<Hunk> = Vec::new();
-    // Accumulated (new_lo, new_hi, old_lo, old_hi) for the run in progress.
-    let mut run: Option<(usize, usize, usize, usize)> = None;
-
-    let flush = |run: &mut Option<(usize, usize, usize, usize)>, out: &mut Vec<Hunk>| {
-        if let Some((nlo, nhi, olo, ohi)) = run.take() {
-            let head_text = head_lines.get(olo..ohi).map_or_default(<[&str]>::concat);
-            out.push(Hunk {
-                current_start: nlo,
-                current_end: nhi,
-                head_start: olo,
-                head_text,
-            });
-        }
-    };
-
-    for op in diff.ops() {
-        let (ni, nl, oi, ol) = match *op {
-            DiffOp::Equal { .. } => {
-                flush(&mut run, &mut out);
-                continue;
-            }
-            DiffOp::Insert {
-                new_index,
-                new_len,
-                old_index,
-                ..
-            } => (new_index, new_len, old_index, 0),
-            DiffOp::Delete {
-                new_index,
-                old_index,
-                old_len,
-                ..
-            } => (new_index, 0, old_index, old_len),
-            DiffOp::Replace {
-                new_index,
-                new_len,
-                old_index,
-                old_len,
-                ..
-            } => (new_index, new_len, old_index, old_len),
-        };
-        run = Some(match run {
-            Some((nlo, nhi, olo, ohi)) => (
-                nlo.min(ni),
-                nhi.max(span_end(ni, nl)),
-                olo.min(oi),
-                ohi.max(span_end(oi, ol)),
-            ),
-            None => (ni, span_end(ni, nl), oi, span_end(oi, ol)),
-        });
-    }
-    flush(&mut run, &mut out);
-    out
 }
 
 /// One line's `git blame` attribution: the short commit hash, author name,
@@ -2118,47 +2023,6 @@ mod tests {
                 "git resolved to non-absolute: {p:?}"
             );
         }
-    }
-
-    #[test]
-    fn hunks_groups_a_modified_line() {
-        let h = hunks("a\nb\nc\n", "a\nB\nc\n");
-        assert_eq!(h.len(), 1);
-        assert_eq!(h[0].current_start, 1);
-        assert_eq!(h[0].current_end, 2);
-        assert_eq!(h[0].head_text, "b\n");
-        assert!(h[0].contains(1));
-        assert!(!h[0].contains(0));
-    }
-
-    #[test]
-    fn hunks_addition_has_empty_head_text() {
-        let h = hunks("a\nc\n", "a\nb1\nb2\nc\n");
-        assert_eq!(h.len(), 1);
-        assert_eq!((h[0].current_start, h[0].current_end), (1, 3));
-        assert_eq!(h[0].head_text, ""); // pure addition restores to nothing
-    }
-
-    #[test]
-    fn hunks_deletion_anchors_a_zero_width_range() {
-        let h = hunks("a\nb\nc\n", "a\nc\n");
-        assert_eq!(h.len(), 1);
-        assert_eq!(h[0].current_start, h[0].current_end); // pure deletion
-        assert_eq!(h[0].head_text, "b\n"); // reverting re-inserts the committed line
-        assert!(h[0].contains(h[0].current_start));
-    }
-
-    #[test]
-    fn hunks_finds_multiple_regions() {
-        let h = hunks("a\nb\nc\nd\ne\n", "A\nb\nc\nD\ne\n");
-        assert_eq!(h.len(), 2);
-        assert_eq!(h[0].current_start, 0);
-        assert_eq!(h[1].current_start, 3);
-    }
-
-    #[test]
-    fn hunks_identical_text_is_empty() {
-        assert_eq!(hunks("x\ny\n", "x\ny\n"), [] as [Hunk; 0]);
     }
 
     #[test]
