@@ -13502,6 +13502,14 @@ and T1039, then T1038; T1040 needs the maintainer.
   edits to unopened files and Git hunk head text cut lines the same way;
   the lone CR mismatch with Git, ripgrep and Tree-sitter tested and stated
   in the vix-editor-core spec, "Line breaks (T1036)".
+  Follow-up (review, `fix/T1036-hunk-lone-cr`): revert, stage and unstage
+  hunk split the buffer and the index at `\n` only while the hunk's line
+  numbers came from `similar`, which also ends a line at a lone CR, so in a
+  lone-CR file they touched the wrong lines (or refused with "index
+  diverged"). `vix-git` now exposes the diff's own cut as `split_lines` and
+  `line_count`, the App uses them in all three actions, and the gutter's
+  size limit counts lines the same way; tests cover LF, CRLF, lone CR and a
+  mix (`tui/src/app/git/tests.rs`, `vix-git` unit tests).
 
 - [ ] **T1037 — A scripted session the real binaries play.** Acceptance: the
   TUI and each GUI accept `--script <file>` (or an environment variable)
@@ -13537,7 +13545,12 @@ and T1039, then T1038; T1040 needs the maintainer.
   `terminal.select_output` and `terminal.copy_output`; zsh (`ZDOTDIR`), bash
   (`--init-file`) and fish (`-C`) integration from Vix's state directory,
   off with `terminal_shell_integration`; recorded zsh 5.9, bash 5 and bash 3.2
-  sessions in `crates/vix-terminal/tests/fixtures/osc133`; spec and docs.)
+  sessions in `crates/vix-terminal/tests/fixtures/osc133`; spec and docs.
+  Follow-up, fish live: a real fish 4.9 waited 10 s for an answer to its
+  device attributes query before its first prompt, then warned; the
+  terminal now answers DA1, DSR 5 and DSR 6 (`vix-terminal` `Queries`),
+  a recorded fish 4.9 session joins the fixtures and the real-shell test
+  runs fish too, skipped when it is not installed.)
   Acceptance: `vix-terminal`
   reads OSC 133 prompt, command and exit marks; a mark beside each prompt
   shows whether its command succeeded, failed or still runs; actions jump to

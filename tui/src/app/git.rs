@@ -448,7 +448,7 @@ impl App {
             self.status = t!("status.no_hunk").to_string();
             return;
         };
-        let lines: Vec<&str> = content.split_inclusive('\n').collect();
+        let lines = crate::git::split_lines(&content); // the diff's cut (T1036)
         let start = hunk.current_start.min(lines.len());
         let end = hunk.current_end.min(lines.len()).max(start);
         let mut rebuilt = String::new();
@@ -714,8 +714,8 @@ impl App {
         let base = crate::git::index_blob(&self.root, &rel)
             .or_else(|| self.git_head_cache.get(&path).cloned())
             .unwrap_or_default();
-        let base_lines: Vec<&str> = base.split_inclusive('\n').collect();
-        let head_count = hunk.head_text.split_inclusive('\n').count();
+        let base_lines = crate::git::split_lines(&base);
+        let head_count = crate::git::line_count(&hunk.head_text);
         // The hunk's committed lines must still be present in the index region,
         // or staging this hunk could corrupt other staged changes.
         let region = base_lines.get(hunk.head_start..hunk.head_start.plus(head_count));
@@ -723,7 +723,7 @@ impl App {
             self.status = t!("status.stage_hunk_failed", error = "index diverged").to_string();
             return;
         }
-        let cur_lines: Vec<&str> = current.split_inclusive('\n').collect();
+        let cur_lines = crate::git::split_lines(&current);
         let added = cur_lines
             .get(hunk.current_start..hunk.current_end)
             .map_or_default(<[&str]>::concat);
@@ -762,8 +762,8 @@ impl App {
             self.status = t!("status.unstage_hunk_failed", error = "nothing staged").to_string();
             return;
         };
-        let base_lines: Vec<&str> = base.split_inclusive('\n').collect();
-        let cur_lines: Vec<&str> = current.split_inclusive('\n').collect();
+        let base_lines = crate::git::split_lines(&base);
+        let cur_lines = crate::git::split_lines(&current);
         let added = cur_lines
             .get(hunk.current_start..hunk.current_end)
             .map_or_default(<[&str]>::concat);

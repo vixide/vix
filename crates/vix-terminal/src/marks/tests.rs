@@ -11,6 +11,11 @@ const ZSH: &[u8] = include_bytes!("../../tests/fixtures/osc133/zsh.bin");
 const BASH5: &[u8] = include_bytes!("../../tests/fixtures/osc133/bash5.bin");
 /// bash 3.2 (macOS's `/bin/bash`; marks from the DEBUG trap), the same.
 const BASH3: &[u8] = include_bytes!("../../tests/fixtures/osc133/bash3.bin");
+/// fish 4.9 with its own marks (Vix's script adds none to fish 4) and
+/// `fish_prompt` printing `$ `, the same commands, `exit` typed; recorded in a
+/// terminal that answers its queries ([`crate::Queries`]), host and home
+/// replaced by `host` and `/home/user`.
+const FISH4: &[u8] = include_bytes!("../../tests/fixtures/osc133/fish4.bin");
 
 fn parser(rows: u16, cols: u16, scrollback: usize) -> vt100::Parser {
     vt100::Parser::new(crate::nonzero(rows), crate::nonzero(cols), scrollback)
@@ -50,6 +55,7 @@ fn recorded_sessions_mark_each_command_and_its_output() {
         ("zsh", ZSH, None),
         ("bash5", BASH5, Some(Running)),
         ("bash3", BASH3, Some(Running)),
+        ("fish4", FISH4, None),
     ] {
         let (mut p, marks) = feed(24, 100, bytes, bytes.len());
         assert_eq!(
@@ -87,7 +93,7 @@ fn recorded_sessions_mark_each_command_and_its_output() {
 
 #[test]
 fn marks_split_across_reads_and_scrolled_off_the_screen_land_on_the_same_lines() {
-    for bytes in [ZSH, BASH5, BASH3] {
+    for bytes in [ZSH, BASH5, BASH3, FISH4] {
         let (mut tall, whole) = feed(24, 100, bytes, bytes.len());
         let want: Vec<Command> = whole.commands().copied().collect();
         let want_out = outputs(&mut tall, &whole);

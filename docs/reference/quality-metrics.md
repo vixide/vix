@@ -23,10 +23,10 @@ Every other number (crates, tests, keys, allowlist entries) is exact.
 |---|---|
 | Workspace crates (`tui/` and `crates/`) | 151 |
 | Desktop GUI crates (`gui/`) | 7 |
-| Lines of Rust in `src/` | 422,000 |
+| Lines of Rust in `src/` | 423,000 |
 | Lines of Rust in `tests/` | 82,000 |
 | Lines of Rust elsewhere (`benches/`, `examples/`, `build.rs`) | 7,000 |
-| Test functions (`#[test]`, `#[tokio::test]`) | 8,374 |
+| Test functions (`#[test]`, `#[tokio::test]`) | 8,381 |
 | Property tests (`#[test]` in `proptest!`) | 137 in 62 blocks |
 | Fuzz targets (`fuzz/fuzz_targets/`) | 30 |
 | Criterion benchmark files (`benches/`) | 16 |
@@ -45,7 +45,7 @@ with `main`, and no file over 800 lines may grow. A line marked
 
 | Smell | Count |
 |---|---|
-| Files over 800 lines | 111 |
+| Files over 800 lines | 112 |
 | `.unwrap()` and `.expect(` calls | 29 |
 | `allow` and `expect` attributes | 152 |
 | `TODO` and `FIXME` without a task id | 4 |
@@ -177,7 +177,7 @@ file of the crate, property tests included.
 | `vix-edit-table` | 1,500 | 300 | 32 | 0 | 0 |
 | `vix-edit-value` | 2,000 | 0 | 51 | 4 | 0 |
 | `vix-editor` | 4,700 | 1,900 | 114 | 4 | 0 |
-| `vix-editor-core` | 19,400 | 400 | 394 | 10 | 0 |
+| `vix-editor-core` | 19,000 | 400 | 387 | 10 | 0 |
 | `vix-editorconfig` | 900 | 200 | 36 | 4 | 0 |
 | `vix-emmet` | 400 | 0 | 10 | 2 | 0 |
 | `vix-encoding` | 500 | 0 | 9 | 0 | 0 |
@@ -187,7 +187,7 @@ file of the crate, property tests included.
 | `vix-fileops` | 5,200 | 0 | 97 | 0 | 0 |
 | `vix-find-panel` | 1,200 | 100 | 29 | 4 | 0 |
 | `vix-format-tool` | 600 | 0 | 15 | 0 | 0 |
-| `vix-git` | 5,600 | 1,500 | 127 | 0 | 0 |
+| `vix-git` | 5,700 | 1,500 | 129 | 0 | 0 |
 | `vix-git-graph` | 1,100 | 300 | 16 | 2 | 0 |
 | `vix-greedy-wrap` | 100 | 0 | 7 | 0 | 0 |
 | `vix-hex-rgb` | 100 | 0 | 2 | 0 | 0 |
@@ -223,7 +223,7 @@ file of the crate, property tests included.
 | `vix-nerd-font-picker` | 500 | 0 | 6 | 0 | 0 |
 | `vix-oci` | 2,200 | 200 | 47 | 0 | 0 |
 | `vix-oci-panel` | 1,300 | 0 | 26 | 0 | 0 |
-| `vix-org` | 9,300 | 300 | 178 | 2 | 0 |
+| `vix-org` | 9,400 | 300 | 181 | 2 | 0 |
 | `vix-org-capture` | 1,300 | 300 | 35 | 0 | 0 |
 | `vix-org-contacts` | 400 | 0 | 17 | 2 | 0 |
 | `vix-org-table` | 2,900 | 500 | 77 | 2 | 0 |
@@ -248,7 +248,7 @@ file of the crate, property tests included.
 | `vix-system-information-panel` | 500 | 0 | 7 | 0 | 0 |
 | `vix-tags` | 500 | 0 | 14 | 1 | 0 |
 | `vix-tasks` | 9,600 | 700 | 193 | 10 | 0 |
-| `vix-terminal` | 4,600 | 0 | 66 | 0 | 0 |
+| `vix-terminal` | 5,000 | 0 | 73 | 0 | 0 |
 | `vix-test-runner` | 1,500 | 0 | 23 | 0 | 0 |
 | `vix-text-information-panel` | 300 | 0 | 6 | 0 | 0 |
 | `vix-textops` | 2,000 | 0 | 51 | 4 | 0 |
@@ -257,7 +257,7 @@ file of the crate, property tests included.
 | `vix-theme-model` | 1,200 | 0 | 13 | 0 | 0 |
 | `vix-time-zone-model` | 2,700 | 0 | 4 | 0 | 0 |
 | `vix-todo-tree` | 500 | 0 | 8 | 0 | 0 |
-| `vix-tui` | 151,200 | 58,800 | 3,277 | 0 | 9 |
+| `vix-tui` | 151,200 | 58,800 | 3,279 | 0 | 9 |
 | `vix-tutor` | 500 | 0 | 14 | 0 | 0 |
 | `vix-undo-store` | 1,500 | 0 | 21 | 0 | 0 |
 | `vix-undo-tree-panel` | 500 | 0 | 7 | 0 | 0 |

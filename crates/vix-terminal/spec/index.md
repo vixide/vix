@@ -243,7 +243,8 @@ works as well as Vix's.
     has one.
   - **fish**: `-C` sources Vix's script after the user's configuration; fish
     4 prints the marks itself, so the script adds them only for fish 3 and
-    older.
+    older. Fish 4 also queries the terminal and waits for the answers (see
+    "Answering queries" below).
 
   Each also prints OSC 7 with the directory from the prompt hook, so
   Ctrl+click resolves against it. The `A` mark is put in the prompt itself
@@ -254,15 +255,49 @@ works as well as Vix's.
   cannot be written, Messages says so (`msg.terminal_integration_failed`)
   and the shell starts without them.
 
-Tests: recorded zsh 5.9, bash 5 and bash 3.2 sessions with Vix's
-integration (`crates/vix-terminal/tests/fixtures/osc133/`) give the same commands, statuses and
+- **Answering queries** (`Queries`, `queries.rs`). `vt100` parses a
+  query and answers nothing, and fish 4 waits for one: at startup it sends
+  the kitty keyboard query, `XTVERSION`, OSC 11 (background color) and
+  `XTGETTCAP`, then primary device attributes (DA1), and before each prompt a
+  cursor position request (DSR 6) and DA1 again; it waits up to 10 seconds
+  for the DA1 answer before it draws anything, then warns that it "could not
+  read response to Primary Device Attribute query" and stops asking. So the
+  reader thread answers three queries, found across chunk boundaries and
+  answered in the order asked:
+  - **DA1** (`ESC [ c`, `ESC [ 0 c`): `ESC [ ? 62 ; 22 c`
+    (`DEVICE_ATTRIBUTES`), a VT220-class terminal with ANSI color, as
+    Ghostty answers; it claims no sixel graphics or printer.
+  - **DSR 5** (`ESC [ 5 n`, status): `ESC [ 0 n` (`STATUS_OK`).
+  - **DSR 6** (`ESC [ 6 n`, cursor position): `ESC [ <row> ; <column> R`,
+    counted from 1 on the screen shown (normal or alternate), where the
+    cursor was when the query was parsed: the parser is fed in pieces that
+    end at each query. Origin mode is not taken into account (`vt100` does
+    not expose it).
+
+  Everything else (DA2, DA3, `ESC [ ? 6 n`, `XTVERSION`, the kitty keyboard
+  query, OSC 10/11, `XTGETTCAP`) goes unanswered, as from a terminal without
+  those features: a DA1 answer that arrives first tells the program the
+  queries before it went unanswered. The answers carry nothing from the
+  program's output but the cursor's place. They are written to the PTY by a
+  thread of their own, at most `REPLY_QUEUE` (64) answers waiting (more are
+  dropped), so a program that floods queries and reads no input never stalls
+  the reader. Every terminal answers, whatever runs in it and whether or not
+  the integration is on.
+
+Tests: recorded zsh 5.9, bash 5, bash 3.2 and fish 4.9 sessions (fish's own
+marks; recorded in a terminal answering its queries, host and home
+replaced) (`crates/vix-terminal/tests/fixtures/osc133/`) give the same commands, statuses and
 output whether fed whole, byte by byte, or on a screen two rows tall that
 scrolls them away; hand-made streams cover both terminators and fish's
 parameters, a missing code, a redrawn prompt, erases and resets, the
 alternate screen, the scrollback forgetting commands, a small scrollback,
 the cap, a scrolled-back view and resizing (`crates/vix-terminal/src/marks/tests.rs`); going
-to, selecting and copying commands on a PTY, and a real zsh and bash
-started with the integration (`crates/vix-terminal/src/commands.rs`); which shells get what and
+to, selecting and copying commands on a PTY, and a real zsh, bash and fish
+started with the integration, each skipped when not installed, fish drawing
+its first prompt without the 10-second wait and its warning
+(`crates/vix-terminal/src/commands.rs`); the queries fish sends, found whole
+or split, sequences that only resemble them left alone, and each answered where the cursor was
+(`crates/vix-terminal/src/queries.rs`); which shells get what and
 the files written (`crates/vix-terminal/src/integration.rs`); the actions, keys and statuses
 (`tui/tests/integration/terminals.rs`, `tui/src/app/terminal/tests.rs`)
 and the marks drawn (`tui/src/ui/terminal.rs`).
