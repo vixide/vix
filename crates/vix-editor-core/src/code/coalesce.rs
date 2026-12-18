@@ -1,22 +1,23 @@
 //! Typing joins one undo step (T1025): consecutive one-character insertions
-//! at the advancing caret are folded into one state of the undo tree, so one
+//! at the advancing caret (or at every caret, with several) are folded into one state of the undo tree, so one
 //! Undo takes back a word, not a letter, and the 1,000-state cap holds about
 //! 1,000 words. Backspace and Delete runs fold the same way.
 //!
 //! A run ends (is sealed) after a typed space, tab or newline, which stays
 //! in the run it ends; at an edit that is not one typed character (a paste,
-//! a newline with its indent, a replaced selection, a multi-caret edit); at a
+//! a newline with its indent, a replaced selection, carets that merge); at a
 //! character typed anywhere but where the last one ended, which is also how a
 //! caret move or a click shows; when typing turns into deleting or back; after
 //! an Undo, a Redo or a restored history; after a pause longer than the undo
 //! pause (default 1 s; [`set_default_undo_pause`] for the thread, [`Code::set_undo_pause`]
 //! for one buffer; zero turns joining off); and
-//! whenever the host calls [`Code::seal_undo_step`] (on a save, a focus or tab
-//! change, or the Vi keymap's Normal-mode keys).
+//! whenever the host calls [`Code::seal_undo_step`] (on a save, a focus change,
+//! or the Vi keymap's Normal-mode keys).
 
 use std::time::{Duration, Instant};
 
 use super::{Code, EditBatch, EditKind, add_or};
+use crate::history::{CaretPos, StepCarets};
 
 thread_local! {
     /// This thread's undo pause for buffers without their own (1 s unless a
@@ -48,21 +49,31 @@ struct Run {
     /// The undo state the run's last character made: a commit that does not
     /// start here (an Undo came between) cannot join.
     tip: usize,
-    /// Where the caret is after the run's last character.
-    end: usize,
+    /// Where the carets are after the run's last character.
+    end: Carets,
     /// Deleting (Backspace or Delete) rather than typing.
     deleting: bool,
     /// When its last character came.
     last: Instant,
 }
 
-/// What a committed batch is, when it is one typed or deleted character.
-#[derive(Clone, Copy)]
+/// Where the carets of a typing step are.
+#[derive(PartialEq, Eq)]
+enum Carets {
+    /// One caret: the offset of the character and the caret after it.
+    One { offset: usize, end: usize },
+    /// Several, as the step recorded them before and after (T1022).
+    Many {
+        before: Vec<CaretPos>,
+        after: Vec<CaretPos>,
+    },
+}
+
+/// What a committed batch is, when it is one typed or deleted character
+/// at every caret.
 pub(super) struct Typed {
-    /// Where the character went in or came out.
-    offset: usize,
-    /// The caret after it.
-    end: usize,
+    /// Where the carets were and went.
+    carets: Carets,
     /// Deleted rather than typed.
     deleting: bool,
     /// A typed space, tab or newline: it ends the run it joins.
@@ -70,9 +81,13 @@ pub(super) struct Typed {
 }
 
 impl Typed {
-    /// `batch` as one typed or deleted character, or `None` for any other
-    /// edit (several edits, longer text, a replaced selection).
-    pub(super) fn of(batch: &EditBatch) -> Option<Self> {
+    /// `batch` (with the carets around it, `carets`) as one typed or deleted
+    /// character at every caret, or `None` for any other edit (longer text,
+    /// a replaced selection, carets that merged or split).
+    pub(super) fn of(batch: &EditBatch, carets: &StepCarets) -> Option<Self> {
+        if let (Some(before), Some(after)) = (&carets.before, &carets.after) {
+            return Self::many(batch, before, after);
+        }
         let [edit] = batch.edits.as_slice() else {
             return None;
         };
@@ -101,28 +116,85 @@ impl Typed {
             state.offset == offset
         };
         caret_ok.then_some(Self {
-            offset,
-            end,
+            carets: Carets::One { offset, end },
             deleting,
-            seals: !deleting && matches!(ch, ' ' | '\t' | '\n' | '\r'),
+            seals: !deleting && is_break(ch),
+        })
+    }
+
+    /// A multi-caret step: one character of the same kind at each caret,
+    /// none of which had a selection.
+    fn many(batch: &EditBatch, before: &[CaretPos], after: &[CaretPos]) -> Option<Self> {
+        if batch.edits.len() != before.len() || before.len() != after.len() {
+            return None;
+        }
+        if before
+            .iter()
+            .any(|&(pos, anchor)| anchor.is_some_and(|a| a != pos))
+        {
+            return None;
+        }
+        let mut deleting = None;
+        let mut seals = false;
+        for edit in &batch.edits {
+            let (text, del) = match &edit.kind {
+                EditKind::Insert { text, .. } => (text, false),
+                EditKind::Remove { text, .. } => (text, true),
+            };
+            let mut chars = text.chars();
+            let (Some(ch), None) = (chars.next(), chars.next()) else {
+                return None;
+            };
+            if *deleting.get_or_insert(del) != del {
+                return None;
+            }
+            seals |= !del && is_break(ch);
+        }
+        Some(Self {
+            carets: Carets::Many {
+                before: before.to_vec(),
+                after: after.to_vec(),
+            },
+            deleting: deleting?,
+            seals,
         })
     }
 
     /// Whether this character goes on `run`: same kind, where the run left
     /// the caret (Backspace ends just before it, Delete starts at it).
     fn continues(&self, run: &Run) -> bool {
-        self.deleting == run.deleting
-            && if self.deleting {
-                add_or(self.offset, 1, usize::MAX) == run.end || self.offset == run.end
-            } else {
-                self.offset == run.end
+        if self.deleting != run.deleting {
+            return false;
+        }
+        match (&self.carets, &run.end) {
+            (Carets::One { offset, .. }, Carets::One { end, .. }) => {
+                *offset == *end || (self.deleting && add_or(*offset, 1, usize::MAX) == *end)
             }
+            (Carets::Many { before, .. }, Carets::Many { after, .. }) => before == after,
+            _ => false,
+        }
     }
+
+    /// Where the carets are after this step, for the next one to continue.
+    fn end(self) -> Carets {
+        match self.carets {
+            Carets::One { end, .. } => Carets::One { offset: end, end },
+            Carets::Many { after, .. } => Carets::Many {
+                before: Vec::new(),
+                after,
+            },
+        }
+    }
+}
+
+/// A typed space, tab or newline ends the step it joins.
+const fn is_break(ch: char) -> bool {
+    matches!(ch, ' ' | '\t' | '\n' | '\r')
 }
 
 impl Code {
     /// End the typing run, so the next typed character starts a new undo
-    /// step (T1025). Hosts call it on a save, a focus or tab change, and any
+    /// step (T1025). Hosts call it on a save, a focus change, and any
     /// other moment that should split typing; a no-op when nothing is open.
     pub fn seal_undo_step(&mut self) {
         self.steps.typing.run = None;
@@ -156,11 +228,12 @@ impl Code {
             (fits && self.history.squash_since(run.base)).then_some(run.base)
         });
         let base = joined.unwrap_or(before);
-        self.steps.typing.run = (!typed.seals).then(|| Run {
+        let (seals, deleting) = (typed.seals, typed.deleting);
+        self.steps.typing.run = (!seals).then(|| Run {
             base,
             tip: self.history.current(),
-            end: typed.end,
-            deleting: typed.deleting,
+            end: typed.end(),
+            deleting,
             last: now,
         });
     }

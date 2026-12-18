@@ -130,6 +130,27 @@ fn the_vi_squash_still_folds_a_whole_session() {
 }
 
 #[test]
+fn several_carets_join_too() {
+    let mut e = ed("a\nb\nc");
+    e.set_cursor(1);
+    e.add_caret_below();
+    e.add_caret_below();
+    for ch in "xy z".chars() {
+        e.multi_insert(&ch.to_string());
+    }
+    assert_eq!(e.get_content(), "axy z\nbxy z\ncxy z");
+    let start = {
+        let mut probe = ed("a\nb\nc");
+        probe.set_cursor(1);
+        probe.add_caret_below();
+        probe.add_caret_below();
+        probe.caret_anchors()
+    };
+    assert_eq!(undos(&mut e), ["axy \nbxy \ncxy ", "a\nb\nc"]);
+    assert_eq!(e.caret_anchors(), start, "the carets come back too");
+}
+
+#[test]
 fn a_restored_history_seals() {
     let mut e = ed("");
     typed(&mut e, "ab");

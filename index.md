@@ -437,8 +437,6 @@ rest.
   are not kept between sessions (T1015).
 - **Org edits and undo** — an Org command rewrites the whole buffer rather
   than the lines it changed (T1008).
-- **Undo by word** — outside the Vi keymap each typed character is its own
-  undo step (T1025).
 - **Org TODO keyword keys** — Org → TODO Keywords has no Shift-arrow keys,
   and no fast selection by key letter yet (T1010).
 

@@ -61,8 +61,7 @@ fn add_or(a: usize, b: usize, fallback: usize) -> usize {
 /// no `as isize`/`as usize` casts needed at all, so there is nothing here for
 /// `clippy::cast_possible_wrap`/`cast_sign_loss` to flag. The `expect` holds
 /// because `shift` only ever reflects edits already applied to this same
-/// buffer: a caret can't be shifted further out of bounds than the buffer
-/// actually grew or shrank.
+/// buffer: a caret can't be shifted further out of bounds than the buffer actually grew or shrank.
 ///
 /// The offset cannot leave the buffer, so the fallback (no shift) is never
 /// taken; it is the declared answer for an offset that cannot be shifted.
@@ -1458,6 +1457,7 @@ mod caret_tests {
     #[test]
     fn undo_reverts_a_multi_caret_edit_in_one_step() {
         let mut e = two("ab\ncd", 1, 4);
+        e.code_mut().set_undo_pause(std::time::Duration::ZERO); // a step per edit (T1025)
         e.multi_insert("X");
         e.multi_insert("Y");
         assert_eq!(e.get_content(), "aXYb\ncXYd");
