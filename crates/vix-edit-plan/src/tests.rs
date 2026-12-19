@@ -316,3 +316,11 @@ proptest! {
         }
     }
 }
+
+#[test]
+fn a_plan_with_an_operation_is_not_empty() {
+    let mut plan = EditPlan::new();
+    assert!(plan.is_empty());
+    plan.push(FileOp::delete("x.txt", None));
+    assert!(!plan.is_empty());
+}
