@@ -26,7 +26,7 @@ Every other number (crates, tests, keys, allowlist entries) is exact.
 | Lines of Rust in `src/` | 425,000 |
 | Lines of Rust in `tests/` | 83,000 |
 | Lines of Rust elsewhere (`benches/`, `examples/`, `build.rs`) | 7,000 |
-| Test functions (`#[test]`, `#[tokio::test]`) | 8,460 |
+| Test functions (`#[test]`, `#[tokio::test]`) | 8,467 |
 | Property tests (`#[test]` in `proptest!`) | 138 in 62 blocks |
 | Fuzz targets (`fuzz/fuzz_targets/`) | 30 |
 | Criterion benchmark files (`benches/`) | 16 |
@@ -168,11 +168,11 @@ file of the crate, property tests included.
 | `vix-dap` | 3,100 | 700 | 30 | 0 | 0 |
 | `vix-data-grid` | 4,000 | 0 | 38 | 0 | 0 |
 | `vix-db` | 33,900 | 0 | 583 | 0 | 0 |
-| `vix-diff-view` | 600 | 0 | 13 | 0 | 0 |
+| `vix-diff-view` | 700 | 0 | 19 | 0 | 0 |
 | `vix-doctor` | 400 | 0 | 7 | 0 | 0 |
 | `vix-edit-bytes` | 400 | 0 | 7 | 0 | 0 |
 | `vix-edit-outline` | 900 | 0 | 29 | 0 | 0 |
-| `vix-edit-plan` | 1,000 | 0 | 11 | 2 | 0 |
+| `vix-edit-plan` | 1,000 | 0 | 12 | 2 | 0 |
 | `vix-edit-sql` | 1,100 | 100 | 29 | 3 | 0 |
 | `vix-edit-table` | 1,500 | 300 | 32 | 0 | 0 |
 | `vix-edit-value` | 2,000 | 0 | 51 | 4 | 0 |
