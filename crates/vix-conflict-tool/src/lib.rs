@@ -41,6 +41,10 @@
 
 pub mod merge;
 
+#[cfg(test)]
+#[path = "edge_tests.rs"]
+mod edge_tests;
+
 /// `a - b`, or the declared `fallback` when it would go below zero. The
 /// fallback is a parameter so each call names the declaration it comes from;
 /// written inline, `checked_sub(..).unwrap_or(0)` is rewritten by Clippy to
