@@ -51,7 +51,7 @@ screenshot = ["dep:png"]
 [target.'cfg(target_os = "macos")'.dependencies]
 muda = { version = "0.21", default-features = false }
 # The platform file dialog, for the menu's Open with System Dialog….
-rfd = "0.17"
+rfd = "0.18"
 
 [lints]
 workspace = true
