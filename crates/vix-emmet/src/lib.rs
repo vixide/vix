@@ -284,6 +284,17 @@ fn number(s: &str, i: usize) -> String {
 mod tests {
     use super::*;
 
+    /// A count of exactly the node budget expands; one more is refused up
+    /// front. (Deleting `parse`'s `None => None` arm survives a mutation
+    /// pass: only the first item has no operator, and then there is no
+    /// previous node either, so the fallback also gives no parent.)
+    #[test]
+    fn a_count_at_the_budget_expands_and_one_over_is_refused() {
+        let at = expand(&format!("i*{MAX_NODES}")).expect("exactly the budget");
+        assert_eq!(at.lines().count(), MAX_NODES);
+        assert_eq!(expand(&format!("i*{}", MAX_NODES + 1)), None);
+    }
+
     #[test]
     fn single_tag() {
         assert_eq!(expand("div").unwrap(), "<div></div>\n");
