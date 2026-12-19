@@ -143,4 +143,27 @@ mod tests {
         assert_ne!(sha("abc"), sha("abd"));
         assert!(load(Path::new("/no/such/vix-undo-file.txt"), "abc").is_none());
     }
+
+    /// A saved history loads back for the same text, and not for other text.
+    #[test]
+    fn a_saved_history_loads_for_the_same_text_only() {
+        let dir =
+            vix_fileops::user_dirs::temp_dir().join(format!("vix-undo-rt-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("a.txt");
+        std::fs::write(&file, "abc").unwrap();
+        let mut code = vix_editor_core::code::Code::new("ab", "", None).unwrap();
+        code.tx();
+        code.insert(2, "c");
+        code.commit();
+        save(&file, "abc", code.history());
+        let back = load(&file, "abc").expect("loads for the same text");
+        assert_eq!(back.nodes().len(), code.history().nodes().len());
+        assert!(
+            load(&file, "abd").is_none(),
+            "another text: the history does not apply"
+        );
+        assert!(undo_dir().is_some_and(|d| d.ends_with("undo")));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

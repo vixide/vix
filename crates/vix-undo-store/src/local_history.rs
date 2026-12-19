@@ -369,6 +369,57 @@ pub fn revert_range(
 
 #[cfg(test)]
 mod tests {
+
+    /// Edge cases a mutation pass found untested.
+    /// (Deleting the `Equal` arm of `revert_range`'s match survives: an
+    /// unchanged block then counts as touched, and reverting it gives the
+    /// same text.)
+    #[test]
+    fn revert_range_touches_only_changes_in_the_range() {
+        assert!(LocalHistory::default_location().is_some());
+        // b was deleted between a and c: reverting line 0 keeps the deletion,
+        // reverting line 1 (where it was) brings b back.
+        assert_eq!(revert_range("a\nc\n", "a\nb\nc\n", 0, 1).unwrap(), "a\nc\n");
+        assert_eq!(
+            revert_range("a\nc\n", "a\nb\nc\n", 1, 2).unwrap(),
+            "a\nb\nc\n"
+        );
+        // b became two lines: a range ending before them, or starting after
+        // them, leaves them alone; one that overlaps reverts the block.
+        let (now, then) = ("a\nX\nY\nc\n", "a\nb\nc\n");
+        assert_eq!(revert_range(now, then, 0, 1).unwrap(), now);
+        assert_eq!(revert_range(now, then, 3, 4).unwrap(), now);
+        assert_eq!(revert_range(now, then, 2, 3).unwrap(), then);
+    }
+
+    #[test]
+    fn the_size_cap_and_the_keep_limit_are_exact() {
+        assert_eq!(MAX_SNAPSHOT_BYTES, 5 * 1024 * 1024);
+        assert_eq!(MAX_SNAPSHOTS, 50);
+        let dir =
+            vix_fileops::user_dirs::temp_dir().join(format!("vix-lh-cap-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let store = LocalHistory::at(dir.clone()).with_keep(2);
+        let file = dir.join("f.txt");
+        let at_cap = "x".repeat(MAX_SNAPSHOT_BYTES);
+        assert!(
+            store.snapshot(&file, &at_cap, None).unwrap().is_some(),
+            "exactly at the cap is kept"
+        );
+        assert!(
+            store
+                .snapshot(&file, &format!("{at_cap}y"), None)
+                .unwrap()
+                .is_none(),
+            "over it is not"
+        );
+        for n in 0..4 {
+            store.snapshot(&file, &format!("v{n}"), None).unwrap();
+        }
+        assert_eq!(store.list(&file).len(), 2, "pruned to the keep limit");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     use super::*;
 
     #[test]
