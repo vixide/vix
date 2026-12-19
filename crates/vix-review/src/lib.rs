@@ -120,8 +120,7 @@ pub const GUTTER: usize = 5;
 
 /// Split `text` into pieces of at most `width` display columns, as char
 /// ranges `(start, end)` into `text`. Empty text is one empty piece, so a
-/// wrapped line is never zero rows tall. A character wider than `width` gets a
-/// piece of its own.
+/// wrapped line is never zero rows tall. A character wider than `width` gets a piece of its own.
 #[must_use]
 pub fn wrap_text(text: &str, width: usize) -> Vec<(usize, usize)> {
     use unicode_width::UnicodeWidthChar;
@@ -181,8 +180,7 @@ pub enum PaneKind {
     /// A saved comment, across the full width.
     Comment,
     /// A line pair: old text on the left, new text on the right. Either side
-    /// is `None` when the other has no counterpart (a pure addition or
-    /// removal).
+    /// is `None` when the other has no counterpart (a pure addition or removal).
     Pair {
         /// The old file's line.
         left: Option<Cell>,
@@ -196,8 +194,7 @@ pub enum PaneKind {
 pub struct PaneRow {
     /// What the row shows.
     pub kind: PaneKind,
-    /// The text of a [`PaneKind::Heading`] or [`PaneKind::Comment`] row;
-    /// empty for a pair.
+    /// The text of a [`PaneKind::Heading`] or [`PaneKind::Comment`] row; empty for a pair.
     pub text: String,
     /// First row of the inline buffer ([`Review::render`]) this row stands
     /// for. The inline buffer keeps the cursor, so the two-pane view scrolls
@@ -207,8 +204,7 @@ pub struct PaneRow {
     pub last: usize,
 }
 
-/// The review laid out for the two-pane view: old text left, new text right,
-/// aligned hunk by hunk.
+/// The review laid out for the two-pane view: old text left, new text right, aligned hunk by hunk.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SideBySide {
     /// The rows, top to bottom.
@@ -1847,6 +1843,10 @@ fn parse_hunk_header(h: &str) -> (usize, usize) {
 #[cfg(test)]
 #[path = "status_tests.rs"]
 mod status_tests;
+
+#[cfg(test)]
+#[path = "mutation_tests.rs"]
+mod mutation_tests;
 
 #[cfg(test)]
 #[path = "tests.rs"]
