@@ -151,6 +151,72 @@ mod tests {
         (buf.content[0].fg, buf.content[0].bg)
     }
 
+    /// Edge cases a mutation pass found untested: the near-background
+    /// distance, the xterm grays, black, and a `Reset` theme background.
+    #[test]
+    fn near_background_colors_and_grays_are_told_apart() {
+        assert_eq!(one_cell(Color::Rgb(48, 0, 0), BLACK), (BLACK, BLACK));
+        assert_eq!(one_cell(Color::Rgb(49, 0, 0), BLACK), (GREEN, BLACK));
+        assert_eq!(
+            one_cell(Color::Indexed(234), BLACK),
+            (BLACK, BLACK),
+            "gray 28, 48 from black"
+        );
+        assert_eq!(
+            one_cell(Color::Indexed(235), BLACK),
+            (GREEN, BLACK),
+            "gray 38, 65 from black"
+        );
+        assert_eq!(one_cell(Color::Indexed(232), BLACK), (BLACK, BLACK));
+        assert_eq!(one_cell(Color::Indexed(16), BLACK), (BLACK, BLACK));
+        assert_eq!(one_cell(Color::Black, BLACK), (BLACK, BLACK));
+        assert_eq!(
+            one_cell(GREEN, Color::Reset),
+            (GREEN, BLACK),
+            "a Reset cell background is unlit"
+        );
+        let mut buf = Buffer::empty(Rect::new(0, 0, 1, 1));
+        buf.content[0].fg = BLACK;
+        buf.content[0].bg = BLACK;
+        flatten(&mut buf, GREEN, Color::Reset);
+        assert_eq!(
+            (buf.content[0].fg, buf.content[0].bg),
+            (Color::Reset, Color::Reset),
+            "a Reset theme background counts as black"
+        );
+    }
+
+    #[test]
+    fn a_theme_with_a_syntax_color_is_not_single_color() {
+        let one = r#""foreground": [0, 255, 0], "background": [0, 0, 0]"#;
+        let regions = format!(
+            r#""menu-bar": {{ {one} }}, "status-bar": {{ {one} }}, "left-dock": {{ {one} }}, "right-dock": {{ {one} }}, "editor": {{ {one} }}"#
+        );
+        let mono: CustomTheme =
+            serde_json::from_str(&format!(r#"{{ "name": "m", {regions} }}"#)).unwrap();
+        assert!(mono.single_color().is_some());
+        for token in ["string", "comment", "number", "keyword"] {
+            let json =
+                format!(r#"{{ "name": "x", {regions}, "syntax": {{ "{token}": [1, 2, 3] }} }}"#);
+            let t: CustomTheme = serde_json::from_str(&json).unwrap();
+            assert_eq!(t.single_color(), None, "{token}");
+        }
+    }
+
+    #[test]
+    fn an_underline_color_becomes_the_theme_color_and_reset_stays() {
+        let mut buf = Buffer::empty(Rect::new(0, 0, 2, 1));
+        buf.content[0].underline_color = Color::Red;
+        flatten(&mut buf, GREEN, BLACK);
+        assert_eq!(
+            (
+                buf.content[0].underline_color,
+                buf.content[1].underline_color
+            ),
+            (GREEN, Color::Reset)
+        );
+    }
+
     #[test]
     fn colored_text_becomes_the_theme_color() {
         assert_eq!(one_cell(Color::Rgb(248, 81, 73), BLACK), (GREEN, BLACK));

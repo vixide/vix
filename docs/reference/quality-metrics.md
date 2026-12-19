@@ -23,10 +23,10 @@ Every other number (crates, tests, keys, allowlist entries) is exact.
 |---|---|
 | Workspace crates (`tui/` and `crates/`) | 151 |
 | Desktop GUI crates (`gui/`) | 7 |
-| Lines of Rust in `src/` | 425,000 |
+| Lines of Rust in `src/` | 426,000 |
 | Lines of Rust in `tests/` | 83,000 |
 | Lines of Rust elsewhere (`benches/`, `examples/`, `build.rs`) | 7,000 |
-| Test functions (`#[test]`, `#[tokio::test]`) | 8,472 |
+| Test functions (`#[test]`, `#[tokio::test]`) | 8,477 |
 | Property tests (`#[test]` in `proptest!`) | 138 in 62 blocks |
 | Fuzz targets (`fuzz/fuzz_targets/`) | 30 |
 | Criterion benchmark files (`benches/`) | 16 |
@@ -254,7 +254,7 @@ file of the crate, property tests included.
 | `vix-textops` | 2,000 | 0 | 54 | 4 | 0 |
 | `vix-theme` | 600 | 0 | 14 | 0 | 0 |
 | `vix-theme-editor-panel` | 400 | 0 | 7 | 0 | 0 |
-| `vix-theme-model` | 1,200 | 0 | 13 | 0 | 0 |
+| `vix-theme-model` | 1,300 | 0 | 18 | 0 | 0 |
 | `vix-time-zone-model` | 2,800 | 0 | 6 | 0 | 0 |
 | `vix-todo-tree` | 500 | 0 | 8 | 0 | 0 |
 | `vix-tui` | 151,500 | 59,000 | 3,285 | 0 | 9 |
