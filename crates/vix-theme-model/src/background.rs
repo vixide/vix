@@ -161,6 +161,16 @@ mod tests {
         assert_eq!(classify((253, 246, 227)), Background::Light);
         // Pure blue is dark despite a high channel value.
         assert_eq!(classify((0, 0, 255)), Background::Dark);
+        // The weights and the midpoint (found untested by a mutation pass;
+        // `>` as `>=` survives, since no 8-bit colour lands exactly on it).
+        assert_eq!(classify((128, 128, 128)), Background::Light);
+        assert_eq!(classify((127, 127, 127)), Background::Dark);
+        assert_eq!(classify((255, 0, 0)), Background::Dark);
+        assert_eq!(classify((0, 170, 0)), Background::Dark);
+        assert_eq!(classify((0, 180, 255)), Background::Light);
+        assert_eq!(classify((0, 180, 1)), Background::Light);
+        set_detected(Some(Background::Light));
+        assert_eq!(detected(), Some(Background::Light));
     }
 
     #[test]
