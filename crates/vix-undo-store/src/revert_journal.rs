@@ -289,6 +289,21 @@ mod tests {
         JournalStore::at(dir)
     }
 
+    #[test]
+    fn the_cap_is_exact_and_the_error_says_why() {
+        assert_eq!(MAX_JOURNAL_BYTES, 16 * 1024 * 1024);
+        let j = sample("/p");
+        let size = serde_json::to_vec(&j).unwrap().len();
+        let s = store("exact-cap").with_cap(size);
+        assert!(s.save(&j).is_ok(), "exactly at the cap is kept");
+        let err = store("exact-cap-over")
+            .with_cap(size - 1)
+            .save(&j)
+            .unwrap_err();
+        assert!(err.to_string().contains("byte cap"), "{err}");
+        assert!(JournalStore::default_location().is_some());
+    }
+
     fn sample(project: &str) -> Journal {
         Journal::new(
             project,
