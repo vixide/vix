@@ -13921,6 +13921,13 @@ T1068; T1069 needs the maintainer.
   current with a cooldown of seven days (`spec/dependabot`); a test (or a
   `scripts/check-docs` step) fails on an unpinned third-party action in a
   hand-written workflow; `actionlint` still passes.
+  Progress 2026-12-20: 70 `uses:` lines in 17 hand-written workflows pinned
+  (SHAs from `gh api`; `rust-toolchain` on `master` with `toolchain:`, and
+  `install-action` with `tool:`), `release.yml` left to dist, the
+  `scripts/test-ci` check, spec/ci. Left for the maintainer: the seven-day
+  Dependabot cooldown (the edit was refused by this session's permission
+  check) and an `actionlint` run (not installed here; every workflow still
+  parses as YAML).
 
 - [ ] **T1067 — Secrets out of what an MCP client reads, and a request log.**
   `vix --mcp` refuses files by name (`.env`, `*.pem`, …), so a token pasted
