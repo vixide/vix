@@ -83,6 +83,10 @@ serde_json = { workspace = true }
 name = "core_ops"
 harness = false
 
+[[bench]]
+name = "session_replay"
+harness = false
+
 [lints]
 workspace = true
 

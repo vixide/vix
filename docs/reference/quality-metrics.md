@@ -25,11 +25,11 @@ Every other number (crates, tests, keys, allowlist entries) is exact.
 | Desktop GUI crates (`gui/`) | 7 |
 | Lines of Rust in `src/` | 426,000 |
 | Lines of Rust in `tests/` | 83,000 |
-| Lines of Rust elsewhere (`benches/`, `examples/`, `build.rs`) | 7,000 |
-| Test functions (`#[test]`, `#[tokio::test]`) | 8,492 |
+| Lines of Rust elsewhere (`benches/`, `examples/`, `build.rs`) | 8,000 |
+| Test functions (`#[test]`, `#[tokio::test]`) | 8,496 |
 | Property tests (`#[test]` in `proptest!`) | 138 in 62 blocks |
 | Fuzz targets (`fuzz/fuzz_targets/`) | 30 |
-| Criterion benchmark files (`benches/`) | 16 |
+| Criterion benchmark files (`benches/`) | 17 |
 | Ignored tests (`#[ignore]`) | 10 (none in flaky quarantine) |
 | Lint suppressions in `src/` (`allow`/`expect` attributes) | 203 |
 | Translation keys (`crates/vix-i18n/locales/`) | 4,695 in 12 files |
@@ -177,7 +177,7 @@ file of the crate, property tests included.
 | `vix-edit-table` | 1,500 | 300 | 32 | 0 | 0 |
 | `vix-edit-value` | 2,100 | 0 | 54 | 4 | 0 |
 | `vix-editor` | 4,700 | 1,900 | 114 | 4 | 0 |
-| `vix-editor-core` | 19,900 | 500 | 411 | 11 | 0 |
+| `vix-editor-core` | 19,900 | 600 | 415 | 11 | 0 |
 | `vix-editorconfig` | 900 | 200 | 36 | 4 | 0 |
 | `vix-emmet` | 400 | 0 | 11 | 2 | 0 |
 | `vix-encoding` | 500 | 0 | 9 | 0 | 0 |

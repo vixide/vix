@@ -6,6 +6,8 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Contributors: `cargo bench -p vix-editor-core --bench session_replay` replays a fixed 679-step editing session (typing, deleting, multi-caret edits, paste, undo, redo, folds, diagnostics) over a 10,000-line Unicode file and prints the p99 single step; `tests/session_replay.rs` checks the same trace against a `String` model after every step (T1024).
+
 - Contributors: [`spec/audit-decisions`](spec/audit-decisions/index.md) lists what is by design, what won't be fixed and what not to report, each with the decision and a test, and how to run an audit; `AGENTS.md` points agents to it before reporting, and `scripts/check-docs` checks every row's test exists (T1049).
 
 - Docs: every comparison and migration page (`docs/compare`, the "Vix for … users" guides, Why Vix, the home page's comparison table and three specs) now says the products it names are trademarks of their owners and that Vix is not affiliated with, endorsed by or sponsored by them; `scripts/check-docs` keeps it that way (T1061).

@@ -659,6 +659,25 @@ Implemented in `crates/vix-editor-core/src/virtual_text.rs` (`VirtualTextLayer`,
 `draw_eol_note` in `crates/vix-editor-core/src/render.rs` and the soft-wrap
 `render_visual_row` in `crates/vix-editor-core/src/wrap.rs`.
 
+## The replayed session (T1024)
+
+`crates/vix-editor-core/benches/session_replay.rs` replays one fixed trace, built in
+`crates/vix-editor-core/benches/support/session_trace.rs` from a seeded generator, over a
+10,000-line file mixing ASCII, accented Latin, Greek, CJK and an emoji:
+typing and Backspace at line ends, typing at five carets, a two-line paste
+at a line start, two Undo steps and a Redo, three folds, typing and a diagnostics
+update while they stand, then the folds removed (the last round keeps two).
+Every step starts from one caret at a known offset and seals the undo step
+first (`Code::seal_undo_step`), with the undo pause set to an hour so a slow
+machine replays the same steps. It prints the median, p99 and slowest
+single step, and Criterion times the whole replay.
+`crates/vix-editor-core/tests/session_replay.rs` plays the same trace against a `Model` (the text
+as chars, whole-text undo and redo stacks, fold ranges, the diagnostic
+count): after every step the text, the carets (known after every step but
+an undo or redo), the hidden lines and the diagnostic count must match.
+Folds exist only while edits keep the line count, so the model holds before
+and after folds follow edits (T1021). Figures: `docs/performance`.
+
 ## Checked arithmetic
 
 The crate follows the `rust-checked-arithmetic` spec and, outside tests, denies `arithmetic_side_effects`, `integer_division`, `modulo_arithmetic`, `as_conversions`, `indexing_slicing` and `string_slice` (RCA-ENF-3). The whole crate denies `arithmetic_side_effects`, `integer_division`, `modulo_arithmetic`, `as_conversions`, `indexing_slicing` and `string_slice` outside tests. Every module reads through `get`, `get_mut`, iterators and small `checked_*` helpers (`sub_or`, `add_or`, `mul_or`; `add_u16`/`sub_u16` for screen columns; a `plus`/`minus` trait in `render`). **Declared (EDITOR-F1):** a coordinate past the top of its type is off-screen or past the text and a difference below zero is zero; movement and scrolling stop at the first and last line, column and row; a revision or generation counter that reached the top of `u64` restarts at 0; an unreadable theme entry has no style; a word or line lookup with no match is empty.
