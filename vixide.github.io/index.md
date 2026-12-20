@@ -282,6 +282,22 @@ pnpm run check     # i18n catalog, JSON-LD and demo media checks, then svelte-ch
 pnpm run demos     # copy the demos from ../docs/demos and describe them
 ```
 
+## Checking the built site
+
+`scripts/check-site.js` (T1063) opens `build/` in a real browser, Chrome or
+Chromium from `$CHROME` or the usual install paths (with none it says it
+skipped and exits 0). It serves the build itself, crawls every page reachable
+from the home page, and fails on: an internal link or asset that does not exist;
+a request to a host outside its allowlist (`github.com`, `vixide.github.io`,
+`schema.org`, `crates.io`, `docs.rs`: the pages link to more, but load nothing
+from outside, and an allowed request is answered empty so nothing is fetched);
+a `target="_blank"` link without `rel="noopener"`; sideways scrolling of the
+home, install, features and FAQ pages at 320, 390 and 1440 px; and any error
+in the console. `--self-test` feeds it a page with each fault. `pnpm run
+check` runs the self-test, a build and the check, in that order;
+`pnpm run check:site` checks an existing build. Its first run, on
+2026-12-20, found the redesigned home page sound at phone widths.
+
 ## Routes
 
 - `/` — home

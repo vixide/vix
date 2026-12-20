@@ -13858,7 +13858,10 @@ a read-only study of vritik246800/SozoIDE at `08e9fb8` (0.9.5). Ideas only;
 no code is taken. Order: T1064 (small), T1063, T1065, T1066, then T1067 and
 T1068; T1069 needs the maintainer.
 
-- [ ] **T1063 — Check the built site.** `vixide.github.io/scripts` checks
+- [x] **T1063 — Check the built site.** (Done 2026-12-20:
+  `vixide.github.io/scripts/check-site.js`, in `pnpm run check` after a
+  build, with `--self-test`; the first run found nothing to fix, the
+  redesigned home page included.) `vixide.github.io/scripts` checks
   catalogs, JSON-LD and demo media; nothing opens the built pages. Acceptance:
   `scripts/check-site.js` (Node, no new dependency; Chrome or Chromium from
   `CHROME` or the usual paths, skipped with a clear message when none is
