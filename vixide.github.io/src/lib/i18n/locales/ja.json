@@ -1,5 +1,5 @@
 {
-  "hero.title": "AI・SQL・Git・コンテナを内蔵した高速な IDE。",
+  "hero.title": "Vix IDE には AI、Git、JJ、SQL、コンテナ、テーマ、キーマップなど、すべてが含まれています。",
   "hero.tagline": "ターミナルでもネイティブウィンドウでも、macOS・Linux・Windows で、使い慣れたキーマップ（Vim、Emacs、VS Code、IntelliJ）のまま。Claude Code と Codex（オプトイン）を使い、データベースにクエリを投げ、Git のハンクをステージし、Docker と Podman のコンテナを管理し、4 GiB のログも待たずに開けます。",
   "hero.installNote": "インストーラースクリプト、PowerShell、npm、または <c>cargo install vix-tui</c> も使えます。<a>すべてのインストール方法</a>をご覧ください。コマンドは <c>vix</c> です。",
   "hero.copyBrew": "Homebrew のインストールコマンドをコピー",
