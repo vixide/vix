@@ -598,6 +598,10 @@ pub fn render_replacement(template: &str, source: &str, m: &Match) -> String {
 }
 
 #[cfg(test)]
+#[path = "edge_tests.rs"]
+mod edge_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
