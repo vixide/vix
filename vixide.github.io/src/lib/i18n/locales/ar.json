@@ -1,5 +1,5 @@
 {
-  "hero.title": "بيئة التطوير السريعة بذكاء اصطناعي وSQL وGit والحاويات مدمجة.",
+  "hero.title": "Vix IDE مع الذكاء الاصطناعي وGit وJJ وSQL والحاويات والسمات وخرائط المفاتيح والمزيد، كل ذلك مضمَّن.",
   "hero.tagline": "في الطرفية أو في نافذة أصلية، على macOS وLinux وWindows، بخريطة المفاتيح التي تعرفها: Vim أو Emacs أو VS Code أو IntelliJ. استخدم Claude Code وCodex (اختياريًا)، واستعلم عن قاعدة بيانات، وجهّز مقطعًا من Git للإيداع، وأدر حاويات Docker وPodman، وافتح سجلًا حجمه 4 GiB دون انتظار.",
   "hero.installNote": "أو استخدم سكربت التثبيت أو PowerShell أو npm أو <c>cargo install vix-tui</c> — راجع <a>جميع خيارات التثبيت</a>. الأمر هو <c>vix</c>.",
   "hero.copyBrew": "نسخ أمر التثبيت عبر Homebrew",

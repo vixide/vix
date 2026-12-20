@@ -1,5 +1,5 @@
 {
-  "hero.title": "The fast IDE with AI, SQL, Git and containers built in.",
+  "hero.title": "Vix IDE with AI, Git, JJ, SQL, containers, themes, keymaps, and more all included.",
   "hero.tagline": "In your terminal or a native window, on macOS, Linux and Windows, with the keymap you already know: Vim, Emacs, VS Code or IntelliJ. Bring Claude Code and Codex (opt-in), query a database, stage a Git hunk, manage Docker and Podman containers, and open a 4 GiB log without a wait.",
   "hero.installNote": "Or use the installer script, PowerShell, npm, or <c>cargo install vix-tui</c> — see <a>all install options</a>. The command is <c>vix</c>.",
   "hero.copyBrew": "Copy the Homebrew install command",

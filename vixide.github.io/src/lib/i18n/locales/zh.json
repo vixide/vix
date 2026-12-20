@@ -1,5 +1,5 @@
 {
-  "hero.title": "内置 AI、SQL、Git 和容器的快速 IDE。",
+  "hero.title": "Vix IDE：AI、Git、JJ、SQL、容器、主题、键位等功能，一应俱全。",
   "hero.tagline": "在终端或原生窗口中运行，支持 macOS、Linux 和 Windows，沿用你熟悉的键位：Vim、Emacs、VS Code 或 IntelliJ。可选接入 Claude Code 和 Codex，查询数据库，暂存某个 Git 改动块，管理 Docker 和 Podman 容器，还能立即打开 4 GiB 的日志。",
   "hero.installNote": "也可以使用安装脚本、PowerShell、npm 或 <c>cargo install vix-tui</c>——参见<a>全部安装方式</a>。命令是 <c>vix</c>。",
   "hero.copyBrew": "复制 Homebrew 安装命令",

@@ -1,5 +1,5 @@
 {
-  "hero.title": "Yr IDE cyflym gydag AI, SQL, Git a chynwysyddion wedi’u hadeiladu i mewn.",
+  "hero.title": "Vix IDE gydag AI, Git, JJ, SQL, cynwysyddion, themâu, mapiau bysellau, a mwy, y cyfan wedi’i gynnwys.",
   "hero.tagline": "Yn eich terfynell neu mewn ffenestr frodorol, ar macOS, Linux a Windows, gyda’r map bysellau rydych chi’n ei adnabod yn barod: Vim, Emacs, VS Code neu IntelliJ. Defnyddiwch Claude Code a Codex (dewisol), holwch gronfa ddata, llwyfannwch ddarn o Git, rheolwch gynwysyddion Docker a Podman ac agorwch log 4 GiB heb aros.",
   "hero.installNote": "Neu defnyddiwch y sgript gosod, PowerShell, npm, neu <c>cargo install vix-tui</c> — gweler <a>pob dewis gosod</a>. Y gorchymyn yw <c>vix</c>.",
   "hero.copyBrew": "Copïo'r gorchymyn gosod Homebrew",

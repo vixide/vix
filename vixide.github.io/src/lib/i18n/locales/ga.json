@@ -1,5 +1,5 @@
 {
-  "hero.title": "An IDE tapa le AI, SQL, Git agus coimeádáin ionsuite.",
+  "hero.title": "Vix IDE le AI, Git, JJ, SQL, coimeádáin, téamaí, mapaí eochracha agus tuilleadh, uile san áireamh.",
   "hero.tagline": "Sa teirminéal nó i bhfuinneog dhúchasach, ar macOS, Linux agus Windows, leis an mapa eochracha atá ar eolas agat cheana: Vim, Emacs, VS Code nó IntelliJ. Úsáid Claude Code agus Codex (roghnach), fiafraigh de bhunachar sonraí, cuir blúire Git ar stáitse, bainistigh coimeádáin Docker agus Podman agus oscail logchomhad 4 GiB gan fanacht.",
   "hero.installNote": "Nó úsáid an script suiteála, PowerShell, npm, nó <c>cargo install vix-tui</c> — féach <a>gach rogha suiteála</a>. Is é <c>vix</c> an t-ordú.",
   "hero.copyBrew": "Cóipeáil an t-ordú suiteála Homebrew",

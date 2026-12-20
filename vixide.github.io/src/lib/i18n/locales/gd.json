@@ -1,5 +1,5 @@
 {
-  "hero.title": "An IDE luath le AI, SQL, Git agus soithichean a-staigh ann.",
+  "hero.title": "Vix IDE le AI, Git, JJ, SQL, soithichean, cuspairean, mapaichean iuchraichean agus tuilleadh, uile air a gabhail a-staigh.",
   "hero.tagline": "Anns an tèirmineal agad no ann an uinneag dhùthchasach, air macOS, Linux agus Windows, leis a’ mhapa iuchraichean as aithne dhut mu thràth: Vim, Emacs, VS Code no IntelliJ. Cleachd Claude Code agus Codex (roghainneil), ceasnaich stòr-dàta, cuir pìos Git air an àrd-ùrlar, stiùir soithichean Docker agus Podman agus fosgail log 4 GiB gun feitheamh.",
   "hero.installNote": "No cleachd an sgriobt stàlaidh, PowerShell, npm, no <c>cargo install vix-tui</c> — faic <a>a h-uile roghainn stàlaidh</a>. Is e <c>vix</c> an àithne.",
   "hero.copyBrew": "Dèan lethbhreac den àithne stàlaidh Homebrew",

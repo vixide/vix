@@ -1,5 +1,5 @@
 {
-  "hero.title": "AI, SQL, Git ও কনটেইনার সহ দ্রুত IDE।",
+  "hero.title": "Vix IDE-তে AI, Git, JJ, SQL, কনটেইনার, থিম, কিম্যাপ এবং আরও অনেক কিছু, সবই অন্তর্ভুক্ত।",
   "hero.tagline": "আপনার টার্মিনালে বা নেটিভ উইন্ডোতে, macOS, Linux ও Windows-এ, আপনার চেনা কিম্যাপ নিয়ে: Vim, Emacs, VS Code বা IntelliJ। Claude Code ও Codex ব্যবহার করুন (ঐচ্ছিক), ডেটাবেসে কোয়েরি চালান, Git-এর একটি হাঙ্ক স্টেজ করুন, Docker ও Podman কনটেইনার পরিচালনা করুন এবং ৪ GiB-এর লগ অপেক্ষা ছাড়াই খুলুন।",
   "hero.installNote": "অথবা ইনস্টলার স্ক্রিপ্ট, PowerShell, npm বা <c>cargo install vix-tui</c> ব্যবহার করুন — <a>ইনস্টলের সব বিকল্প</a> দেখুন। কমান্ডটি হলো <c>vix</c>।",
   "hero.copyBrew": "Homebrew ইনস্টল কমান্ড কপি করুন",
