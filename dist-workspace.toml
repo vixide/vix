@@ -26,6 +26,13 @@ github-custom-runners = { aarch64-pc-windows-msvc = "windows-11-arm", aarch64-ap
 # fragment has no `on:`/`jobs:` of its own (dist only splices its `steps:`
 # into release.yml) — it would run and fail on every push.
 github-build-setup = "../dist/build-setup.yml"
+# Build provenance (T1065): GitHub artifact attestations, checked with
+# `gh attestation verify <file> --repo vixide/vix` (docs/release). "host"
+# attests every file dist uploads to the release (the archives, installers,
+# checksums and source tarball) in one step of the host job, after the
+# builds; "build-local-artifacts" would leave out the global artifacts.
+github-attestations = true
+github-attestations-phase = "host"
 # Path that installers should place binaries in
 install-path = "CARGO_HOME"
 # Where to host releases
