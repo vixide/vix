@@ -9,8 +9,8 @@ Development is specification-driven: each crate owns a spec at
 `crates/<crate>/spec/index.md`; cross-cutting and app-level specs live under
 `spec/`. When behavior and spec disagree, decide which is correct and make
 them match. [AGENTS.md](AGENTS.md) is the canonical entry point for both
-human and AI contributors — read it first. The workspace version is 3.3.0
-(released 2026-12-15).
+human and AI contributors — read it first. The workspace version is 3.4.0
+(released 2026-12-20).
 
 ## Start here
 

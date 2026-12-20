@@ -107,19 +107,9 @@
   // On main since the latest release, from CHANGELOG.md's [Unreleased]
   // section; labelled as not released (index.md, "Audience and content").
   // Empty this list when a release ships them.
-  const newIn33 = [
-    { title: 'Missing tools named', text: 'when git, jj, ssh, a container engine, your shell, a Jupyter kernel or a language server you configured is not installed, the message says which one and, for the menus’ tools, where to get it; Git actions no longer say “not a Git repository” when it is git that is missing.' },
-    { title: 'Find and replace', text: 'Query Replace no longer loops on empty matches such as $, Replace All leaves a file with nothing to replace unmodified, and Replace in Files finds matches added on disk to an open file.' },
-    { title: 'Long Markdown paragraphs', text: 'a file that is one paragraph of thousands of lines redraws in milliseconds after each key, not hundreds.' },
-    { title: 'No more stuck commands', text: 'a task whose output is not UTF-8 no longer hangs once it prints more; a key helper, the Azure CLI or Hunspell that stops answering is stopped; and cancelling a remote search stops it at once.' },
-    { title: 'Repeating Org tasks', text: 'marking a task with a repeater such as +1w, ++1m or .+1d done moves its scheduled and deadline dates on and sets it back to TODO, recording the repeat, as Org does; it used to stay DONE.' },
-    { title: 'Works beside Emacs', text: 'saving a file Emacs is editing asks first and says who holds its lock; Org commands that write another file, such as archiving and capture, leave a file Emacs has locked alone; Vix never creates or removes an Emacs lock.' },
-    { title: 'Long sessions stay fast', text: 'typing after an undo no longer slows once the undo history is full, the Messages panel draws only the messages on screen however many a session collects, and a click there picks the message under the pointer after the list scrolls.' },
-    { title: 'Your keymap’s keys', text: 'the welcome screen and hints name the keys of the keymap you chose (Ctrl+X Ctrl+F to open a file in Emacs, SPC f f in Spacemacs), or the menu item where it has none, instead of one keymap’s keys everywhere.' }
-  ];
-
-  // On main since 3.3.0, from the changelog's [Unreleased] section.
-  const notReleased = [
+  const newIn34 = [
+    { title: 'Terminal file forwarding', text: 'vix FILE or vix FOLDER typed inside Vix’s own terminal opens in the owning Vix instead of starting a nested one, and --wait lets git commit and EDITOR wait until the tab closes.' },
+    { title: 'Scripted sessions', text: 'vix --script FILE replays keys, typed text, actions, waits and file assertions against a headless App, with --config-dir to keep user state untouched.' },
     { title: 'Org settings as in Emacs', text: 'org_todo_keywords sets the TODO keywords of every file without a #+TODO: line, and org_log_done and org_log_into_drawer stamp CLOSED: and keep state changes in a :LOGBOOK: drawer; a file’s own lines still win.' },
     { title: 'Agenda keys named', text: 'the Org agenda’s status line lists its keys: d, w and m for a day, week or month, f and b to move, . for today and t to change a task’s state.' },
     { title: 'Sparse tree by tags', text: 'Org → Show/Hide → Sparse Tree by Tags… keeps only the headlines tagged as you ask, such as +work-boss, and folds the rest, as Org’s C-c / m does.' },
@@ -128,6 +118,9 @@
     { title: 'MCP clients suggest edits', text: 'vix --mcp --mcp-suggest lets an agent propose an edit that opens in Vix for review, hunk by hunk; nothing is written until you accept it.' },
     { title: 'Orphaned review comments', text: 'a code review comment whose code is gone from the diff is listed and exported as orphaned, apart from one whose line only changed.' }
   ];
+
+  // On main since 3.4.0, from the changelog's [Unreleased] section.
+  const notReleased: { title: string; text: string }[] = [];
 
   // Their copy is in the message catalog (who.N.heading / who.N.text).
   const audiences = [1, 2, 3, 4] as const;
@@ -176,7 +169,7 @@
 </script>
 
 <section class="site-hero" aria-labelledby="hero-heading">
-  <p class="site-hero-kicker"><span>Free &amp; open source</span><span>3.3.0</span><span>macOS · Linux · Windows</span></p>
+  <p class="site-hero-kicker"><span>Free &amp; open source</span><span>3.4.0</span><span>macOS · Linux · Windows</span></p>
   <h1 id="hero-heading">{t('hero.title')}</h1>
   <p class="site-hero-tagline"><Rich text={t('hero.tagline')} /></p>
   <div class="site-hero-install">
@@ -294,26 +287,26 @@
   </header>
   <div class="prose centered">
     <p class="small-print">
-      The current release is 3.3.0. <a href="/whats-new/">What’s new in 2.0</a>,
+      The current release is 3.4.0. <a href="/whats-new/">What’s new in 2.0</a>,
       or <a href="/features/#new">the complete list</a>.
     </p>
-    {#if newIn33.length > 0}
-      <h3 id="new-in-33-heading">New in 3.3.0</h3>
-      <ul aria-labelledby="new-in-33-heading">
-        {#each newIn33.slice(0, 4) as item (item.title)}
+    {#if newIn34.length > 0}
+      <h3 id="new-in-34-heading">New in 3.4.0</h3>
+      <ul aria-labelledby="new-in-34-heading">
+        {#each newIn34.slice(0, 4) as item (item.title)}
           <li><strong>{item.title}</strong> — {item.text}</li>
         {/each}
       </ul>
       <details>
-        <summary>The other {newIn33.length - 4} changes in 3.3.0</summary>
+        <summary>The other {newIn34.length - 4} changes in 3.4.0</summary>
         <ul>
-          {#each newIn33.slice(4) as item (item.title)}
+          {#each newIn34.slice(4) as item (item.title)}
             <li><strong>{item.title}</strong> — {item.text}</li>
           {/each}
         </ul>
       </details>
       <p class="small-print">
-        3.3.0 is on crates.io (<code>cargo install vix</code>); the installers and
+        3.4.0 is on crates.io (<code>cargo install vix</code>); the installers and
         packages (Homebrew, npm, the installers) are still 3.1.0, the latest binary release.
         The <a href="https://github.com/vixide/vix/blob/main/CHANGELOG.md">changelog</a> lists every change.
       </p>
@@ -327,7 +320,7 @@
           {/each}
         </ul>
         <p class="small-print">
-          These are in the main branch and will ship in the next release; 3.3.0 does not have them.
+          These are in the main branch and will ship in the next release; 3.4.0 does not have them.
         </p>
       </details>
     {/if}

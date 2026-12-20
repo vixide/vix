@@ -6,7 +6,7 @@
   },
   "metadata": {
     "description": "Claude Code plugins from the Vix editor project.",
-    "version": "3.3.0"
+    "version": "3.4.0"
   },
   "plugins": [
     {

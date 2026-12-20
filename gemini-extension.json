@@ -1,6 +1,6 @@
 {
   "name": "vix",
-  "version": "3.3.0",
+  "version": "3.4.0",
   "description": "Vix's read-only MCP server: an agent reads the workspace as the Vix editor sees it (open buffers, symbols, outlines, merge-conflict diagnostics, SQLite schemas and the database connections you share).",
   "contextFileName": "plugins/vix/skills/vix/SKILL.md",
   "mcpServers": {

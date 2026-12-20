@@ -6,7 +6,7 @@ description: Help someone use the Vix™ IDE editor day-to-day — keybindings, 
 # vix-skill — using the Vix™ editor
 
 Vix is a keyboard-friendly terminal text editor (a "Simple Terminal Rust IDE")
-built on `ratatui` (current release: 3.3.0). Install the `vix` command with
+built on `ratatui` (current release: 3.4.0). Install the `vix` command with
 `cargo install vix` (or `cargo install vix-tui`, which builds the same
 command); `cargo install vix --features egui` (also `gpui`, `iced`, `gtk4`,
 `slint`, `bui`, `zgui`) adds a desktop GUI. Release archives, Homebrew,
