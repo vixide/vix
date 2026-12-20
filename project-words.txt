@@ -1198,3 +1198,4 @@ sozo
 SozoIDE
 vritik
 rmcp
+NFKC

@@ -76,7 +76,9 @@ the full pass line. Run all of it right before
    relative path or an address at `example.com` instead; a legitimate
    occurrence goes on an `allow` line in `scripts/identifier-patterns` with
    its reason. The gate, the hooks and CI run it too, but an agent runs it
-   itself, hooks or not. See
+   itself, hooks or not. The `commit-msg` hook runs it on the message you
+   write (T1064): a commit carries a `Co-Authored-By` trailer, never a link to
+   an assistant's session. See
    [`spec/private-identifiers`](../spec/private-identifiers/index.md).
 
 ## Where to start and the closest check

@@ -66,3 +66,4 @@ allow	crates/vix-org-contacts/src/lib.rs	email	a fictional contact's second addr
 allow	crates/vix-settings/src/model.rs	email	a database target (user@host), not an address
 allow	tui/src/crash.rs	home-path	the crash-report scrub test's made-up home and user
 allow	tui/src/ui/choosers.rs	home-path	made-up homes in the project-label tests
+allow	tasks.md	assistant-session	T1064, which names the trailer it keeps out

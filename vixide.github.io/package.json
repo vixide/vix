@@ -15,7 +15,8 @@
     "demos": "node scripts/sync-demos.js",
     "check:i18n": "node scripts/check-i18n.js",
     "check:jsonld": "node scripts/check-jsonld.js",
-    "check": "node scripts/check-i18n.js && node scripts/check-jsonld.js && node scripts/sync-demos.js --check && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json"
+    "check": "node scripts/check-i18n.js && node scripts/check-jsonld.js && node scripts/sync-demos.js --check && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json && node scripts/check-site.js --self-test && pnpm run build && node scripts/check-site.js",
+    "check:site": "node scripts/check-site.js"
   },
   "devDependencies": {
     "@sveltejs/adapter-static": "^4.0.1",

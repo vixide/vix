@@ -64,6 +64,7 @@ pub fn clicks() -> Subscription<String> {
             // muda calls the handler on the main thread for each click; the
             // channel hands the id to the iced runtime, which wakes the loop.
             let sender = Mutex::new(sender);
+            // muda 0.22 takes the handler in an `Arc`.
             MenuEvent::set_event_handler(Some(std::sync::Arc::new(move |event: MenuEvent| {
                 if let Ok(mut s) = sender.lock() {
                     let _ = s.try_send(event.id.0);
