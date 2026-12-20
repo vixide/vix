@@ -989,6 +989,32 @@ Not adopted: per-OS hand-drawn native toolkits, another product's icons and
 look, a second hand-written product document that can drift from the specs,
 and any Osiris code (Apache-2.0; ideas only).
 
+## Lessons from SozoIDE (assessed 2026-12-20)
+
+[SozoIDE](https://github.com/vritik246800/SozoIDE) is a seven-week-old terminal
+IDE in Rust (Apache-2.0, 6 stars, one author), the nearest peer to Vix after TTT:
+editor, terminals, Git, a SQL client and an MCP server for AI agents. It is
+young, but its release and agent hygiene is ahead of Vix in six small places:
+a checker that opens the built website, a hook that keeps private assistant
+links out of history, provenance attestations on release files, pinned
+Actions, content-level secret removal and an audit log for the MCP server,
+and timing budgets calibrated to the machine. Full study:
+[`spec/lessons/vritik246800/SozoIDE`](spec/lessons/vritik246800/SozoIDE/index.md).
+
+| Takeaway | Where it fits | Tasks |
+| --- | --- | --- |
+| Check the built site: links, hosts, `noopener`, three widths, console errors | `vixide.github.io/scripts` | T1063 |
+| Refuse private assistant-session links in commits and files | `scripts/identifier-patterns`, `scripts/hooks` | T1064 |
+| Attest release files and document how to verify them | cargo-dist config, `docs/release` | T1065 |
+| Pin third-party Actions to commits | `.github/workflows`, Dependabot | T1066 |
+| Remove secrets by content from MCP answers; log requests | `vix-mcp-server` | T1067 |
+| Calibrate timing budgets so they can run on shared runners | `scripts/bench-budgets` | T1068 |
+| A Tools panel that installs language servers after showing the command (maintainer's call) | Help, `spec/external-programs` | T1069 |
+
+Not adopted: counting installs through the download counter, a self-updater
+that runs `sudo`, no themes and no plugins, and any SozoIDE code
+(Apache-2.0; ideas only).
+
 ## Sequencing & dependencies
 
 - Phase 0 first, in full — it is cheap (~days) and everything else leans on

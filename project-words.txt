@@ -1193,3 +1193,8 @@ NSIS
 webdav
 doctests
 singleflight
+Sozo
+sozo
+SozoIDE
+vritik
+rmcp
