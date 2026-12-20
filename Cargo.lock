@@ -7098,6 +7098,7 @@ name = "vix-mcp-server"
 version = "3.3.0"
 dependencies = [
  "pulldown-cmark",
+ "regex",
  "serde_json",
  "vix-conflict-tool",
  "vix-fileops",

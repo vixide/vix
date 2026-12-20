@@ -504,6 +504,13 @@ pub fn serve_stdio_with(root: &Path, suggest: bool) -> io::Result<()> {
         let dir = server.root().join(suggest::QUEUE_DIR);
         server = server.with_suggestions(dir);
     }
+    if suggest::request_log_on(None)
+        && let Some(state) = vix_fileops::state_dir()
+    {
+        let log =
+            vix_mcp_server::request_log::RequestLog::new(state.join(suggest::REQUEST_LOG_NAME));
+        server = server.with_request_log(log);
+    }
     let stdin = io::stdin();
     let stdout = io::stdout();
     vix_mcp_server::serve(&mut server, stdin.lock(), stdout.lock())

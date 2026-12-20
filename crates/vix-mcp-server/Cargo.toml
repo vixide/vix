@@ -9,6 +9,7 @@ description = "Read-only Model Context Protocol server core: JSON-RPC over stdio
 
 [dependencies]
 pulldown-cmark = { workspace = true }
+regex = { workspace = true }
 serde_json = { workspace = true }
 vix-conflict-tool = { workspace = true }
 vix-lsp-core = { workspace = true }

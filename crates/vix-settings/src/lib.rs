@@ -365,6 +365,9 @@ pub struct Settings {
     /// read-only, with credentials from `password_command` or the OS keyring
     /// only. Managed by the DB workbench's connection form.
     pub db_mcp_shared: std::collections::BTreeMap<String, bool>,
+    /// Log every request `vix --mcp` answers (T1067): time, tool, path and
+    /// outcome, never contents, in `mcp-requests.log` in Vix's state folder.
+    pub mcp_request_log: bool,
     /// The **IM** menu (T752, `spec/instant-message`): your nick, when to
     /// notify, where history lives, blocked nicks and IRC accounts. Written as
     /// an `[im]` table. Passwords are never stored here: an account's SASL
@@ -421,8 +424,7 @@ pub struct ImSettings {
     /// IRC and Matrix accounts for **IM → Connect…**, as `[[im.accounts]]` tables.
     pub accounts: Vec<ImAccount>,
     /// The `vix-matrix` helper program for Matrix accounts. Empty (the
-    /// default) looks for `vix-matrix` beside the `vix` executable, then on
-    /// `PATH`.
+    /// default) looks for `vix-matrix` beside the `vix` executable, then on `PATH`.
     pub matrix_helper: String,
 }
 
@@ -448,17 +450,14 @@ impl Default for ImSettings {
 #[non_exhaustive]
 pub struct Hl7Settings {
     /// Refuse plaintext MLLP to any host but loopback (the local end of a
-    /// managed tunnel), so only `mllps://` reaches another machine. Off by
-    /// default.
+    /// managed tunnel), so only `mllps://` reaches another machine. Off by default.
     pub require_tls: bool,
     /// PEM CA bundle that verifies the server *instead of* the bundled web
     /// roots (a pilot's private CA). Empty uses the web roots.
     pub tls_ca_file: String,
-    /// PEM client certificate chain for mutual TLS. Set with
-    /// `tls_client_key`, or neither.
+    /// PEM client certificate chain for mutual TLS. Set with `tls_client_key`, or neither.
     pub tls_client_cert: String,
-    /// Unencrypted PEM private key (PKCS#8, PKCS#1 or SEC1) for
-    /// `tls_client_cert`.
+    /// Unencrypted PEM private key (PKCS#8, PKCS#1 or SEC1) for `tls_client_cert`.
     pub tls_client_key: String,
     /// The approved server certificate's SHA-256 in hex (colons optional):
     /// any other certificate is refused before the message is written.
@@ -1173,6 +1172,7 @@ impl Default for Settings {
             db_connections: Vec::new(),
             db_environments: std::collections::BTreeMap::new(),
             db_mcp_shared: std::collections::BTreeMap::new(),
+            mcp_request_log: true,
             im: ImSettings::default(),
             hl7: Hl7Settings::default(),
             http: HttpSettings::default(),

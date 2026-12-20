@@ -136,3 +136,10 @@ nothing.
 ## Checked arithmetic
 
 The crate follows the `rust-checked-arithmetic` spec and, outside tests, denies `arithmetic_side_effects`, `integer_division`, `modulo_arithmetic`, `as_conversions`, `indexing_slicing` and `string_slice` (RCA-ENF-3). Line numbers and the walk depth are plain additions under `RCA-EXC-2` expectations that state their proofs; the tool schema and the tool-name lookup use `get` and a proven object key. The Markdown heading scan counts lines with `checked_add`; **Declared (MCP-F1):** a line count that does not fit (impossible for text in memory) keeps the line it had. A file with no extension has the empty extension (`RCA-IN-3`: absent only).
+
+## Redaction and the request log (T1067)
+
+`redact::redact` takes secrets out of the file text `read_buffer` and
+`resources/read` return, and `request_log::RequestLog` (opt in with
+`Server::with_request_log`) appends one line per request with no content.
+See `spec/mcp-server`, "Secrets in file text, and the request log".
