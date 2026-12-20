@@ -221,8 +221,11 @@ pub fn call<H: Host>(root: &Path, host: &H, name: &str, args: &Value) -> Result<
         })),
         READ_BUFFER => {
             let (path, text) = read_text(root, required_path(args)?)?;
+            // The hash is of the file itself, so suggest_edit still matches it;
+            // the text is redacted (T1067).
             let hash = crate::suggest::content_hash(&text);
-            Ok(json!({"path": path, "text": text, "hash": hash}))
+            let (text, redacted) = crate::redact::redact(&text);
+            Ok(json!({"path": path, "text": text, "hash": hash, "redacted": redacted}))
         }
         DOCUMENT_SYMBOLS => {
             let (path, text) = read_text(root, required_path(args)?)?;

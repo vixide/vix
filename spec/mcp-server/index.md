@@ -284,6 +284,32 @@ done by the repository.
   `workspace.package.version`. A version bump therefore updates these
   manifests too ([`docs/release`](../../docs/release/index.md)).
 
+## Secrets in file text, and the request log (T1067)
+
+The probe: the file text a client can read comes back from `read_buffer`
+(`text`) and `resources/read` (`contents[].text`); the other tools return
+names, outlines, diagnostics and schemas, not file text. Both pass the text
+through `vix_mcp_server::redact::redact` first, beyond the existing refusal of
+secret files by name: each match of the token rules of
+`scripts/secret-patterns` (AWS key ids, GitHub, Slack, Anthropic and
+OpenAI-style keys; a test keeps the two lists the same), each PEM private-key
+block (kept to its line count, so line numbers still match) and each
+`password=`-style assignment (`password`, `secret`, `api_key`, access and
+auth tokens, client secrets, after `=` or `:`; a value followed by `,` or
+`)` is code and is left) becomes `[redacted by vix: <rule>]`. `read_buffer`
+says how many in `redacted`, `resources/read` in `_meta.redacted`; its
+`hash` is still of the file itself, so `suggest_edit` works on it.
+
+Every request (`vix_mcp_server::request_log`) is appended as one JSON line to
+`mcp-requests.log` in Vix's state folder: the time, the method, the tool, the
+`path`, `uri` or `connection` it named, the redaction count and the outcome;
+never file contents or other argument text. The file is created owner-only
+(0600 on Unix) and moved to `mcp-requests.log.1` past 1 MiB. The
+`mcp_request_log` setting (default `true`) turns it off. Tests:
+`crates/vix-mcp-server/src/redact_tests.rs` (one per family, near misses, the
+drift check) and the log test in `crates/vix-mcp-server/src/request_log.rs` (no
+content, the mode, rotation).
+
 ## Suggested edits (T1053)
 
 `vix --mcp --mcp-suggest` (off by default; `--mcp-suggest` needs `--mcp`) adds

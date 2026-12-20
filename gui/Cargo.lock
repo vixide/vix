@@ -12983,6 +12983,7 @@ name = "vix-mcp-server"
 version = "3.4.0"
 dependencies = [
  "pulldown-cmark",
+ "regex",
  "serde_json",
  "vix-conflict-tool",
  "vix-lsp-core",

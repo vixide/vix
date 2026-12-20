@@ -60,6 +60,8 @@ use std::io::{self, BufRead, Write};
 use std::path::{Path, PathBuf};
 
 mod markdown;
+pub mod redact;
+pub mod request_log;
 pub mod suggest;
 pub mod tools;
 pub mod workspace;
@@ -264,6 +266,8 @@ pub struct Server<H: Host> {
     /// Where `suggest_edit` queues suggestions; `None` (the default) leaves
     /// the tool out (T1053).
     suggestions: Option<PathBuf>,
+    /// Where requests are logged (T1067); `None` logs nothing.
+    log: Option<request_log::RequestLog>,
 }
 
 impl<H: Host> Server<H> {
@@ -288,7 +292,15 @@ impl<H: Host> Server<H> {
             initialized: false,
             version: version.to_string(),
             suggestions: None,
+            log: None,
         })
+    }
+
+    /// Append every request to `log` (T1067; see [`request_log`]).
+    #[must_use]
+    pub fn with_request_log(mut self, log: request_log::RequestLog) -> Self {
+        self.log = Some(log);
+        self
     }
 
     /// Offer `suggest_edit` (T1053), queuing suggestions in `dir` for the
@@ -372,6 +384,28 @@ impl<H: Host> Server<H> {
 
     /// Route one request to its method.
     fn dispatch(&mut self, method: &str, params: &Value) -> Result<Value, (i64, String)> {
+        let result = self.route(method, params);
+        if let Some(log) = &self.log {
+            let ok = result
+                .as_ref()
+                .is_ok_and(|v| v.get("isError") != Some(&Value::Bool(true)));
+            let redacted = result
+                .as_ref()
+                .ok()
+                .and_then(|v| {
+                    v.pointer("/structuredContent/redacted")
+                        .or_else(|| v.pointer("/_meta/redacted"))
+                })
+                .and_then(Value::as_u64)
+                .and_then(|n| usize::try_from(n).ok())
+                .unwrap_or(0);
+            log.record(method, params, ok, redacted);
+        }
+        result
+    }
+
+    /// Route one request to its method's handler.
+    fn route(&mut self, method: &str, params: &Value) -> Result<Value, (i64, String)> {
         match method {
             "initialize" => Ok(self.initialize(params)),
             "ping" => Ok(json!({})),
@@ -472,7 +506,10 @@ impl<H: Host> Server<H> {
         let path = uri_path(uri).ok_or((INVALID_PARAMS, format!("not a file:// URI: {uri}")))?;
         let (_, text) =
             workspace::read_text(&self.root, &path).map_err(|e| (INVALID_PARAMS, e.to_string()))?;
-        Ok(json!({"contents": [{"uri": uri, "mimeType": "text/plain", "text": text}]}))
+        let (text, redacted) = redact::redact(&text);
+        Ok(
+            json!({"contents": [{"uri": uri, "mimeType": "text/plain", "text": text}], "_meta": {"redacted": redacted}}),
+        )
     }
 }
 
