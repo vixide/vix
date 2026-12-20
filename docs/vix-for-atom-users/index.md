@@ -113,3 +113,5 @@ persistent, branching undo.[^undo]
 ---
 
 Vix™ and Vix IDE™ are trademarks.
+
+Atom is a trademark of its owner; Vix is not affiliated with, endorsed by or sponsored by it.

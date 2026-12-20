@@ -94,3 +94,5 @@ engine of their own.
    editing each have their own spec and phases.
 5. Say no in the docs: the Won't do rows are in the user guide too, so users
    know they are deliberate.
+
+The other products named on this page are trademarks of their owners; Vix is not affiliated with, endorsed by or sponsored by them.

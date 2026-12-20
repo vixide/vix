@@ -166,3 +166,5 @@ listed: the editor handles them the same way in every keymap.
 | VSC-95 | T821: compound (multi-session) debugging | — | left out by decision | — | Waits for a real two-process workflow (T821 in [`tasks.md`](../../tasks.md)). |
 | VSC-96 | T822: `Ctrl+D` adds the next occurrence | the editor | same | `editing::ctrl_d_adds_a_caret_and_edits_all_occurrences` |  |
 | VSC-97 | T822: pair programming (Live Share) | Cowork | left out by decision | — | Opt-in: built only with the `cowork` Cargo feature; see [Cowork](../cowork/index.md). |
+
+The other products named on this page are trademarks of their owners; Vix is not affiliated with, endorsed by or sponsored by them.

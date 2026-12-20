@@ -559,3 +559,5 @@ publish` and judging that a specific release is ready, nothing beyond that.
 ---
 
 Vix™ and Vix IDE™ are trademarks.
+
+The other products named on this page are trademarks of their owners; Vix is not affiliated with, endorsed by or sponsored by them.

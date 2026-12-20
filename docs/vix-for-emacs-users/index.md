@@ -130,3 +130,5 @@ else's* config problem — `vix .` is a very comfortable place for Emacs hands.
 ---
 
 Vix™ and Vix IDE™ are trademarks.
+
+GNU Emacs is a trademark of its owner; Vix is not affiliated with, endorsed by or sponsored by it.

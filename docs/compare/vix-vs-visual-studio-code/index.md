@@ -99,3 +99,5 @@ bring your settings, snippets and language servers across with the
 ---
 
 Vix™ and Vix IDE™ are trademarks.
+
+Visual Studio Code is a trademark of its owner; Vix is not affiliated with, endorsed by or sponsored by it.

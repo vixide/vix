@@ -64,6 +64,13 @@ development — so they are checked like code. This script fails on:
    `<placeholder>` stands for any value; any other command fails, so the
    table cannot name a check nobody can run. A self-test with wrong entries
    runs first.
+12. **Other products' names (T1061).** Every page in `AFFILIATION_PAGES`
+   (the comparison and migration pages: `docs/compare/`, the
+   `docs/vix-for-*-users` guides, `docs/why-vix`, the root `index.md` and
+   three specs) says its product names are trademarks of their owners and
+   that Vix is not affiliated with, endorsed by or sponsored by them
+   (`spec/trademarks`); a pattern that matches no page fails too. A
+   self-test with near misses runs first.
 9. **Spelling.** CSpell (`cspell.json`, words in `project-words.txt`) finds no
    unknown word in any markdown file. A genuine term goes in
    `project-words.txt`; don't reword around it. When CSpell isn't installed the
@@ -1028,6 +1035,61 @@ def check_conflict_markers():
                 bad.append(f"{rel}:{n}: {line}")
     return bad
 
+# T1061 (spec/trademarks, "Other products' names"): the pages that name other
+# products as a comparison or migration source, as glob patterns from the root.
+AFFILIATION_PAGES = [
+    "docs/compare/index.md",
+    "docs/compare/*/index.md",
+    "docs/vix-for-*-users/index.md",
+    "docs/why-vix/index.md",
+    "index.md",
+    "spec/comparisons/index.md",
+    "spec/ide-parity/index.md",
+    "spec/vscode-migration/index.md",
+]
+AFFILIATION_LINE = re.compile(
+    r"(?:is a trademark of its owner|are trademarks of their owners); Vix is not"
+    r" affiliated with, endorsed by or sponsored by (?:it|them)\."
+)
+
+
+def says_not_affiliated(text):
+    """Whether a page carries the not-affiliated line (line breaks allowed)."""
+    return AFFILIATION_LINE.search(" ".join(text.split())) is not None
+
+
+def check_affiliation():
+    """Every page in AFFILIATION_PAGES that exists carries the line, and every
+    pattern matches at least one page (a renamed page would otherwise slip out).
+    Returns a list of problems."""
+    import glob
+
+    bad = []
+    for pattern in AFFILIATION_PAGES:
+        found = sorted(glob.glob(os.path.join(ROOT, pattern)))
+        if not found:
+            bad.append(f"{pattern}: matches no page")
+        for path in found:
+            with open(path, encoding="utf-8") as handle:
+                if not says_not_affiliated(handle.read()):
+                    bad.append(os.path.relpath(path, ROOT))
+    return bad
+
+
+def self_test_affiliation():
+    """The line is found in each accepted form and missed in near misses."""
+    cases = [
+        ("Zed is a trademark of its owner; Vix is not affiliated with, endorsed"
+         " by or sponsored by it.", True),
+        ("Vim and Neovim are trademarks of their owners; Vix is not affiliated\n"
+         "with, endorsed by or sponsored by them.", True),
+        ("Vix™ and Vix IDE™ are trademarks.", False),
+        ("Zed is a trademark of its owner.", False),
+        ("Vix is not affiliated with Zed.", False),
+    ]
+    return [f"{text!r}: expected {want}" for text, want in cases
+            if says_not_affiliated(text) != want]
+
 
 def main():
     failures = 0
@@ -1073,6 +1135,22 @@ def main():
             "OK: every agent skill is in agents/skills.md, its description within"
             f" {SKILL_DESCRIPTION_MAX_BYTES} bytes and all within {SKILL_DESCRIPTIONS_MAX_BYTES}"
         )
+
+    affiliation_self_test = self_test_affiliation()
+    unaffiliated = check_affiliation()
+    if affiliation_self_test:
+        failures += 1
+        print("FAIL: the not-affiliated check failed its self-test")
+        for msg in affiliation_self_test:
+            print(f"  {msg}")
+    elif unaffiliated:
+        failures += 1
+        print(f"FAIL: {len(unaffiliated)} page(s) naming other products lack the"
+              " not-affiliated line (spec/trademarks)")
+        for msg in unaffiliated:
+            print(f"  {msg}")
+    else:
+        print("OK: every page that names other products says Vix is not affiliated with them")
 
     bad_includes = check_included_links()
     if bad_includes:

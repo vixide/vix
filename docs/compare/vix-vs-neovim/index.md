@@ -104,3 +104,5 @@ not read `init.lua` or `init.vim`.
 ---
 
 Vix™ and Vix IDE™ are trademarks.
+
+Neovim and Vim are trademarks of their owners; Vix is not affiliated with, endorsed by or sponsored by them.

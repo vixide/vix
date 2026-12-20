@@ -136,3 +136,5 @@ stopped spinning.
 ---
 
 Vix™ and Vix IDE™ are trademarks.
+
+Visual Studio Code is a trademark of its owner; Vix is not affiliated with, endorsed by or sponsored by it.

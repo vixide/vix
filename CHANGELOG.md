@@ -6,6 +6,8 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Docs: every comparison and migration page (`docs/compare`, the "Vix for … users" guides, Why Vix, the home page's comparison table and three specs) now says the products it names are trademarks of their owners and that Vix is not affiliated with, endorsed by or sponsored by them; `scripts/check-docs` keeps it that way (T1061).
+
 - Contributors: `scripts/bench-budgets` scales the Criterion budgets by a calibration factor (how much slower this machine sorts a fixed 300,000 numbers than the budgets machine, never below 1) and prints it; the maintainer records the reference with `--record-calibration`, and `scripts/bench-baseline` keeps the calibration time with each baseline (T1068). No CI step runs the benches yet; the reasons are in `spec/test` "Benchmarking".
 
 ## [3.4.0] - 2026-12-20

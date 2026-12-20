@@ -257,3 +257,5 @@ does:
 ---
 
 Vix™ and Vix IDE™ are trademarks.
+
+Vim and Neovim are trademarks of their owners; Vix is not affiliated with, endorsed by or sponsored by them.
