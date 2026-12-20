@@ -1,6 +1,6 @@
 {
-  "hero.title": "Witaj w Vix, IDE, które już zna twoje skróty.",
-  "hero.tagline": "Zapisuj przez <k>Ctrl+S</k>, szukaj przez <k>Ctrl+F</k>, a wszystko inne znajdziesz w pasku menu lub palecie poleceń <k>Ctrl+P</k>. Serwery języka, debuger, Git, Org mode i warsztat baz danych są wbudowane, w terminalu lub w natywnym oknie, więc Vix przydaje się od chwili uruchomienia.",
+  "hero.title": "Szybkie IDE z wbudowanym AI, SQL, Git i kontenerami.",
+  "hero.tagline": "W terminalu lub natywnym oknie, na macOS, Linuksie i Windowsie, z układem klawiszy, który już znasz: Vim, Emacs, VS Code lub IntelliJ. Korzystaj z Claude Code i Codex (opcjonalnie), odpytuj bazę danych, dodawaj fragmenty zmian Git do poczekalni, zarządzaj kontenerami Docker i Podman i otwieraj log o rozmiarze 4 GiB bez czekania.",
   "hero.installNote": "Albo użyj skryptu instalacyjnego, PowerShella, npm lub <c>cargo install vix-tui</c> — zobacz <a>wszystkie sposoby instalacji</a>. Polecenie to <c>vix</c>.",
   "hero.copyBrew": "Kopiuj polecenie instalacji przez Homebrew",
   "hero.install": "Zainstaluj Vix",

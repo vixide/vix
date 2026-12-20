@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Card } from '@lilydesignsystem/svelte-headless';
   import CopyCommand from '#lib/CopyCommand.svelte';
+  import InstallTabs from '#lib/InstallTabs.svelte';
   import DemoFigure from '#lib/DemoFigure.svelte';
   import { menuDemos } from '#lib/demos.ts';
   import Rich from '#lib/Rich.svelte';
@@ -10,14 +11,84 @@
 
   // Short demo recordings, rendered from the main repo's docs/demos/*.tape
   // VHS scripts against its demo workspace and copied here verbatim.
-  const demos = [
-    { file: 'palette', title: 'Command palette', text: 'Fuzzy-find files, then switch to command mode with >.' },
-    { file: 'multi-cursor', title: 'Multiple cursors', text: 'Select every occurrence of a word and edit them all at once.' },
-    { file: 'git-hunks', title: 'Git hunk staging', text: 'Stage two changes in one file, one hunk at a time.' },
-    { file: 'db-workbench', title: 'Database workbench', text: 'Connect to a SQLite file, run a join, read the results grid.' },
-    { file: 'ai-agents', title: 'Claude Code and Codex', text: 'Ask your installed Claude Code about the code, then let Codex fix it after you allow its edit (opt-in build feature, not released yet).' }
+  // The story sections: each pairs one of the main repo's recordings with
+  // a headline, a short paragraph and three plain facts, every one of them
+  // already stated on the features page or in the changelog. `unreleased`
+  // labels a story whose feature is not in the latest release.
+  const stories = [
+    {
+      n: '01',
+      label: 'Familiar',
+      file: 'palette',
+      title: 'Ctrl+S saves. Ctrl+P finds everything.',
+      text: 'There are no modes to learn and no config project to build first. A real menu bar shows what exists, and F1 lists every shortcut in your keymap.',
+      points: ['Command palette and fuzzy file finder', 'Fourteen keymaps, including Vim, Emacs, VS Code and IntelliJ, switch live', 'The whole interface in 15 languages'],
+      href: '/features/#keys',
+      alt: 'Vix demo, command palette: fuzzy-find files, then switch to command mode with >.'
+    },
+    {
+      n: '02',
+      label: 'Editing',
+      file: 'multi-cursor',
+      title: 'Change every occurrence at once.',
+      text: 'Select a word, add the next match and edit them all. Language servers, Tree-sitter highlighting and a debugger are in the box, so there is nothing to assemble.',
+      points: ['Multiple cursors and keyboard macros', 'Find and replace in the file or across the workspace', 'Language servers and a debugger built in'],
+      href: '/features/#code',
+      alt: 'Vix demo, multiple cursors: select every occurrence of a word and edit them all at once.'
+    },
+    {
+      n: '03',
+      label: 'Git and Jujutsu',
+      file: 'git-hunks',
+      title: 'Stage one hunk, not the whole file.',
+      text: 'Review and commit without leaving the editor, in Git or in Jujutsu, with a full menu for each.',
+      points: ['Stage or revert one hunk at a time', 'Blame a line and browse the commit graph', 'Resolve merge conflicts in place'],
+      href: '/features/#code',
+      alt: 'Vix demo, Git hunk staging: stage two changes in one file, one hunk at a time.'
+    },
+    {
+      n: '04',
+      label: 'Data',
+      file: 'db-workbench',
+      title: 'A database client beside your code.',
+      text: 'Connect to a database, run a query and read the results grid in the same window as the file that wrote it.',
+      points: ['SQLite, PostgreSQL and MySQL, opened read-only', 'An HTTP client for .http files', 'Docker, Podman and nerdctl from one menu'],
+      href: '/features/#data',
+      alt: 'Vix demo, database workbench: connect to a SQLite file, run a join, read the results grid.'
+    },
+    {
+      n: '05',
+      label: 'Agents',
+      file: 'ai-agents',
+      title: 'Bring Claude Code and Codex.',
+      text: 'Ask your installed Claude Code about the code, then let Codex fix it after you allow its edit. This is an opt-in build feature and is not released yet; a switch turns AI off completely.',
+      points: ['Your own agent CLIs and accounts', 'An MCP server mode for other tools', 'Edits from agents are reviewed before they are written'],
+      href: '/features/#new',
+      unreleased: true,
+      alt: 'Vix demo, Claude Code and Codex: ask Claude Code about the code, then let Codex fix it after you allow its edit.'
+    }
   ];
 
+  // One line per feature, for the ribbon under the hero; each is built in
+  // (an opt-in build feature where the page says so elsewhere).
+  const ribbon = [
+    'Command palette', 'Multiple cursors', 'Language servers', 'Debugger', 'Tree-sitter highlighting',
+    'Git hunks', 'Jujutsu', 'Org mode', 'Org-roam', 'Database workbench', 'HTTP client',
+    'Integrated terminal', 'SSH remote editing', 'Large File Viewer', 'Fourteen keymaps', 'Vi keymap',
+    'Local History', 'Search Everywhere', 'Refactor menu', 'Run configurations', 'Peek Definition',
+    'CodeLens', 'Containers', 'MCP server', 'Keyboard macros', 'Spreadsheet view', 'JSON view',
+    'Hex view', 'Rhai scripts', 'Themes', '15 languages', 'Eight front ends'
+  ];
+
+  // Facts the page already states, as numbers; the performance figure is
+  // the one in the main repo's docs/performance/index.md with its machine.
+  const numbers = [
+    { value: '8', label: 'front ends: a terminal app and seven native windows' },
+    { value: '14', label: 'keymaps that switch live' },
+    { value: '15', label: 'interface languages' },
+    { value: '0', label: 'lines of unsafe Rust' },
+    { value: '< 1 ms', label: 'to the first screen of a 4 GiB log, in under 5 MiB (Apple M4 Max, warm cache)' }
+  ];
 
   // The eight front ends, vix-tui first, then alphabetically: the same
   // two sentences as the main repo's README ("TUI & GUI capabilities").
@@ -31,17 +102,6 @@
     { name: 'vix-iced', brew: true, what: 'Vix in a native window on iced, an Elm-style Rust GUI library.', why: 'Try it for advanced text shaping and per-glyph font fallback that handle mixed scripts well.' },
     { name: 'vix-slint', brew: true, what: 'Vix in a native window on Slint, a declarative UI toolkit drawn with OpenGL.', why: 'Try it for native menu bars on macOS and Windows; it is GPL-3.0-only.' },
     { name: 'vix-zgui', brew: true, what: 'Vix in a native window on zgui, a reactive Rust GUI with CSS styling and a wgpu renderer.', why: 'Try it for the newest front end, with text shaped by parley; it is a first version.' }
-  ];
-
-  // Highlights of 2.0, from the main repo's CHANGELOG.md ([2.0.0]); the
-  // full list is on the features page.
-  const whatsNew = [
-    { title: 'Remote editing over SSH', text: 'work on a folder on another machine from File → Open Remote… or vix ssh://host/path, with nothing installed there (experimental).' },
-    { title: 'Cowork', text: 'edit the same files together in real time, encrypted, with no server in between (an opt-in build feature).' },
-    { title: 'IM menu', text: 'code-aware chat and comment threads anchored to lines of your files.' },
-    { title: 'IDE features', text: 'Local History, Search Everywhere, a Refactor menu, run configurations, Peek Definition and CodeLens.' },
-    { title: 'Large File Viewer', text: 'a 4 GiB log opens to its first screen in under a millisecond, in under 5 MiB of memory (Apple M4 Max, warm cache).' },
-    { title: 'Containers and more', text: 'an OC menu for Docker, Podman and nerdctl, an MCP server mode, and a switch that turns AI off.' }
   ];
 
   // On main since the latest release, from CHANGELOG.md's [Unreleased]
@@ -116,10 +176,11 @@
 </script>
 
 <section class="site-hero" aria-labelledby="hero-heading">
+  <p class="site-hero-kicker"><span>Free &amp; open source</span><span>3.3.0</span><span>macOS · Linux · Windows</span></p>
   <h1 id="hero-heading">{t('hero.title')}</h1>
   <p class="site-hero-tagline"><Rich text={t('hero.tagline')} /></p>
   <div class="site-hero-install">
-    <CopyCommand command="brew install vixide/tap/vix" label={t('hero.copyBrew')} />
+    <InstallTabs />
     <p class="site-hero-install-note"><Rich text={t('hero.installNote')} href="/install/" /></p>
   </div>
   <div class="button-row">
@@ -139,6 +200,18 @@
   <figcaption>Opening, editing, saving and searching in a demo workspace.</figcaption>
 </figure>
 
+<div class="ribbon" aria-label="Some of what is built in">
+  <ul class="ribbon-track">
+    {#each ribbon as item (item)}<li>{item}</li>{/each}
+    {#each ribbon as item (item)}<li class="ribbon-copy" aria-hidden="true">{item}</li>{/each}
+  </ul>
+</div>
+
+<ul class="numbers" aria-label="Vix in numbers">
+  {#each numbers as n (n.label)}
+    <li><strong>{n.value}</strong><span>{n.label}</span></li>
+  {/each}
+</ul>
 
 <section class="section" aria-labelledby="why-heading">
   <header class="section-heading">
@@ -191,28 +264,54 @@
   </div>
 </section>
 
+{#each stories as s, i (s.n)}
+  <section class={`section story${i % 2 ? ' story-flip' : ''}`} aria-labelledby={`story-${s.n}`}>
+    <div class="story-text">
+      <p class="story-label"><span>{s.n}</span> {s.label}{#if s.unreleased} · not released yet{/if}</p>
+      <h2 id={`story-${s.n}`}>{s.title}</h2>
+      <p>{s.text}</p>
+      <ul>
+        {#each s.points as point (point)}<li>{point}</li>{/each}
+      </ul>
+      <p><a href={s.href}>More about this →</a></p>
+    </div>
+    <figure class="demo story-demo">
+      <img
+        src={`/assets/demos/${s.file}.gif`}
+        width="1171"
+        height="784"
+        loading="lazy"
+        alt={s.alt}
+      />
+    </figure>
+  </section>
+{/each}
+<p class="section-more"><a href="/demos/">Every demo, step by step</a></p>
+
 <section class="section" aria-labelledby="new-heading">
   <header class="section-heading">
-    <h2 id="new-heading">New in 2.0</h2>
+    <h2 id="new-heading">What’s new</h2>
   </header>
   <div class="prose centered">
-    <ul>
-      {#each whatsNew as item (item.title)}
-        <li><strong>{item.title}</strong> — {item.text}</li>
-      {/each}
-    </ul>
     <p class="small-print">
-      The current release is 3.3.0.
-      <a href="/whats-new/">What’s new in 2.0</a>, or
-      <a href="/features/#new">the complete list</a>.
+      The current release is 3.3.0. <a href="/whats-new/">What’s new in 2.0</a>,
+      or <a href="/features/#new">the complete list</a>.
     </p>
     {#if newIn33.length > 0}
       <h3 id="new-in-33-heading">New in 3.3.0</h3>
       <ul aria-labelledby="new-in-33-heading">
-        {#each newIn33 as item (item.title)}
+        {#each newIn33.slice(0, 4) as item (item.title)}
           <li><strong>{item.title}</strong> — {item.text}</li>
         {/each}
       </ul>
+      <details>
+        <summary>The other {newIn33.length - 4} changes in 3.3.0</summary>
+        <ul>
+          {#each newIn33.slice(4) as item (item.title)}
+            <li><strong>{item.title}</strong> — {item.text}</li>
+          {/each}
+        </ul>
+      </details>
       <p class="small-print">
         3.3.0 is on crates.io (<code>cargo install vix</code>); the installers and
         packages (Homebrew, npm, the installers) are still 3.1.0, the latest binary release.
@@ -220,38 +319,19 @@
       </p>
     {/if}
     {#if notReleased.length > 0}
-      <h3 id="not-released-heading">On main, not released yet</h3>
-      <ul aria-labelledby="not-released-heading">
-        {#each notReleased as item (item.title)}
-          <li><strong>{item.title}</strong> — {item.text}</li>
-        {/each}
-      </ul>
-      <p class="small-print">
-        These are in the main branch and will ship in the next release; 3.3.0 does not have them.
-      </p>
+      <details>
+        <summary>On main, not released yet ({notReleased.length})</summary>
+        <ul>
+          {#each notReleased as item (item.title)}
+            <li><strong>{item.title}</strong> — {item.text}</li>
+          {/each}
+        </ul>
+        <p class="small-print">
+          These are in the main branch and will ship in the next release; 3.3.0 does not have them.
+        </p>
+      </details>
     {/if}
   </div>
-</section>
-
-<section class="section" aria-labelledby="demos-heading">
-  <header class="section-heading">
-    <h2 id="demos-heading">Recorded in a real terminal</h2>
-  </header>
-  <div class="demo-grid">
-    {#each demos as demo (demo.file)}
-      <figure class="demo">
-        <img
-          src={`/assets/demos/${demo.file}.gif`}
-          width="1171"
-          height="784"
-          loading="lazy"
-          alt={`Vix demo, ${demo.title}: ${demo.text}`}
-        />
-        <figcaption><strong>{demo.title}.</strong> {demo.text}</figcaption>
-      </figure>
-    {/each}
-  </div>
-  <p class="section-more"><a href="/demos/">Every demo, step by step</a></p>
 </section>
 
 <section class="section" aria-labelledby="menus-heading">
@@ -369,6 +449,8 @@
       installer scripts, PowerShell, npm and Linux packages.
     </p>
   </div>
+  <details class="frontend-details">
+    <summary>The eight front ends, and how to install each</summary>
   <div class="frontend-list">
     {#each frontends as fe (fe.name)}
       <article class="frontend" aria-labelledby={`fe-${fe.name}`}>
@@ -381,6 +463,7 @@
       </article>
     {/each}
   </div>
+  </details>
 </section>
 
 <section class="section" aria-labelledby="faq-heading">
@@ -427,3 +510,10 @@
     <a class="button button-secondary" href="https://github.com/vixide/vix">{t('cta.star')}</a>
   </div>
 </section>
+
+<p class="small-print trademarks">
+  Vim, Emacs, Spacemacs, Neovim, Helix, VS Code, Zed, Fresh, ttt, IntelliJ,
+  Eclipse, Sublime Text, Claude Code and Codex are trademarks of their
+  respective owners. Vix is an independent open-source project, not
+  affiliated with, endorsed by or sponsored by them.
+</p>

@@ -707,3 +707,130 @@ kbd {
 .frontend h3 { margin: 0 0 0.5rem; font-family: var(--vix-font-mono); }
 .frontend p { margin: 0 0 0.75rem; }
 .frontend .copy-command { margin-top: 0.5rem; }
+
+/* Home page, after the Fresh and CresoEdit sites: a kicker line, install
+   tabs, a feature ribbon, a numbers strip and numbered story sections. */
+
+.site-hero-kicker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: center;
+  margin: 0;
+  font-size: 0.9rem;
+}
+.site-hero-kicker span {
+  border: 1px solid var(--vix-border-strong);
+  border-radius: 999px;
+  padding: 0.15rem 0.75rem;
+  color: var(--vix-text-muted);
+}
+
+.install-tablist {
+  display: flex;
+  gap: 0.25rem;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-bottom: 0.5rem;
+}
+.install-tablist button {
+  font: inherit;
+  font-weight: 600;
+  background: none;
+  color: var(--vix-text-muted);
+  border: 1px solid transparent;
+  border-radius: var(--vix-radius);
+  padding: 0.35rem 0.9rem;
+  cursor: pointer;
+}
+.install-tablist button[aria-selected='true'] {
+  color: var(--vix-primary);
+  border-color: var(--vix-primary);
+  background: var(--vix-tint-bg);
+}
+.install-tablist button:focus-visible {
+  outline: 3px solid var(--vix-primary);
+  outline-offset: 2px;
+}
+
+.ribbon {
+  overflow: hidden;
+  margin: 2.5rem 0 0;
+  padding: 0.75rem 0;
+  border-block: 1px solid var(--vix-border);
+  mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent);
+}
+.ribbon-track {
+  display: flex;
+  gap: 0.75rem;
+  width: max-content;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  animation: ribbon-scroll 60s linear infinite;
+}
+.ribbon:hover .ribbon-track { animation-play-state: paused; }
+.ribbon-track li {
+  white-space: nowrap;
+  padding: 0.25rem 0.9rem;
+  border: 1px solid var(--vix-border);
+  border-radius: 999px;
+  background: var(--vix-card-bg);
+  color: var(--vix-text-muted);
+  font-size: 0.95rem;
+}
+@keyframes ribbon-scroll {
+  to { transform: translateX(-50%); }
+}
+/* Reduced motion: no scrolling; the list wraps and the copy is hidden. */
+@media (prefers-reduced-motion: reduce) {
+  .ribbon { mask-image: none; }
+  .ribbon-track { animation: none; width: auto; flex-wrap: wrap; justify-content: center; }
+  .ribbon-copy { display: none; }
+}
+
+.numbers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 1rem;
+  max-width: 60rem;
+  margin: 2rem auto 0;
+  padding: 0;
+  list-style: none;
+  text-align: center;
+}
+.numbers strong {
+  display: block;
+  font-size: 2.25rem;
+  line-height: 1.1;
+  color: var(--vix-primary);
+}
+.numbers span { font-size: 0.9rem; color: var(--vix-text-muted); }
+
+.story {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 2.5rem;
+  align-items: center;
+  max-width: 72rem;
+  margin-inline: auto;
+}
+.story-flip .story-text { order: 2; }
+.story-label {
+  margin: 0 0 0.5rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--vix-text-muted);
+}
+.story-label span { color: var(--vix-primary); margin-inline-end: 0.5rem; }
+.story-text h2 { margin: 0 0 0.75rem; font-size: clamp(1.5rem, 3vw, 2.1rem); }
+.story-text ul { padding-left: 1.25rem; }
+@media (max-width: 800px) {
+  .story { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  .story-flip .story-text { order: 0; }
+}
+
+.frontend-details > summary { cursor: pointer; font-weight: 600; text-align: center; }
+.trademarks { max-width: 48rem; margin: 3rem auto 0; text-align: center; }

@@ -1,6 +1,6 @@
 {
-  "hero.title": "Fáilte go Vix, an IDE a bhfuil d'eochracha ar eolas aige cheana.",
-  "hero.tagline": "Sábháil le <k>Ctrl+S</k>, aimsigh le <k>Ctrl+F</k> agus faigh gach rud eile ón mbarra roghchláir nó ó phailéad orduithe <k>Ctrl+P</k>. Tá freastalaithe teanga, dífhabhtóir, Git, Org mode agus binse oibre bunachar sonraí ionsuite, i do theirminéal nó i bhfuinneog dhúchasach, mar sin tá Vix úsáideach ón nóiméad a osclaíonn sé.",
+  "hero.title": "An IDE tapa le AI, SQL, Git agus coimeádáin ionsuite.",
+  "hero.tagline": "Sa teirminéal nó i bhfuinneog dhúchasach, ar macOS, Linux agus Windows, leis an mapa eochracha atá ar eolas agat cheana: Vim, Emacs, VS Code nó IntelliJ. Úsáid Claude Code agus Codex (roghnach), fiafraigh de bhunachar sonraí, cuir blúire Git ar stáitse, bainistigh coimeádáin Docker agus Podman agus oscail logchomhad 4 GiB gan fanacht.",
   "hero.installNote": "Nó úsáid an script suiteála, PowerShell, npm, nó <c>cargo install vix-tui</c> — féach <a>gach rogha suiteála</a>. Is é <c>vix</c> an t-ordú.",
   "hero.copyBrew": "Cóipeáil an t-ordú suiteála Homebrew",
   "hero.install": "Suiteáil Vix",

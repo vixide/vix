@@ -20,15 +20,24 @@ page-title conventions.
 The site is for a visitor deciding in about 30 seconds whether to try Vix.
 The home page leads with what Vix is (a terminal text editor and IDE in
 Rust, with familiar Ctrl/Cmd keys and a menu bar rather than modal editing
-by default), a copyable install command, a real screenshot, a six-card
-"Why Vix" grid, a short "New in 2.0" list followed by a short list of the
-latest release's user-facing changes ("New in 3.3.0", from that changelog
-section), then, while `main` has unreleased changes, "On main, not released
-yet" from the changelog's `[Unreleased]` section, recorded demos and then one recording for each menu in the menu bar (captioned
+by default), a copyable install command, a real screenshot, a one-line kicker
+(free and open source, the release, the platforms), install tabs (macOS and
+Linux, Windows, npm, Cargo), a real screenshot, a ribbon of feature names
+(motion only without `prefers-reduced-motion`), a strip of five numbers that the
+repo already states, a six-card "Why Vix" grid, five numbered story sections
+(familiar, editing, Git, data, agents), each a recording beside a headline, a
+paragraph and three facts, with a story whose feature is unreleased labelled
+so, then "What's new": the first four user-facing changes of the latest
+release ("New in 3.3.0", from that changelog section) and the rest, and,
+while `main` has unreleased changes, "On main, not released yet" from the
+changelog's `[Unreleased]` section, each in a collapsed `<details>`; the
+"New in 2.0" list is on `/whats-new/` only. Then one recording for each menu in the menu bar (captioned
 "<Menu> menu: <what> capabilities"), each recording on its own row at every
 width, the keys to
 start with, links to the documentation's `for-*-users` guides and feature
-comparison, the desktop GUIs, and the open-source/licensing facts.
+comparison, the desktop GUIs (collapsed), the open-source/licensing facts and, last, a
+trademark line naming the products the page compares Vix with, saying Vix
+is independent of them (T1061).
 `/whats-new/` is the 2.0 launch page (T745): highlights, upgrading notes and
 an honest "not in 2.0 yet" list, drawn only from `CHANGELOG.md` and `tasks.md`.
 A version is labelled as not released until it is; 2.0 shipped on

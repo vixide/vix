@@ -1,6 +1,6 @@
 {
-  "hero.title": "Vix へようこそ。あなたのキー操作をすでに知っている IDE です。",
-  "hero.tagline": "<k>Ctrl+S</k> で保存、<k>Ctrl+F</k> で検索、そのほかはすべてメニューバーか <k>Ctrl+P</k> のコマンドパレットから。言語サーバー、デバッガー、Git、Org mode、データベースワークベンチを内蔵し、ターミナルでもネイティブウィンドウでも、開いたその瞬間から役に立ちます。",
+  "hero.title": "AI・SQL・Git・コンテナを内蔵した高速な IDE。",
+  "hero.tagline": "ターミナルでもネイティブウィンドウでも、macOS・Linux・Windows で、使い慣れたキーマップ（Vim、Emacs、VS Code、IntelliJ）のまま。Claude Code と Codex（オプトイン）を使い、データベースにクエリを投げ、Git のハンクをステージし、Docker と Podman のコンテナを管理し、4 GiB のログも待たずに開けます。",
   "hero.installNote": "インストーラースクリプト、PowerShell、npm、または <c>cargo install vix-tui</c> も使えます。<a>すべてのインストール方法</a>をご覧ください。コマンドは <c>vix</c> です。",
   "hero.copyBrew": "Homebrew のインストールコマンドをコピー",
   "hero.install": "Vix をインストール",
