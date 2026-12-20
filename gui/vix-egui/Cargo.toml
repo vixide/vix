@@ -44,9 +44,9 @@ screenshot = ["dep:image"]
 # features: its default `gtk3` is Linux-only and would pin GTK 3 / glib 0.18
 # in Cargo.lock for nothing.
 [target.'cfg(target_os = "macos")'.dependencies]
-muda = { version = "0.21", default-features = false }
+muda = { version = "0.22", default-features = false }
 # The platform file dialog, for the menu's Open with System Dialog….
-rfd = "0.17"
+rfd = "0.18"
 
 # Release distributions (T645): `brew install vixide/tap/vix-egui`, shell and
 # PowerShell installers, an MSI, and archives, built by dist from the
