@@ -967,6 +967,28 @@ Full study: [`spec/lessons/andesine`](spec/lessons/andesine/index.md).
 Not adopted: a web CMS, hosted docs sites, two-way Git-host sync, cloud AI
 answers, and any AGPL or Elastic-licensed code.
 
+## Lessons from Osiris (assessed 2026-12-20)
+
+[Osiris](https://github.com/tuancris/osiris) is a native (AppKit and Win32)
+JetBrains-style IDE, four days old, derived from OpenIDEA's Rust backend (its
+NOTICE says so), so most of it is already covered by the OpenIDEA study. What
+is new is small and practical: a command's trust requirement declared where
+the command is defined, a release profile that spends speed where the user
+feels it, and a plain non-affiliation line. Its launch numbers are
+self-reported and not reproduced; none is used here. Full study:
+[`spec/lessons/tuancris/osiris`](spec/lessons/tuancris/osiris/index.md).
+
+| Takeaway | Where it fits | Tasks |
+| --- | --- | --- |
+| Every action declares its trust requirement in one table; a test fails when one is missing | `run_action`, `SECURITY.md` | T1059 |
+| Speed-optimize the hot crates and size-optimize the rest, decided by numbers | `[profile.release]`, `docs/performance` | T1060 |
+| A non-affiliation line on pages that name other products' marks | `spec/trademarks`, `check-docs` | T1061 |
+| A deny-only policy for agent permission requests (maintainer's call) | `vix-acp`, `spec/ai-agents` | T1062 |
+
+Not adopted: per-OS hand-drawn native toolkits, another product's icons and
+look, a second hand-written product document that can drift from the specs,
+and any Osiris code (Apache-2.0; ideas only).
+
 ## Sequencing & dependencies
 
 - Phase 0 first, in full — it is cheap (~days) and everything else leans on
