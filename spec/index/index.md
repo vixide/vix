@@ -241,5 +241,7 @@ anything still in design.
 - `cargo fuzz` targets over the pure text/parse cores, and `cargo bench`
   (Criterion) over the hot paths ([`spec/test/index.md`](../test/index.md)).
 - `scripts/check` runs the whole gate locally; `scripts/check-docs` checks that
-  this documentation still matches the tree it describes.
+  this documentation still matches the tree it describes. See
+  [`spec/tests/optimizations`](../tests/optimizations/index.md) for the four
+  local tiers (`smoke`, `fast`, `push`, `full`) and pre-push stamp deduplication.
 - CI runs the same gate on all three forges ([`spec/ci/index.md`](../ci/index.md)).

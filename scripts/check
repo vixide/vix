@@ -13,7 +13,12 @@
 # a wrapper made it pass or fail spuriously; VIX_CLEAN_ROOM=0 opts out. See
 # scripts/clean-room.sh and spec/local-ci "Build caching".
 #
-# Usage: scripts/check [--tier fast|push|full] [--scope all|changed]   (T760; default: full, changed)
+# Usage: scripts/check [--tier smoke|fast|push|full] [--scope all|changed]   (T760; default: full, changed)
+#   smoke identifier-scan, check-docs (when docs/specs/site change or full smoke),
+#         and direct fmt + clippy + --lib nextest smoke tests (0 Cargo calls on
+#         docs-only changes; transitive dependents, integration/PTY suites,
+#         doctests, doc, semver, feature-combos, examples, GUI, packaging,
+#         chaos, and supply-chain deferred to fast/push/full and forge CI)
 #   fast  fmt + clippy of the crates changed since the merge base with main, and
 #         the tests of those crates and every crate depending on them
 #   push  clippy and tests on the whole workspace, plus build, doc, the generated
@@ -44,7 +49,8 @@
 set -e
 
 usage() {
-	echo "usage: scripts/check [--tier fast|push|full] [--scope all|changed]" >&2
+	echo "usage: scripts/check [--tier smoke|fast|push|full] [--scope all|changed]" >&2
+	echo "  smoke identifier-scan, targeted docs, direct fmt + clippy + --lib smoke tests (0 Cargo calls on docs-only)" >&2
 	echo "  fast  fmt + clippy of changed crates, tests of them and their dependents" >&2
 	echo "  push  adds build, full tests, doc, generated docs, check-docs" >&2
 	echo "  full  adds feature combinations, examples, semver, packaging, licenses (default)" >&2
@@ -102,6 +108,7 @@ all | changed) ;;
 	;;
 esac
 case "$tier" in
+smoke) want=0 ;;
 fast) want=1 ;;
 push) want=2 ;;
 full) want=3 ;;
@@ -196,7 +203,7 @@ record() {
 
 # A step runs when its tier is at or below the chosen one.
 in_tier() {
-	case "$1" in fast) r=1 ;; push) r=2 ;; *) r=3 ;; esac
+	case "$1" in smoke) r=0 ;; fast) r=1 ;; push) r=2 ;; *) r=3 ;; esac
 	[ "$r" -le "$want" ]
 }
 
@@ -270,13 +277,121 @@ trap on_exit EXIT
 # changed since the merge base with main (committed, staged, unstaged or
 # untracked), or ALL when a root, toolchain, lint or gate file changed or there
 # is no main to compare with.
-changed_crates() { python3 "$(dirname "$0")/test-impact" --direct; }
-scoped_flags() { python3 "$(dirname "$0")/test-impact"; }
+changed_crates() {
+	if [ -n "${VIX_IMPACT_BASE:-}" ]; then
+		python3 "$(dirname "$0")/test-impact" --direct --base "$VIX_IMPACT_BASE" --format flags
+	else
+		python3 "$(dirname "$0")/test-impact" --direct --format flags
+	fi
+}
+scoped_flags() {
+	if [ -n "${VIX_IMPACT_BASE:-}" ]; then
+		python3 "$(dirname "$0")/test-impact" --base "$VIX_IMPACT_BASE" --format flags
+	else
+		python3 "$(dirname "$0")/test-impact" --format flags
+	fi
+}
 
-# fast tier: clippy on the changed crates, tests on those and their dependents.
+impact_base_commit() {
+	if [ -n "${VIX_IMPACT_BASE:-}" ]; then
+		git rev-parse --verify --quiet "${VIX_IMPACT_BASE}^{commit}" 2>/dev/null || return 1
+	else
+		git merge-base HEAD main 2>/dev/null || return 1
+	fi
+}
+
+smoke_changed_files() {
+	git diff --name-only "$1" 2>/dev/null
+	git ls-files --others --exclude-standard 2>/dev/null
+}
+
+# Return 0 if any changed file can affect a workspace crate or trigger ALL
+# (or if no base commit exists); return 1 when guaranteed zero crates are affected
+# so smoke tier skips even `cargo metadata`.
+smoke_needs_rust_impact() {
+	_base=$(impact_base_commit) || return 0
+	_files=$(smoke_changed_files "$_base")
+	[ -n "$_files" ] || return 1
+	_need=1
+	while IFS= read -r _p; do
+		[ -n "$_p" ] || continue
+		case "$_p" in
+		Cargo.toml | Cargo.lock | clippy.toml | rustfmt.toml | .rustfmt.toml | deny.toml | scripts/check | scripts/test-impact | .cargo/* | rust-toolchain* | crates/* | tui/*)
+			_need=0
+			break
+			;;
+		fuzz/* | gui/* | matrix/*)
+			continue
+			;;
+		esac
+		_dir=$(dirname "$_p")
+		while [ "$_dir" != "." ] && [ "$_dir" != "/" ]; do
+			if [ -f "$_dir/Cargo.toml" ]; then
+				_need=0
+				break 2
+			fi
+			_dir=$(dirname "$_dir")
+		done
+	done <<EOF
+$_files
+EOF
+	return "$_need"
+}
+
+smoke_needs_docs() {
+	[ "${VIX_SMOKE_DOCS:-0}" = 1 ] && return 0
+	[ "$scope" = "--workspace" ] && return 0
+	_base=$(impact_base_commit) || return 0
+	_files=$(smoke_changed_files "$_base")
+	[ -n "$_files" ] || return 1
+	while IFS= read -r _p; do
+		[ -n "$_p" ] || continue
+		case "$_p" in
+		*.md | docs/* | spec/* | agents/* | vixide.github.io/* | */spec/* | .claude/skills/* | llms.txt | llms.json | cspell.json | project-words.txt | CHANGELOG.md | AGENTS.md | CLAUDE.md | index.md | README.md)
+			return 0
+			;;
+		esac
+	done <<EOF
+$_files
+EOF
+	return 1
+}
+
+run_check_docs() {
+	# The spelling pass is its own line of the check report (T866): check-docs
+	# skips it, with a notice, when CSpell is not installed.
+	docs_out=$(mktemp)
+	if python3 "$(dirname "$0")/check-docs" >"$docs_out" 2>&1; then
+		cat "$docs_out"
+	else
+		cat "$docs_out"
+		rm -f "$docs_out"
+		exit 1
+	fi
+	if grep -q "SKIP: spelling not checked" "$docs_out"; then
+		record spelling skipped "CSpell is not installed"
+	else
+		record spelling run "cspell $(cspell --version 2>/dev/null || npx --no-install cspell --version 2>/dev/null || echo '(version unknown)')"
+	fi
+	rm -f "$docs_out"
+}
+
+# smoke/fast tier scope resolution.
 scope=""
 test_scope=""
-if [ "$tier" = fast ]; then
+if [ "$tier" = smoke ]; then
+	if smoke_needs_rust_impact; then
+		scope=$(changed_crates)
+	fi
+	if [ "$scope" = ALL ]; then
+		echo "==> smoke tier: root or toolchain file changed (or no main) -- using the whole workspace"
+		scope="--workspace"
+	elif [ -z "$scope" ]; then
+		echo "==> smoke tier: no crate changed since the base (0 Cargo invocations)"
+	else
+		echo "==> smoke tier: changed crates (direct): $scope"
+	fi
+elif [ "$tier" = fast ]; then
 	scope=$(changed_crates)
 	if [ "$scope" = ALL ]; then
 		echo "==> fast tier: root or toolchain file changed (or no main) -- using the whole workspace"
@@ -295,11 +410,37 @@ fi
 # personal address, a machine name, a scratch path or an entry of the private
 # list kept outside the repository. About a second, so every tier runs it.
 step_begin "private-identifier scan (T931)" identifiers
-python3 -I "$(dirname "$0")/identifier-scan"
+if [ -f "$(dirname "$0")/identifier-scan" ] && command -v python3 >/dev/null 2>&1; then
+	python3 -I "$(dirname "$0")/identifier-scan"
+else
+	echo "    (identifier-scan or python3 missing -- skipped)"
+	step_skip "identifier-scan or python3 unavailable"
+fi
 step_end
 
+if [ "$tier" = smoke ]; then
+	step_begin "scripts/check-docs" check-docs
+	if [ -f "$(dirname "$0")/check-docs" ] && command -v python3 >/dev/null 2>&1; then
+		if smoke_needs_docs; then
+			run_check_docs
+		else
+			echo "    (no docs/specs/site changed)"
+			step_skip "smoke tier: no docs/specs/site changed"
+		fi
+	else
+		echo "    (check-docs or python3 missing -- skipped)"
+		step_skip "check-docs or python3 unavailable"
+	fi
+	step_end
+fi
+
 step_begin "cargo fmt --all --check" fmt
-cargo fmt --all --check
+if [ "$tier" = smoke ] && [ -z "$scope" ]; then
+	echo "    (no changed crates)"
+	step_skip "smoke tier: no changed crates"
+else
+	cargo fmt --all --check
+fi
 step_end
 
 if in_tier push; then
@@ -311,6 +452,14 @@ fi
 step_begin "cargo clippy (pedantic, -D warnings)" clippy
 if in_tier push; then
 	cargo clippy --workspace --all-targets -- -D warnings
+elif [ "$tier" = smoke ]; then
+	if [ -n "$scope" ]; then
+		# shellcheck disable=SC2086 # $scope is --workspace or a word list of -p flags
+		cargo clippy $scope -- -D warnings
+	else
+		echo "    (no changed crates)"
+		step_skip "smoke tier: no changed crates"
+	fi
 elif [ -n "$scope" ]; then
 	# shellcheck disable=SC2086 # $scope is a word list of -p flags
 	cargo clippy $scope --all-targets -- -D warnings
@@ -321,34 +470,51 @@ fi
 step_end
 
 step_begin "cargo test" test
-# T604: nextest runs each test in its own process, in parallel across all test
-# binaries. That is a clear win on Linux (spawning a process is cheap) and is
-# the default there when cargo-nextest is installed. On macOS every one of the
-# ~2000 process spawns is scanned by XProtect/syspolicyd and it measured ~2x
-# *slower* than `cargo test` (2117 s vs 1026 s), so there it is opt-in.
-# VIX_NEXTEST=1 forces it on, VIX_NEXTEST=0 forces `cargo test`; unset means
-# "on for Linux". Doctests always run with `cargo test --doc` (nextest has none).
-if [ -z "${VIX_NEXTEST:-}" ]; then
-	case "$(uname -s)" in
-	Darwin) VIX_NEXTEST=0 ;;
-	*) VIX_NEXTEST=1 ;;
-	esac
-fi
-if in_tier push; then
-	if [ "$VIX_NEXTEST" = 1 ] && command -v cargo-nextest >/dev/null 2>&1; then
-		step_detail="$(cargo nextest --version 2>/dev/null | head -n1) + cargo test --doc"
-		cargo nextest run --workspace
-		cargo test --workspace --doc # nextest does not run doctests
+if [ "$tier" = smoke ]; then
+	if [ -n "$scope" ]; then
+		if [ "${VIX_NEXTEST:-1}" != 0 ] && command -v cargo-nextest >/dev/null 2>&1; then
+			step_detail="$(cargo nextest --version 2>/dev/null | head -n1) (profile smoke, --lib)"
+			# shellcheck disable=SC2086 # $scope is --workspace or a word list of -p flags
+			cargo nextest run --profile smoke --lib $scope
+		else
+			step_detail="cargo test --lib"
+			# shellcheck disable=SC2086 # $scope is --workspace or a word list of -p flags
+			cargo test --lib $scope
+		fi
 	else
-		step_detail="cargo test"
-		cargo test --workspace
+		echo "    (no changed crates)"
+		step_skip "smoke tier: no changed crates"
 	fi
-elif [ -n "$test_scope" ]; then
-	# shellcheck disable=SC2086 # $test_scope is a word list of -p flags
-	cargo test $test_scope
 else
-	echo "    (no changed crates)"
-	step_skip "fast tier: no changed crates"
+	# T604: nextest runs each test in its own process, in parallel across all test
+	# binaries. That is a clear win on Linux (spawning a process is cheap) and is
+	# the default there when cargo-nextest is installed. On macOS every one of the
+	# ~2000 process spawns is scanned by XProtect/syspolicyd and it measured ~2x
+	# *slower* than `cargo test` (2117 s vs 1026 s), so there it is opt-in.
+	# VIX_NEXTEST=1 forces it on, VIX_NEXTEST=0 forces `cargo test`; unset means
+	# "on for Linux". Doctests always run with `cargo test --doc` (nextest has none).
+	if [ -z "${VIX_NEXTEST:-}" ]; then
+		case "$(uname -s)" in
+		Darwin) VIX_NEXTEST=0 ;;
+		*) VIX_NEXTEST=1 ;;
+		esac
+	fi
+	if in_tier push; then
+		if [ "$VIX_NEXTEST" = 1 ] && command -v cargo-nextest >/dev/null 2>&1; then
+			step_detail="$(cargo nextest --version 2>/dev/null | head -n1) + cargo test --doc"
+			cargo nextest run --workspace
+			cargo test --workspace --doc # nextest does not run doctests
+		else
+			step_detail="cargo test"
+			cargo test --workspace
+		fi
+	elif [ -n "$test_scope" ]; then
+		# shellcheck disable=SC2086 # $test_scope is a word list of -p flags
+		cargo test $test_scope
+	else
+		echo "    (no changed crates)"
+		step_skip "fast tier: no changed crates"
+	fi
 fi
 step_end
 
@@ -596,22 +762,7 @@ fi
 
 if in_tier push; then
 	step_begin "scripts/check-docs" check-docs
-	# The spelling pass is its own line of the check report (T866): check-docs
-	# skips it, with a notice, when CSpell is not installed.
-	docs_out=$(mktemp)
-	if python3 "$(dirname "$0")/check-docs" >"$docs_out" 2>&1; then
-		cat "$docs_out"
-	else
-		cat "$docs_out"
-		rm -f "$docs_out"
-		exit 1
-	fi
-	if grep -q "SKIP: spelling not checked" "$docs_out"; then
-		record spelling skipped "CSpell is not installed"
-	else
-		record spelling run "cspell $(cspell --version 2>/dev/null || npx --no-install cspell --version 2>/dev/null || echo '(version unknown)')"
-	fi
-	rm -f "$docs_out"
+	run_check_docs
 	step_end
 
 	step_begin "scripts/test-attest (T761)" test-attest
@@ -664,6 +815,10 @@ if in_tier push; then
 
 	step_begin "scripts/test-check-groups (faster gate)" test-check-groups
 	sh "$(dirname "$0")/test-check-groups"
+	step_end
+
+	step_begin "scripts/test-smoke-and-hooks" test-smoke-and-hooks
+	sh "$(dirname "$0")/test-smoke-and-hooks"
 	step_end
 
 	step_begin "scripts/test-check-gui (T974)" test-check-gui
@@ -756,18 +911,19 @@ skipped_checks=$(awk -F '\t' '$2 == "skipped" { print $1 }' "$check_report" | so
 if [ -n "$skipped_checks" ]; then
 	echo "NOTE: skipped (a tool is missing or out of scope): $skipped_checks -- this pass is NOT release-qualifying (scripts/attest --verify --release refuses it)"
 fi
-if [ "$scope_mode" = changed ] && [ "$tier" != fast ] && [ "$(changed_crates)" = ALL ]; then
+if [ "$scope_mode" = changed ] && [ "$tier" != fast ] && [ "$tier" != smoke ] && [ "$(changed_crates)" = ALL ]; then
 	# A root, toolchain, lint or gate file changed (or there is no main): the
 	# scoped steps ran on the whole workspace, so this is a full pass.
 	echo "OK (scope changed, tier $tier): a root, toolchain or lint file changed, so doc and semver ran on the whole workspace -- full pass"
 	exit 0
 fi
-if [ "$scope_mode" = changed ] && [ "$tier" != fast ]; then
+if [ "$scope_mode" = changed ] && [ "$tier" != fast ] && [ "$tier" != smoke ]; then
 	echo "OK (scope changed, tier $tier): doc and semver ran on the changed crates and their dependents only; CI runs the whole workspace (--scope all)"
 	exit 0
 fi
 case "$tier" in
 full) echo "OK: build + clippy + tests + doc + docs all passed" ;;
 push) echo "OK (tier push): build + clippy + tests + doc + docs passed; feature combinations, examples, semver, packaging and licenses NOT run -- not a full pass" ;;
-*) echo "OK (tier fast): fmt + clippy of changed crates + tests of them and their dependents passed; NOT a full pass" ;;
+fast) echo "OK (tier fast): fmt + clippy of changed crates + tests of them and their dependents passed; NOT a full pass" ;;
+*) echo "OK (tier smoke): identifier-scan + targeted docs/fmt/clippy/--lib passed (transitive dependents, integration/PTY suites, doctests, doc, semver, feature-combos, examples, GUI, packaging, chaos, supply-chain deferred to fast/push/full/CI); NOT a full pass" ;;
 esac

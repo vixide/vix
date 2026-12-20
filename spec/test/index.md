@@ -1377,8 +1377,10 @@ scripts/test-impact --base origin/main --format markdown   # a pull request repo
   naming the crate it was reached through), the `cargo test -p …` command for
   exactly those, and the files outside the crates.
 
-It is used in three places. The `fast` tier of `scripts/check` lints the
-changed crates and tests the whole set; `--scope changed` limits `cargo doc`
+It is used in four places. The `smoke` tier of `scripts/check` passes `--direct`
+to lint and `--lib`-test only changed crates (skipping Cargo completely when no
+crate changed; see [`spec/tests/optimizations`](../tests/optimizations/index.md));
+the `fast` tier lints the changed crates and tests the whole set; `--scope changed` limits `cargo doc`
 and semver to the same set ([`spec/local-ci`](../local-ci/index.md)). And a
 GitHub pull request's `plan` job writes the markdown report to the run's
 summary through `scripts/ci test-impact` ([`spec/ci`](../ci/index.md)), a

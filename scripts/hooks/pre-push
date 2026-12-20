@@ -8,11 +8,14 @@
 #
 #   VIX_ALLOW_UNATTESTED=1 git push origin my-branch     (non-main branches only)
 #
-# An unattested push still runs the fast tier of the gate once (T833:
-# `scripts/check --tier fast`: fmt and clippy of the crates changed since main,
-# tests of those and their dependents) when the pushed commit is HEAD, since that is what the working
-# tree holds; a failing fast tier refuses the push. Pushing another commit
-# unattested prints that the fast tier was not run.
+# An unattested push still runs the fast (or smoke, via VIX_PRE_PUSH_TIER=smoke)
+# tier of the gate once (T833: `scripts/check --tier fast|smoke`) when the pushed
+# commit is HEAD, since that is what the working tree holds; a failing tier
+# refuses the push. A stamp file in `$(git rev-parse --git-dir)/vix-pre-push.stamp`
+# keyed by `HEAD|tier|dirty_sig` deduplicates multi-mirror pushes (`origin` pushes
+# to four forges, invoking `pre-push` once per URL); `VIX_PRE_PUSH_NO_CACHE=1`
+# forces a fresh run. Pushing another commit unattested prints that the gate
+# tier was not run.
 #
 # Before that, the commits a pushed branch or tag would add (those no
 # remote-tracking ref already has) go through scripts/secret-scan-history
@@ -31,11 +34,34 @@
 # gated. `git push --no-verify` skips every hook; the forge's verify job is what
 # catches that.
 top=$(git rev-parse --show-toplevel) || exit 1
+git_dir=$(git rev-parse --git-dir) || exit 1
+stamp_file="$git_dir/vix-pre-push.stamp"
+pre_push_tier=${VIX_PRE_PUSH_TIER:-fast}
+case "$pre_push_tier" in
+smoke | fast) ;;
+*)
+	echo "pre-push: invalid VIX_PRE_PUSH_TIER '$pre_push_tier' (expected smoke or fast)." >&2
+	exit 2
+	;;
+esac
 status=0
 fast=""
 head=$(git rev-parse --verify -q HEAD) || head=""
 scan="$top/scripts/secret-scan-history"
 idscan="$top/scripts/identifier-scan"
+
+pre_push_stamp_key() {
+	dirty_sig=$(
+		{
+			git status --porcelain=v1 -uall 2>/dev/null
+			git diff HEAD 2>/dev/null
+			git ls-files --others --exclude-standard 2>/dev/null | while IFS= read -r uf; do
+				[ -e "$uf" ] && cksum "$uf" 2>/dev/null
+			done
+		} | cksum | awk '{print $1 ":" $2}'
+	)
+	printf '%s|%s|%s' "$head" "$pre_push_tier" "$dirty_sig"
+}
 while read -r _ local_sha remote_ref remote_sha; do
 	case "$local_sha" in *[!0]*) ;; *) continue ;; esac
 	case "$remote_ref" in
@@ -94,18 +120,26 @@ while read -r _ local_sha remote_ref remote_sha; do
 		if [ "${VIX_ALLOW_UNATTESTED:-}" = 1 ]; then
 			echo "pre-push: pushing $remote_ref UNATTESTED (VIX_ALLOW_UNATTESTED=1, non-main branch)." >&2
 			if [ "$local_sha" != "$head" ]; then
-				echo "pre-push: $remote_ref is not HEAD, so the fast tier was not run on it." >&2
+				echo "pre-push: $remote_ref is not HEAD, so the $pre_push_tier tier was not run on it." >&2
 			elif [ -z "$fast" ]; then
-				echo "pre-push: running scripts/check --tier fast on the working tree..." >&2
-				# </dev/null: the gate must not read the ref list on our stdin.
-				if "$top/scripts/check" --tier fast </dev/null >&2; then
+				stamp_key=$(pre_push_stamp_key)
+				if [ "${VIX_PRE_PUSH_NO_CACHE:-0}" != 1 ] && [ -f "$stamp_file" ] && [ "$(cat "$stamp_file" 2>/dev/null)" = "$stamp_key" ]; then
+					echo "pre-push: cached scripts/check --tier $pre_push_tier pass for $head (skipping duplicate mirror run; VIX_PRE_PUSH_NO_CACHE=1 forces)." >&2
 					fast=pass
 				else
-					fast=fail
+					echo "pre-push: running scripts/check --tier $pre_push_tier on the working tree..." >&2
+					# </dev/null: the gate must not read the ref list on our stdin.
+					if "$top/scripts/check" --tier "$pre_push_tier" </dev/null >&2; then
+						fast=pass
+						printf '%s\n' "$stamp_key" >"$stamp_file" 2>/dev/null || true
+					else
+						fast=fail
+						rm -f "$stamp_file" 2>/dev/null || true
+					fi
 				fi
 			fi
 			if [ "$local_sha" = "$head" ] && [ "$fast" = fail ]; then
-				echo "pre-push: refusing to push $remote_ref: scripts/check --tier fast failed." >&2
+				echo "pre-push: refusing to push $remote_ref: scripts/check --tier $pre_push_tier failed." >&2
 				status=1
 			fi
 		else

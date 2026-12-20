@@ -271,6 +271,7 @@ jobs:
             scripts/test-desktop-apps \
             scripts/test-clean-room \
             scripts/test-check-groups \
+            scripts/test-smoke-and-hooks \
             scripts/test-check-gui \
             scripts/test-run-examples \
             scripts/test-smell-ratchet \

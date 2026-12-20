@@ -111,6 +111,32 @@ check:
 	scripts/check
 
 ##
+# make smoke: Run the quick smoke gate (scripts/check --tier smoke):
+# identifier-scan, targeted docs, and direct fmt/clippy/--lib tests (0 Cargo
+# calls on docs-only changes).
+##
+.PHONY: smoke
+smoke:
+	sh scripts/check --tier smoke
+
+##
+# make test-changed: Run the fast changed-crate gate (scripts/check --tier fast):
+# identifier-scan, fmt, clippy on changed crates, tests on changed crates and
+# their transitive dependents.
+##
+.PHONY: test-changed
+test-changed:
+	sh scripts/check --tier fast
+
+##
+# make test-smoke-and-hooks: Verify scripts/check --tier smoke and the
+# pre-push hook's 4-mirror stamp deduplication (scripts/test-smoke-and-hooks).
+##
+.PHONY: test-smoke-and-hooks
+test-smoke-and-hooks:
+	sh scripts/test-smoke-and-hooks
+
+##
 # make test-benchmarks: Run the criterion benchmarks via bin/test-benchmarks.
 ##
 .PHONY: test-benchmarks

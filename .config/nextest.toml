@@ -12,6 +12,13 @@ retries = 0
 slow-timeout = { period = "30s", terminate-after = 6 }
 fail-fast = false
 
+[profile.smoke]
+retries = 0
+slow-timeout = { period = "30s", terminate-after = 6 }
+fail-fast = true
+status-level = "fail"
+final-status-level = "slow"
+
 [profile.ci]
 retries = 0
 failure-output = "immediate-final"

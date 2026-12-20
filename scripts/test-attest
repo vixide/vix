@@ -275,13 +275,13 @@ x $unatt refs/heads/feature $zero
 EOF
 if grep -qx -- "--tier fast" "$STUB_LOG"; then ok "an unattested push of HEAD ran the fast tier"; else bad "an unattested push of HEAD ran the fast tier"; fi
 : >"$STUB_LOG"
-expect_pass "two unattested refs run the fast tier once" env VIX_ALLOW_UNATTESTED=1 "$hook" origin url <<EOF
+expect_pass "two unattested refs run the fast tier once" env VIX_ALLOW_UNATTESTED=1 VIX_PRE_PUSH_NO_CACHE=1 "$hook" origin url <<EOF
 x $unatt refs/heads/feature $zero
 x $unatt refs/heads/feature2 $zero
 EOF
 if [ "$(grep -c -- "--tier fast" "$STUB_LOG")" = 1 ]; then ok "and only once"; else bad "and only once"; fi
 touch "$STUB_FAIL"
-expect_fail "a failing fast tier refuses the unattested push" env VIX_ALLOW_UNATTESTED=1 "$hook" origin url <<EOF
+expect_fail "a failing fast tier refuses the unattested push" env VIX_ALLOW_UNATTESTED=1 VIX_PRE_PUSH_NO_CACHE=1 "$hook" origin url <<EOF
 x $unatt refs/heads/feature $zero
 EOF
 expect_msg "tier fast failed"

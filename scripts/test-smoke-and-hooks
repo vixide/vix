@@ -1,0 +1,332 @@
+#!/bin/sh
+# Tests for `scripts/check --tier smoke` and 4-mirror `scripts/hooks/pre-push`
+# stamp deduplication.
+#
+#     scripts/test-smoke-and-hooks
+#
+# Runs completely offline in an isolated temporary directory with stubbed
+# cargo/cargo-nextest/check-docs binaries and isolated HOME / git config.
+# Nothing outside the temporary directory is touched.
+set -u
+
+src=$(cd "$(dirname "$0")" && pwd)
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+unset VIX_PRIVATE_TARGET VIX_SCOPE VIX_PARALLEL VIX_NEXTEST VIX_SEMVER_TARGET \
+	VIX_CLEAN_ROOM VIX_HERMETIC_HOME VIX_IMPACT_BASE VIX_SMOKE_DOCS \
+	VIX_PRE_PUSH_NO_CACHE VIX_PRE_PUSH_TIER VIX_ALLOW_UNATTESTED \
+	VIX_CHECK_REPORT CARGO_TARGET_DIR \
+	XDG_CACHE_HOME XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME
+
+export HOME="$work/home"
+export GIT_CONFIG_GLOBAL=/dev/null
+export GIT_CONFIG_SYSTEM=/dev/null
+export GIT_CONFIG_NOSYSTEM=1
+export GIT_TERMINAL_PROMPT=0
+mkdir -p "$HOME" "$work/bin"
+
+fails=0
+checks=0
+ok() {
+	checks=$((checks + 1))
+	echo "  ok   $1"
+}
+bad() {
+	checks=$((checks + 1))
+	fails=$((fails + 1))
+	echo "  FAIL $1"
+}
+has() { # NAME FILE PATTERN
+	if grep -q -- "$3" "$2"; then ok "$1"; else bad "$1 (missing '$3' in $2)"; fi
+}
+hasnt() { # NAME FILE PATTERN
+	if grep -q -- "$3" "$2"; then bad "$1 (unexpected '$3' in $2)"; else ok "$1"; fi
+}
+eq() { # NAME WANT GOT
+	if [ "$2" = "$3" ]; then ok "$1"; else bad "$1 (got '$3', want '$2')"; fi
+}
+
+# Decoy cargo and cargo-nextest: `cargo metadata` answers the 4-crate graph
+# (core <- mid <- top, plus loner); every other cargo invocation is logged.
+cat >"$work/bin/cargo" <<'E'
+#!/bin/sh
+sub=${1:-}
+case "$sub" in
+metadata)
+	cat <<'J'
+{"packages":[
+ {"name":"core","dependencies":[]},
+ {"name":"mid","dependencies":[{"name":"core"}]},
+ {"name":"top","dependencies":[{"name":"mid"}]},
+ {"name":"loner","dependencies":[]}]}
+J
+	exit 0
+	;;
+nextest)
+	if [ "${2:-}" = "--version" ]; then
+		echo "cargo-nextest 0.9.99"
+		exit 0
+	fi
+	;;
+esac
+printf '%s\n' "$*" >>"$VIX_CARGO_LOG"
+exit 0
+E
+cat >"$work/bin/cargo-nextest" <<'E'
+#!/bin/sh
+exit 0
+E
+chmod +x "$work/bin/cargo" "$work/bin/cargo-nextest"
+export PATH="$work/bin:$PATH"
+
+echo "== scripts/check --tier smoke"
+repo="$work/smoke-repo"
+mkdir -p "$repo/scripts" "$repo/crates/core/src" "$repo/crates/loner/src" "$repo/docs"
+cp "$src/check" "$src/clean-room.sh" "$src/test-impact" "$src/identifier-scan" "$repo/scripts/"
+printf '# no allow lines\n' >"$repo/scripts/identifier-patterns"
+cat >"$repo/scripts/check-docs" <<'E'
+#!/usr/bin/env python3
+import os
+log = os.environ.get("VIX_DOCS_LOG")
+if log:
+    with open(log, "a", encoding="utf-8") as fh:
+        fh.write("check-docs\n")
+print("OK: documentation is consistent (stub)")
+E
+chmod +x "$repo/scripts/check" "$repo/scripts/check-docs"
+printf '[workspace]\nmembers = ["crates/*"]\n' >"$repo/Cargo.toml"
+printf '[package]\nname = "core"\nversion = "0.1.0"\n' >"$repo/crates/core/Cargo.toml"
+printf 'pub fn core_fn() {}\n' >"$repo/crates/core/src/lib.rs"
+printf '[package]\nname = "loner"\nversion = "0.1.0"\n' >"$repo/crates/loner/Cargo.toml"
+printf 'pub fn loner_fn() {}\n' >"$repo/crates/loner/src/lib.rs"
+printf '# Guide\n' >"$repo/docs/guide.md"
+(
+	cd "$repo" &&
+		git init -q -b main &&
+		git add -A &&
+		git -c user.name=t -c user.email=t@example.com commit -q -m base --no-gpg-sign &&
+		git checkout -q -b topic
+) || {
+	echo "cannot set up smoke-repo" >&2
+	exit 2
+}
+
+run_smoke() { # NAME ENV... -- ARGS...
+	name=$1
+	shift
+	envs=""
+	while [ $# -gt 0 ] && [ "$1" != -- ]; do
+		envs="$envs $1"
+		shift
+	done
+	[ $# -gt 0 ] && shift
+	: >"$work/cargo.$name"
+	: >"$work/docs.$name"
+	(
+		cd "$repo" || exit 99
+		# shellcheck disable=SC2086
+		env VIX_CARGO_LOG="$work/cargo.$name" VIX_DOCS_LOG="$work/docs.$name" \
+			VIX_CHECK_REPORT="$work/report.$name" $envs \
+			sh scripts/check "$@" >"$work/out.$name" 2>&1
+	)
+	echo $?
+}
+
+# 1. Docs-only commit: 0 Cargo invocations, check-docs runs.
+printf '\nMore docs.\n' >>"$repo/docs/guide.md"
+git -C "$repo" add docs/guide.md
+git -C "$repo" -c user.name=t -c user.email=t@example.com commit -q -m "docs only" --no-gpg-sign
+st=$(run_smoke docs_only -- --tier smoke)
+eq "docs-only smoke exits 0" 0 "$st"
+eq "docs-only smoke makes 0 Cargo invocations" 0 "$(wc -l <"$work/cargo.docs_only" | tr -d ' ')"
+eq "docs-only smoke runs check-docs once" 1 "$(wc -l <"$work/docs.docs_only" | tr -d ' ')"
+has "docs-only smoke prints OK (tier smoke)" "$work/out.docs_only" "OK (tier smoke)"
+tabc=$(printf '\t')
+has "docs-only report records check-docs run" "$work/report.docs_only" "^check-docs${tabc}run"
+has "docs-only report records fmt skipped" "$work/report.docs_only" "^fmt${tabc}skipped"
+has "docs-only report records clippy skipped" "$work/report.docs_only" "^clippy${tabc}skipped"
+has "docs-only report records test skipped" "$work/report.docs_only" "^test${tabc}skipped"
+
+# Also check --base / VIX_IMPACT_BASE when on main against HEAD~1.
+git -C "$repo" checkout -q main
+git -C "$repo" merge -q --ff-only topic
+st=$(run_smoke docs_base VIX_IMPACT_BASE=HEAD~1 -- --tier smoke)
+eq "VIX_IMPACT_BASE=HEAD~1 docs-only smoke exits 0" 0 "$st"
+eq "VIX_IMPACT_BASE=HEAD~1 docs-only makes 0 Cargo calls" 0 "$(wc -l <"$work/cargo.docs_base" | tr -d ' ')"
+eq "VIX_IMPACT_BASE=HEAD~1 docs-only runs check-docs" 1 "$(wc -l <"$work/docs.docs_base" | tr -d ' ')"
+
+# 2. Crate-scoped smoke (dirty core crate on topic branch).
+git -C "$repo" checkout -q topic
+printf 'pub fn extra() {}\n' >>"$repo/crates/core/src/lib.rs"
+st=$(run_smoke crate_nx -- --tier smoke)
+eq "crate-scoped smoke exits 0" 0 "$st"
+eq "crate-only smoke skips check-docs" 0 "$(wc -l <"$work/docs.crate_nx" | tr -d ' ')"
+has "crate-scoped smoke runs fmt" "$work/cargo.crate_nx" "^fmt --all --check$"
+has "crate-scoped smoke runs clippy on direct crate" "$work/cargo.crate_nx" "^clippy -p core -- -D warnings$"
+has "crate-scoped smoke runs nextest smoke profile --lib on direct crate" "$work/cargo.crate_nx" "^nextest run --profile smoke --lib -p core$"
+hasnt "crate-scoped smoke skips dependent mid" "$work/cargo.crate_nx" "-p mid"
+hasnt "crate-scoped smoke skips unrelated loner" "$work/cargo.crate_nx" "-p loner"
+
+# VIX_NEXTEST=0 falls back to cargo test --lib <scope>.
+st=$(run_smoke crate_fallback VIX_NEXTEST=0 -- --tier smoke)
+eq "VIX_NEXTEST=0 smoke exits 0" 0 "$st"
+has "VIX_NEXTEST=0 falls back to cargo test --lib" "$work/cargo.crate_fallback" "^test --lib -p core$"
+hasnt "VIX_NEXTEST=0 does not invoke nextest" "$work/cargo.crate_fallback" "^nextest "
+
+# Existing --tier fast semantics remain intact (transitive dependents).
+st=$(run_smoke crate_fast -- --tier fast)
+eq "fast tier on same change exits 0" 0 "$st"
+has "fast tier still tests transitive dependents" "$work/cargo.crate_fast" "^test -p core -p mid -p top$"
+
+# 3. Full smoke when root Cargo.toml changes.
+printf '\n# comment\n' >>"$repo/Cargo.toml"
+st=$(run_smoke root_all -- --tier smoke)
+eq "root change smoke exits 0" 0 "$st"
+eq "root change smoke runs check-docs" 1 "$(wc -l <"$work/docs.root_all" | tr -d ' ')"
+has "root change smoke runs clippy --workspace" "$work/cargo.root_all" "^clippy --workspace -- -D warnings$"
+has "root change smoke runs nextest --workspace" "$work/cargo.root_all" "^nextest run --profile smoke --lib --workspace$"
+
+echo "== scripts/hooks/pre-push 4-mirror stamp deduplication"
+hrepo="$work/hook-repo"
+mkdir -p "$hrepo/scripts/hooks"
+cp "$src/hooks/pre-push" "$hrepo/scripts/hooks/pre-push"
+cp "$src/attest" "$hrepo/scripts/attest"
+cp "$src/secret-scan-history" "$hrepo/scripts/secret-scan-history"
+cp "$src/secret-patterns" "$hrepo/scripts/secret-patterns"
+cp "$src/identifier-scan" "$hrepo/scripts/identifier-scan"
+printf '# no allow lines\n' >"$hrepo/scripts/identifier-patterns"
+cat >"$hrepo/scripts/check" <<'E'
+#!/bin/sh
+echo "$*" >>"$VIX_HOOK_STUB_LOG"
+[ ! -e "$VIX_HOOK_STUB_FAIL" ] || exit 1
+exit 0
+E
+chmod +x "$hrepo/scripts/hooks/pre-push" "$hrepo/scripts/attest" \
+	"$hrepo/scripts/secret-scan-history" "$hrepo/scripts/check"
+
+ssh-keygen -q -t ed25519 -N '' -C test -f "$work/hook-key" || exit 1
+echo "tester $(cat "$work/hook-key.pub")" >"$work/hook-allowed"
+export VIX_ALLOWED_SIGNERS="$work/hook-allowed"
+export VIX_ATTEST_KEY="$work/hook-key"
+
+printf 'one\n' >"$hrepo/file"
+(
+	cd "$hrepo" &&
+		git init -q -b main &&
+		git config user.name Tester &&
+		git config user.email t@example.com &&
+		git config commit.gpgsign false &&
+		git add -A &&
+		git commit -q -m base &&
+		git checkout -q -b feature &&
+		printf 'two\n' >"$hrepo/file" &&
+		git commit -q -am feature
+) || {
+	echo "cannot set up hook-repo" >&2
+	exit 2
+}
+
+hook="$hrepo/scripts/hooks/pre-push"
+head_sha=$(git -C "$hrepo" rev-parse HEAD)
+zero=0000000000000000000000000000000000000000
+export VIX_HOOK_STUB_LOG="$work/hook.log"
+export VIX_HOOK_STUB_FAIL="$work/hook.fail"
+
+run_hook() { # REMOTE_URL REMOTE_REF [ENV...]
+	_url=$1
+	_ref=$2
+	shift 2
+	(
+		cd "$hrepo" &&
+			printf 'refs/heads/feature %s %s %s\n' "$head_sha" "$_ref" "$zero" |
+			env "$@" "$hook" origin "$_url"
+	) >"$work/hook.out" 2>&1
+}
+
+# Main and tags are always refused even with VIX_ALLOW_UNATTESTED=1.
+if (cd "$hrepo" && printf 'refs/heads/main %s refs/heads/main %s\n' "$head_sha" "$zero" | env VIX_ALLOW_UNATTESTED=1 "$hook" origin https://github.com/example/vix.git) >"$work/hook.main.out" 2>&1; then
+	bad "unattested main push was allowed"
+else
+	ok "unattested main push is always refused"
+fi
+if (cd "$hrepo" && printf 'refs/tags/v1 %s refs/tags/v1 %s\n' "$head_sha" "$zero" | env VIX_ALLOW_UNATTESTED=1 "$hook" origin https://github.com/example/vix.git) >"$work/hook.tag.out" 2>&1; then
+	bad "unattested tag push was allowed"
+else
+	ok "unattested tag push is always refused"
+fi
+
+# 4-mirror unattested push on non-main branch (default tier = fast).
+: >"$VIX_HOOK_STUB_LOG"
+for url in \
+	https://github.com/vixide/vix.git \
+	https://gitlab.com/vixide/vix.git \
+	https://codefloe.com/vixide/vix.git \
+	https://codeberg.org/vixide/vix.git; do
+	if run_hook "$url" refs/heads/feature VIX_ALLOW_UNATTESTED=1; then
+		ok "4-mirror push succeeds for $url"
+	else
+		bad "4-mirror push failed for $url"
+		sed 's/^/       /' "$work/hook.out"
+	fi
+done
+eq "4-mirror push runs scripts/check --tier fast only once" 1 "$(wc -l <"$VIX_HOOK_STUB_LOG" | tr -d ' ')"
+has "default pre-push tier is fast (T833 compatibility)" "$VIX_HOOK_STUB_LOG" "^--tier fast$"
+if [ -f "$hrepo/.git/vix-pre-push.stamp" ]; then
+	ok "stamp file created in git-dir"
+else
+	bad "stamp file missing in git-dir"
+fi
+
+# VIX_PRE_PUSH_NO_CACHE=1 forces a rerun.
+if run_hook https://github.com/vixide/vix.git refs/heads/feature VIX_ALLOW_UNATTESTED=1 VIX_PRE_PUSH_NO_CACHE=1; then
+	ok "VIX_PRE_PUSH_NO_CACHE=1 push succeeds"
+else
+	bad "VIX_PRE_PUSH_NO_CACHE=1 push failed"
+fi
+eq "VIX_PRE_PUSH_NO_CACHE=1 forces a second run" 2 "$(wc -l <"$VIX_HOOK_STUB_LOG" | tr -d ' ')"
+
+# VIX_PRE_PUSH_TIER=smoke uses a distinct stamp key and deduplicates 4 mirrors.
+: >"$VIX_HOOK_STUB_LOG"
+for url in \
+	https://github.com/vixide/vix.git \
+	https://gitlab.com/vixide/vix.git \
+	https://codefloe.com/vixide/vix.git \
+	https://codeberg.org/vixide/vix.git; do
+	run_hook "$url" refs/heads/feature VIX_ALLOW_UNATTESTED=1 VIX_PRE_PUSH_TIER=smoke || bad "smoke tier push failed for $url"
+done
+eq "4-mirror smoke push runs scripts/check --tier smoke once" 1 "$(wc -l <"$VIX_HOOK_STUB_LOG" | tr -d ' ')"
+has "VIX_PRE_PUSH_TIER=smoke passes --tier smoke" "$VIX_HOOK_STUB_LOG" "^--tier smoke$"
+
+# Dirtying the working tree invalidates the stamp.
+printf 'dirty\n' >>"$hrepo/file"
+run_hook https://github.com/vixide/vix.git refs/heads/feature VIX_ALLOW_UNATTESTED=1 VIX_PRE_PUSH_TIER=smoke || bad "dirty tree push failed"
+eq "dirtying working tree invalidates stamp and re-runs" 2 "$(wc -l <"$VIX_HOOK_STUB_LOG" | tr -d ' ')"
+
+# Invalid VIX_PRE_PUSH_TIER fails.
+if run_hook https://github.com/vixide/vix.git refs/heads/feature VIX_ALLOW_UNATTESTED=1 VIX_PRE_PUSH_TIER=bogus; then
+	bad "invalid VIX_PRE_PUSH_TIER was allowed"
+else
+	ok "invalid VIX_PRE_PUSH_TIER is rejected"
+fi
+
+# secret-scan-history still refuses a secret even when stamp matches.
+git -C "$hrepo" checkout -q -- file
+fake="AKI""A$(printf 'Q%.0s' 1 2 3 4 5 6 7 8)$(printf '7%.0s' 1 2 3 4 5 6 7 8)"
+printf 'secret = %s\n' "$fake" >"$hrepo/leaked.txt"
+git -C "$hrepo" add leaked.txt
+git -C "$hrepo" commit -q -m "add secret"
+head_sha=$(git -C "$hrepo" rev-parse HEAD)
+if run_hook https://github.com/vixide/vix.git refs/heads/feature VIX_ALLOW_UNATTESTED=1 VIX_PRE_PUSH_TIER=smoke; then
+	bad "secret commit was allowed to push"
+else
+	ok "secret-scan-history still refuses secret commit"
+fi
+
+echo
+if [ "$fails" -eq 0 ]; then
+	echo "OK: scripts/test-smoke-and-hooks: $checks checks passed"
+else
+	echo "FAILED: scripts/test-smoke-and-hooks: $fails of $checks checks failed"
+	exit 1
+fi

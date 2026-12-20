@@ -41,15 +41,16 @@ Measured or observed, not assumed:
   drift. `spec/ci` calls this deliberate; it is also a standing maintenance
   cost.
 
-## Gate tiers (T760, implemented)
+## Gate tiers (T760, implemented; `smoke` tier in [test/CI optimizations](../tests/optimizations/index.md))
 
-`scripts/check --tier fast|push|full` runs a prefix-nested subset of the one
-gate. The default is `full`, exactly the pre-tier behavior, so nobody who does
-not opt in sees a change. An unknown tier prints usage and exits 2.
+`scripts/check --tier smoke|fast|push|full` runs a prefix-nested subset of the
+one gate. The default is `full`, exactly the pre-tier behavior, so nobody who
+does not opt in sees a change. An unknown tier prints usage and exits 2.
 
 | Tier | Runs | For |
 | ---- | ---- | --- |
-| `fast` | the private-identifier scan of every tracked file (`scripts/identifier-scan`, T931, about a second; it runs first in every tier, [`spec/private-identifiers`](../private-identifiers/index.md)), `cargo fmt --check` and clippy (pedantic, `-D warnings`) on only the packages with files changed since the merge base with `main` (committed, staged, unstaged or untracked, mapped to the nearest `Cargo.toml`), and `cargo test` on those packages plus every workspace package that depends on them (T831, `scripts/test-impact`: a change can break a dependent's tests as well as its own). If a root `Cargo.toml`, `Cargo.lock`, toolchain, lint config, `.cargo/` file, `scripts/check` or `scripts/test-impact` changed, or there is no `main`, it uses the whole workspace; if no crate changed it skips clippy and tests. | the edit loop |
+| `smoke` | `scripts/identifier-scan`, `scripts/check-docs` when docs, specs, or site files changed (or in full smoke), and `scripts/test-impact --direct` (skipped with `0` Cargo invocations when no crate/root/gate file changed); when crates are affected, `cargo fmt --all --check`, `cargo clippy <scope> -- -D warnings`, and `cargo nextest run --profile smoke --lib <scope>` (`.config/nextest.toml` `[profile.smoke]`, falling back to `cargo test --lib <scope>` when `cargo-nextest` is absent or `VIX_NEXTEST=0`). | the inner edit loop (`make smoke`) |
+| `fast` | the private-identifier scan of every tracked file (`scripts/identifier-scan`, T931, about a second; it runs first in every tier, [`spec/private-identifiers`](../private-identifiers/index.md)), `cargo fmt --check` and clippy (pedantic, `-D warnings`) on only the packages with files changed since the merge base with `main` (committed, staged, unstaged or untracked, mapped to the nearest `Cargo.toml`), and `cargo test` on those packages plus every workspace package that depends on them (T831, `scripts/test-impact`: a change can break a dependent's tests as well as its own). If a root `Cargo.toml`, `Cargo.lock`, toolchain, lint config, `.cargo/` file, `scripts/check` or `scripts/test-impact` changed, or there is no `main`, it uses the whole workspace; if no crate changed it skips clippy and tests. | the edit loop (`make test-changed`) |
 | `push` | `fast`'s checks on the whole workspace, plus `cargo build`, the full test suite, `cargo doc`, the generated reference docs and man page, `scripts/check-docs` and the `scripts/test-*` self-tests (`scripts/test-identifier-scan` among them). | before a push to a branch |
 | `full` | `push` plus the feature combinations (`--no-default-features` for `vix-tui` and, as a check of every target, for the whole workspace; `syntax-all`, `cowork`, `jupyter`, `matrix`, `ai-agents`, and the whole `vix-tui` lib suite once with all four opt-in features on; each-feature with tests and examples), the headless examples and chaos smoke (once with outside file changes, `--churn 1`), semver, packaging templates and the per-binary license check. | the landing bar |
 
@@ -366,11 +367,14 @@ tag being pushed it runs `scripts/attest --verify <pushed sha>`. A push of
 setting overrides that. Another branch is also refused, unless the explicit,
 documented escape `VIX_ALLOW_UNATTESTED=1` is set for that push (it prints a
 warning). An unattested push of a branch whose commit is `HEAD` still runs
-`scripts/check --tier fast` once per push (fmt and clippy of the crates
-changed since `main` and the tests of those and their dependents, on the
-working tree), and a failing fast tier
-refuses it (T833); an unattested push of another commit says the fast tier was
-not run on it, since the working tree does not hold that commit. Deleting a ref
+`scripts/check --tier fast` (or `smoke` when `VIX_PRE_PUSH_TIER=smoke`) once
+per push (fmt and clippy of the crates changed since `main` and the tests of
+those and their dependents, on the working tree), and a failing gate refuses it
+(T833); a stamp in `$(git rev-parse --git-dir)/vix-pre-push.stamp` keyed by
+`HEAD|tier|dirty_sig` deduplicates across the four mirror URLs of `origin`
+(`VIX_PRE_PUSH_NO_CACHE=1` forces a rerun, and `scripts/test-smoke-and-hooks`
+tests it); an unattested push of another commit says the gate tier was not run
+on it, since the working tree does not hold that commit. Deleting a ref
 and pushing other refs (such as `refs/notes/vix-gate`) are not gated.
 `git push --no-verify` skips every hook, which is why the forge job below also
 exists.

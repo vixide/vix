@@ -101,14 +101,18 @@ PATH and `RUSTC_WRAPPER` and sets `HOST_CC=cc HOST_CXX=c++` itself (opt out with
 `VIX_CLEAN_ROOM=0`; never hand-strip them), prints which environment it ran in,
 and wants one private `CARGO_TARGET_DIR` per concurrent gate/worktree, never a
 shared one (see [`spec/local-ci`](spec/local-ci/index.md) "Build caching").
-`scripts/check --tier fast|push|full` (T760) picks how much to run while you
-iterate (`fast`: fmt and clippy of changed crates, tests of them and their dependents; `push`: the whole
-workspace plus docs; `full`, the default, is the landing bar). Only the `full`
+`scripts/check --tier smoke|fast|push|full` (T760) picks how much to run while you
+iterate (`smoke` / `make smoke`: identifier-scan, targeted docs, and direct fmt,
+clippy and `--lib` nextest smoke tests with 0 Cargo calls on docs-only changes;
+`fast` / `make test-changed`: fmt and clippy of changed crates, tests of them and their dependents; `push`: the whole
+workspace plus docs; `full`, the default, is the landing bar; see
+[`spec/tests/optimizations`](spec/tests/optimizations/index.md)). Only the `full`
 tier proves a change is ready; the others print their own distinct `OK (tier …)`
 line, and every step reports its wall-clock time. `scripts/attest` (T761) runs
 the `full` tier and records a signed git note (`refs/notes/vix-gate`) for the
 tree; `make hooks` installs a `pre-push` hook that refuses `main` and tags
-without one (see [`spec/local-ci`](spec/local-ci/index.md)).
+without one (and deduplicates unattested multi-mirror branch pushes via a
+`.git/vix-pre-push.stamp` file; `VIX_PRE_PUSH_TIER=smoke|fast`, see [`spec/local-ci`](spec/local-ci/index.md)).
 
 ## Hard rules enforced by the build
 

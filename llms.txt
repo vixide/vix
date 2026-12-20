@@ -98,7 +98,8 @@ human and AI contributors — read it first. The workspace version is 2.0.2
 - [Overlay priority](spec/overlay-priority/index.md): one table orders
   overlay drawing and key routing
 - [Navigation](spec/navigation/index.md), [Tools menu](spec/tools/index.md),
-  [Comparisons](spec/comparisons/index.md), [Test strategy](spec/test/index.md)
+  [Comparisons](spec/comparisons/index.md), [Test strategy](spec/test/index.md),
+  [Test and local CI optimizations](spec/tests/optimizations/index.md)
 - [agents/share/crate-map.md](agents/share/crate-map.md): every crate, module,
   and file
 

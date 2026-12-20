@@ -261,6 +261,11 @@
           "notes": ""
         },
         {
+          "title": "Test and local CI optimizations",
+          "url": "spec/tests/optimizations/index.md",
+          "notes": "four gate tiers (smoke/fast/push/full), zero-Cargo docs smoke, nextest smoke profile, 4-mirror pre-push stamp dedup, measured timings"
+        },
+        {
           "title": "agents/share/crate-map.md",
           "url": "agents/share/crate-map.md",
           "notes": "every crate, module, and file"

@@ -660,6 +660,26 @@ def check_spelling():
     cmd = cspell_command()
     if cmd is None:
         return "skip", []
+    listed = subprocess.run(
+        ["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z", "--", "*.md"],
+        cwd=ROOT,
+        capture_output=True,
+        check=False,
+    )
+    extra_args = []
+    stdin_text = None
+    if listed.returncode == 0:
+        files = [
+            path
+            for path in listed.stdout.decode("utf-8", "replace").split("\0")
+            if path and os.path.isfile(os.path.join(ROOT, path))
+        ]
+        if not files:
+            return "ok", []
+        extra_args = ["--file-list", "stdin"]
+        stdin_text = "\n".join(files) + "\n"
+    else:
+        extra_args = ["**/*.md"]
     result = subprocess.run(
         cmd
         + [
@@ -667,13 +687,16 @@ def check_spelling():
             "--no-summary",
             "--config",
             "cspell.json",
-            "**/*.md",
+        ]
+        + extra_args
+        + [
             "--exclude",
             "**/node_modules/**",
             "--exclude",
             "target/**",
         ],
         cwd=ROOT,
+        input=stdin_text,
         capture_output=True,
         text=True,
         check=False,
