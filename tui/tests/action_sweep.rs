@@ -61,19 +61,19 @@ const TIMEOUT: Duration = Duration::from_secs(600);
 
 /// Actions the sweep skips: each would block on something no test can
 /// answer, or end the process.
-const SKIP: &[&str] = &[
+pub(super) const SKIP: &[&str] = &[
     // Suspends the process to the shell (SIGTSTP).
     "app.suspend",
 ];
 
-fn workspace_root() -> PathBuf {
+pub(super) fn workspace_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
         .unwrap_or_else(|| Path::new("."))
         .to_path_buf()
 }
 
-fn make_workspace(root: &Path) {
+pub(super) fn make_workspace(root: &Path) {
     let files = [
         (
             "main.rs",
@@ -117,7 +117,7 @@ fn find_on_path(name: &str) -> Option<PathBuf> {
 /// Make the workspace a repository the Git actions have something to show:
 /// two commits, a second branch, a stash, and an uncommitted change. Skipped
 /// (the Git actions then report "not a repository") when `git` is missing.
-fn make_git_history(root: &Path) {
+pub(super) fn make_git_history(root: &Path) {
     let git = |args: &[&str]| {
         Command::new("git")
             .args(args)
@@ -140,7 +140,7 @@ fn make_git_history(root: &Path) {
     std::fs::write(root.join("main.rs"), "fn main() {\n    let y = 2;\n}\n").unwrap();
 }
 
-fn new_app(root: &Path, session: &Path) -> App {
+pub(super) fn new_app(root: &Path, session: &Path) -> App {
     // AI on, through the CLI provider only: its `sh -c` cannot start with
     // `git` alone on PATH, so every AI action builds its request and then
     // reports the failed command, and no HTTP provider is ever chosen.
@@ -609,6 +609,11 @@ fn every_keymap_takes_its_chords_without_panicking() {
 /// re-executed child (which runs only the test named `test`), call it with
 /// the progress file; in the parent, start that child and wait for it.
 fn in_sandbox(test: &str, body: fn(&Path)) {
+    in_sandbox_at(module_path!(), test, body);
+}
+
+/// [`in_sandbox`] for a test in `module` (another sweep's module path).
+pub(super) fn in_sandbox_at(module: &str, test: &str, body: fn(&Path)) {
     if std::env::var_os(SANDBOX_VAR).is_some() {
         let progress = PathBuf::from(std::env::var_os(PROGRESS_VAR).unwrap());
         body(&progress);
@@ -646,11 +651,7 @@ fn in_sandbox(test: &str, body: fn(&Path)) {
     .unwrap();
     let progress = base.join("progress");
     let mut child = Command::new(std::env::current_exe().unwrap())
-        .args([
-            "--exact",
-            &crate::test_path(module_path!(), test),
-            "--nocapture",
-        ])
+        .args(["--exact", &crate::test_path(module, test), "--nocapture"])
         .current_dir(&home)
         .env(SANDBOX_VAR, "1")
         .env(PROGRESS_VAR, &progress)

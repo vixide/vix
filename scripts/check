@@ -531,7 +531,39 @@ main_target=${CARGO_TARGET_DIR:-$(pwd)/target}
 # worktree and kept warm; removing the worktree removes them. Crate sources come
 # from cargo's own registry cache, which is shared and safe under its lock.
 semver_target=${VIX_SEMVER_TARGET:-$(pwd)/target.semver}
-semver_excludes="--exclude vix-edit-plan --exclude vix-data-grid"
+semver_excludes=""
+
+# One cargo-semver-checks run in the semver target, tried up to three times
+# when it fails reaching crates.io (a failed index query or download, a reset
+# or refused connection, a DNS or "address not available" error), so one bad
+# request does not fail a long gate. A semver finding ("--- failure") fails at
+# once, never retried. VIX_SEMVER_RETRY_DELAY sets the first wait (seconds,
+# default 20; doubled for the next).
+semver_try() {
+	semver_attempt=1
+	semver_wait=${VIX_SEMVER_RETRY_DELAY:-20}
+	semver_log=$(mktemp "${TMPDIR:-/tmp}/vix-semver.XXXXXX")
+	while :; do
+		semver_status=0
+		{ CARGO_TARGET_DIR=$semver_target cargo semver-checks "$@" 2>&1 || echo "$?" >"$semver_log.status"; } | tee "$semver_log"
+		[ -f "$semver_log.status" ] && semver_status=$(cat "$semver_log.status") && rm -f "$semver_log.status"
+		if [ "$semver_status" = 0 ]; then
+			rm -f "$semver_log"
+			return 0
+		fi
+		if [ "$semver_attempt" -lt 3 ] &&
+			! grep -q -- '--- failure' "$semver_log" &&
+			grep -Eqi 'address not available|failed to (query|download|fetch|update)|index\.crates\.io|spurious network|connection (reset|refused|timed out)|dns error|could not resolve host|operation timed out' "$semver_log"; then
+			echo "    (semver: crates.io request failed, attempt $semver_attempt of 3; retrying in ${semver_wait}s)"
+			sleep "$semver_wait"
+			semver_attempt=$((semver_attempt + 1))
+			semver_wait=$((semver_wait * 2))
+			continue
+		fi
+		rm -f "$semver_log"
+		return "$semver_status"
+	done
+}
 
 # Run cargo-semver-checks on the whole workspace (minus the crates that have no
 # release yet) or, with --scope changed, only on the changed crates and their
@@ -548,7 +580,7 @@ semver_run() {
 				return 0
 			}
 			# shellcheck disable=SC2086 # a word list of --exclude flags
-			CARGO_TARGET_DIR=$semver_target cargo semver-checks --workspace $semver_excludes
+			semver_try --workspace $semver_excludes
 		else
 			keep=""
 			for w in $flags; do
@@ -560,7 +592,7 @@ semver_run() {
 			done
 			if [ -n "$keep" ]; then
 				# shellcheck disable=SC2086 # $keep is a word list of --package flags
-				CARGO_TARGET_DIR=$semver_target cargo semver-checks $keep
+				semver_try $keep
 			else
 				echo "    (scope changed: only crates without a release changed -- semver skipped)"
 				step_skip "scope changed: only crates without a release changed"
@@ -568,7 +600,7 @@ semver_run() {
 		fi
 	else
 		# shellcheck disable=SC2086 # a word list of --exclude flags
-			CARGO_TARGET_DIR=$semver_target cargo semver-checks --workspace $semver_excludes
+			semver_try --workspace $semver_excludes
 	fi
 }
 

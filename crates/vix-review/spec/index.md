@@ -198,7 +198,8 @@ is taken when the review opens and again on every re-diff.
 
 An `Anchor` holds the revision the comment was written at, an **excerpt** (up
 to `EXCERPT_LINES` = 3 diff lines of its hunk ending with the commented line,
-each with its `+`, `-` or space marker) and an **outdated** flag.
+each with its `+`, `-` or space marker), an **outdated** flag and an
+**orphaned** flag (T1055).
 
 Every time comments are loaded or the diff is replaced, each comment is placed
 again (`reanchor`):
@@ -209,12 +210,16 @@ again (`reanchor`):
    above it (compared as far as the hunk reaches, markers ignored).
 4. No such line, or still more than one: the comment is **outdated**. It keeps
    its old line number and its revision.
+5. An outdated comment is also **orphaned** when nothing it quoted is left:
+   its file is gone from the diff, or no line of it (either side) holds its
+   code or a line of its excerpt. One whose quoted line changed while its
+   context is still there is only outdated.
 
 So advancing a branch moves a comment with its line, and a comment whose
 line changed, vanished or became ambiguous (a `}` among several) is kept
 rather than shown at a wrong line. Outdated comments are not shown at a line:
 the buffer lists them right under the title, each as
-`    >> (outdated) path:line: text` followed by its excerpt (or its code) as
+`    >> (outdated) path:line: text` (or `(orphaned)`) followed by its excerpt (or its code) as
 `       | +line` rows, all `Target::Comment` rows; the two-pane view shows the
 same rows as comment rows. Opening a review with outdated comments says how
 many in the status line (`status.git_review_opened_outdated`). A comment that
@@ -234,7 +239,7 @@ letter, digit, `.`, `-` or `_` becomes `_`, leading dots dropped) followed
 by `-` and the 16-hex-digit FNV-1a hash of the exact range, so
 `main..feature/api` and `main..feature_api` never share a file. The file
 holds the range, the review's revision and the comments, each with its
-`revision`, `excerpt` and `outdated` fields (left out when empty). It is
+`revision`, `excerpt`, `outdated` and `orphaned` fields (left out when empty). It is
 written on every change through the filesystem authority, and loaded when the
 same range is reviewed again. Loading checks the stored range: a file saved
 for another range never loads. A file from before the hash (found by
@@ -249,16 +254,20 @@ can be pasted into a pull request or an agent prompt. The review's revision is
 named under the title. Each comment is followed by its excerpt in a `diff`
 fenced block (or, for an older comment with none, its code line in a plain
 one). An outdated comment's line number is followed by `, outdated, written on`
-and the revision it was written at (in backticks). `to_json` is the storage shape. `Review::to_markdown`/`to_json` keep
+and the revision it was written at (in backticks); an orphaned one says
+`, orphaned, written on` instead. `to_json` is the storage shape. `Review::to_markdown`/`to_json` keep
 their earlier plain shape.
 
 ## As implemented in Vix
 
+- Tests: `crates/vix-review/src/tests.rs`, and `crates/vix-review/src/status_tests.rs` for each
+  comment status (placed, outdated, orphaned) and its export (T1055).
 - `crates/vix-review/src/lib.rs`: `parse` (unified diff to `FileDiff`/`Hunk`/
   `DiffLine`), `Review` (`render`, `set_comment`, `comment_text`,
   `line_text`, `to_markdown`, `to_json`, `load_json`), `BoundReview` (`set_comment`,
   `edit_comment`, `comment_text`, `replace_diff`, `load_json`, `to_json`,
-  `to_markdown`, `render`, `side_by_side`, `outdated_count`; `Anchor`,
+  `to_markdown`, `render`, `side_by_side`, `outdated_count`; `Anchor` (with
+  `orphaned`, T1055),
   `EXCERPT_LINES`), `Rendered`
   (`next_hunk`, `prev_hunk`, `hunk_at`), `Review::hunk_patch`/`full_patch`/`patch_counts`, `Review::select_rows`/`lines_patch` (`LineSelection`, `LineMode`, `SelectError`), `Review::side_by_side` (`SideBySide`, `PaneRow`, `PaneKind`, `Cell`), `store_name`, `legacy_store_name`. Pure; no I/O.
 - `Cargo.toml` depends on `vix-diff-view` for the word marks.

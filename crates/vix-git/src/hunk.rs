@@ -133,6 +133,26 @@ pub fn hunks(head: &str, current: &str) -> Vec<Hunk> {
 
 #[cfg(test)]
 mod tests {
+    /// A hunk covers its start line up to, not including, its end line; a
+    /// pure deletion only its anchor line.
+    #[test]
+    fn contains_stops_before_the_end_line() {
+        let h = Hunk {
+            current_start: 2,
+            current_end: 4,
+            head_start: 2,
+            head_text: String::new(),
+        };
+        assert!(!h.contains(1) && h.contains(2) && h.contains(3) && !h.contains(4));
+        let deletion = Hunk {
+            current_start: 5,
+            current_end: 5,
+            head_start: 5,
+            head_text: "x\n".into(),
+        };
+        assert!(deletion.contains(5) && !deletion.contains(6));
+    }
+
     use super::*;
 
     #[test]

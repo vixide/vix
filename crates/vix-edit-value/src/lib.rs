@@ -213,8 +213,7 @@ impl std::error::Error for ParseError {}
 
 /// Why [`Tree::save_text`] refused to write the tree back as text.
 ///
-/// Nothing should be saved in any of these cases; the editor reports the
-/// error instead.
+/// Nothing should be saved in any of these cases; the editor reports the error instead.
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum SaveError {
@@ -306,8 +305,7 @@ impl Tree {
     /// Returns the parser's own message (line/column included) when `text`
     /// does not parse, instead of discarding it (Run H, T543: this used to
     /// return a bare `Option`, so the caller could only show a static "not
-    /// valid JSON or YAML" with no indication of what was actually wrong or
-    /// where).
+    /// valid JSON or YAML" with no indication of what was actually wrong or where).
     pub fn from_text(text: &str, format: Format) -> Result<Self, ParseError> {
         // The YAML parser reads JSON too, but treats U+0085, U+2028 and
         // U+2029 as line breaks and refuses non-printable characters, all of
@@ -889,8 +887,7 @@ fn check_json_keys(val: &Val) -> Result<(), SaveError> {
 }
 
 /// Refuse a tree whose objects hold the same YAML key twice. The parser
-/// rejects duplicate keys, so this guards the writer, which would keep only
-/// one of them.
+/// rejects duplicate keys, so this guards the writer, which would keep only one of them.
 fn check_yaml_keys(val: &Val) -> Result<(), SaveError> {
     match val {
         Val::Arr { items, .. } => items.iter().try_for_each(check_yaml_keys),
@@ -1066,6 +1063,10 @@ fn json_push(val: &Val, depth: usize, out: &mut String) {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "edge_tests.rs"]
+mod edge_tests;
 
 #[cfg(test)]
 mod tests {
@@ -1588,8 +1589,7 @@ mod tests {
     #[test]
     fn json_escaped_and_plain_names_are_the_same_key() {
         // RFC 8259 compares names after unescaping, so the escape for U+0061
-        // is \`a\`: a document naming it twice is refused on open, never
-        // half-saved.
+        // is \`a\`: a document naming it twice is refused on open, never half-saved.
         let bs = char::from(92u8);
         let twice = format!("{{\"a\": 1, \"{bs}u0061\": 2}}");
         let err = Tree::from_text(&twice, Format::Json).err().unwrap();

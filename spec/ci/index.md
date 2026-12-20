@@ -459,6 +459,21 @@ nightly with `cargo fuzz`. Unlike mutation testing it is not advisory: a target 
 invariants, so a failure is a real bug. The job fails and uploads the crashing input as
 `fuzz-<target>`, to be turned into a unit test in the owning crate (`fuzz/README.md`).
 
+### Smoke session (T1037)
+
+`.github/workflows/smoke.yml` (GitHub only) builds the release `vix`
+(`cargo build --release --locked -p vix-tui --bin vix`) and plays
+`scripts/smoke.script` headless with it in a fresh folder (`--locale en
+--config-dir .vix-home --size 120x40 --script`, `SHELL=/bin/sh`), then
+`scripts/smoke-terminal.script` where there is a POSIX shell, on Linux, macOS
+and Windows, on every `v*` tag, on Mondays and on manual dispatch. The screens
+the scripts save (`smoke-out/`) are uploaded as one artifact per system, pass
+or fail. All three must pass: the first run (2026-12-18) played the smoke
+script on Windows too; only the terminal script, which types POSIX shell
+syntax, is skipped there. It never blocks a merge, and a failing scheduled run opens a GitHub issue, *"Smoke session run
+failed"*, unless one is already open. The same scripts run under `cargo test`
+(`tui/tests/script_smoke.rs`) on every push, against the debug build.
+
 ### Beta toolchain (T1027)
 
 `.github/workflows/beta.yml` (GitHub only) builds the workspace with every target, runs
@@ -601,11 +616,16 @@ No crate is excluded today: every workspace crate has a crates.io release
 (the last ones excluded -- `vix-cowork*`, `vix-im*`, `vix-oci*`, `vix-jupyter*`,
 `vix-acp`, `vix-mcp-server`, `vix-authority`, `vix-large-file` and the rest --
 have been published since 2.0.0, and all passed against 3.1.0 when their
-excludes were dropped). Earlier, `vix-matrix-protocol` was excluded until its
+excludes were dropped; `vix-edit-plan` and `vix-data-grid` were the last two, dropped on 2026-12-18 once their 3.3.0 releases were two days old). Earlier, `vix-matrix-protocol` was excluded until its
 first publish in 2.0.2, and `vix-input` and `vix-tui` until 1.8.0 (T644).
 `scripts/check` runs the
 same command and skips it with a note when `cargo-semver-checks` (>= 0.51) isn't
-installed. GitHub only for now: it needs network access to crates.io and
+installed. It tries a run up to three times when it fails reaching crates.io (a
+failed index query or download, a reset, refused or timed-out connection, a DNS
+or "address not available" error), waiting 20 seconds and then 40
+(`VIX_SEMVER_RETRY_DELAY` sets the first wait), so one bad request does not
+fail a long gate; a semver finding (`--- failure`) fails at once and is never
+retried. `scripts/test-check-groups` covers both. GitHub only for now: it needs network access to crates.io and
 nothing about it is forge-specific, so GitLab and Codeberg can add it later.
 
 ## GitLab

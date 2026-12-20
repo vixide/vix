@@ -119,6 +119,21 @@ pub fn build(old: &str, new: &str) -> Vec<Line> {
 
 #[cfg(test)]
 mod tests {
+    /// Changes far apart are two groups with one separator between them,
+    /// none before the first.
+    #[test]
+    fn far_apart_changes_get_one_separator() {
+        let old = (0..20)
+            .map(|i| format!("l{i}"))
+            .collect::<Vec<_>>()
+            .join("\n")
+            + "\n";
+        let new = old.replace("l1\n", "L1\n").replace("l18\n", "L18\n");
+        let lines = build(&old, &new);
+        assert_eq!(lines.iter().filter(|l| l.kind == Kind::Sep).count(), 1);
+        assert_ne!(lines.first().map(|l| l.kind), Some(Kind::Sep));
+    }
+
     use super::*;
 
     #[test]

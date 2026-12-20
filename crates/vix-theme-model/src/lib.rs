@@ -618,6 +618,10 @@ pub fn theme_names(themes: &[CustomTheme]) -> Vec<String> {
 }
 
 #[cfg(test)]
+#[path = "edge_tests.rs"]
+mod edge_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -764,5 +768,8 @@ mod tests {
         apply(&loaded[0]);
         assert_eq!(custom_name().as_deref(), Some("Alpha"));
         let _ = std::fs::remove_dir_all(&dir);
+
+        // Found untested by a mutation pass; in edge_tests.rs, run from here.
+        super::edge_tests::global_accessors();
     }
 }

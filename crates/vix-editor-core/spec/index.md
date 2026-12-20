@@ -535,6 +535,41 @@ or a folded state other than the last has another branch (folding would
 lose it). `Code::squash_history_since` wraps it and is refused while the
 edit log is on, as Undo is.
 
+### Typing is one undo step per word (T1025)
+
+`Code::commit` folds one-character insertions typed at the advancing caret,
+or at every caret when there are several, into one undo state (`crates/vix-editor-core/src/code/coalesce.rs`), so one Undo takes back a word,
+not a letter, and the 1,000-state cap holds about 1,000 words; Backspace and
+Delete runs fold the same way. A run is sealed (the next character starts a
+new step):
+
+- after a typed space, tab or newline, which stays in the step it ends
+  (`hello world` undoes to `hello `, then to nothing);
+- at any edit that is not one typed or deleted character at each caret: a
+  paste, a newline with its indent, a replaced or deleted selection (several
+  carets continue a run when they have no selections and start where the
+  last step left them, as recorded for Undo, T1022; carets that meet in a
+  Backspace still continue it);
+- at a character typed anywhere but where the last one ended, which is how a
+  caret move or click shows (a move away and back to the same place does not
+  seal);
+- when typing turns into deleting or back;
+- after an Undo, a Redo or `set_history`;
+- after a pause longer than the undo pause: the thread's default, 1 s unless
+  the host sets it with `code::set_default_undo_pause` (Vix does, from the
+  `undo_pause_ms` setting), or a buffer's own (`Code::set_undo_pause`);
+  `Duration::ZERO` makes every character its own step, as before;
+- whenever the host calls the public `Code::seal_undo_step`: the App does on a
+  save, a focus change and at each Vi or Spacemacs Normal-mode command, so the Vi
+  keymap's `squash_history_since` folds exactly the session it did before.
+
+A tab change needs no seal: each buffer has its own run, and coming back to
+type at the same place within the pause continues the word, as it should.
+Folding uses `History::squash_since`; nothing is joined while the edit log is
+on. Tests: `crates/vix-editor-core/src/code/coalesce_tests.rs`, one per rule, and
+`typing_joins_only_skip_states` in `crates/vix-editor-core/tests/undo_props.rs`:
+joined undo visits a subset of the per-character states, in order.
+
 ### History cap (`max_items`)
 
 `History::new(max_items)` bounds the number of live states (`0` means

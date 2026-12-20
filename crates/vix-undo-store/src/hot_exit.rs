@@ -305,6 +305,19 @@ mod tests {
     }
 
     #[test]
+    fn ids_are_alphanumeric_and_identities_canonical() {
+        assert!(valid_id("abc1"));
+        assert!(!valid_id(""));
+        assert!(!valid_id("ab-c") && !valid_id("../x"));
+        let dir = vix_fileops::user_dirs::temp_dir();
+        assert_eq!(
+            local_identity(&dir.join(".")),
+            dir.canonicalize().unwrap().to_string_lossy()
+        );
+        assert!(BackupStore::default_location().is_some());
+    }
+
+    #[test]
     fn a_file_backup_round_trips_and_is_removed() {
         let s = store("file");
         let key = BackupKey::File("/w/a.txt");

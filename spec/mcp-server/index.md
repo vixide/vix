@@ -284,6 +284,47 @@ done by the repository.
   `workspace.package.version`. A version bump therefore updates these
   manifests too ([`docs/release`](../../docs/release/index.md)).
 
+## Suggested edits (T1053)
+
+`vix --mcp --mcp-suggest` (off by default; `--mcp-suggest` needs `--mcp`) adds
+one tool that is not read-only, `suggest_edit`, so a client can propose an
+edit for the user to review. Without the flag `tools/list` does not show it
+and a call is refused as an unknown tool.
+
+- `read_buffer` returns the file's `hash` with its text: the 64-bit FNV-1a
+  hash of its bytes as 16 hex digits (`vix_mcp_server::suggest::content_hash`).
+- `suggest_edit` takes `path`, that `hash`, and `edits`: non-overlapping
+  `{start_line, end_line, text}` replacements (1-based, `end_line` inclusive;
+  `end_line = start_line - 1` inserts before `start_line`). A hash that no
+  longer matches the file is refused with a hint to call `read_buffer` again.
+- The path goes through the same workspace checks as every read (inside the
+  root, no secret files), then the host's `suggestion_refused`: Vix refuses a
+  file under a `read_only_paths` glob. A suggested file over 1 MiB
+  (`MAX_SUGGESTION_BYTES`) is refused.
+- Nothing is written to the file. The suggestion is queued as one JSON file
+  (`version`, `path`, `base_hash`, the suggested `text`) in
+  `.vix/suggestions/` under the workspace root, written whole or not at all,
+  and the result names it. The tool is annotated `readOnlyHint: false`,
+  `destructiveHint: false`.
+- Vix (a build with the `ai` feature) takes the oldest queued suggestion with
+  its once-a-second file check (`App::mcp_take_suggestion`,
+  `tui/src/app/mcp_suggestions.rs`), so one made while Vix runs opens within a
+  second and one made while it was closed opens at the next start. It opens
+  as a coding agent's write does (`acp_write`): a pending review of the whole
+  file, accepted or rejected hunk by hunk, with the same containment and
+  secret checks; one review at a time, the rest wait. A suggestion whose file
+  changed since the client read it (the hash differs from the file's text, or
+  its open buffer's) is dropped with a note (`status.mcp_suggestion_stale`).
+  A suggestion leaves the queue when taken, opened or not. The queue is read
+  rather than pushed through T1048's socket: the file check already runs, and
+  it also covers a Vix started later.
+
+Tests: `crates/vix-mcp-server/src/suggest_tests.rs` (a suggestion end to end,
+a stale hash, refused paths and bad edits, the flag off),
+`tui/src/mcp_suggest.rs` (the `read_only_paths` refusal) and
+`tui/src/app/mcp_suggestions_tests.rs` (a queued suggestion opens for review,
+a stale one is dropped, one review at a time).
+
 ## Not in v1
 
 - Live language-server diagnostics and symbols (would need to spawn and

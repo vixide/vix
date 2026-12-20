@@ -13,6 +13,8 @@ pub(super) struct UndoSteps {
     carets: StepCarets,
     /// The carets the last Undo or Redo found for its step (T1022).
     restored: Option<Vec<CaretPos>>,
+    /// Typed characters joining one undo step (T1025).
+    pub(super) typing: super::coalesce::Typing,
 }
 
 impl Code {
@@ -38,7 +40,11 @@ impl Code {
             self.notify_changes(&self.current_batch.edits);
             let batch = std::mem::take(&mut self.current_batch);
             let carets = std::mem::take(&mut self.steps.carets);
+            let typed =
+                (self.edit_log.is_none()).then(|| super::coalesce::Typed::of(&batch, &carets));
+            let before = self.history.current();
             self.history.push_with_carets(batch, carets);
+            self.join_typing(typed.flatten(), before);
         }
     }
 
@@ -130,6 +136,7 @@ impl Code {
     /// ensure the buffer content matches the history's current state.
     pub fn set_history(&mut self, history: History) {
         self.history = history;
+        self.seal_undo_step();
     }
 
     /// Redo the next undone batch, reapplying its edits; return the batch if any.

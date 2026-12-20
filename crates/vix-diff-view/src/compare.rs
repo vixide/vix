@@ -297,6 +297,79 @@ mod tests {
     const L: &str = "a\nb\nc\nd\ne\n";
     const R: &str = "a\nB\nc\nx\ny\nd\ne\n";
 
+    /// Edge cases a mutation pass found untested.
+    #[test]
+    fn separate_changes_stay_separate_hunks() {
+        let left = "a\nb\nc\nd\ne\nf\n";
+        let right = "A\nb\nc\nd\ne\nF\n";
+        let h = hunks(left, right);
+        assert_eq!(h.len(), 2, "{h:?}");
+        assert_eq!((h[0].left.clone(), h[1].left.clone()), (0..1, 5..6));
+    }
+
+    #[test]
+    fn fillers_count_the_difference_and_lines_map_within_a_hunk() {
+        let h = vec![Hunk {
+            left: 1..2,
+            right: 1..4,
+        }];
+        assert_eq!(fillers(&h, Side::Left), [(2, 2)]);
+        // One left line against three right ones: it maps to the first.
+        assert_eq!(map_line(&h, Side::Left, 1), Some(1));
+        // Three right lines against one left: each past the first stops there.
+        assert_eq!(map_line(&h, Side::Right, 1), Some(1));
+        assert_eq!(map_line(&h, Side::Right, 2), Some(1));
+        let wide = vec![Hunk {
+            left: 1..2,
+            right: 1..3,
+        }];
+        assert_eq!(
+            map_line(&wide, Side::Left, 1),
+            Some(1),
+            "offset 0 is the start"
+        );
+    }
+
+    #[test]
+    fn hunk_at_does_not_match_an_earlier_insertion_elsewhere() {
+        let h = vec![
+            Hunk {
+                left: 2..2,
+                right: 2..3,
+            },
+            Hunk {
+                left: 5..6,
+                right: 6..7,
+            },
+        ];
+        assert_eq!(hunk_at(&h, Side::Left, 2), Some(0));
+        assert_eq!(hunk_at(&h, Side::Left, 5), Some(1));
+        assert_eq!(hunk_at(&h, Side::Left, 4), None);
+    }
+
+    #[test]
+    fn copying_after_a_last_line_without_a_newline_ends_it_first() {
+        // Right adds "b" after left's last line, which has no newline.
+        let h = vec![Hunk {
+            left: 1..1,
+            right: 1..2,
+        }];
+        assert_eq!(
+            copy_hunk(&h, 0, Side::Right, "a", "a\nb\n").as_deref(),
+            Some("a\nb\n")
+        );
+    }
+
+    /// `similar` reports a delete followed at once by an insert as one
+    /// replace, so the merge in `hunks` is a guard that never fires here; its
+    /// two mutants (`==` as `!=`) survive for that reason.
+    #[test]
+    fn a_delete_and_an_insert_back_to_back_are_one_hunk() {
+        let h = hunks("x\n", "y\n");
+        assert_eq!(h.len(), 1, "{h:?}");
+        assert_eq!((h[0].left.clone(), h[0].right.clone()), (0..1, 0..1));
+    }
+
     #[test]
     fn fillers_pad_the_shorter_side_of_each_change() {
         let h = hunks(L, R);

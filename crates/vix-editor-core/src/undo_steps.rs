@@ -121,6 +121,7 @@ mod tests {
         e.add_caret_below();
         e.add_caret_below();
         assert_eq!(e.caret_count(), 3);
+        e.code_mut().set_undo_pause(std::time::Duration::ZERO); // a step per edit (T1025)
         let start = e.caret_anchors();
         e.multi_insert("1");
         let mid = e.caret_anchors();

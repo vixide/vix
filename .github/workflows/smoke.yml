@@ -1,0 +1,91 @@
+# Scripted smoke session (T1037; spec/test, "Scripted sessions", and
+# spec/ci/index.md, "Smoke session"): the release `vix` binary plays
+# scripts/smoke.script (and, where there is a POSIX shell,
+# scripts/smoke-terminal.script) headless, on every version tag, weekly and on
+# demand, and the screens it saved are uploaded. All three systems must pass
+# (the terminal script is skipped on Windows). It never blocks a merge. A
+# failing scheduled run opens an issue (one at a time). GitHub only.
+
+name: Smoke session
+
+on:
+  push:
+    tags: ["v*"]
+  schedule:
+    # Mondays, 05:40 UTC.
+    - cron: "40 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  smoke:
+    name: smoke (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: smoke-${{ matrix.os }}
+      - name: build the release vix
+        run: cargo build --release --locked -p vix-tui --bin vix
+      - name: play scripts/smoke.script
+        run: |
+          vix="$PWD/target/release/vix"
+          mkdir -p "$RUNNER_TEMP/smoke"
+          cp scripts/smoke.script scripts/smoke-terminal.script "$RUNNER_TEMP/smoke/"
+          cd "$RUNNER_TEMP/smoke"
+          SHELL=/bin/sh "$vix" --locale en --config-dir .vix-home --size 120x40 --script smoke.script
+      - name: play scripts/smoke-terminal.script
+        if: runner.os != 'Windows'
+        working-directory: ${{ runner.temp }}/smoke
+        run: SHELL=/bin/sh "$GITHUB_WORKSPACE/target/release/vix" --locale en --config-dir .vix-home --size 120x40 --script smoke-terminal.script
+      - name: upload the screens
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: smoke-${{ matrix.os }}
+          path: ${{ runner.temp }}/smoke/smoke-out
+          if-no-files-found: warn
+
+  # A failure becomes a task: open an issue unless one is already open.
+  report:
+    name: file the failure
+    needs: smoke
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: open an issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="Smoke session run failed"
+          open=$(gh issue list --state open --search "in:title \"$title\"" --json number --jq 'length')
+          if [ "$open" = 0 ]; then
+            gh issue create --title "$title" --body "The weekly scripted smoke session failed: $RUN_URL. The release vix no longer plays scripts/smoke.script; see spec/test, \"Scripted sessions\" (T1037)."
+          else
+            echo "an issue is already open"
+          fi

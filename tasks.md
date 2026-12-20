@@ -13238,7 +13238,7 @@ a read-only study of the `text-document` crate 1.16.2 (ferntech-eu, at
 `02e6ebe`). MPL-2.0: ideas only, copy no code. Order: T1025 first (it is
 first-hour UX), then T1026, then T1027.
 
-- [ ] **T1025 — Undo a word, not a letter.** Outside the Vi keymap every
+- [x] **T1025 — Undo a word, not a letter.** Outside the Vi keymap every
   typed character is its own undo step (probe: type `hello world`, and one Ctrl+Z
   removes only the `d`), and with the 1,000-state cap only about the last
   1,000 typed characters can be undone. Acceptance: consecutive single-caret
@@ -13252,8 +13252,21 @@ first-hour UX), then T1026, then T1027.
   coalesce the same way; tests for each sealing rule, and `undo_props.rs`
   extended so coalescing never changes the text any undo lands on, only the
   number of steps; the vix-editor-core spec documents the rules.
+  Progress 2026-12-18: single-caret typing, Backspace and Delete runs join
+  (`src/code/coalesce.rs`), sealed by a space or newline, any other edit, a
+  caret elsewhere, a change of kind, Undo/Redo, a restored history and a
+  1 s pause (`Code::set_undo_pause`); public `Code::seal_undo_step`, called by
+  the App on focus changes and each Vi Normal-mode command; tests per rule;
+  spec section. Later the same day: the `undo_pause_ms` setting (thread
+  default, `code::set_default_undo_pause`), sealing on save, and
+  `typing_joins_only_skip_states` in `undo_props.rs`. Done the same day:
+  multi-caret typing joins too (carets that start where the last step left
+  them); a tab change needs no seal, since each buffer keeps its own run.
 
-- [ ] **T1026 — Undo and redo tested for every editing action.** Acceptance:
+- [x] **T1026 — Undo and redo tested for every editing action.** (Done 2026-12-18:
+  `tui/tests/undo_sweep.rs`, spec/test "Undo sweep"; about 200 editing actions,
+  365 runs, all one exact step once Org's toggle checkbox and cycle TODO made
+  their statistics update part of the same edit; `KNOWN` is empty.) Acceptance:
   a test enumerates every action id in the action catalog that can change
   the buffer, runs each on a fixture buffer (with a selection, and with two
   carets where it supports them), and checks that one Undo restores the text
@@ -13536,8 +13549,12 @@ and T1039, then T1038; T1040 needs the maintainer.
   acknowledged after the redraw, failing with `FILE:LINE: message`
   (`vix::playback`, shared with the GUIs; `vix_fileops::user_dirs::set_root`);
   `scripts/smoke.script` runs under `cargo test`
-  (`tui/tests/script_smoke.rs`). Left: the GUIs' hosts, the CI workflow,
-  the VHS demo from a script, the control socket, Windows.
+  (`tui/tests/script_smoke.rs`). The CI workflow (TUI): 2026-12-18,
+  `.github/workflows/smoke.yml` plays both smoke scripts with the release
+  build on Linux, macOS and Windows (the smoke script passes on all three;
+  the terminal script is Unix-only) on tags, weekly and on demand, uploading
+  the screens (spec/ci "Smoke session"). Left: the GUIs' hosts and their CI
+  runs (Xvfb), the VHS demo from a script, the control socket.
 
 - [x] **T1038 — Terminal shell integration.** (Done: `vix-terminal`'s
   `ShellMarks` reads OSC 133 marks through the parser; marks beside each
@@ -13723,6 +13740,15 @@ taken. Order: T1054 (small), then T1053, then T1055.
   `read_only_paths` and a size cap apply; tests cover a suggestion end to
   end, a stale hash, a refused path and the flag off; `spec/mcp-server`
   describes it.
+  Progress 2026-12-18: the MCP side is done (`--mcp-suggest`, `read_buffer`
+  hashes, `suggest_edit` queuing in `.vix/suggestions/`, the `read_only_paths`
+  refusal, tests, spec). Later the same day: Vix opens queued suggestions in
+  the coding-agent review (`App::mcp_take_suggestion`, read with the
+  once-a-second file check rather than through T1048's socket, so a Vix
+  started later finds them too; stale ones are dropped with a note). Left for
+  the maintainer: which project trust, if any, gates suggestions (Vix's trust
+  is per feature today; a suggestion runs nothing and writes nothing until
+  accepted).
 
 - [x] **T1054 — One-command install of Vix's MCP server in agent clients.**
   Acceptance: the repository carries a Claude Code plugin marketplace
@@ -13740,7 +13766,11 @@ taken. Order: T1054 (small), then T1053, then T1055.
   `agent_client_manifests` test, install sections in `spec/mcp-server` and
   `docs/mcp-server`, and the bump step in `docs/release`.
 
-- [ ] **T1055 — Review comments that follow the code.** Acceptance: a
+- [x] **T1055 — Review comments that follow the code.** (Done 2026-12-18:
+  T820 already kept the quoted line and an excerpt and re-placed comments by
+  them; `Anchor::orphaned` now tells a comment whose code is gone from one
+  whose line only changed, in the buffer, the JSON and the Markdown export;
+  `crates/vix-review/src/status_tests.rs`.) Acceptance: a
   `vix-review` comment also records the quoted line text and a little
   context; after a re-diff or a new range it is placed by that quote, and
   shown as outdated when the quoted text changed or orphaned when it is
@@ -13808,11 +13838,11 @@ taken. Order: T1054 (small), then T1053, then T1055.
 
 Nothing is in flight: the work recovered on 2026-12-17 and its T1036 and T1022 follow-ups are on main, and no branch or worktree holds unlanded work beyond `refs/archive/`. What remains, in the suggested order; the 2026-12-17 section below has the details.
 
-- **vix-data-grid semver check:** `git cherry-pick 96127679` on a new branch, then a full gate with no publish-age override (the override ends about 2026-12-18 12:00 UTC).
-- **T1025** (undo a word, not a letter), then **T1026** (undo and redo tested for every editing action).
-- **T1053 and T1055:** approved, not started; they can run side by side.
-- **T1037** stages 2 and 3, and **T1054** tried in real clients.
-- **The gate's semver step has no retry (no task yet).** On 2026-12-18 one failed request to the crates.io index (`address not available`, at `vix-undo-tree-panel`) failed a 40-minute gate at its last third, and packaging, the GUIs and licenses never ran. Retry a registry failure in `semver_run` (`scripts/check`), and only that: a semver finding must still fail at once.
+- ~~**vix-data-grid semver check**~~ Done 2026-12-18 (by hand; `96127679` was not in this clone): `vix-data-grid` and the published `vix-edit-plan` are out of the semver exclusions in `scripts/check` and `ci.yml`, passed by a full gate with no publish-age override.
+- ~~**T1025**, **T1026**~~ Done 2026-12-18: typing undoes a word at a time (one caret or several, `undo_pause_ms`), and `tui/tests/undo_sweep.rs` checks one Undo and one Redo for every editing action (it found Org's checkbox toggle taking two steps, fixed).
+- ~~**T1055**~~ Done 2026-12-18 (orphaned review comments). **T1053** done but for one decision for the maintainer: which project trust, if any, gates MCP suggestions (`--mcp-suggest`, `suggest_edit`, opened in the coding-agent review).
+- **T1037**: the smoke-session CI workflow is done (`.github/workflows/smoke.yml`, passing on Linux, macOS and Windows); left are the GUIs' hosts and their CI runs, the VHS demo from a script and the control socket. **T1054** tried in real clients.
+- ~~**The gate's semver step has no retry (no task yet).**~~ Done 2026-12-18: `semver_try` in `scripts/check` retries a crates.io network failure up to three times; a finding fails at once. On 2026-12-18 one failed request to the crates.io index (`address not available`, at `vix-undo-tree-panel`) failed a 40-minute gate at its last third, and packaging, the GUIs and licenses never ran.
 - **T1038:** fish 3 not tried live; the cursor-position reply ignores origin mode; `ESC[?6n` is unanswered.
 - **The maintainer's to decide or do:** T1035, T1040, the missing Codeberg repository, and the GitHub Release and Homebrew formula still at 3.1.0.
 - **Next major version only:** T1058.
@@ -13944,7 +13974,7 @@ scratch each time they come up.
 
 Generated by `cargo run --example list_commands -p vix-tui -- --write` (T888) from the checkboxes in this file, subtasks included: `- [x]` ticked, `- [~]` partial (started, some of it done), `- [ ]` open. A test fails when this block is stale.
 
-**627 tasks: 559 ticked, 15 partial, 53 open.**
+**627 tasks: 562 ticked, 15 partial, 50 open.**
 
 | Heading | Ticked | Partial | Open | Partial and open tasks |
 |---|---:|---:|---:|---|
@@ -13989,14 +14019,14 @@ Generated by `cargo run --example list_commands -p vix-tui -- --write` (T888) fr
 | Run RX — lessons from Romacs (2026-12-09) | 4 | 5 | 2 | T996, T997 (partial), T998, T999 (partial), T1001 (partial), T1002 (partial), T1003 (partial) |
 | Run OMZ — lessons from Org Mode Zero (2026-12-11) | 1 | 7 | 5 | T1008, T1009 (partial), T1010 (partial), T1011 (partial), T1012 (partial), T1013 (partial), T1014, T1015 (partial), T1016, T1017 (partial), T1018, T1019 |
 | Run TX — lessons from Texist (2026-12-14) | 1 | 0 | 4 | T1021, T1058, T1023, T1024 |
-| Run TD — lessons from text-document (2026-12-14) | 1 | 0 | 2 | T1025, T1026 |
+| Run TD — lessons from text-document (2026-12-14) | 3 | 0 | 0 | — |
 | Run GRID — vix-data-grid (2026-12-14) | 9 | 0 | 1 | T1035 |
 | Run KU — lessons from Kuana (2026-12-14) | 3 | 0 | 3 | T1037, T1039, T1040 |
 | Run LODE — lessons from Lode (2026-12-15) | 6 | 0 | 0 | — |
 | Run TTT — lessons from TTT (2026-12-15) | 1 | 0 | 2 | T1049, T1050 |
-| Run AND — lessons from Andesine (2026-12-16) | 1 | 0 | 2 | T1053, T1055 |
+| Run AND — lessons from Andesine (2026-12-16) | 2 | 0 | 1 | T1053 |
 | Run ALLOC — jemalloc for the MUSL build (2026-12-10) | 2 | 0 | 0 | — |
-| **All** | 559 | 15 | 53 | |
+| **All** | 562 | 15 | 50 | |
 
 <!-- status:end -->
 

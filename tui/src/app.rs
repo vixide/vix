@@ -35,6 +35,8 @@ mod command_palette;
 mod commit_cleanup;
 mod compare;
 mod confirm_kind;
+#[cfg(feature = "ai")]
+mod mcp_suggestions;
 mod org_repeat;
 pub use confirm_kind::{Confirm, ConfirmKind};
 mod completion;
@@ -348,8 +350,7 @@ pub enum PromptKind {
     CoworkMute,
     /// Cowork (T756): which guest to remove from the session.
     CoworkRemove,
-    /// Pipe the selection (or buffer) through a shell command, replacing it
-    /// with the output (T659).
+    /// Pipe the selection (or buffer) through a shell command, replacing it with the output (T659).
     PipeSelection,
     /// A regex whose matches inside the current selections become the new
     /// carets (`edit.select_regex_in_selection`, T622).
@@ -484,8 +485,7 @@ pub enum PromptKind {
     /// prompt, or (once every field is answered) the tag prompt.
     OrgCaptureField,
     /// Review/edit a capture's expanded template (multiline; Alt+Enter =
-    /// newline) before filing it — skipped when the template sets
-    /// `immediate_finish`.
+    /// newline) before filing it — skipped when the template sets `immediate_finish`.
     OrgCaptureReview,
     /// Enter a closing note (multiline; Alt+Enter = newline) while marking the
     /// headline at the cursor DONE (`C-u C-c C-t`).
@@ -558,8 +558,7 @@ pub enum PromptKind {
     /// draft itself lives in `App::theme_editor`.
     ThemeSaveAs,
     /// Enter the expansion prefix for a new snippet captured from the
-    /// current selection (T205); the captured body lives in
-    /// `App::pending_snippet_body`.
+    /// current selection (T205); the captured body lives in `App::pending_snippet_body`.
     SnippetPrefixFromSelection,
     /// Enter the `host:port` to send the active HL7 message to over MLLP.
     #[cfg(feature = "http")]
@@ -571,8 +570,7 @@ pub enum PromptKind {
     BookmarkMnemonic,
     /// **Go to Bookmark…**: one key, a bookmark's mnemonic (T936).
     BookmarkGoto,
-    /// Enter the name of a new changelist (T941). Last, so no earlier
-    /// variant's discriminant moves.
+    /// Enter the name of a new changelist (T941). Last, so no earlier variant's discriminant moves.
     GitChangelistNew,
     /// Create the Markdown note a followed link names (seeded with its path, T1043).
     NoteCreate,
@@ -679,8 +677,7 @@ pub struct StructuralReplace {
     pub current: (usize, usize),
     /// When set, matches outside this char range (the selection active
     /// when the session began) are never offered; its end is adjusted by
-    /// each replacement's length delta so it still tracks the selection's
-    /// grown/shrunk extent.
+    /// each replacement's length delta so it still tracks the selection's grown/shrunk extent.
     pub bounds: Option<(usize, usize)>,
     /// How many replacements have been applied so far.
     pub replaced: usize,
@@ -4979,6 +4976,7 @@ impl App {
     /// files, then format on save through Prettier or the language server (a second save lands
     /// when the formatting edits arrive).
     fn save(&mut self) {
+        self.seal_typing(); // the next typed word is a new undo step (T1025)
         // A notebook cell's own tab (T804) saves into its notebook.
         if self.notebook_cell_finish() {
             return;
@@ -6468,6 +6466,8 @@ impl App {
         }
         self.last_disk_poll = Some(std::time::Instant::now());
         self.check_file_changes();
+        #[cfg(feature = "ai")]
+        self.mcp_take_suggestion(); // T1053
     }
 
     /// [`App::poll_file_changes`] without its once-a-second throttle: stat

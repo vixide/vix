@@ -2,7 +2,8 @@
 //! insert/remove batches, undoing everything restores the original text,
 //! redoing everything restores the final text, every intermediate state is
 //! visited in order, and `History::squash_since` (T837) changes only how
-//! many steps that takes, never the text any step lands on.
+//! many steps that takes, never the text any step lands on; nor does typing
+//! joining one undo step per word (T1025).
 
 use proptest::prelude::*;
 use vix_editor_core::code::Code;
@@ -166,5 +167,77 @@ proptest! {
         redo_all(&mut plain);
         prop_assert_eq!(squashed.get_content(), plain.get_content());
         prop_assert_eq!(squashed.get_content(), texts[n].clone());
+    }
+
+    /// Typing joined into one undo step per word (T1025) visits a subset of
+    /// the states per-character undo visits, in the same order, and undo-all
+    /// and redo-all end on the same texts.
+    #[test]
+    fn typing_joins_only_skip_states(
+        initial in "[ab ]{0,6}",
+        keys in prop::collection::vec(key(), 0..30),
+    ) {
+        let mut joined = buffer(&initial)?;
+        let mut plain = buffer(&initial)?;
+        plain.set_undo_pause(std::time::Duration::ZERO);
+        joined.set_undo_pause(std::time::Duration::from_secs(3600));
+        let (mut cj, mut cp) = (initial.chars().count(), initial.chars().count());
+        for k in &keys {
+            press(&mut joined, &mut cj, k);
+            press(&mut plain, &mut cp, k);
+        }
+        let last = plain.get_content();
+        prop_assert_eq!(&joined.get_content(), &last);
+        let pj = undo_all(&mut joined);
+        let pp = undo_all(&mut plain);
+        let mut rest = pp.iter();
+        for text in &pj {
+            prop_assert!(rest.any(|t| t == text), "{:?} not in {:?} in order", text, pp);
+        }
+        prop_assert_eq!(&joined.get_content(), &initial);
+        prop_assert_eq!(plain.get_content(), initial);
+        redo_all(&mut joined);
+        prop_assert_eq!(joined.get_content(), last);
+    }
+}
+
+/// One key: type a character, Backspace, or put the caret somewhere.
+#[derive(Debug, Clone)]
+enum Key {
+    Type(char),
+    Back,
+    Jump(usize),
+}
+
+fn key() -> impl Strategy<Value = Key> {
+    prop_oneof![
+        6 => prop::sample::select(vec!['a', 'b', ' ', '\n']).prop_map(Key::Type),
+        2 => Just(Key::Back),
+        1 => any::<usize>().prop_map(Key::Jump),
+    ]
+}
+
+/// Press `k` on `code` with the caret at `*caret`, as the editor's typing
+/// and Backspace actions commit: one transaction with the caret before it.
+fn press(code: &mut Code, caret: &mut usize, k: &Key) {
+    match k {
+        Key::Jump(at) => *caret = at % (code.len_chars() + 1),
+        Key::Type(ch) => {
+            code.tx();
+            code.set_state_before(*caret, None);
+            code.insert(*caret, &ch.to_string());
+            *caret += 1;
+            code.set_state_after(*caret, None);
+            code.commit();
+        }
+        Key::Back if *caret > 0 => {
+            code.tx();
+            code.set_state_before(*caret, None);
+            code.remove(*caret - 1, *caret);
+            *caret -= 1;
+            code.set_state_after(*caret, None);
+            code.commit();
+        }
+        Key::Back => {}
     }
 }

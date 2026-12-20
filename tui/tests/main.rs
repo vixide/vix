@@ -75,6 +75,7 @@ mod snapshots;
 mod spawn_sites;
 mod spec_test_names;
 mod task_status_block;
+mod undo_sweep;
 mod vscode_ledger;
 
 /// The libtest name of the test `name` in the module at `module` (pass

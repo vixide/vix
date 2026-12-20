@@ -10,6 +10,10 @@ impl App {
     /// Give the Org library this thread's default TODO keyword sets, from the
     /// `org_todo_keywords` setting (a file's own `#+TODO` lines still win).
     pub(in crate::app) fn org_apply_settings(&self) {
+        // Not Org, but applied wherever settings are (T1025).
+        vix_editor_core::code::set_default_undo_pause(std::time::Duration::from_millis(
+            self.settings.editor_behavior.undo_pause_ms,
+        ));
         crate::org::set_default_todo_keywords(Some(&self.settings.org_todo_keywords));
         crate::org::set_default_logging(
             self.settings.org_log_done,

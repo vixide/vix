@@ -193,18 +193,15 @@ mod tests {
         assert!(!zone("America/Vancouver").has_dst && zone("America/New_York").has_dst);
     }
 
-    /// The UTC zone's index, a zone's label, and the active zone's offset.
+    /// The UTC zone's index and a zone's label. (The active zone is global:
+    /// only `active_defaults_to_utc_then_follows_set` touches it.)
     #[test]
-    fn utc_labels_and_the_active_offset() {
+    fn utc_index_and_offset_labels() {
         assert_eq!(ZONES[utc_index()].name, "UTC");
         assert_eq!(
             ZONES[index_of("Asia/Kolkata").unwrap()].offset_label(),
             "UTC+05:30"
         );
-        assert!(set_active("Asia/Kathmandu"));
-        assert_eq!(active_offset_minutes(), 345);
-        assert!(set_active("UTC"));
-        assert_eq!(active_offset_minutes(), 0);
     }
 
     #[test]
@@ -230,6 +227,7 @@ mod tests {
         assert_eq!(active().std_offset_minutes, 0);
         assert!(set_active("America/New_York"));
         assert_eq!(active_name(), "America/New_York");
+        assert_eq!(active_offset_minutes(), -300);
         assert!(!set_active("Not/AZone"));
         assert_eq!(active_name(), "America/New_York");
 
