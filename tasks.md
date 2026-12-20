@@ -13945,7 +13945,13 @@ T1068; T1069 needs the maintainer.
   that the log holds no content; `spec/mcp-server` and `vix-mcp-server` describe
   both and the setting that turns the log off.
 
-- [ ] **T1068 — Calibrate the budgets.** T901's budgets are judged by hand on a
+- [ ] **T1068 — Calibrate the budgets.** (In progress 2026-12-20: the
+  factor, `--record-calibration`, `--no-calibrate` and `--calibrate-now` in
+  `scripts/bench-budgets` through `scripts/benchcalib.py`, kept with each
+  `bench-baseline`; tests in `scripts/test-bench-budgets`; the decision so
+  far, no CI job, in `spec/test`. Left: the maintainer records the
+  reference on the budgets machine; three quiet runs here and three on a
+  CI runner; the loaded trial spread was 29 %.) T901's budgets are judged by hand on a
   quiet machine and never run in CI. SozoIDE scales each budget by how long a
   fixed piece of work (sorting 300,000 numbers) takes against the machine that
   set it, never below 1. Acceptance: a trial in `scripts/bench-budgets`: a

@@ -4,15 +4,17 @@
 #
 #     scripts/test-bench-budgets
 #
-# Times nothing and runs no bench: it writes fabricated Criterion estimates
+# Runs no bench and, apart from one --record-calibration, times nothing: it writes fabricated Criterion estimates
 # (target/criterion's layout: <id>/new/benchmark.json and estimates.json, and
 # a saved baseline beside new) into a temporary directory. bench-budgets: an
 # id under budget passes; one over budget fails; a regression past the
 # tolerance and the floor fails, one inside the floor does not; a missing
 # bench is reported and fails only with --strict; a loaded machine gets no
-# verdict. bench-baseline: record keeps the estimates under a machine name,
+# verdict; the calibration factor scales the budgets up, never down, is
+# printed, and is 1 with no reference or with --no-calibrate (T1068), and
+# --record-calibration writes a reference. bench-baseline: record keeps the estimates under a machine name,
 # compare prints the change per bench and flags the ones over the threshold,
-# and exits 0 whatever it finds. The checked-in budgets file parses. Part of
+# and exits 0 whatever it finds; the calibration time is kept and compared. The checked-in budgets file parses. Part of
 # the push tier of scripts/check.
 set -u
 
@@ -80,7 +82,7 @@ est tiny/inside_floor budget 1000
 budgets() { # NAME ARGS...: bench-budgets, output in NAME.out
 	n=$1
 	shift
-	python3 "$src/bench-budgets" --criterion "$crit" --budgets "$work/budgets.json" --load 1 "$@" >"$work/$n.out" 2>&1
+	python3 "$src/bench-budgets" --criterion "$crit" --budgets "$work/budgets.json" --load 1 --calibration "$work/none.json" "$@" >"$work/$n.out" 2>&1
 	echo $?
 }
 
@@ -92,6 +94,28 @@ has "a regression past tolerance and floor is named" "$work/all.out" "FAIL  *dri
 has "a regression inside the floor is not" "$work/all.out" "ok  *tiny/inside_floor"
 has "a missing bench is reported" "$work/all.out" "missing  *gone/missing"
 has "the summary counts each" "$work/all.out" "2 within budget, 1 over budget, 1 regressed, 1 missing"
+has "no reference: factor 1, said so" "$work/all.out" "Calibration: no reference in .*none.json; factor 1"
+
+echo '{"seconds": 0.05, "machine": "ref-box"}' >"$work/calib.json"
+budgets slower --calibration "$work/calib.json" --calibrate-now 0.1 >/dev/null
+has "a machine twice as slow: factor 2, printed" "$work/slower.out" "Calibration: 100.0 ms here, 50.0 ms on ref-box; factor 2.00"
+has "the scaled budget passes what the written one fails" "$work/slower.out" "ok  *slow/over: mean 150.00 µs <= 200.00 µs"
+has "the regression check is not scaled" "$work/slower.out" "FAIL  *drift/regressed: .*regressed +33.3 %"
+budgets faster --calibration "$work/calib.json" --calibrate-now 0.025 >/dev/null
+has "a faster machine keeps the budgets (factor never below 1)" "$work/faster.out" "factor 1.00"
+has "a faster machine: over budget still fails" "$work/faster.out" "FAIL  *slow/over: mean 150.00 µs, over budget 100.00 µs"
+budgets off --calibration "$work/calib.json" --no-calibrate >/dev/null
+has "--no-calibrate: factor 1, said so" "$work/off.out" "Calibration: off (--no-calibrate); factor 1"
+echo '{"machine": "no-seconds"}' >"$work/badcalib.json"
+budgets badref --calibration "$work/badcalib.json" --calibrate-now 0.1 >/dev/null
+has "an unreadable reference counts as none" "$work/badref.out" "Calibration: no reference in .*badcalib.json; factor 1"
+python3 "$src/bench-budgets" --record-calibration --calibration "$work/recorded.json" --load 2 >"$work/rec.out" 2>&1
+status "--record-calibration exits 0" 0 $?
+has "--record-calibration writes the seconds" "$work/recorded.json" '"seconds": 0\.'
+has "--record-calibration names the work" "$work/recorded.json" '"work": "sorted() of 300,000'
+has "--record-calibration keeps the load" "$work/recorded.json" '"load_1m": 2'
+python3 "$src/bench-budgets" --calibrate-now 1 --no-calibrate >/dev/null 2>&1
+status "--calibrate-now and --no-calibrate together are a usage error" 2 $?
 
 rm -rf "$crit/slow_over" "$crit/drift_regressed"
 status "within budget, a missing bench does not fail" 0 "$(budgets clean)"
@@ -111,24 +135,26 @@ crit="$crit2"
 est editor/keystroke/4KiB new 10000
 est editor/open/200 new 400000
 est palette/fuzzy/rank/1000 new 150000
-python3 "$src/bench-baseline" record --machine test-box --criterion "$crit2" --dir "$work/baselines" >"$work/record.out" 2>&1
+python3 "$src/bench-baseline" record --machine test-box --calibrate-now 0.08 --criterion "$crit2" --dir "$work/baselines" >"$work/record.out" 2>&1
 status "record exits 0" 0 $?
 has "record says what it kept" "$work/record.out" "recorded 3 benches as .*test-box.json"
 has "the baseline holds the means" "$work/baselines/test-box.json" '"mean_ns": 400000.0'
 has "the baseline names its commit" "$work/baselines/test-box.json" '"commit":'
+has "the baseline keeps the calibration time" "$work/baselines/test-box.json" '"seconds": 0.08'
 # The next run: one 50 % slower, one 30 % faster, one within 10 %, one new.
 est editor/keystroke/4KiB new 15000
 est editor/open/200 new 280000
 est palette/fuzzy/rank/1000 new 156000
 est render/frame/steady/1000 new 90000
-python3 "$src/bench-baseline" compare --machine test-box --criterion "$crit2" --dir "$work/baselines" >"$work/compare.out" 2>&1
+python3 "$src/bench-baseline" compare --machine test-box --calibrate-now 0.1 --criterion "$crit2" --dir "$work/baselines" >"$work/compare.out" 2>&1
 status "compare exits 0 even with slower benches" 0 $?
+has "compare prints the calibration then and now" "$work/compare.out" "Calibration: 80.0 ms then, 100.0 ms now (+25.0 %)"
 has "a slower bench is flagged" "$work/compare.out" "editor/keystroke/4KiB | 10.00 µs | 15.00 µs | +50.0 % | SLOWER"
 has "a faster bench is flagged" "$work/compare.out" "editor/open/200 | 400.00 µs | 280.00 µs | -30.0 % | faster"
 has "a small change is not" "$work/compare.out" "palette/fuzzy/rank/1000 | 150.00 µs | 156.00 µs | +4.0 % |  |"
 has "a bench not in the baseline is listed" "$work/compare.out" "render/frame/steady/1000 .* only now"
 has "the count of flagged changes" "$work/compare.out" "2 change(s) over 10 %"
-python3 "$src/bench-baseline" compare --machine test-box --threshold 60 --criterion "$crit2" --dir "$work/baselines" >"$work/compare60.out" 2>&1
+python3 "$src/bench-baseline" compare --machine test-box --threshold 60 --calibrate-now 0.1 --criterion "$crit2" --dir "$work/baselines" >"$work/compare60.out" 2>&1
 has "the threshold is the caller's" "$work/compare60.out" "0 change(s) over 60 %"
 python3 "$src/bench-baseline" compare --machine other-box --criterion "$crit2" --dir "$work/baselines" >"$work/nobase.out" 2>&1
 status "comparing with no baseline is a usage error" 2 $?

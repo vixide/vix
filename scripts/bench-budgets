@@ -12,18 +12,29 @@ Reads the estimates Criterion left under target/criterion/ (the last run,
 * missing: no estimate for the id (the bench was not run); reported, and a
   failure only with --strict.
 
-It times nothing and never runs in scripts/check or CI: run it by hand after
+Budgets are scaled by a calibration factor (T1068, scripts/benchcalib.py):
+the time a fixed piece of work takes here, over the time it took on the
+machine the budgets were set on (scripts/bench-calibration.json), never
+below 1. A slower machine gets proportionally larger budgets; a faster one
+keeps them as written. With no reference recorded the factor is 1. The
+regression check against the saved baseline is not scaled: that baseline
+was taken on this machine.
+
+Apart from that calibration it times nothing, and it never runs in scripts/check or CI: run it by hand after
 `cargo bench` on a quiet machine. When the 1-minute load average is over the
 file's load_limit_1m at check time it gives no verdict at all (exit 3), since
 the run it reads was most likely taken under that load too.
 
 The budgets file (scripts/bench-budgets.json) is changed by the maintainer
 only, with the measured run it comes from recorded in docs/performance in the
-same commit.
+same commit, and so is the calibration reference, written on that machine
+with --record-calibration.
 
 Usage:
     scripts/bench-budgets [--criterion DIR] [--budgets FILE] [--baseline NAME]
-                          [--strict] [--load N]
+                          [--strict] [--load N] [--calibration FILE]
+                          [--calibrate-now SECONDS | --no-calibrate]
+    scripts/bench-budgets --record-calibration [--calibration FILE]
 
 Exit 0: every id within budget and not regressed; 1: an id over budget or
 regressed (or missing, with --strict); 2: a usage or file error; 3: no
@@ -36,10 +47,15 @@ import argparse
 import json
 import os
 import sys
+import time
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import benchcalib  # noqa: E402  (beside this script)
 
 REPO = Path(__file__).resolve().parent.parent
 BUDGETS = REPO / "scripts" / "bench-budgets.json"
+CALIBRATION = REPO / "scripts" / "bench-calibration.json"
 
 
 def criterion_dir() -> Path:
@@ -83,6 +99,47 @@ def fmt_us(us: float) -> str:
     return f"{us * 1000:.1f} ns"
 
 
+def calibration_factor(args: argparse.Namespace) -> float:
+    """The factor the budgets are scaled by, printed with how it was found."""
+    if args.no_calibrate:
+        print("Calibration: off (--no-calibrate); factor 1")
+        return 1.0
+    ref = benchcalib.load_reference(args.calibration)
+    if ref is None:
+        print(f"Calibration: no reference in {args.calibration}; factor 1 "
+              "(the maintainer records one with --record-calibration)")
+        return 1.0
+    now = args.calibrate_now if args.calibrate_now is not None else benchcalib.measure()
+    scale = benchcalib.factor(now, float(ref["seconds"]))
+    print(f"Calibration: {now * 1000:.1f} ms here, {float(ref['seconds']) * 1000:.1f} ms "
+          f"on {ref.get('machine', 'the reference machine')}; factor {scale:.2f} "
+          "(never below 1)")
+    return scale
+
+
+def record_calibration(path: Path, load: float | None) -> int:
+    """Measure this machine and write it as the calibration reference."""
+    load = load if load is not None else load_1m()
+    seconds = benchcalib.measure()
+    ref = {
+        "about": "Owned by the maintainer, like bench-budgets.json: the "
+                 "calibration time of the machine the budgets were set on "
+                 "(scripts/benchcalib.py, T1068).",
+        "work": benchcalib.WORK,
+        "seconds": round(seconds, 6),
+        "date": time.strftime("%Y-%m-%d"),
+        "machine": os.environ.get("VIX_BENCH_MACHINE") or os.uname().nodename.split(".")[0],
+        "load_1m": None if load is None else round(load, 1),
+    }
+    try:
+        path.write_text(json.dumps(ref, indent=2) + "\n")
+    except OSError as e:
+        print(f"bench-budgets: {path}: {e}", file=sys.stderr)
+        return 2
+    print(f"recorded calibration {seconds * 1000:.1f} ms in {path}")
+    return 0
+
+
 def main() -> int:
     """Judge the last Criterion run against the budgets."""
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -96,7 +153,21 @@ def main() -> int:
                     help="a budgeted id with no estimate fails")
     ap.add_argument("--load", type=float, default=None,
                     help="the 1-minute load to assume (default: the machine's)")
+    ap.add_argument("--calibration", type=Path, default=CALIBRATION,
+                    help="the calibration reference (default "
+                         "scripts/bench-calibration.json)")
+    how = ap.add_mutually_exclusive_group()
+    how.add_argument("--calibrate-now", type=float, default=None, metavar="SECONDS",
+                     help="use this as this machine's calibration time instead "
+                          "of measuring it")
+    how.add_argument("--no-calibrate", action="store_true",
+                     help="judge the budgets as written (factor 1)")
+    how.add_argument("--record-calibration", action="store_true",
+                     help="measure this machine and write it as the reference "
+                          "(the maintainer, on the budgets machine)")
     args = ap.parse_args()
+    if args.record_calibration:
+        return record_calibration(args.calibration, args.load)
     try:
         budgets = json.loads(args.budgets.read_text())
         limit = float(budgets["load_limit_1m"])
@@ -116,11 +187,12 @@ def main() -> int:
         print(f"NO RESULT: the 1-minute load is {load:.1f}, over {limit:g}; "
               "rerun cargo bench and this check on a quiet machine")
         return 3
+    scale = calibration_factor(args)
     now = estimates(args.criterion, "new")
     base = estimates(args.criterion, baseline)
     over, regressed, missing, fine = [], [], [], 0
     for bench_id, entry in ids.items():
-        bound = float(entry["budget_us"])
+        bound = float(entry["budget_us"]) * scale
         mean = now.get(bench_id)
         if mean is None:
             missing.append(bench_id)

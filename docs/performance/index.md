@@ -2118,6 +2118,45 @@ read 952 µs against 316 µs, "over budget" and "regressed +201.5 %" when forced
 with `--load 0`, while `scripts/bench-budgets` itself said "NO RESULT: the
 1-minute load is 15.9, over 10" and exited 3.
 
+### Calibrating the budgets (T1068)
+
+The budgets are absolute times from one machine. `scripts/bench-budgets`
+scales them by how much slower this machine is than that one, measured by
+a fixed piece of work in `scripts/benchcalib.py`: Python's `sorted()` of
+the same 300,000 seeded pseudo-random floats, seven rounds, the median
+kept. The factor is this machine's time over the reference time in
+`bench-calibration.json` (beside the budgets file, in `scripts/`), and never below 1, so a faster machine
+never tightens a budget. The report's second line says what it used:
+
+```text
+Calibration: 100.0 ms here, 50.0 ms on ref-box; factor 2.00 (never below 1)
+```
+
+```sh
+# the maintainer, on the machine the budgets were set on, when setting them
+scripts/bench-budgets --record-calibration     # writes scripts/bench-calibration.json
+# anyone
+scripts/bench-budgets                          # measures, scales, judges
+scripts/bench-budgets --no-calibrate           # the budgets as written
+scripts/bench-budgets --calibrate-now 0.08     # a given time instead of measuring
+```
+
+No reference is checked in yet: it belongs with the budgets, which the
+maintainer sets, so until one is recorded the factor is 1 and the report
+says so. The regression check against the saved `budget` baseline is not
+scaled, since that baseline comes from the same machine as the run.
+`scripts/bench-baseline record` keeps the calibration time in each
+baseline, and `compare` prints it then and now.
+
+Trial on 2026-12-20, Apple M2, Python 3.9.6, three runs 20 s apart while
+another project was building (1-minute load 139 to 148): 72.8, 65.4 and
+56.5 ms, a spread of 29 % of the lowest. That is over the budgets' 20 %
+tolerance, so under load the factor is no steadier than the benches it
+would scale; `scripts/bench-budgets` withholds its verdict at that load
+anyway. Still to measure before any CI step: three runs on a quiet machine
+and three on one hosted CI runner (`spec/test` "Benchmarking" records the
+decision).
+
 ### A baseline per machine (`scripts/bench-baseline`)
 
 Criterion compares a run only with the previous one. To keep a reference for
