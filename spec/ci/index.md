@@ -459,6 +459,22 @@ nightly with `cargo fuzz`. Unlike mutation testing it is not advisory: a target 
 invariants, so a failure is a real bug. The job fails and uploads the crashing input as
 `fuzz-<target>`, to be turned into a unit test in the owning crate (`fuzz/README.md`).
 
+### Pinned third-party actions (T1066)
+
+Every action outside `actions/*` in a hand-written GitHub workflow is pinned
+to a full commit SHA, with its version in a trailing comment
+(`uses: Swatinem/rust-cache@<sha> # v2`), so a moved or hijacked tag cannot run
+new code with the repository's token. `dtolnay/rust-toolchain` is pinned to a
+commit of `master` with the toolchain as an input (`toolchain: stable`), since
+its `@stable`, `@beta` and `@nightly` refs are branches that only set that
+input; `taiki-e/install-action` likewise takes `tool:`. `release.yml` is left
+as `dist generate` writes it: the generator owns that file, and editing it by
+hand would be undone (and fail `dist generate --check`). `actions/*` and the
+Forgejo actions in `.forgejo/workflows` stay on version tags.
+`scripts/test-ci` fails on an unpinned third-party action, or a pin without
+its version comment, in any workflow but `release.yml`. Dependabot's weekly
+`github-actions` entry updates the pins and their comments.
+
 ### Smoke session (T1037)
 
 `.github/workflows/smoke.yml` (GitHub only) builds the release `vix`
