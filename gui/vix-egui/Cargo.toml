@@ -15,6 +15,9 @@ rust-version.workspace = true
 # section compares the front ends).
 readme = "../../README.md"
 description = "Vix desktop GUI on egui (eframe): the full Vix App in a native window."
+# The integration tests are modules of one binary (the `[[test]]` entry
+# below), so cargo must not build one binary per file in `tests/`.
+autotests = false
 
 [dependencies]
 vix = { workspace = true }
@@ -84,3 +87,10 @@ eula = false
 
 [lints]
 workspace = true
+
+# Every integration test file is a module of one binary (`tests/main.rs`): one
+# link step and one process instead of one per file. A new file is a new `mod`
+# line there, never a new `[[test]]` entry.
+[[test]]
+name = "main"
+path = "tests/main.rs"

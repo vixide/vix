@@ -58,8 +58,8 @@ just that slice. The split is by rough topic, not a strict taxonomy; a test that
 obviously belong anywhere lands in `editing.rs`, the catch-all.
 
 Member crates with several integration-test files fold them the same way
-(T1057): `vix-authority`, `vix-cowork`, `vix-cowork-net`, `vix-editor`, `vix-editor-core`, `vix-git`, `vix-git-graph`, `vix-hl7`, `vix-http-client`, `vix-im-irc`, `vix-jupyter`, `vix-jupyter-core`, `vix-large-file`, `vix-oci`, `vix-script`, `vix-tasks` set `autotests = false` and declare one `[[test]]`,
-`crates/<crate>/tests/main.rs`, whose modules are the files in `tests/` (run one with
+(T1057): `vix-authority`, `vix-cowork`, `vix-cowork-net`, `vix-edit-table`, `vix-editor`, `vix-editor-core`, `vix-git`, `vix-git-graph`, `vix-hl7`, `vix-http-client`, `vix-im-irc`, `vix-jupyter`, `vix-jupyter-core`, `vix-large-file`, `vix-oci`, `vix-org`, `vix-org-table`, `vix-script`, `vix-tasks` set `autotests = false` and declare one `[[test]]`,
+`crates/<crate>/tests/main.rs` (and `gui/vix-egui/tests/main.rs` for the egui GUI), whose modules are the files in `tests/` (run one with
 `cargo test -p <crate> --test main <module>::`; `--exact` needs the module
 path, as in `ssh::a_real_host_conforms`). A file that only builds with a
 feature gets `#[cfg(feature = "…")]` on its `mod` line instead of

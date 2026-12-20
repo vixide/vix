@@ -28,7 +28,7 @@ repo already states, a six-card "Why Vix" grid, five numbered story sections
 (familiar, editing, Git, data, agents), each a recording beside a headline, a
 paragraph and three facts, with a story whose feature is unreleased labelled
 so, then "What's new": the first four user-facing changes of the latest
-release ("New in 3.3.0", from that changelog section) and the rest, and,
+release ("New in 3.4.0", from that changelog section) and the rest, and,
 while `main` has unreleased changes, "On main, not released yet" from the
 changelog's `[Unreleased]` section, each in a collapsed `<details>`; the
 "New in 2.0" list is on `/whats-new/` only. Then one recording for each menu in the menu bar (captioned
@@ -41,7 +41,7 @@ is independent of them (T1061).
 `/whats-new/` is the 2.0 launch page (T745): highlights, upgrading notes and
 an honest "not in 2.0 yet" list, drawn only from `CHANGELOG.md` and `tasks.md`.
 A version is labelled as not released until it is; 2.0 shipped on
-2026-11-06 and 3.3.0 is the current release (on crates.io; the installers
+2026-11-06 and 3.4.0 is the current release (on crates.io; the installers
 and packages are still 3.1.0, the latest binary release, until one is built). `/features/` is the grouped feature list with an on-page contents nav, a
 "New in 2.0" section, a theme gallery, six demos beside the features they
 show (command palette, find and replace, language server, Git hunk staging,

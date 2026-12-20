@@ -88,6 +88,7 @@ Follow the [development guidelines](#development-guidelines) below.
 ./scripts/check
 
 # Or for faster iteration
+./scripts/check --tier smoke # identifier-scan, docs, and fast smoke tests
 ./scripts/check --tier fast  # fmt, clippy, tests of changed crates + dependents
 ./scripts/check --tier push  # full workspace + docs
 ```
@@ -131,8 +132,9 @@ unattested with `VIX_ALLOW_UNATTESTED=1`, after the hook runs
 `make hooks` also installs a `pre-commit` hook that takes seconds and changes
 nothing: it refuses a commit whose staged Rust files are not formatted, whose
 staged files hold what looks like a real secret (the rules in
-`scripts/secret-patterns`), that adds a file over 1 MiB, or, when library
-code is staged, that fails `tui/tests/code_lints.rs`. See
+`scripts/secret-patterns`), whose staged files hold private identifiers
+(`scripts/identifier-scan --staged`), that adds a file over 1 MiB, or, when
+library code is staged, that fails `tui/tests/code_lints.rs`. See
 [Development Setup](docs/development.md#git-hooks) for the switches.
 
 ### 7. Create a Pull Request
@@ -262,7 +264,7 @@ cargo doc --workspace --no-deps --open
 
 #### User Documentation
 
-User docs live in `docs/`:n
+User docs live in `docs/`:
 - `docs/getting-started/` - Getting started guides
 - `docs/reference/` - Reference documentation
 - `docs/compare/` - Comparison with other editors
@@ -347,57 +349,14 @@ scripts/check-docs  # Validates spec links and coverage
 
 ## Roadmap
 
-These are high-priority areas where contributions would be especially valuable:
+The live roadmap and task backlog are maintained in one place:
 
-### 🚀 Quick Wins (1-3 days)
+- **[tasks.md](tasks.md)** — numbered task list with status and verification notes
+- **[plan.md](plan.md)** — high-level improvement plan and priorities
+- **[CHANGELOG.md](CHANGELOG.md)** — shipped changes, newest release first
 
-| Task | Description | Skills Needed |
-|------|-------------|---------------|
-| Add VS Code migration guide | Help VS Code users transition to Vix | Writing, Markdown |
-| Add Helix migration guide | Help Helix users transition to Vix | Writing, Markdown |
-| Create VHS demo tapes | Record terminal demos for key features | VHS, Shell |
-| Add "Good First Issue" labels | Label beginner-friendly issues | GitHub |
-| Create architecture diagram | Visual overview of Vix architecture | Diagramming |
-
-### 📚 Documentation (1-2 weeks)
-
-| Task | Description | Skills Needed |
-|------|-------------|---------------|
-| Interactive tutorial | Create `vix --tutor` like vimtutor | Rust, Education |
-| DB workbench deep dive | Comprehensive guide to DB features | Writing, Technical |
-| Git graph deep dive | Guide to Git integration | Writing, Technical |
-| Cowork documentation | Guide to real-time collaboration | Writing, Technical |
-| AI panel documentation | Guide to AI features | Writing, Technical |
-
-### 🏗️ Code Contributions (1-4 weeks)
-
-| Task | Description | Skills Needed |
-|------|-------------|---------------|
-| Defer git refresh | Optimize startup time | Rust, Performance |
-| Add file size warnings | Warn for very large files | Rust, UX |
-| Lazy loading for features | Improve startup performance | Rust, Architecture |
-| Incremental workspace search | Use filesystem watch | Rust, Performance |
-| Enable Dependabot | Automatic dependency updates | GitHub, Security |
-
-### 🌐 Ecosystem (2-8 weeks)
-
-| Task | Description | Skills Needed |
-|------|-------------|---------------|
-| Publish AUR package | Arch Linux package | Packaging, Shell |
-| Publish winget package | Windows package | Packaging, PowerShell |
-| Publish Scoop bucket | Windows package | Packaging |
-| Publish Chocolatey | Windows package | Packaging |
-| Create plugin registry | Central plugin directory | Web, Design |
-
-### 🎯 Long-Term Projects (1-3 months)
-
-| Task | Description | Skills Needed |
-|------|-------------|---------------|
-| Plugin system v2 | Enhanced extensibility | Rust, Architecture |
-| Theme marketplace | Gallery and sharing | Web, Design |
-| Automatic updates | Self-update mechanism | Rust, Networking |
-| Flatpak/Snap packages | Linux distribution | Packaging |
-| VS Code extension | Vix integration for VS Code | TypeScript, LSP |
+Look for issues labeled **[`good first issue`](https://github.com/vixide/vix/labels/good%20first%20issue)**
+or **[`help wanted`](https://github.com/vixide/vix/labels/help%20wanted)** to pick up a well-scoped task.
 
 ---
 
@@ -410,10 +369,7 @@ These are high-priority areas where contributions would be especially valuable:
   - Share ideas
   - Get help
 
-- **Discord**: (Coming soon - check README for invite link)
-  - Real-time chat
-  - Voice office hours
-  - Community support
+There is no separate chat server; GitHub Discussions is the community home.
 
 ### Code of Conduct
 
@@ -428,7 +384,6 @@ We follow a **respectful, inclusive** code of conduct:
 1. **Check the docs**: [https://vixide.github.io/vix/](https://vixide.github.io/vix/)
 2. **Search issues**: [GitHub Issues](https://github.com/vixide/vix/issues)
 3. **Ask in Discussions**: [GitHub Discussions](https://github.com/vixide/vix/discussions)
-4. **Join Discord**: (Link in README)
 
 ---
 

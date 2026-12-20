@@ -6,6 +6,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [3.4.0] - 2026-12-20
 - Added: `vix --mcp` redacts credentials (cloud and Git-host tokens, private keys, `password=`-style values) from the file text it returns, and logs each request without contents to `mcp-requests.log` in Vix's state folder; `mcp_request_log = false` turns the log off (T1067).
 - Added: release files built by the release workflow carry a GitHub build attestation from the next release on (`gh attestation verify <file> --repo vixide/vix`), and `scripts/verify-release` checks it when the GitHub CLI is signed in (T1065).
 - Added: the private-identifier scan refuses a link to a Claude Code session or a `Claude-Session` trailer, and a new `commit-msg` hook (`make hooks`) refuses one in the message being written, look-alike spellings included (T1064).

@@ -30,7 +30,8 @@
 
 use std::fmt::Write as _;
 use std::fs;
-use std::path::PathBuf;
+use std::ops::{Deref, DerefMut};
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use ratatui::{Terminal, backend::TestBackend};
@@ -79,14 +80,58 @@ fn type_str(app: &mut App, s: &str) {
 /// (`/private/tmp`) — short enough that the full path fits and gets redacted
 /// cleanly. (Unix-only, matching this suite's `ubuntu-latest`/`macos-latest`
 /// CI matrix — no `windows-latest` job to keep portable for.)
-fn fixture_root(tag: &str) -> PathBuf {
+/// A temporary fixture directory removed when dropped.
+struct FixtureDir(PathBuf);
+
+impl FixtureDir {
+    fn to_path_buf(&self) -> PathBuf {
+        self.0.clone()
+    }
+}
+
+impl Deref for FixtureDir {
+    type Target = Path;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl Drop for FixtureDir {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+/// An [`App`] paired with the [`FixtureDir`] it is rooted at, so the temp
+/// directory is removed as soon as the test drops the app.
+struct FixtureApp {
+    app: App,
+    _dir: FixtureDir,
+}
+
+impl Deref for FixtureApp {
+    type Target = App;
+
+    fn deref(&self) -> &Self::Target {
+        &self.app
+    }
+}
+
+impl DerefMut for FixtureApp {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.app
+    }
+}
+
+fn fixture_root(tag: &str) -> FixtureDir {
     let dir = PathBuf::from("/tmp").join(format!("vix-snapshot-{tag}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(dir.join("src")).unwrap();
     fs::write(dir.join("Cargo.toml"), "[package]\nname = \"demo\"\n").unwrap();
     fs::write(dir.join("README.md"), "# Demo\n").unwrap();
     fs::write(dir.join("src/main.rs"), "fn main() {}\n").unwrap();
-    dir
+    FixtureDir(dir)
 }
 
 /// A fixture tree (see [`fixture_root`]) turned into a git repo with one
@@ -95,11 +140,11 @@ fn fixture_root(tag: &str) -> PathBuf {
 /// (`git init -b`) rather than left to `init.defaultBranch`, which differs
 /// by machine (`master` vs `main` vs a custom default) and would otherwise
 /// leak into the golden screen's title bar.
-fn git_fixture_root(tag: &str) -> PathBuf {
+fn git_fixture_root(tag: &str) -> FixtureDir {
     let dir = fixture_root(tag);
     let git = |args: &[&str]| {
         let status = Command::new("git")
-            .current_dir(&dir)
+            .current_dir(&*dir)
             .args(args)
             .status()
             .expect("git must be on PATH to build the fixture repo");
@@ -131,8 +176,10 @@ fn app_at_root(root: PathBuf) -> App {
 }
 
 /// Build an app rooted at a fresh fixture tree unique to `tag`.
-fn app_at(tag: &str) -> App {
-    app_at_root(fixture_root(tag))
+fn app_at(tag: &str) -> FixtureApp {
+    let dir = fixture_root(tag);
+    let app = app_at_root(dir.to_path_buf());
+    FixtureApp { app, _dir: dir }
 }
 
 /// Render one frame and flatten it to plain text: one line per row, each
@@ -273,7 +320,7 @@ fn editor_with_an_opened_rust_file() {
         "struct Point {\n    x: i32,\n    y: i32,\n}\n\nfn main() {\n    let p = Point { x: 1, y: 2 };\n    println!(\"{p:?}\");\n}\n",
     )
     .unwrap();
-    let mut app = app_at_root(root.clone());
+    let mut app = app_at_root(root.to_path_buf());
     app.open_initial(&root.join("src/main.rs"));
     // Wide viewport: see the `render_screen` doc comment on why a scenario
     // that shows an opened file's path needs the whole thing to fit
@@ -299,7 +346,7 @@ fn find_bar_with_matches() {
         "fn main() {\n    let main_result = compute_main();\n    println!(\"{main_result}\");\n}\n",
     )
     .unwrap();
-    let mut app = app_at_root(root.clone());
+    let mut app = app_at_root(root.to_path_buf());
     app.open_initial(&root.join("src/main.rs"));
     app.run_action("edit.find");
     type_str(&mut app, "main");
@@ -311,7 +358,7 @@ fn find_bar_with_matches() {
 #[test]
 fn git_panel_with_changes() {
     let root = git_fixture_root("git-panel");
-    let mut app = app_at_root(root);
+    let mut app = app_at_root(root.to_path_buf());
     app.run_action("git.changes");
     let screen = render_screen(&mut app, 100, 30);
     insta::assert_snapshot!(screen);
@@ -368,7 +415,7 @@ fn im_thread_marks_in_the_gutter() {
         "fn main() {\n    let a = 1;\n    let b = 2;\n    println!(\"{a}{b}\");\n}\n",
     )
     .unwrap();
-    let mut app = app_at_root(root.clone());
+    let mut app = app_at_root(root.to_path_buf());
     app.open_initial(&root.join("src/main.rs"));
     let down = KeyEvent::new(KeyCode::Down, KeyModifiers::NONE);
     app.on_key(down);
@@ -482,7 +529,7 @@ fn rust_file_styles(tag: &str, depth: vix::theme::color_depth::ColorDepth) -> St
         "// A point.\nstruct Point {\n    x: i32,\n}\n\nfn main() {\n    let p = Point { x: 1 };\n    println!(\"{}\", p.x);\n}\n",
     )
     .unwrap();
-    let mut app = app_at_root(root.clone());
+    let mut app = app_at_root(root.to_path_buf());
     app.terminal_caps.color_depth = depth;
     app.open_initial(&root.join("src/main.rs"));
     render_styles(&mut app, 220, 20)

@@ -9,8 +9,8 @@ Development is specification-driven: each crate owns a spec at
 `crates/<crate>/spec/index.md`; cross-cutting and app-level specs live under
 `spec/`. When behavior and spec disagree, decide which is correct and make
 them match. [AGENTS.md](AGENTS.md) is the canonical entry point for both
-human and AI contributors — read it first. The workspace version is 2.0.2
-(released 2026-11-07).
+human and AI contributors — read it first. The workspace version is 3.4.0
+(released 2026-12-20).
 
 ## Start here
 
@@ -57,6 +57,10 @@ human and AI contributors — read it first. The workspace version is 2.0.2
 - [IM](docs/im/index.md): code-aware chat, threads anchored to lines, IRCv3
 - [MCP server](docs/mcp-server/index.md): `vix --mcp` serves Vix's view of a
   workspace to an AI agent over the Model Context Protocol
+- [AI agents](docs/ai-agents/index.md): run installed agent CLIs (Claude Code,
+  Codex, Gemini CLI, ...) in Vix with diff review (opt-in `ai-agents` feature)
+- [Jupyter](docs/jupyter/index.md): `.ipynb` notebooks and Jupyter kernels
+  (opt-in `jupyter` feature)
 - [Large File Viewer](docs/large-file-viewer/index.md): read-only viewer for
   multi-gigabyte files
 - [OC (containers)](docs/oc/index.md): Docker, Podman and nerdctl
@@ -94,7 +98,6 @@ human and AI contributors — read it first. The workspace version is 2.0.2
 - [Remote editing](spec/remote-editing/index.md),
   [Cowork](spec/cowork/index.md), [IM](spec/instant-message/index.md),
   [MCP server](spec/mcp-server/index.md), [Jupyter](spec/jupyter/index.md)
-  (spike done, not implemented)
 - [Overlay priority](spec/overlay-priority/index.md): one table orders
   overlay drawing and key routing
 - [Navigation](spec/navigation/index.md), [Tools menu](spec/tools/index.md),

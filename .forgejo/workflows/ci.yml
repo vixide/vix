@@ -62,7 +62,7 @@ env:
   RUST_BACKTRACE: 1
   # Keep in sync with `workspace.package.rust-version` in Cargo.toml.
   RUST_TOOLCHAIN: "1.98.0"
-  # rust-toolchain.toml pins 1.100.0; this makes rustup use the floor above instead.
+  # rust-toolchain.toml pins 1.100.1; this makes rustup use the floor above instead.
   RUSTUP_TOOLCHAIN: "1.98.0"
 
 jobs:

@@ -404,7 +404,7 @@ fn probe_terminal_graphics() -> Option<ratatui_image::picker::Picker> {
 #[cfg(all(not(unix), feature = "image"))]
 fn graphics_query_options() -> ratatui_image::picker::cap_parser::QueryStdioOptions {
     ratatui_image::picker::cap_parser::QueryStdioOptions {
-        timeout: Duration::from_millis(250),
+        timeout_ms: 250,
         ..Default::default()
     }
 }
@@ -1037,7 +1037,7 @@ mod tests {
             assert_eq!(background_from(None, None), None);
         }
         #[cfg(all(not(unix), feature = "image"))]
-        assert_eq!(graphics_query_options().timeout, Duration::from_millis(250));
+        assert_eq!(graphics_query_options().timeout_ms, 250);
         #[cfg(all(unix, feature = "image"))]
         assert_eq!(crate::graphics_probe::QUIET, Duration::from_millis(250));
         // `run_early_modes` handles `--version` and `--version --json`.
