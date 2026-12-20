@@ -1,0 +1,22 @@
+#!/bin/sh
+# commit-msg hook (T1064). Installed by `make hooks` (sets core.hooksPath to
+# scripts/hooks), so it is opt-in like every hook here.
+#
+# It refuses a commit message that holds a private identifier
+# (scripts/identifier-scan --message, the same rules the pre-push hook and the
+# gate apply to history): above all a link to an AI assistant's session or a
+# Claude-Session: trailer, which is private to the person who ran it and which a
+# public history cannot take back. A Co-Authored-By trailer is fine. The text is
+# folded with Unicode NFKC first, so look-alike spellings are caught too. It
+# prints the rule, never the matched text. `git commit --no-verify` skips it.
+set -u
+top=$(git rev-parse --show-toplevel) || exit 1
+if ! command -v python3 >/dev/null 2>&1; then
+	echo "commit-msg: python3 not found; the private-identifier check is skipped" >&2
+	exit 0
+fi
+cd "$top" || exit 1
+if ! python3 -I scripts/identifier-scan --message "$1"; then
+	echo "commit-msg: commit refused; remove the identifier from the message (see spec/private-identifiers)" >&2
+	exit 1
+fi

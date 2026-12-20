@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 r"""Private-identifier scan (T931; spec/private-identifiers).
 
-    scripts/identifier-scan [--staged | --history [REVISION...] | --paths PATH...]
+    scripts/identifier-scan [--staged | --history [REVISION...] | --paths PATH... | --message FILE]
 
 A public repository holds no private identifiers: no one's home directory,
 personal email address, machine name or per-user scratch path, and nothing
@@ -20,6 +20,10 @@ rules only (the rules name shapes, never a person):
                 192.168.y.z, then :port): a real machine on someone's network;
                 documentation uses 192.0.2.0/24, 198.51.100.0/24 or
                 203.0.113.0/24 (RFC 5737)
+  assistant-session  a link to a Claude Code session on claude.ai, or a
+                Claude-Session trailer, in any case: the session is private
+                to the person who ran it and a public history cannot take it back
+                (T1064)
   private-list  a literal from the private list (below)
 
 What it reads:
@@ -30,6 +34,9 @@ What it reads:
                    "git log -p" shows them (default: --all; otherwise git log
                    revisions such as "main~50..main" or "HEAD --not --remotes")
   --paths PATH...  the named files (tests and one-off checks)
+  --message FILE   one commit message (the commit-msg hook), its text folded
+                   with Unicode NFKC and its dashes made ASCII first, so a
+                   look-alike or full-width spelling is caught too
 
 The private list is a file OUTSIDE the repository, never committed: the path
 in $VIX_PRIVATE_IDENTIFIERS, else $XDG_CONFIG_HOME/vix-dev/private-identifiers
@@ -106,7 +113,19 @@ RULES = [
         ),
     ),
 ]
+RULES.append(
+    (
+        "assistant-session",
+        re.compile(
+            rb"claude\.ai/code/session_|^[ \t]*claude[-_ ]?session[ \t]*:",
+            re.IGNORECASE | re.MULTILINE,
+        ),
+    )
+)
 RULE_NAMES = [name for name, _ in RULES] + ["private-list"]
+
+# Rules whose needles are matched against the lower-cased text.
+FOLDED = {"assistant-session"}
 
 # A rule runs on a text only when one of its literals occurs in it: a cheap
 # substring test that keeps the whole-tree scan to about a second.
@@ -116,6 +135,7 @@ NEEDLES = {
     "hostname": (b"s-MacBook", b"s-iMac", b"s-Mac-", b"DESKTOP-"),
     "scratch-path": (b"/tmp/claude-", b"/var/folders/"),
     "private-ip": (b"10.", b"172.", b"192.168."),
+    "assistant-session": (b"claude",),
 }
 
 
@@ -229,8 +249,13 @@ class Scanner:
     def scan(self, data):
         """[(offset, rule)] for every finding in data (bytes), one per offset."""
         hits = []
+        lower = None
         for name, pattern in RULES:
-            if not any(needle in data for needle in NEEDLES[name]):
+            hay = data
+            if name in FOLDED:
+                lower = data.lower() if lower is None else lower
+                hay = lower
+            if not any(needle in hay for needle in NEEDLES[name]):
                 continue
             for m in pattern.finditer(data):
                 if name == "home-path":
@@ -407,6 +432,31 @@ def mode_history(top, scanner, allows, report, revisions):
     return used, int(count)
 
 
+# Unicode hyphens and dashes that NFKC leaves alone, made ASCII "-".
+DASHES = dict.fromkeys([0x2010, 0x2011, 0x2012, 0x2013, 0x2014, 0x2015, 0x2212, 0xFE58, 0xFE63], "-")
+
+
+def mode_message(scanner, report, path):
+    """Scan one commit message file, folded (NFKC, ASCII dashes) first."""
+    import unicodedata
+
+    try:
+        with open(path, "rb") as f:
+            raw = f.read(MAX_BYTES)
+    except OSError as err:
+        raise Usage(f"cannot read {path}: {err}") from err
+    text = unicodedata.normalize("NFKC", raw.decode("utf-8", errors="replace")).translate(DASHES)
+    # Git drops lines starting with # (the template's comments) itself.
+    kept = "\n".join(line for line in text.split("\n") if not line.startswith("#"))
+    rules = []
+    for _offset, rule in scanner.scan(kept.encode()):
+        if rule not in rules:
+            rules.append(rule)
+    for rule in rules:
+        report.append(f"(message): {rule}")
+    return 1
+
+
 def main(argv):
     if argv and argv[0] in ("-h", "--help"):
         print(__doc__.strip())
@@ -420,8 +470,13 @@ def main(argv):
             mode, rest = "history", argv[1:]
         elif argv[0] == "--paths" and len(argv) > 1:
             mode, rest = "paths", argv[1:]
+        elif argv[0] == "--message" and len(argv) == 2:
+            mode, rest = "message", argv[1:]
         else:
-            print("usage: scripts/identifier-scan [--staged | --history [REVISION...] | --paths PATH...]", file=sys.stderr)
+            print(
+                "usage: scripts/identifier-scan [--staged | --history [REVISION...] | --paths PATH... | --message FILE]",
+                file=sys.stderr,
+            )
             return 2
     try:
         top = git("rev-parse", "--show-toplevel").strip()
@@ -437,6 +492,9 @@ def main(argv):
         elif mode == "staged":
             used, count = mode_staged(top, scanner, allows, report)
             what = f"{count} staged file(s)"
+        elif mode == "message":
+            used, count = set(), mode_message(scanner, report, rest[0])
+            what = "the commit message"
         else:
             used, count = mode_history(top, scanner, allows, report, rest)
             what = f"{count} commit(s)"

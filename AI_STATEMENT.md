@@ -18,12 +18,16 @@ the standing authorization (or explicit go-ahead) to do so.
 ## How to identify AI-authored work
 
 Nothing is hidden. Every AI-authored commit carries a trailer identifying
-the model and, where available, a link to the full session that produced it:
+the model:
 
 ```
 Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_...
 ```
+
+It carries no link to the assistant's session: a session is private to the
+person who ran it, and a public history cannot take a link back. The
+`commit-msg` hook and the private-identifier scan refuse one (T1064; older
+commits may still carry such a trailer).
 
 `git log --grep='Co-Authored-By: Claude'` finds all of them. The exact model
 varies by when the work was done (Claude Opus, Sonnet, and others appear
