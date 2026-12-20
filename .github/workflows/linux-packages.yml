@@ -93,7 +93,9 @@ jobs:
           persist-credentials: false
       - name: Build-time libraries
         run: sh scripts/gui-build-deps
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
       - name: Build vix-bui and vix-zgui
         env:
           VERSION: ${{ steps.tag.outputs.version }}

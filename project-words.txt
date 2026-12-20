@@ -1199,3 +1199,4 @@ SozoIDE
 vritik
 rmcp
 NFKC
+taiki
