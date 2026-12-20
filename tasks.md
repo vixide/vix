@@ -13778,6 +13778,79 @@ taken. Order: T1054 (small), then T1053, then T1055.
   to an unrelated line; tests cover each status and the export; the
   vix-review spec describes it.
 
+## Run OSI — lessons from Osiris (2026-12-20)
+
+Source: [`spec/lessons/tuancris/osiris`](spec/lessons/tuancris/osiris/index.md),
+a read-only study of tuancris/osiris at `dfbd283` (0.2.2). Ideas only; no code
+is taken. Order: T1061 (small), then T1060, then T1059; T1062 needs the
+maintainer.
+
+- [ ] **T1059 — Every action declares what trust it needs.** Today each
+  feature that needs a trusted workspace calls `App::workspace_trusted()`
+  itself (`tui/src/app/acp.rs`, `http.rs`, `jupyter.rs`,
+  `native_agents.rs`, …); nothing lists the actions, so a new action that
+  spawns a process, runs project-supplied code or opens a connection can
+  forget the check. Step 1 is a probe: list every action id that does any of
+  those, the gate each has now, and any that has none, in the spec; a gap
+  found is fixed first, in its own commit. Acceptance: each action id has one
+  trust class (`Any` or `TrustedWorkspace`) in the action table; `run_action`
+  refuses a `TrustedWorkspace` action in an untrusted workspace in one place,
+  with a translated message that says how to trust the workspace; a test
+  enumerates every action id and fails for one with no class, with a message
+  naming it; a test covers each class in a trusted and an untrusted
+  workspace; call-site checks that gate a finer behavior stay, those that
+  repeat the table are removed; SECURITY.md and the owning spec describe the
+  table. Osiris does this with a required macro argument and compile-fail
+  tests; a table plus a test is the Vix-sized version.
+
+- [ ] **T1060 — Trial: speed for the hot crates, size for the rest.**
+  `[profile.release]` is `opt-level = "z"` for every crate, while
+  `docs/performance` measures a `[profile.bench]` build at 3, so the
+  published bench numbers describe a binary Vix does not ship. Acceptance (a
+  trial; nothing ships from it without the maintainer's say-so, because the
+  binary's size and build time change): on a branch, set
+  `[profile.release.package.<crate>] opt-level = 3` for the crates on the
+  per-keystroke and per-frame paths (the ids in `scripts/bench-budgets.json`
+  name them: the editor core, rope, Tree-sitter, regex, ratatui), leave the
+  rest at `"z"`; measure the shipped (`dist`) profile before and after for
+  binary size, `cargo build --profile dist` time, the T901 benches run
+  against that profile, and `scripts/bench-compare` (first frame, peak RSS);
+  put one table in `docs/performance` with machine, versions and run count; end
+  with a recommendation (adopt, adopt for fewer crates, or leave) and the
+  numbers behind it. The same page states which profile each published
+  number came from.
+
+- [ ] **T1061 — Say Vix is not affiliated with the products it names.**
+  Osiris's NOTICE says it is not affiliated with JetBrains and that IntelliJ
+  is JetBrains' trademark; Vix has no such line, though it compares itself with
+  other products and imports their settings. Searched `not affiliated` and
+  `trademarks of` outside the lessons: no hits. Acceptance: `spec/trademarks`
+  gains the rule (a page that names another product as a comparison or
+  migration source carries one line: "<names> are trademarks of their owners;
+  Vix is not affiliated with, endorsed by or sponsored by them"); the pages
+  are found by search (`docs/compare/*`, `docs/vix-for-*-users`,
+  `spec/comparisons`, `spec/ide-parity`, `spec/vscode-migration`, the README
+  where it names products) and given the line; `scripts/check-docs` fails
+  when a page in a listed set lacks it, with the test for that check; no
+  hand-written line is copied into a page that already says something
+  equivalent.
+
+- [ ] **T1062 — Decision: a deny-only policy for agent permission requests.**
+  Osiris lets users list command patterns that are refused outright; its policy
+  may block a request but never approves one, and a request that widens access
+  (network) is never covered by an allow pattern
+  (its `security.rs`; see [the study](spec/lessons/tuancris/osiris/index.md#what-it-does-well)).
+  Vix's rule today is that nothing is answered without a key press and no
+  queued request is declined automatically (`spec/ai-agents/providers.md`).
+  A deny list would change that rule, so this waits for the maintainer.
+  Acceptance: the decision is recorded in `spec/ai-agents/providers.md` with
+  its reason. If yes: an optional list of command patterns in the agent
+  settings; a matching `execute` request is declined with a message that names
+  the pattern, shown in the Messages dock; it never approves anything; only
+  the structured command is matched, never a title; tests cover a match, a
+  miss, a pattern and a title that differs, and the rule that nothing
+  approves. If no: the spec says why, and this task is closed.
+
 ## Run ALLOC — jemalloc for the MUSL build (2026-12-10)
 
 - [x] **T1056 — Replace mimalloc with jemalloc (the tikv crates).** The
@@ -14025,8 +14098,9 @@ Generated by `cargo run --example list_commands -p vix-tui -- --write` (T888) fr
 | Run LODE — lessons from Lode (2026-12-15) | 6 | 0 | 0 | — |
 | Run TTT — lessons from TTT (2026-12-15) | 1 | 0 | 2 | T1049, T1050 |
 | Run AND — lessons from Andesine (2026-12-16) | 2 | 0 | 1 | T1053 |
+| Run OSI — lessons from Osiris (2026-12-20) | 0 | 0 | 4 | T1059, T1060, T1061, T1062 |
 | Run ALLOC — jemalloc for the MUSL build (2026-12-10) | 2 | 0 | 0 | — |
-| **All** | 562 | 15 | 50 | |
+| **All** | 562 | 15 | 54 | |
 
 <!-- status:end -->
 

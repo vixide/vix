@@ -1188,3 +1188,8 @@ tzdata
 zoneinfo
 Aaiun
 Codefloe
+tuancris
+NSIS
+webdav
+doctests
+singleflight
