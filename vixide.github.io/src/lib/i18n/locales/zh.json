@@ -1,6 +1,6 @@
 {
-  "hero.title": "欢迎使用 Vix，一个早已熟悉你快捷键的 IDE。",
-  "hero.tagline": "用 <k>Ctrl+S</k> 保存，用 <k>Ctrl+F</k> 查找，其余一切都能从菜单栏或 <k>Ctrl+P</k> 命令面板找到。语言服务器、调试器、Git、Org mode 和数据库工作台均已内置，可在终端或原生窗口中使用，打开即可用。",
+  "hero.title": "内置 AI、SQL、Git 和容器的快速 IDE。",
+  "hero.tagline": "在终端或原生窗口中运行，支持 macOS、Linux 和 Windows，沿用你熟悉的键位：Vim、Emacs、VS Code 或 IntelliJ。可选接入 Claude Code 和 Codex，查询数据库，暂存某个 Git 改动块，管理 Docker 和 Podman 容器，还能立即打开 4 GiB 的日志。",
   "hero.installNote": "也可以使用安装脚本、PowerShell、npm 或 <c>cargo install vix-tui</c>——参见<a>全部安装方式</a>。命令是 <c>vix</c>。",
   "hero.copyBrew": "复制 Homebrew 安装命令",
   "hero.install": "安装 Vix",

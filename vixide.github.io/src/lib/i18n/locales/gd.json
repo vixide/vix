@@ -1,6 +1,6 @@
 {
-  "hero.title": "Fàilte gu Vix, an IDE aig a bheil fios air na h-iuchraichean agad mu thràth.",
-  "hero.tagline": "Sàbhail le <k>Ctrl+S</k>, lorg le <k>Ctrl+F</k> agus ruig a h-uile càil eile o bhàr clàr-taice no o phaileid àitheantan <k>Ctrl+P</k>. Tha frithealaichean cànain, dì-bhugadair, Git, Org mode agus being-obrach stòr-dàta na bhroinn, sa chrìochnaidhear agad no ann an uinneag dhùthchasach, mar sin tha Vix feumail bhon mhionaid a dh'fhosglas e.",
+  "hero.title": "An IDE luath le AI, SQL, Git agus soithichean a-staigh ann.",
+  "hero.tagline": "Anns an tèirmineal agad no ann an uinneag dhùthchasach, air macOS, Linux agus Windows, leis a’ mhapa iuchraichean as aithne dhut mu thràth: Vim, Emacs, VS Code no IntelliJ. Cleachd Claude Code agus Codex (roghainneil), ceasnaich stòr-dàta, cuir pìos Git air an àrd-ùrlar, stiùir soithichean Docker agus Podman agus fosgail log 4 GiB gun feitheamh.",
   "hero.installNote": "No cleachd an sgriobt stàlaidh, PowerShell, npm, no <c>cargo install vix-tui</c> — faic <a>a h-uile roghainn stàlaidh</a>. Is e <c>vix</c> an àithne.",
   "hero.copyBrew": "Dèan lethbhreac den àithne stàlaidh Homebrew",
   "hero.install": "Stàlaich Vix",

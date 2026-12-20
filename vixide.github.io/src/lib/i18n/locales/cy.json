@@ -1,6 +1,6 @@
 {
-  "hero.title": "Croeso i Vix, yr IDE sydd eisoes yn gwybod eich bysellau.",
-  "hero.tagline": "Cadwch gyda <k>Ctrl+S</k>, chwiliwch gyda <k>Ctrl+F</k> a chyrraedd popeth arall o far dewislen neu balet gorchmynion <k>Ctrl+P</k>. Mae gweinyddion iaith, dadfygiwr, Git, Org mode a mainc waith cronfa ddata wedi'u cynnwys, yn eich terfynell neu mewn ffenestr frodorol, felly mae Vix yn ddefnyddiol o'r eiliad y mae'n agor.",
+  "hero.title": "Yr IDE cyflym gydag AI, SQL, Git a chynwysyddion wedi’u hadeiladu i mewn.",
+  "hero.tagline": "Yn eich terfynell neu mewn ffenestr frodorol, ar macOS, Linux a Windows, gyda’r map bysellau rydych chi’n ei adnabod yn barod: Vim, Emacs, VS Code neu IntelliJ. Defnyddiwch Claude Code a Codex (dewisol), holwch gronfa ddata, llwyfannwch ddarn o Git, rheolwch gynwysyddion Docker a Podman ac agorwch log 4 GiB heb aros.",
   "hero.installNote": "Neu defnyddiwch y sgript gosod, PowerShell, npm, neu <c>cargo install vix-tui</c> — gweler <a>pob dewis gosod</a>. Y gorchymyn yw <c>vix</c>.",
   "hero.copyBrew": "Copïo'r gorchymyn gosod Homebrew",
   "hero.install": "Gosod Vix",
