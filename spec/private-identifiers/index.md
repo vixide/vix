@@ -25,6 +25,7 @@ identifier has to be written into the repository to find it:
 | `hostname` | a default machine name: `<name>s-MacBook…`, `<name>s-iMac…`, `<name>s-Mac-mini…`, `<name>s-Mac-Studio…`, `<name>s-Mac-Pro…`, Windows' `DESKTOP-` and seven letters or digits | |
 | `scratch-path` | `/tmp/claude-<uid>/` and `/private/tmp/claude-<uid>/` (an agent session's scratch directory), `/var/folders/<xx>/<id>/` (macOS's per-user temporary directory) | |
 | `private-ip` | an RFC 1918 address with a port (`10.…`, `172.16–31.…`, `192.168.…`, then `:port`): a real machine on someone's network | the RFC 5737 documentation ranges (`192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`) |
+| `assistant-session` | a link to a Claude Code session on claude.ai, or a `Claude-Session` trailer at the start of a line, in any case (T1064): a session is private to the person who ran it, and a public history cannot take the link back | a `Co-Authored-By` trailer |
 | `private-list` | an entry of the private list (below), without regard to case, not inside a longer word | |
 
 It reads every tracked file in the working tree by default, binary files
@@ -78,6 +79,9 @@ what the private list is for.
   first, in about a second ([`spec/local-ci`](../local-ci/index.md)).
   `scripts/test-identifier-scan` runs in the `push` tier and above.
 - **The pre-commit hook** (`make hooks`): `--staged`.
+- **The commit-msg hook** (`make hooks`, T1064): `--message FILE`, the
+  message being written, folded with Unicode NFKC and its hyphens and dashes
+  made ASCII first, so a full-width or look-alike spelling is refused too.
 - **The pre-push hook**: `--history <pushed sha> --not --remotes`, the
   commits a push adds; a finding refuses that ref like a secret does.
 - **CI**: `scripts/ci identifiers`, part of `scripts/ci check`, so every
@@ -109,7 +113,11 @@ refusing.
 ## Code
 
 `scripts/identifier-scan`, `scripts/identifier-patterns`,
-`scripts/test-identifier-scan`, `scripts/hooks/pre-commit` (step 5),
+`scripts/test-identifier-scan` (the commit-msg hook in a throwaway
+repository: a `Co-Authored-By` trailer passes, a session link and its
+upper-case, full-width and non-ASCII-hyphen spellings are refused, and only
+the accepted commit is in the history), `scripts/hooks/commit-msg`,
+`scripts/hooks/pre-commit` (step 5),
 `scripts/hooks/pre-push`, `scripts/check` (the `identifiers` step),
 `scripts/ci` (`job_identifiers`). Task T931. See also
 [`spec/security`](../security/index.md) for the secret scan it sits beside.

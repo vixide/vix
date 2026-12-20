@@ -1,6 +1,7 @@
 #!/bin/sh
-# Tests for scripts/identifier-scan and its use in scripts/hooks/pre-commit and
-# scripts/hooks/pre-push (T931, spec/private-identifiers).
+# Tests for scripts/identifier-scan and its use in scripts/hooks/pre-commit,
+# scripts/hooks/pre-push (T931, spec/private-identifiers) and
+# scripts/hooks/commit-msg (T1064).
 #
 #     scripts/test-identifier-scan
 #
@@ -94,6 +95,7 @@ cat >scripts/identifier-patterns <<EOF
 allow-email-from${tab}Cargo.toml${tab}the authors field
 allow-email${tab}*@example.com${tab}documentation domain
 allow-home${tab}you${tab}placeholder
+allow-email${tab}noreply@anthropic.com${tab}the Co-Authored-By trailer
 EOF
 printf '[package]\nauthors = ["Author <%s>"]\n' "$author" >Cargo.toml
 scan() { python3 -I scripts/identifier-scan "$@"; }
@@ -253,6 +255,38 @@ has "refusing to push refs/heads/dirty"
 has "notes/d.md:1: hostname"
 lacks "MacBook" "the matched text"
 expect 0 "the remote's own tip counts as already pushed" push "$dirty" refs/heads/dirty "$dirty"
+
+echo "the commit-msg hook (T1064)"
+git checkout -q main
+cp "$src/hooks/commit-msg" scripts/hooks/commit-msg
+chmod +x scripts/hooks/commit-msg
+git add -A
+git commit -q --no-verify -m commit-msg-hook
+git config core.hooksPath scripts/hooks
+# The hooks this repository has besides commit-msg would need cargo; only
+# commit-msg runs here.
+mv scripts/hooks/pre-commit "$work/pre-commit.off"
+session="cla""ude.ai/code/session_"
+trailer="Cla""ude-Session:"
+before=$(git rev-list --count HEAD)
+printf 'ok\n' >notes/cm.md
+git add notes/cm.md
+expect 0 "a Co-Authored-By trailer passes" git commit -q -m "fine
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+for bad_msg in "see https://$session""0123" "$trailer https://example.org/x" "SEE HTTPS://$(echo "$session" | tr a-z A-Z)X" "$(printf 'Cla''ude\342\200\221Session: x')" "$(printf '\357\275\203la''ude.ai/code/session_x')"; do
+	printf '%s\n' "$bad_msg" >>notes/cm.md
+	git add notes/cm.md
+	expect 1 "a session link is refused" git commit -q -m "$bad_msg"
+	has "(message): assistant-session"
+	lacks "session_" "the matched text"
+done
+after=$(git rev-list --count HEAD)
+if [ "$after" = $((before + 1)) ]; then ok "only the accepted commit is in the history"; else
+	bad "only the accepted commit is in the history ($before -> $after)"
+fi
+mv "$work/pre-commit.off" scripts/hooks/pre-commit
+git config --unset core.hooksPath
 
 echo
 if [ "$fails" = 0 ]; then
