@@ -6,8 +6,6 @@
 //! scrubbing, owner-only permissions, keeping the newest ten and the stderr
 //! notice without touching the developer's own folders.
 
-#![cfg(unix)]
-
 use std::fs;
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::PathBuf;

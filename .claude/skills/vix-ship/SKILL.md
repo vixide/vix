@@ -17,8 +17,9 @@ published from there.
 ## In `vix`: one feature branch per change
 
 1. `git checkout -b <short-kebab-name>` off `main` — in your own git worktree when other agents share the checkout (merge big branches in a separate worktree too, never by switching the shared checkout's branch).
-2. Implement (see `vix-spec-change`), and confirm `scripts/check` is green
-   **before** committing — don't commit red and fix in a follow-up.
+2. Implement (see `vix-spec-change`), run `scripts/identifier-scan` (and
+   `--staged`), and confirm `scripts/check` (or `scripts/attest` for main/tags)
+   is green **before** committing — don't commit red and fix in a follow-up.
 3. Commit with a trailer:
    `Co-Authored-By: <the model you are, e.g. Claude Opus 5.5> <noreply@anthropic.com>`; the git author and committer stay human (`AI_STATEMENT.md`).
    - **Commits are GPG/SSH-signed** (`commit.gpgsign=true`). The *first*

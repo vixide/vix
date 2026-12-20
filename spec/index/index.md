@@ -14,7 +14,7 @@ make them match — edit the spec when intent changes, edit the code when it
 drifted.
 
 Specs are **per crate**. Vix is a Cargo workspace: a thin App shell (package `vix-tui`,
-`tui/src/`, building the `vix` command) over 147 `vix-*` member crates under `crates/`. Each member crate
+`tui/src/`, building the `vix` command) over 150 `vix-*` member crates under `crates/`. Each member crate
 owns its spec at `crates/<crate>/spec/index.md` (multi-topic crates add
 `spec/<topic>/index.md` sub-specs), so a crate and its specification travel
 together. This repo-root `spec/` holds only the cross-cutting / app-level and
@@ -228,7 +228,7 @@ anything still in design.
 | Version control | Git status/diff/blame, per-hunk stage/unstage/revert, branch/stash/amend, stash list, worktrees, interactive rebase, cherry-pick, branch review with saved line comments, merge-conflict resolver, diff gutter with a selectable base, word-level diff |
 | Data & tools | Database workbench (SQLite/Postgres/MySQL), HTTP client, test runner, task runner, integrated terminal (tabs, scrollback, open-from-output, send selection), a project's direnv/mise/venv environment (trust-gated), converters, generators, pickers, info panels |
 | Org mode | Headlines, TODO/checkbox cookies, agenda, capture, refile, footnotes, id links, tables (`TBLFM`), column view, Org-roam, dailies, backlinks, export |
-| Presentation | Monochrome bundled themes plus custom JSON themes, base16 palettes, Zen mode, split panes (up to 2×2), 27 UI languages, ten keymaps |
+| Presentation | Monochrome bundled themes plus custom JSON themes, base16 palettes, Zen mode, split panes (up to 2×2), 27 UI languages, fourteen keymaps |
 | Terminal integration | Mouse (click/drag/wheel/hover), in-terminal images, bracketed paste, macOS `Command` folded to `Control`, suspend/resume, synchronized output, focus events, color-depth fallback, OSC 8 hyperlinks |
 
 ### Quality gates

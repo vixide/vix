@@ -15,6 +15,9 @@ rust-version.workspace = true
 # section compares the front ends).
 readme = "../../README.md"
 description = "Vix desktop GUI on egui (eframe): the full Vix App in a native window."
+# The integration tests are modules of one binary (the `[[test]]` entry
+# below), so cargo must not build one binary per file in `tests/`.
+autotests = false
 
 [dependencies]
 vix = { workspace = true }
@@ -44,9 +47,9 @@ screenshot = ["dep:image"]
 # features: its default `gtk3` is Linux-only and would pin GTK 3 / glib 0.18
 # in Cargo.lock for nothing.
 [target.'cfg(target_os = "macos")'.dependencies]
-muda = { version = "0.21", default-features = false }
+muda = { version = "0.22", default-features = false }
 # The platform file dialog, for the menu's Open with System Dialog….
-rfd = "0.17"
+rfd = "0.18"
 
 # Release distributions (T645): `brew install vixide/tap/vix-egui`, shell and
 # PowerShell installers, an MSI, and archives, built by dist from the
@@ -84,3 +87,10 @@ eula = false
 
 [lints]
 workspace = true
+
+# Every integration test file is a module of one binary (`tests/main.rs`): one
+# link step and one process instead of one per file. A new file is a new `mod`
+# line there, never a new `[[test]]` entry.
+[[test]]
+name = "main"
+path = "tests/main.rs"
