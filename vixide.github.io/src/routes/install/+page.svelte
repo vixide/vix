@@ -62,6 +62,18 @@
     <code>.msi</code> as well; the desktop GUIs stay x86_64-only on Windows.
   </p>
 
+  <h2 id="verify">Check a download</h2>
+  <p>
+    Each release file has a checksum, and releases after 3.3.0 also carry a
+    GitHub build attestation, which proves the file was built by this
+    repository's release workflow. With the GitHub CLI signed in:
+  </p>
+  <CopyCommand command="gh attestation verify vix-tui-x86_64-unknown-linux-gnu.tar.xz --repo vixide/vix" label="Copy the attestation check command" />
+  <p>
+    <a href={`${docs}verify-release/index.html`}>Verifying a download</a> covers
+    every route, the checksums and the signed manifest.
+  </p>
+
   <h2 id="not-yet">Not yet published</h2>
   <p>
     These channels have manifests, a flake or metadata in the repository, but

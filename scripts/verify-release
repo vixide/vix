@@ -4,6 +4,7 @@
 #
 #   scripts/verify-release DIR [--allowed-signers FILE] [--require-signature]
 #                              [--complete] [--version VERSION] [--record FILE]
+#                              [--require-attestation | --no-attestation]
 #
 # DIR holds files downloaded from one release (a new, empty directory per
 # release) and the verification material that came with them:
@@ -29,6 +30,14 @@
 # (read from the asset name) and what covered it; --record FILE also writes
 # those lines as tab-separated values (version, target, file, sha256, coverage).
 #
+# Build provenance (T1065): when gh is installed and signed in, each verified
+# file is also checked with `gh attestation verify FILE --repo vixide/vix`
+# (the repository from $VIX_RELEASE_REPO when set), which asks GitHub, so this
+# one step is not offline. A file from a release made before attestations has
+# none: that is noted, and --require-attestation makes it a failure. A failed
+# attestation always fails. Without gh, or signed out, the step is skipped and
+# says so. --no-attestation leaves it out, for a check that stays offline.
+#
 # Checksums from the release page detect a damaged or swapped download only as
 # far as the page itself is trusted; only the signed manifest ties the files to
 # the maintainer's key. Exit status: 0 verified, 1 rejected or unusable.
@@ -41,7 +50,7 @@ die() {
 fail() { die "VERIFY FAILED: $*"; }
 usage() { sed -n '2,/^set -eu/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; }
 
-dir='' allowed=${VIX_ALLOWED_SIGNERS:-} require=0 complete=0 version=- record=''
+dir='' allowed=${VIX_ALLOWED_SIGNERS:-} require=0 complete=0 version=- record='' require_att=0 no_att=0
 while [ $# -gt 0 ]; do
 	case "$1" in
 	--allowed-signers)
@@ -50,6 +59,8 @@ while [ $# -gt 0 ]; do
 		shift
 		;;
 	--require-signature) require=1 ;;
+	--require-attestation) require_att=1 ;;
+	--no-attestation) no_att=1 ;;
 	--complete) complete=1 ;;
 	--version)
 		[ $# -ge 2 ] || die "--version needs a value"
@@ -189,6 +200,31 @@ for f in "$d"/* "$d"/.[!.]*; do
 	awk -v n="$b" '$1 == n { found = 1 } END { exit !found }' "$work/expect" || fail "no checksum covers $b"
 done
 
+# ---- build provenance (T1065) -----------------------------------------------
+attested=0 unattested=0
+[ "$no_att" = 0 ] || [ "$require_att" = 0 ] || die "--no-attestation and --require-attestation contradict each other"
+if [ "$no_att" = 1 ]; then
+	echo "scripts/verify-release: attestations not checked (--no-attestation)"
+elif command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
+	repo=${VIX_RELEASE_REPO:-vixide/vix}
+	while IFS='	' read -r _v _t name _h _c; do
+		if gh attestation verify "$d/$name" --repo "$repo" >"$work/att" 2>&1; then
+			echo "ok  $name  attested by $repo (gh attestation verify)"
+			attested=$((attested + 1))
+		elif grep -qi 'no attestations' "$work/att"; then
+			[ "$require_att" = 0 ] || fail "$name has no attestation in $repo (--require-attestation)"
+			echo "--  $name  no attestation in $repo (a release before attestations, T1065)"
+			unattested=$((unattested + 1))
+		else
+			sed 's/^/    /' "$work/att" >&2
+			fail "$name fails its attestation check against $repo"
+		fi
+	done <"$work/records"
+else
+	[ "$require_att" = 0 ] || fail "--require-attestation needs gh, installed and signed in (gh auth login)"
+	echo "scripts/verify-release: attestations not checked: gh is not installed or not signed in"
+fi
+
 if [ -n "$record" ]; then
 	{
 		printf 'version\ttarget\tfile\tsha256\tcoverage\n'
@@ -200,3 +236,5 @@ checked=$((total - signed))
 echo "scripts/verify-release: OK $total file(s) in $d: $signed in the signed SHA256SUMS${principal:+ (signer $principal)}, $checked by checksums only"
 [ "$skipped" = 0 ] || echo "scripts/verify-release: $skipped listed file(s) not downloaded, so not checked (--complete requires them)"
 [ "$checked" = 0 ] || echo "scripts/verify-release: a checksum from the release page proves the download is intact, not who made it"
+[ "$attested" = 0 ] || echo "scripts/verify-release: $attested file(s) attested as built by the release workflow"
+[ "$unattested" = 0 ] || echo "scripts/verify-release: $unattested file(s) without an attestation (--require-attestation refuses them)"

@@ -103,6 +103,12 @@ or `ssh-keygen -Y verify -n vix-release`. What an administrator checks on each
 distribution route, signed or not, is in
 [Verifying a download](../verify-release/index.md) (`scripts/verify-release`).
 
+The tag-driven release also attests every file `dist` uploads
+(`github-attestations = true`, phase `host`, in `dist-workspace.toml`; T1065),
+so a downloader can run `gh attestation verify <file> --repo vixide/vix`. After
+the first such release, check one file that way and note the result in
+`tasks.md` (T1065).
+
 ## Packaging handoff
 
 `scripts/packaging render 2.0.2 --sums SHA256SUMS` reads a release's

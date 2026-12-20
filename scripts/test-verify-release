@@ -238,6 +238,52 @@ expect_pass "a single archive with its .sha256 verifies" "$one"
 printf 'x' >>"$one/vix-tui-x86_64-unknown-linux-gnu.tar.xz"
 expect_fail "...and is rejected once modified" "$one"
 
+echo "build provenance (T1065), with a stand-in gh"
+ghbin="$work/ghbin"
+mkdir -p "$ghbin"
+# GH_MODE: signed-out, attested, missing or bad.
+cat >"$ghbin/gh" <<'EOF'
+#!/bin/sh
+case "$1 $2" in
+"auth status") [ "$GH_MODE" != signed-out ] ;;
+"attestation verify")
+	case "$GH_MODE" in
+	attested) echo "Verification succeeded!" ;;
+	missing) echo "Error: no attestations found for subject" >&2; exit 1 ;;
+	*) echo "Error: verifying with issuer: certificate does not match" >&2; exit 1 ;;
+	esac ;;
+*) exit 2 ;;
+esac
+EOF
+chmod +x "$ghbin/gh"
+run_gh() { # MODE [ARG...]
+	mode=$1
+	shift
+	env -i PATH="$ghbin:/usr/bin:/bin:/usr/sbin:/sbin" HOME="$HOME" LC_ALL=C GH_MODE="$mode" sh "$vr" "$one" "$@"
+}
+cp "$dist/vix-tui-x86_64-unknown-linux-gnu.tar.xz" "$one/"
+expect_pass "without gh the check is skipped" "$one"
+expect_msg "attestations not checked"
+expect_fail "--require-attestation without gh fails" "$one" --require-attestation
+gh_case() { # NAME MODE WANT(0|1) [ARG]
+	if run_gh "$2" ${4:+"$4"} >"$work/out" 2>&1; then got=0; else got=1; fi
+	if [ "$got" = "$3" ]; then ok "$1"; else
+		bad "$1 (exit $got)"
+		sed 's/^/       /' "$work/out"
+	fi
+}
+gh_case "signed out: skipped" signed-out 0
+expect_msg "attestations not checked"
+gh_case "an attested file passes" attested 0
+expect_msg "attested by vixide/vix"
+gh_case "a file with no attestation passes, noted" missing 0
+expect_msg "no attestation in vixide/vix"
+gh_case "...and fails with --require-attestation" missing 1 --require-attestation
+gh_case "a failed attestation fails" bad 1
+expect_msg "fails its attestation check"
+gh_case "--no-attestation leaves gh alone" bad 0 --no-attestation
+expect_msg "attestations not checked (--no-attestation)"
+
 echo
 if [ "$fails" -eq 0 ]; then
 	echo "OK: scripts/test-verify-release: $checks checks passed"

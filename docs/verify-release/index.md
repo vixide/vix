@@ -41,6 +41,26 @@ stands behind the file.
 | crates.io (source) | `vix-tui-<version>.crate` | none | the crates.io index | `cargo install --locked vix-tui` | 3.1.0 `.crate`: SHA-256 equals the index `cksum` |
 | SBOMs | `vix-tui.cdx.xml`, one per GUI | none | the GitHub Release page | none yet: no checksum lists them | 3.1.0: `vix-tui.cdx.xml` not covered; **no GUI SBOM** on the release |
 
+## Build attestations (T1065)
+
+From the first release after 3.3.0, every file `dist` uploads to a GitHub
+Release (the archives, the installers, the checksum files and the source
+tarball) carries a GitHub artifact attestation made by the release workflow's
+`host` job. It proves the file was built by `vixide/vix`'s own workflow from
+the tagged commit, which a checksum on the same page cannot:
+
+```sh
+gh attestation verify vix-tui-x86_64-unknown-linux-gnu.tar.xz --repo vixide/vix
+```
+
+It needs the GitHub CLI (`gh auth login`) and asks GitHub, so it is not
+offline. The files the release's own jobs add later (the desktop apps' macOS
+`.app` zips and the Linux packages) are not attested yet; their checksums
+are. `scripts/verify-release` runs this check on each file it verifies when
+`gh` is signed in, notes a file from an older release that has none, and says
+so when it skips; `--require-attestation` makes a missing attestation fail, and
+`--no-attestation` leaves the check out, so the whole run stays offline.
+
 ## The verifier
 
 `scripts/verify-release DIR` checks a directory of downloaded files offline, in
