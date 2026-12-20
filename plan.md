@@ -1023,7 +1023,7 @@ should wait. In a probe the bridge built under `unsafe_code = "forbid"` and
 drew a text grid from a Rust model; CXX-Qt failed the same lint. The bridge is
 still a Technology Preview, needs Qt 6.10 or later, and makes the program
 `GPL-3.0-only` with a Qt runtime to ship. Full assessment:
-[`spec/qt`](spec/qt/index.md).
+[`spec/lessons/qt`](spec/lessons/qt/index.md).
 
 | Step | Tasks |
 | --- | --- |

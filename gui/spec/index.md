@@ -102,7 +102,7 @@ member, as `App::start` / `App::tick` / `App::poll_interval` do.
    text, migrating one panel at a time with the cell grid as the fallback.
 
 An eighth front end on Qt (`vix-qt`) is assessed and not started:
-[`spec/qt`](../../spec/qt/index.md).
+[`spec/lessons/qt`](../../spec/lessons/qt/index.md).
 
 ## Licenses
 

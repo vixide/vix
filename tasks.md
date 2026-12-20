@@ -13971,7 +13971,7 @@ T1068; T1069 needs the maintainer.
 
 ## Run QT — a Qt front end (2026-12-20)
 
-Source: [`spec/qt`](spec/qt/index.md). T1070 can run at any time; T1071 waits
+Source: [`spec/lessons/qt`](spec/lessons/qt/index.md). T1070 can run at any time; T1071 waits
 for a stable Qt Bridge for Rust and the maintainer; T1072 and T1073 need a yes.
 
 - [ ] **T1070 — Trial: a Vix window on Qt Bridge for Rust.** A throwaway crate
@@ -13979,7 +13979,7 @@ for a stable Qt Bridge for Rust and the maintainer; T1072 and T1073 need a yes.
   lints unchanged; nothing lands on `main` but the results. Acceptance: the
   real `App` draws through `ui::draw` into QML rows and opens, edits and saves
   a file; on macOS, Windows and Linux (Qt 6.10 or later) a table in
-  `spec/qt` records pass, fail or not tested for: typing, Option as Meta,
+  `spec/lessons/qt` records pass, fail or not tested for: typing, Option as Meta,
   Ctrl and Cmd, an input method with inline preedit, wide and Nerd Font
   characters in their columns, a native menu bar, the file dialog, the
   close-box veto, and the GPU renderer; median and worst frame time while
@@ -13990,7 +13990,7 @@ for a stable Qt Bridge for Rust and the maintainer; T1072 and T1073 need a yes.
 
 - [ ] **T1071 — Decision: build `vix-qt`?** Waits for a stable `qtbridge`
   release, T1070 and the maintainer. Acceptance: the four conditions in
-  `spec/qt` "When to build it" are each marked met or not, with the version
+  `spec/lessons/qt` "When to build it" are each marked met or not, with the version
   and date; the yes or no and its reason are recorded there. If no, T1072 and
   T1073 are closed.
 

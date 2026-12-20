@@ -3,8 +3,8 @@
 **Status:** assessed 2026-12-20, not started. Advice: run one bounded trial
 (T1070); build the crate only after Qt Bridge for Rust has a stable release
 and the maintainer says yes (T1071). Tasks T1070–T1073 in
-[`tasks.md`](../../tasks.md). The rules every front end follows are in
-[`gui/spec`](../../gui/spec/index.md).
+[`tasks.md`](../../../tasks.md). The rules every front end follows are in
+[`gui/spec`](../../../gui/spec/index.md).
 
 ## Advice
 
@@ -62,7 +62,7 @@ and packaging.
 
 Like `vix-slint`: the unchanged `ui::draw` renders into a cell grid, the grid
 becomes one model row per line, and only rows that changed are sent. Phase 1
-of the [GUI plan](../../gui/spec/index.md#phases); no editor logic in QML.
+of the [GUI plan](../../../gui/spec/index.md#phases); no editor logic in QML.
 
 | Need | Qt piece | Open question for the trial |
 | --- | --- | --- |
