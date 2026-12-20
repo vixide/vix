@@ -598,6 +598,28 @@ same commit. The run is saved as the comparison baseline with
 `cargo bench -- --save-baseline budget` (a plain `cargo bench` overwrites
 Criterion's own `base` with every run, so it cannot be the reference).
 
+The budgets are scaled at check time by a **calibration factor** (T1068,
+`scripts/benchcalib.py`, from the SozoIDE lessons): the median of seven
+rounds of a fixed piece of work (Python's `sorted()` of the same 300,000
+seeded numbers) on this machine, over the same number on the machine the
+budgets were set on, never below 1. A slower machine gets larger budgets, a
+faster one keeps them as written; the report prints the factor. The
+reference lives in `bench-calibration.json` (beside the budgets file, in `scripts/`), owned by the
+maintainer like the budgets file and written on the budgets machine with
+`scripts/bench-budgets --record-calibration`; with none recorded the factor
+is 1. The regression check against the saved baseline is not scaled, since
+that baseline was taken on the same machine. `scripts/bench-baseline record`
+keeps the calibration time with each baseline, and `compare` prints it then
+and now, so a whole-machine slowdown is not read as a code regression.
+
+Timing on a shared machine is not a gate today, and no CI step runs the
+benches. **Decision (2026-12-20): no CI job yet.** The trial runs in
+[`docs/performance`](../../docs/performance/index.md) ("Calibrating the
+budgets") put the calibration's own spread on a loaded machine at 29 %, over
+the budgets' 20 % tolerance, and no hosted runner has been measured. An
+opt-in CI job is added only once three runs on a quiet machine and three on
+one CI runner show a spread under 20 %.
+
 ### A baseline per machine
 
 Criterion compares a run only with the run before it. `scripts/bench-baseline

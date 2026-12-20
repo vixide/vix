@@ -1040,6 +1040,7 @@ frontmatter
 modcommand
 backticked
 # Outside-in benchmarks (T887, T900)
+benchcalib
 benchlib
 maxrss
 smaps

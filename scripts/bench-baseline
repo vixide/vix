@@ -13,7 +13,9 @@ number can be reviewed later.
 record writes bench-baselines/<NAME>.json (ignored by Git; the maintainer
 may commit one with `git add -f`) with the mean and median of every bench
 in target/criterion's last run (or the saved Criterion baseline SET), and the
-machine, date, commit and rustc version. compare prints, per bench, the
+machine, date, commit and rustc version, and this machine's calibration time
+(scripts/benchcalib.py, T1068). compare prints the calibration time then and
+now, and, per bench, the
 recorded mean, the current one and the change, and flags a change larger
 than the threshold (default 10 %) either way. It reports only: it exits 0
 whatever the numbers say (2 on a usage error or a missing baseline), and it
@@ -32,6 +34,9 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import benchcalib  # noqa: E402  (beside this script)
 
 REPO = Path(__file__).resolve().parent.parent
 
@@ -78,6 +83,11 @@ def fmt_ns(ns: float) -> str:
     return f"{ns:.1f} ns"
 
 
+def calibrated(args: argparse.Namespace) -> float:
+    """This machine's calibration time: given, or measured."""
+    return args.calibrate_now if args.calibrate_now is not None else benchcalib.measure()
+
+
 def main() -> int:
     """record, compare or list."""
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -89,6 +99,8 @@ def main() -> int:
     ap.add_argument("--threshold", type=float, default=10.0,
                     help="flag a change over this percentage (default 10)")
     ap.add_argument("--criterion", type=Path, default=criterion_dir())
+    ap.add_argument("--calibrate-now", type=float, default=None, metavar="SECONDS",
+                    help="this machine's calibration time, instead of measuring it")
     ap.add_argument("--dir", type=Path, default=REPO / "bench-baselines",
                     help="where baselines are kept (default bench-baselines/)")
     args = ap.parse_args()
@@ -120,6 +132,7 @@ def main() -> int:
             "commit": output(["git", "-C", str(REPO), "rev-parse", "--short=8", "HEAD"]),
             "rustc": output(["rustc", "--version"]),
             "os": f"{platform.system()} {platform.release()} {platform.machine()}",
+            "calibration": {"work": benchcalib.WORK, "seconds": round(calibrated(args), 6)},
             "benches": dict(sorted(current.items())),
         }
         path.write_text(json.dumps(record, indent=2, ensure_ascii=False) + "\n")
@@ -137,6 +150,12 @@ def main() -> int:
     print(f"Baseline {args.machine}: {recorded.get('date')}, commit "
           f"{recorded.get('commit')}, {recorded.get('rustc')}; flagged: a change "
           f"over {args.threshold:g} %")
+    then = (recorded.get("calibration") or {}).get("seconds")
+    if then:
+        now_s = calibrated(args)
+        print(f"Calibration: {float(then) * 1000:.1f} ms then, {now_s * 1000:.1f} ms now "
+              f"({100 * (now_s / float(then) - 1):+.1f} %); a large change means "
+              "the machine itself is slower or faster, not the code")
     print("| Benchmark | Baseline mean | Now | Change | |")
     print("| --------- | ------------- | --- | ------ | - |")
     flagged = 0
