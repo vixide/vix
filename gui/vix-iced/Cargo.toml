@@ -47,7 +47,7 @@ screenshot = ["dep:image"]
 [target.'cfg(target_os = "macos")'.dependencies]
 muda = { version = "0.21", default-features = false }
 # The platform file dialog, for the menu's Open with System Dialog….
-rfd = "0.17"
+rfd = "0.18"
 
 # Release distributions (T645, T647, T879): shell and PowerShell installers, an
 # MSI, and archives, built by dist from the

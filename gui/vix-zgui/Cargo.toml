@@ -37,7 +37,7 @@ zgui = "=0.1.0"
 # The platform file dialog, for the native menu's Open with System Dialog….
 # zgui builds the macOS menu bar itself (muda inside zgui-platform-winit).
 [target.'cfg(target_os = "macos")'.dependencies]
-rfd = "0.17"
+rfd = "0.18"
 
 [lints]
 workspace = true
