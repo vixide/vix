@@ -155,3 +155,5 @@ says how many of the 60 run from IntelliJ's own key.[^upstream]
 ---
 
 Vix™ and Vix IDE™ are trademarks.
+
+IntelliJ IDEA and the other JetBrains IDEs are trademarks of their owners; Vix is not affiliated with, endorsed by or sponsored by them.

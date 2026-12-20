@@ -83,3 +83,5 @@ Rules for every such page:
 
 Whole-project studies (what to adopt from another project's methods, not one
 feature area) live in [`spec/lessons`](../lessons/index.md).
+
+The other products named on this page are trademarks of their owners; Vix is not affiliated with, endorsed by or sponsored by them.

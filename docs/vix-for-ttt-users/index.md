@@ -415,3 +415,5 @@ discover features that make your workflow even more efficient.**
 ---
 
 Vix™ and Vix IDE™ are trademarks.
+
+ttt is a trademark of its owner; Vix is not affiliated with, endorsed by or sponsored by it.

@@ -100,3 +100,5 @@ Helix leaves out on purpose," this is worth the afternoon.
 ---
 
 Vix™ and Vix IDE™ are trademarks.
+
+Helix is a trademark of its owner; Vix is not affiliated with, endorsed by or sponsored by it.

@@ -103,3 +103,5 @@ the weight underneath, Vix is that idea, compiled.
 ---
 
 Vix™ and Vix IDE™ are trademarks.
+
+Spacemacs and GNU Emacs are trademarks of their owners; Vix is not affiliated with, endorsed by or sponsored by them.

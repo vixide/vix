@@ -125,3 +125,5 @@ rename, `F12` go to definition, `Ctrl+Space` completion and more) are in the
 ---
 
 Vix™ and Vix IDE™ are trademarks.
+
+Sublime Text is a trademark of its owner; Vix is not affiliated with, endorsed by or sponsored by it.

@@ -115,3 +115,5 @@ SSH.[^remote]
 ---
 
 Vix™ and Vix IDE™ are trademarks.
+
+Notepad++ is a trademark of its owner; Vix is not affiliated with, endorsed by or sponsored by it.
