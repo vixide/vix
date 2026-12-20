@@ -71,6 +71,11 @@ development — so they are checked like code. This script fails on:
    that Vix is not affiliated with, endorsed by or sponsored by them
    (`spec/trademarks`); a pattern that matches no page fails too. A
    self-test with near misses runs first.
+13. **The audit-decisions ledger (T1049).** Every row of the table in
+   `spec/audit-decisions` has a known kind (by design, won't fix), a
+   "Decided by", and a test: a `<path>.rs::<name>` citation of a function
+   marked `#[test]` in that file, or a `scripts/test-*` script that exists.
+   A self-test with a planted ledger runs first.
 9. **Spelling.** CSpell (`cspell.json`, words in `project-words.txt`) finds no
    unknown word in any markdown file. A genuine term goes in
    `project-words.txt`; don't reword around it. When CSpell isn't installed the
@@ -1090,6 +1095,91 @@ def self_test_affiliation():
     return [f"{text!r}: expected {want}" for text, want in cases
             if says_not_affiliated(text) != want]
 
+# T1049: the audit-decisions ledger (spec/audit-decisions).
+AUDIT_LEDGER = "spec/audit-decisions/index.md"
+AUDIT_KINDS = {"by design", "won't fix"}
+
+
+def audit_problems(text, read):
+    """Problems in the ledger table between the audit-decisions markers.
+
+    read(rel) returns a repository file's text, or None when it is missing.
+    A by-design or won't-fix row needs a "Decided by" and a test: a
+    `<path>.rs::<name>` citation of a function marked #[test] in that file,
+    or a `scripts/test-*` script that exists.
+    """
+    start, end = "<!-- audit-decisions:start -->", "<!-- audit-decisions:end -->"
+    if start not in text or end not in text:
+        return ["no audit-decisions markers"]
+    rows = [line for line in text.split(start, 1)[1].split(end, 1)[0].splitlines()
+            if line.startswith("| AD-")]
+    if not rows:
+        return ["the ledger has no rows"]
+    bad = []
+    for line in rows:
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) != 6:
+            bad.append(f"{cells[0]}: {len(cells)} cells, wanted 6")
+            continue
+        row_id, kind, _what, _why, decided, test = cells
+        if kind not in AUDIT_KINDS:
+            bad.append(f"{row_id}: unknown kind {kind!r}")
+        if not decided:
+            bad.append(f"{row_id}: nothing in Decided by")
+        cites = re.findall(r"`([\w./-]+\.rs)::(\w+)`", test)
+        scripts = re.findall(r"`(scripts/test-[\w.-]+)`", test)
+        if not cites and not scripts:
+            bad.append(f"{row_id}: no test")
+        for path, name in cites:
+            body = read(path)
+            marked = body is not None and re.search(
+                r"#\[test\]\s*(?:#\[[^\]]*\]\s*)*(?:pub(?:\([\w:]+\))?\s+)?fn " + name + r"\b",
+                body)
+            if not marked:
+                bad.append(f"{row_id}: {path} has no #[test] fn {name}")
+        bad.extend(f"{row_id}: {s} does not exist" for s in scripts if read(s) is None)
+    return bad
+
+
+def check_audit_ledger():
+    """The real ledger's problems."""
+    text = read_file(os.path.join(ROOT, AUDIT_LEDGER))
+    if text is None:
+        return [f"{AUDIT_LEDGER} is missing"]
+    return audit_problems(text, lambda rel: read_file(os.path.join(ROOT, rel)))
+
+
+def self_test_audit_ledger():
+    """A planted ledger: each fault is found, the good rows pass."""
+    files = {
+        "a.rs": "#[test]\nfn shown() {}\nfn helper() {}\n#[test]\n#[ignore]\nfn slow() {}\n",
+        "scripts/test-x": "#!/bin/sh\n",
+    }
+    head = "<!-- audit-decisions:start -->\n| Id | Kind | B | R | D | T |\n"
+    rows = [
+        "| AD-1 | by design | b | r | T1 | `a.rs::shown` |",
+        "| AD-2 | won't fix | b | r | T2 | `a.rs::slow` |",
+        "| AD-3 | won't fix | b | r | T3 | `scripts/test-x` |",
+        "| AD-4 | maybe | b | r | T4 | `a.rs::shown` |",
+        "| AD-5 | by design | b | r |  | `a.rs::shown` |",
+        "| AD-6 | by design | b | r | T6 | none |",
+        "| AD-7 | by design | b | r | T7 | `a.rs::helper` |",
+        "| AD-8 | by design | b | r | T8 | `scripts/test-gone` |",
+    ]
+    got = audit_problems(head + "\n".join(rows) + "\n<!-- audit-decisions:end -->\n", files.get)
+    want = [
+        "AD-4: unknown kind 'maybe'",
+        "AD-5: nothing in Decided by",
+        "AD-6: no test",
+        "AD-7: a.rs has no #[test] fn helper",
+        "AD-8: scripts/test-gone does not exist",
+    ]
+    out = [f"expected {w!r}" for w in want if w not in got]
+    out.extend(f"unexpected {g!r}" for g in got if g not in want)
+    if audit_problems("no markers", files.get) != ["no audit-decisions markers"]:
+        out.append("a page without markers passed")
+    return out
+
 
 def main():
     failures = 0
@@ -1135,6 +1225,21 @@ def main():
             "OK: every agent skill is in agents/skills.md, its description within"
             f" {SKILL_DESCRIPTION_MAX_BYTES} bytes and all within {SKILL_DESCRIPTIONS_MAX_BYTES}"
         )
+
+    audit_self_test = self_test_audit_ledger()
+    audit_bad = check_audit_ledger()
+    if audit_self_test:
+        failures += 1
+        print("FAIL: the audit-ledger check failed its self-test")
+        for msg in audit_self_test:
+            print(f"  {msg}")
+    elif audit_bad:
+        failures += 1
+        print(f"FAIL: {len(audit_bad)} problem(s) in {AUDIT_LEDGER}")
+        for msg in audit_bad:
+            print(f"  {msg}")
+    else:
+        print("OK: every audit-decisions row has a kind, a decision and a test that exists")
 
     affiliation_self_test = self_test_affiliation()
     unaffiliated = check_affiliation()

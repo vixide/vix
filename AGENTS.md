@@ -269,6 +269,13 @@ guideline's sense.
    (several agents share this checkout); commits are SSH-signed and carry a
    `Co-Authored-By:` trailer. Details: [`agents/workflow.md`](agents/workflow.md#landing-a-change).
 
+## Before reporting a bug
+
+Read [`spec/audit-decisions`](spec/audit-decisions/index.md) first: it lists
+what is by design, what won't be fixed and what not to report, each with
+the decision and a test, and says how to run an audit (the real binary, a
+clean config, reproduce twice, a minimal repro).
+
 ## Topic guides
 
 The guides live in [`agents/`](agents/) — lowercase, like every other directory
