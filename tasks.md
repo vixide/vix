@@ -13222,7 +13222,12 @@ then T1023.
   `CharOffset`; done crate by crate, each with its own commit; the count of
   raw conversions outside `vix-editor-core` is recorded before and after.
 
-- [ ] **T1024 — A replayed editing-session benchmark.** Acceptance: a
+- [ ] **T1024 — A replayed editing-session benchmark.** (In progress
+  2026-12-20: `benches/session_replay.rs` and `benches/support/session_trace.rs`,
+  checked by `tests/session_replay.rs`; the "before T1021" figures, taken
+  under load, in `docs/performance`. Left: the "after" run once T1021 lands,
+  and the budget, which is the maintainer's to set from a quiet run.)
+  Acceptance: a
   criterion bench in `crates/vix-editor-core/benches` replays a fixed trace
   (typing, deleting, multi-caret edits, paste, undo, redo, fold, unfold,
   setting diagnostics) over a 10,000-line Unicode source file; after the

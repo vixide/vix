@@ -1697,6 +1697,7 @@ code; nothing is read from disk or the network.
 | Crate | Bench file | Covers |
 | ----- | ---------- | ------ |
 | `vix-editor-core` | `crates/vix-editor-core/benches/core_ops.rs` | Undo-tree `History::push` at its 1,000-state cap (plain typing, and undo-then-type branching), "select all occurrences" plus typing at every caret, one 200×50 frame of the editor widget with and without soft wrap at the top, middle and end of the buffer |
+| `vix-editor-core` | `crates/vix-editor-core/benches/session_replay.rs` | A replayed editing session (T1024): one fixed trace of 679 steps (typing, Backspace, five-caret typing, a two-line paste, undo, redo, fold, unfold, diagnostics) over a 10,000-line file of mixed scripts; prints the median, p99 and slowest single step, and `crates/vix-editor-core/tests/session_replay.rs` checks the same trace against a `String` model |
 | `vix-textops` | `crates/vix-textops/benches/units.rs` | The unit builders behind the Vi/Helix motions (`line_ranges`, `word_units`, `paragraph_units`, `sentence_starts`), `whole_word_matches` (highlight-word), `symbols` (breadcrumb), `cleanup` |
 | `vix-palette` | `crates/vix-palette/benches/fuzzy.rs` | Ranking a Quick Open index with `fuzzy_score`: one-letter, short and multi-term queries, ASCII and non-ASCII paths |
 | `vix-find-panel` | `crates/vix-find-panel/benches/find.rs` | Every match (plain and regex), the next match from near the end (F3), replace-all, the Ex `:%s` planner and applier |
@@ -2117,6 +2118,25 @@ about 16, showed why loaded verdicts are withheld: `greedy_wrap/words/100000`
 read 952 µs against 316 µs, "over budget" and "regressed +201.5 %" when forced
 with `--load 0`, while `scripts/bench-budgets` itself said "NO RESULT: the
 1-minute load is 15.9, over 10" and exited 3.
+
+### The replayed session (T1024, measured 2026-12-20)
+
+`cargo bench -p vix-editor-core --bench session_replay -- --warm-up-time 1
+--measurement-time 10`, Apple M2, `rustc 1.100.1`, with the 1-minute load
+at 144 to 154 while another project built, so these read high:
+
+| Measure | Time |
+| ------- | ---- |
+| The whole replay, 679 steps (`editor_core/session_replay/10000`, Criterion's interval) | 727 µs, 901 µs, 1.05 ms |
+| A single step, median of 5 replays | 0.54 µs |
+| A single step, p99 | 5.96 µs |
+| The slowest single step | 24.0 µs |
+
+This is the "before" run for T1021 (positions that follow edits); the
+trace keeps the line count fixed while folds exist, so it stays valid when
+folds start to follow edits, and the same command gives the "after"
+figure. No budget is set yet: `bench-budgets.json` is the maintainer's,
+and a budget wants a quiet run.
 
 ### Calibrating the budgets (T1068)
 
