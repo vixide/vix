@@ -42,7 +42,7 @@ use vix_input::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseE
 const FAKE_DOCKER: &str = r#"#!/bin/sh
 case "$1 $2" in
   "ps "*) echo '{"ID":"abc123def456","Names":"web","Image":"nginx:latest","State":"running","Status":"Up 2 hours","Ports":"0.0.0.0:8080->80/tcp"}'
-          echo '{"ID":"0011223344","Names":"db","Image":"postgres:16","State":"exited","Status":"Exited (0) 1 hour ago"}' ;;
+          echo '{"ID":"0011223344","Names":"db","Image":"postgres:19","State":"exited","Status":"Exited (0) 1 hour ago"}' ;;
   "images "*) echo '{"ID":"sha256:1111","Repository":"nginx","Tag":"latest","Size":"10MB","CreatedSince":"2 weeks ago"}' ;;
   "volume ls") echo '{"Name":"data","Driver":"local","Mountpoint":"/var/lib/docker/volumes/data"}' ;;
   "network ls") echo '{"ID":"n1","Name":"bridge","Driver":"bridge","Scope":"local"}' ;;

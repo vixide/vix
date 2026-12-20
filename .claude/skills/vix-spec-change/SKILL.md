@@ -34,11 +34,13 @@ is correct, then make them match — don't leave the drift for later.
    `KeyEvent`s, assert on state); render checks use a sized `TestBackend`.
    Never assert on translated text (locale is process-global and can race) —
    assert on state or i18n keys.
-6. **Run the local gate**: `scripts/check` (or `make check`) — fmt, build,
+6. **Run the local gate**: `scripts/check` (or `make check`; quick iteration:
+   `--tier smoke|fast|push`) — fmt, build,
    `clippy --workspace --all-targets -- -D warnings` (pedantic, no blanket
    `#[allow]`), `cargo test --workspace`, `cargo doc` with warnings denied,
    then `scripts/check-docs`. Fix everything before moving on; CI on all
    three forges (GitHub/GitLab/Codeberg) only ever confirms what this said.
+   Run `scripts/identifier-scan` (and `--staged`) before every commit.
 7. **Note user-visible changes in `CHANGELOG.md`** under `[Unreleased]`.
 8. **Spelling**: prose/docs are CSpell-checked (`cspell.json`); add project
    terms to `project-words.txt` rather than rewording around them.

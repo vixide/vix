@@ -15,7 +15,7 @@ shipping it.
 
 A keyboard-friendly terminal text editor (a "Simple Terminal Rust IDE") built
 on `ratatui`, organized as a **Cargo workspace** (edition 2024): a thin App
-shell (package `vix-tui` in `tui/`, `tui/src/`) over 148 focused `vix-*` member crates
+shell (package `vix-tui` in `tui/`, `tui/src/`) over 150 focused `vix-*` member crates
 under `crates/`. `tui/src/lib.rs` re-exports each member crate under a short
 module name (`pub use vix_git as git;`), so `crate::git`, `crate::menu`, etc.
 still name them. The App shell itself is two large files with submodules:
@@ -63,9 +63,10 @@ leave the drift for later.
    everything before moving on; CI on all three forges only ever confirms
    what this said. The gate runs in a clean room (no `kache`/`sccache`
    wrapper; give each concurrent gate its own private `CARGO_TARGET_DIR`),
-   `scripts/check --tier fast|push` is a quicker iteration aid that never
+   `scripts/check --tier smoke|fast|push` is a quicker iteration aid that never
    counts as the landing bar, and `scripts/attest` records a signed note for
-   a tree that passed the full tier (see `spec/local-ci`).
+   a tree that passed the full tier (see `spec/local-ci`). Run
+   `scripts/identifier-scan` (and `--staged`) before every commit.
 7. **Note user-visible changes** in `CHANGELOG.md` under `[Unreleased]`.
 8. **Spelling**: prose/docs are CSpell-checked (`cspell.json`); add project
    terms to `project-words.txt` rather than rewording around them.
@@ -225,7 +226,7 @@ build) actually goes green:
 `gh run watch <id> --repo vixide/vixide.github.io --exit-status`, then spot
 check the live URL(s) with `curl -s -o /dev/null -w '%{http_code}'`.
 
-## Releasing (current version 3.1.0)
+## Releasing (current version 3.3.0)
 
 The workspace version lives in the root `Cargo.toml`; a release needs a
 `## [X.Y.Z]` section in `CHANGELOG.md`. The seven desktop GUIs are a separate
