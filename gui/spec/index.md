@@ -101,6 +101,9 @@ member, as `App::start` / `App::tick` / `App::poll_interval` do.
    and a custom element drawing `vix-editor-core`'s buffer with proportional
    text, migrating one panel at a time with the cell grid as the fallback.
 
+An eighth front end on Qt (`vix-qt`) is assessed and not started:
+[`spec/lessons/qt`](../../spec/lessons/qt/index.md).
+
 ## Licenses
 
 Each front end is a distributed binary, so it carries the licenses its

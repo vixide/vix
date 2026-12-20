@@ -1015,6 +1015,25 @@ Not adopted: counting installs through the download counter, a self-updater
 that runs `sudo`, no themes and no plugins, and any SozoIDE code
 (Apache-2.0; ideas only).
 
+## Qt front end (assessed 2026-12-20)
+
+A `vix-qt` crate is feasible through Qt Group's own
+[Qt Bridge for Rust](https://doc.qt.io/qtbridge-rust/qtbridge/index.html), and
+should wait. In a probe the bridge built under `unsafe_code = "forbid"` and
+drew a text grid from a Rust model; CXX-Qt failed the same lint. The bridge is
+still a Technology Preview, needs Qt 6.10 or later, and makes the program
+`GPL-3.0-only` with a Qt runtime to ship. Full assessment:
+[`spec/lessons/qt`](spec/lessons/qt/index.md).
+
+| Step | Tasks |
+| --- | --- |
+| Trial: one Vix window on three systems, kept off `main` | T1070 |
+| Decision, after Qt Bridge is stable (Qt plans the first quarter of 2027) | T1071 |
+| The front end, then its release packages, only on a yes | T1072, T1073 |
+
+Not adopted: CXX-Qt (generated `unsafe`), Qt Widgets (CXX-Qt only), static Qt,
+and any editor logic in QML.
+
 ## Sequencing & dependencies
 
 - Phase 0 first, in full — it is cheap (~days) and everything else leans on

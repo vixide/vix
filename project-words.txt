@@ -1200,3 +1200,9 @@ vritik
 rmcp
 NFKC
 taiki
+# Qt front end (spec/lessons/qt)
+qtbridge
+KDAB
+qmetaobject
+macdeployqt
+windeployqt
