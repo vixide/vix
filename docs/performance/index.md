@@ -21,6 +21,16 @@ bench run would otherwise inherit — the release profile is tuned for a small
 shipped binary, not for representative hot-path timing, and workspace-wide
 LTO makes the final link slower to rerun casually.
 
+**Which profile a number comes from.** Every Criterion figure on this page
+is `[profile.bench]` (`opt-level = 3`, no LTO) unless its section names
+another; the outside-in harnesses (`scripts/bench-editors`,
+`scripts/bench-compare`) and the `tui/examples` measurements run the
+`--release` or `--profile bench` build their section names. The binary Vix
+ships is `[profile.dist]` (`[profile.release]`: `opt-level = "z"`,
+`lto = "thin"`), which reads slower than `[profile.bench]`: by how much,
+and what one change would recover, is in
+[Speed for the hot crates](#speed-for-the-hot-crates-size-for-the-rest-t1060-trial-measured-2026-12-21).
+
 Two harnesses measure the real release binary from the outside instead, on
 demand only (never in `scripts/check` or CI): `scripts/bench-editors`
 (startup, memory and idle CPU against other terminal editors, and T830's
@@ -1192,6 +1202,56 @@ a running Zed first or it is refused. The app homes go under `/tmp` when it
 can be written: VS Code's socket in its user data directory must fit a Unix
 socket path (104 bytes), which macOS's per-user temp directory does not
 leave room for.
+
+## Speed for the hot crates, size for the rest (T1060, trial measured 2026-12-21)
+
+The shipped profile (`[profile.dist]`, inheriting `[profile.release]`) builds
+every crate at `opt-level = "z"`. The trial set `opt-level = 3` for the
+crates on the per-keystroke and per-frame paths only, on a local branch:
+
+```toml
+[profile.release.package.vix-editor-core]
+opt-level = 3
+# ... and the same for vix-greedy-wrap, vix-palette, ropey, tree-sitter,
+# regex, regex-automata, regex-syntax, ratatui, ratatui-core,
+# ratatui-widgets, unicode-segmentation, memchr and aho-corasick
+```
+
+Apple M2, 8 cores, macOS 27.2, `rustc 1.100.1`; each build clean in its own
+target directory (`cargo build --locked --profile dist -p vix-tui --bin vix`),
+the benches with `cargo bench --profile dist` (`session_replay`
+`--measurement-time 5`, the others 3), each set run twice. The 1-minute
+load was 5 to 47 while it ran (other work on the machine), so read the two
+runs' agreement, not the third digit. Each cell is Criterion's median, the
+two runs' range where they differ:
+
+| Measure | Shipped (`"z"` for all) | Hot crates at 3 | Change |
+| ------- | ------------------------- | --------------- | ------ |
+| Binary size (`target/dist/vix`, stripped) | 36,044,592 B | 36,512,864 B | +468 KB, +1.3 % |
+| Clean build time | 120 s | 124 s | +3 % |
+| `editor_core/session_replay/10000` (679 steps) | 801-813 µs | 537-541 µs | −33 % |
+| A single replay step, p99 | 8.2-8.6 µs | 6.2-6.3 µs | −26 % |
+| `greedy_wrap/words/1000` | 5.19-5.30 µs | 3.61-3.64 µs | −31 % |
+| `greedy_wrap/words/100000` | 503-510 µs | 347-349 µs | −31 % |
+| `greedy_wrap/one_long_word/100000` | 815-821 µs | 337-339 µs | −59 % |
+| `palette/rank/short/10000` | 1.47-1.48 ms | 0.86 ms | −42 % |
+| `palette/rank/short/100000` | 15.9-16.1 ms | 9.1-9.2 ms | −43 % |
+| First frame, one 1 MiB file (`session_restore_cost`) | 37.1 ms | 20.7 ms | −44 % |
+| First frame, a 50-file session | 91.2 ms | 62.2 ms | −32 % |
+| Memory gained, a 50-file session | 70.5 MiB | 71.2 MiB | +1 % |
+
+For comparison, `[profile.bench]` (every crate at 3, no LTO) read 562 µs for
+the session replay and 404 µs for `greedy_wrap/words/100000` the same
+morning: the trial gets most of the way there for 1.3 % of binary size.
+Not measured: `scripts/bench-compare` against the other editors, and the
+cross-compiled Linux and Windows builds.
+
+**Recommendation: adopt**, for these 14 crates and no more. The hot paths
+run 1.4 to 2.4 times faster in the binary users get, for under half a
+megabyte and four seconds of build. Adding `vix-tui` itself (the App, the
+largest crate) would grow the binary far more and was not tried. Nothing
+ships from the trial: the profile change waits for the maintainer
+(`tasks.md`, T1060).
 
 ## Binary size budget (T514)
 
