@@ -164,3 +164,41 @@ fn a_missing_or_dead_socket_is_unreachable() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn a_line_of_exactly_the_limit_is_read_and_one_byte_more_is_too_long() {
+    let mut line = vec![b'x'; crate::forward::MAX_LINE - 1];
+    line.push(b'\n');
+    let read = super::read_line(&mut line.as_slice()).expect("at the limit");
+    assert_eq!(read.len(), crate::forward::MAX_LINE);
+    let mut long = vec![b'x'; crate::forward::MAX_LINE];
+    long.push(b'\n');
+    assert_eq!(
+        super::read_line(&mut long.as_slice()),
+        Err(crate::forward::ProtocolError::TooLong)
+    );
+}
+
+#[test]
+fn a_shared_directory_is_made_private_and_a_symlink_is_refused() {
+    use std::os::unix::fs::PermissionsExt;
+    let open = dir("perm");
+    std::fs::create_dir_all(&open).unwrap();
+    std::fs::set_permissions(&open, std::fs::Permissions::from_mode(0o755)).unwrap();
+    super::prepare_dir(&open).unwrap();
+    let mode = std::fs::metadata(&open).unwrap().permissions().mode() & 0o777;
+    assert_eq!(mode, 0o700);
+    let link = dir("link");
+    std::os::unix::fs::symlink(&open, &link).unwrap();
+    let err = super::prepare_dir(&link).expect_err("a symlink is not this user's directory");
+    assert_eq!(err.kind(), std::io::ErrorKind::PermissionDenied);
+    let _ = std::fs::remove_file(&link);
+    let _ = std::fs::remove_dir_all(&open);
+}
+
+#[test]
+fn forward_errors_say_why() {
+    let unreachable = ForwardError::Unreachable(std::io::Error::other("gone"));
+    assert_eq!(unreachable.to_string(), "no answer: gone");
+    assert_eq!(ForwardError::Refused("busy".into()).to_string(), "busy");
+}

@@ -102,3 +102,12 @@ fn an_open_must_name_absolute_paths_within_the_limits() {
     assert!(open(vec![], vec![abs("d"); MAX_PATHS]).is_ok());
     assert!(open(vec![FileTarget::new(abs("a"), Some(1), Some(1))], vec![]).is_ok());
 }
+
+#[test]
+fn a_message_padded_to_exactly_the_limit_decodes() {
+    let mut line = encode(&Message::Closed);
+    line.extend(std::iter::repeat_n(' ', MAX_LINE - line.len()));
+    assert_eq!(decode(&line), Ok(Message::Closed));
+    line.push(' ');
+    assert_eq!(decode(&line), Err(ProtocolError::TooLong));
+}

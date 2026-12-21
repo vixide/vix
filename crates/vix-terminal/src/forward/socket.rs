@@ -82,6 +82,8 @@ impl Server {
     pub fn bind(dir: &Path) -> io::Result<Server> {
         prepare_dir(dir)?;
         let path = dir.join(format!("{}.sock", std::process::id()));
+        // (Ignoring this error is equivalent under mutation: the bind below
+        // then fails on the same path.)
         match std::fs::remove_file(&path) {
             Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
             _ => {}
@@ -136,6 +138,7 @@ fn prepare_dir(dir: &Path) -> io::Result<()> {
             format!("{} is not a directory of this user", dir.display()),
         ));
     }
+    // (Mutating the mask only adds a chmod to 0700 that changes nothing.)
     if meta.mode() & 0o777 != 0o700 {
         std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))?;
     }
@@ -217,6 +220,8 @@ fn write_line(stream: &mut UnixStream, message: &Message) -> io::Result<()> {
 /// Whether the process at the other end runs as this user: `SO_PEERCRED`
 /// on Linux and Android, `getpeereid` on macOS and the BSDs. Elsewhere the
 /// socket's 0600 mode and its 0700 directory are the only check.
+///
+/// Untested by mutation: refusing another user needs a second account.
 fn same_user(stream: &UnixStream) -> bool {
     let me = nix::unistd::geteuid().as_raw();
     #[cfg(any(target_os = "linux", target_os = "android"))]
