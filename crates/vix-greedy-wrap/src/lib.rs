@@ -42,6 +42,8 @@ pub fn wrap_line(line: &str, width: usize) -> Vec<String> {
     let mut cur_len = 0usize;
     for word in line.split_whitespace() {
         let wlen = word.chars().count();
+        // (`>=` is equivalent: a word exactly `width` long comes out of the
+        // hard break as one chunk, the line before it flushed, as below.)
         if wlen > width {
             // Over-long word: flush the line so far, then hard-break the
             // word itself into width-sized chunks.
@@ -96,6 +98,11 @@ mod tests {
     #[test]
     fn wraps_on_spaces_without_exceeding_width() {
         assert_eq!(wrap_line("the quick brown", 9), vec!["the quick", "brown"]);
+    }
+
+    #[test]
+    fn a_word_exactly_the_width_is_its_own_line() {
+        assert_eq!(wrap_line("x abcd y", 4), vec!["x", "abcd", "y"]);
     }
 
     #[test]
