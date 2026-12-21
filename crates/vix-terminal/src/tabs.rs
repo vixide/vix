@@ -348,4 +348,21 @@ mod cov_tests {
         assert_eq!(t.active_index(), 1);
         assert!(t.is_visible());
     }
+
+    #[test]
+    fn next_steps_forward_select_stays_in_range_and_removing_the_active_tab_activates_its_successor()
+     {
+        let mut tabs: Tabs<&str> = Tabs::default();
+        tabs.push("a");
+        let b = tabs.push("b");
+        tabs.push("c");
+        assert!(!tabs.is_empty());
+        tabs.select(0);
+        tabs.next();
+        assert_eq!(tabs.active(), Some(&"b"));
+        tabs.select(3);
+        assert_eq!(tabs.active(), Some(&"b"), "no tab 3");
+        assert_eq!(tabs.remove(b), Some("b"));
+        assert_eq!(tabs.active(), Some(&"c"));
+    }
 }
