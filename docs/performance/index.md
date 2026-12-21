@@ -2119,6 +2119,33 @@ read 952 µs against 316 µs, "over budget" and "regressed +201.5 %" when forced
 with `--load 0`, while `scripts/bench-budgets` itself said "NO RESULT: the
 1-minute load is 15.9, over 10" and exited 3.
 
+### The Org agenda over 500 files (T1018, measured 2026-12-21)
+
+`cargo run --profile bench --example org_agenda_cost -p vix-tui` writes 500
+`.org` files (21.2 MB: about 24,500 TODO headings with scheduled and
+deadline dates over four months around today, tags and property drawers),
+then times each view as a user opens it, five runs, the median. Apple M2,
+1-minute load 17 to 43, so a quiet machine reads lower.
+
+| View | Before | After |
+| ---- | ------ | ----- |
+| Week (`org.agenda`, 19,892 items) | 336 ms | 146 ms |
+| Day (`d` in the agenda, 17,688 items) | 336 ms | 142 ms |
+| Global TODO list | 40 ms | 40 ms |
+| Stuck projects | 38 ms | 38 ms |
+| The week's layout alone (`vix_org::agenda_view_mapped`, files in memory) | 306 ms | 120 ms |
+| `vix_org::todo_list` alone | 22 ms | 22 ms |
+
+Reading the files costs about 20 ms of each view, so the T1018 index,
+which would cache what is read, was not the fix. The layout was. For each
+heading with no `CATEGORY` property of its own or an ancestor's, it scanned
+the whole file again for `#+CATEGORY:`, so a file cost its headings times
+its lines. `vix_org::agenda_view` now works the file's category out once
+per file (`columns::file_category`). The day agenda is under the task's
+200 ms bar, so no index was built and T1018 is closed with these figures.
+The first run, before the fix and with the load at 28 to 55, read 502 ms
+for the week and 620 ms for the day.
+
 ### The replayed session (T1024, measured 2026-12-20)
 
 `cargo bench -p vix-editor-core --bench session_replay -- --warm-up-time 1

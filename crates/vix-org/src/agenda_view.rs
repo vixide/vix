@@ -181,6 +181,8 @@ fn entries(index: usize, file: &str, text: &str) -> Vec<Entry> {
     let lines: Vec<&str> = text.split('\n').collect();
     let sets = sets_of_lines(&lines);
     let mut out = Vec::new();
+    // The file's own category, worked out once (T1018).
+    let mut file_category: Option<String> = None;
     for (h, head) in lines.iter().enumerate() {
         let Some(level) = headline_level(head) else {
             continue;
@@ -213,7 +215,11 @@ fn entries(index: usize, file: &str, text: &str) -> Vec<Entry> {
         };
         let mut entry = Entry {
             at: (index, h),
-            category: crate::columns::category_value(&lines, h, Some(file)),
+            category: crate::columns::inherited_category(&lines, h).unwrap_or_else(|| {
+                file_category
+                    .get_or_insert_with(|| crate::columns::file_category(&lines, Some(file)))
+                    .clone()
+            }),
             text,
             tags: tags.to_string(),
             done: keyword.is_some_and(|k| is_done(&sets, k)),
