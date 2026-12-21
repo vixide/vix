@@ -20,6 +20,8 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
+mod facts;
+
 /// Special property names resolved from the entry itself rather than looked up
 /// in its `:PROPERTIES:` drawer. Matched case-insensitively.
 const SPECIAL_PROPERTIES: &[&str] = &[
@@ -409,11 +411,6 @@ pub(crate) fn item_keyword(lines: &[&str], h: usize) -> String {
     parse_headline_parts(&keywords::sets_of_lines(lines), line_at(lines, h)).0
 }
 
-/// The `PRIORITY` column value, rendered as `[#A]` (`""` if none).
-fn item_priority(lines: &[&str], h: usize) -> String {
-    parse_headline_parts(&keywords::sets_of_lines(lines), line_at(lines, h)).1
-}
-
 /// A headline's own trailing `:tag:tag:` group, colon-wrapped (`""` if none).
 pub(crate) fn item_tags(lines: &[&str], h: usize) -> String {
     match crate::properties_and_dates::TAGS.captures(line_at(lines, h)) {
@@ -603,21 +600,6 @@ fn clocksum_value(lines: &[&str], h: usize, today_filter: Option<(i32, u32, u32)
     crate::agenda::hhmm(total)
 }
 
-/// `BLOCKED`: `"t"` if headline `h` has at least one direct child whose TODO
-/// keyword is not the literal `DONE`, else `""`.
-fn blocked_value(lines: &[&str], h: usize) -> String {
-    let kids = direct_children(lines, h);
-    if !kids.is_empty()
-        && kids
-            .iter()
-            .any(|&k| !keywords::is_done(&keywords::sets_of_lines(lines), &item_keyword(lines, k)))
-    {
-        "t".to_string()
-    } else {
-        String::new()
-    }
-}
-
 /// Resolve one column's *own* (unrolled) value for headline `h`: a special
 /// property computed from the entry itself, or a general property looked up
 /// (case-insensitively, not inherited) in its drawer.
@@ -626,24 +608,24 @@ fn entry_value(
     h: usize,
     col: &ColumnDef,
     today: (i32, u32, u32),
-    file_name: Option<&str>,
+    facts: &facts::FileFacts<'_>,
 ) -> String {
     match col.property.to_ascii_uppercase().as_str() {
-        "ITEM" => item_text(lines, h),
-        "TODO" => item_keyword(lines, h),
-        "PRIORITY" => item_priority(lines, h),
+        "ITEM" => facts.item_text(h),
+        "TODO" => facts.item_keyword(h),
+        "PRIORITY" => facts.item_priority(h),
         "TAGS" => item_tags(lines, h),
         "ALLTAGS" => item_alltags(lines, h),
         "DEADLINE" => planning_value(lines, h, "DEADLINE"),
         "SCHEDULED" => planning_value(lines, h, "SCHEDULED"),
         "CLOSED" => planning_value(lines, h, "CLOSED"),
-        "CATEGORY" => category_value(lines, h, file_name),
-        "FILE" => file_name.unwrap_or_default().to_string(),
+        "CATEGORY" => facts.category(h),
+        "FILE" => facts.file_name.unwrap_or_default().to_string(),
         "TIMESTAMP" => entry_timestamp(lines, h, true),
         "TIMESTAMP_IA" => entry_timestamp(lines, h, false),
         "CLOCKSUM" => clocksum_value(lines, h, None),
         "CLOCKSUM_T" => clocksum_value(lines, h, Some(today)),
-        "BLOCKED" => blocked_value(lines, h),
+        "BLOCKED" => facts.blocked(h),
         _ => property_value(lines, h, &col.property),
     }
 }
@@ -1159,9 +1141,10 @@ fn compute_table_in_scope(
         .collect();
 
     let mut own_values: HashMap<(usize, usize), String> = HashMap::new();
+    let facts = facts::FileFacts::new(&lines, file_name);
     for &h in &heads {
         for (ci, col) in spec.columns.iter().enumerate() {
-            own_values.insert((h, ci), entry_value(&lines, h, col, today, file_name));
+            own_values.insert((h, ci), entry_value(&lines, h, col, today, &facts));
         }
     }
 
