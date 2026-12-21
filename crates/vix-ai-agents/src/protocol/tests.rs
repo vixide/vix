@@ -363,3 +363,49 @@ fn summaries_handle_grant_root_empty_details_non_object_input_and_nested_values(
         0
     );
 }
+
+#[test]
+fn plain_lays_nested_values_and_multi_line_strings_out_on_their_own_lines() {
+    let shown = plain(&json!({"a": {"b": 1}, "c": "x\ny", "d": 2, "e": [1, 2]}));
+    assert_eq!(shown, "a:\n  b: 1\nc:\n  x\n  y\nd: 2\ne:\n  - 1\n  - 2");
+    assert_eq!(plain(&json!({"s": "one line"})), "s: one line");
+}
+
+#[test]
+fn a_change_with_an_empty_diff_shows_only_its_path() {
+    let shown = changes(Some(
+        &json!([{"path": "a.rs", "diff": ""}, {"path": "b.rs", "diff": "@@ -1 +1 @@\n"}]),
+    ));
+    assert_eq!(shown, ["a.rs", "b.rs\n@@ -1 +1 @@"]);
+}
+
+#[test]
+fn only_an_agent_message_is_text_and_only_a_file_change_is_shown_as_one() {
+    let mut turn = codex_turn();
+    let done = turn.receive(&json!({"method": "item/completed", "params": {"threadId": "t", "item": {"type": "reasoning", "text": "thinking"}}}));
+    assert!(done.is_empty(), "{done:?}");
+    let started = turn.receive(&json!({"method": "item/started", "params": {"threadId": "t", "item": {"type": "webSearch", "id": "w", "changes": [{"path": "p"}]}}}));
+    assert!(started.is_empty(), "{started:?}");
+}
+
+#[test]
+fn the_turn_start_response_names_the_turn_to_interrupt() {
+    let turn = codex_turn();
+    assert_eq!(turn.interrupt().unwrap()["params"]["turnId"], "u");
+}
+
+#[test]
+fn claude_answers_only_its_own_init_and_its_own_system_init() {
+    let mut turn = Turn::new(Provider::Claude, "/w".into(), None, "go".into());
+    let other = turn.receive(&json!({"type": "control_response", "response": {"request_id": "other", "subtype": "success"}}));
+    assert!(
+        sends(&other).is_empty(),
+        "a reply to another request sends no prompt: {other:?}"
+    );
+    let init = turn.receive(&json!({"type": "control_response", "response": {"request_id": "init", "subtype": "success"}}));
+    assert_eq!(sends(&init).len(), 1, "the init reply sends the prompt");
+    let status = turn.receive(&json!({"type": "system", "subtype": "status", "session_id": "s"}));
+    assert!(status.is_empty(), "{status:?}");
+    let started = turn.receive(&json!({"type": "system", "subtype": "init", "session_id": "s"}));
+    assert!(matches!(started.as_slice(), [Event::Session(id)] if id == "s"));
+}
