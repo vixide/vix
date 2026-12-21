@@ -63,7 +63,7 @@ allowed_file() {
 	f=${VIX_ALLOWED_SIGNERS:-$(git config gpg.ssh.allowedSignersFile || true)}
 	if [ -z "$f" ] && [ -f .allowed_signers ]; then f=.allowed_signers; fi
 	[ -n "$f" ] || die "no allowed-signers file (set VIX_ALLOWED_SIGNERS or gpg.ssh.allowedSignersFile)"
-	case "$f" in "~/"*) f="$HOME/${f#\~/}" ;; esac
+	case "$f" in \~/*) f="$HOME/${f#\~/}" ;; esac
 	[ -f "$f" ] || die "allowed-signers file not found: $f"
 	printf '%s' "$f"
 }
@@ -157,7 +157,7 @@ attest() {
 		printf '%s\n' "$key" >"$tmp/key.pub"
 		keyfile=$tmp/key.pub
 		;;
-	"~/"*) keyfile="$HOME/${key#\~/}" ;;
+	\~/*) keyfile="$HOME/${key#\~/}" ;;
 	esac
 
 	start=$(date +%s)

@@ -352,10 +352,10 @@ append to it. `scripts/attest` sets it, refuses
 to sign an empty or malformed report, and copies it into the record as the
 `check=` lines. A check is `skipped` when a tool is missing or too old
 (`cargo-hack` for `each-feature`, `cargo-semver-checks` 0.51 or newer for
-`semver`, CSpell for `spelling`) or when `--scope changed` or the fast
+`semver`, CSpell for `spelling`, ShellCheck for `shellcheck`) or when `--scope changed` or the fast
 tier left it nothing to do; the detail says why, and a `run` line's detail
 names the tool and version (`cargo-hack 0.6.x`, `cargo-semver-checks 0.51.x,
-scope all`, `cspell 9.x`, nextest or `cargo test`). The gate still passes
+scope all`, `cspell 9.x`, `shellcheck 0.12.x`, nextest or `cargo test`). The gate still passes
 with skipped checks, so offline developer runs keep working, but its output
 names them on a `NOTE: skipped ...` line before the final `OK` line and says
 that the pass is not release-qualifying.

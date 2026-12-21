@@ -1,0 +1,50 @@
+#!/bin/sh
+# Lint every POSIX sh / bash script under scripts/ and bin/ with ShellCheck
+# (T1078; spec/ci, spec/local-ci).
+#
+#   scripts/check-shell [FILE...]
+#
+# Skips with a notice when `shellcheck` is not on PATH, unless
+# VIX_REQUIRE_SHELLCHECK=1 (set by `scripts/ci shellcheck`) turns that into a
+# failure. VIX_SHELLCHECK overrides the binary name for tests.
+set -eu
+
+sc=${VIX_SHELLCHECK:-shellcheck}
+if ! command -v "$sc" >/dev/null 2>&1; then
+	if [ "${VIX_REQUIRE_SHELLCHECK:-0}" = 1 ]; then
+		echo "FAIL: shellcheck is not installed (VIX_REQUIRE_SHELLCHECK=1)" >&2
+		exit 1
+	fi
+	echo "SKIP: shellcheck is not installed"
+	exit 0
+fi
+
+if [ $# -eq 0 ]; then
+	root=$(cd "$(dirname "$0")/.." && pwd)
+	cd "$root"
+	for dir in scripts bin; do
+		[ -d "$dir" ] || continue
+		for f in "$dir"/* "$dir"/*/*; do
+			[ -f "$f" ] || continue
+			case "$f" in
+			*.sh) set -- "$@" "$f" ;;
+			*)
+				IFS= read -r first <"$f" || first=""
+				case "$first" in
+				"#!/bin/sh"* | "#!/usr/bin/env sh"* | "#!/bin/bash"* | "#!/usr/bin/env bash"*)
+					set -- "$@" "$f"
+					;;
+				esac
+				;;
+			esac
+		done
+	done
+fi
+
+[ $# -gt 0 ] || {
+	echo "FAIL: no shell scripts found" >&2
+	exit 1
+}
+
+"$sc" -x --severity=warning "$@"
+echo "OK: shellcheck passed on $# shell script(s)"

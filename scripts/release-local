@@ -51,7 +51,7 @@ die() {
 }
 usage() { sed -n '2,/^set -eu/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; }
 
-version= dry=0 publish=0 tag=0 verifydir= out=
+version='' dry=0 publish=0 tag=0 verifydir='' out=''
 while [ $# -gt 0 ]; do
 	case "$1" in
 	--dry-run) dry=1 ;;
@@ -87,7 +87,7 @@ allowed_file() {
 	f=${VIX_ALLOWED_SIGNERS:-$(git config gpg.ssh.allowedSignersFile || true)}
 	if [ -z "$f" ] && [ -f .allowed_signers ]; then f=.allowed_signers; fi
 	[ -n "$f" ] || die "no allowed-signers file (set VIX_ALLOWED_SIGNERS or gpg.ssh.allowedSignersFile)"
-	case "$f" in "~/"*) f="$HOME/${f#\~/}" ;; esac
+	case "$f" in \~/*) f="$HOME/${f#\~/}" ;; esac
 	[ -f "$f" ] || die "allowed-signers file not found: $f"
 	printf '%s' "$f"
 }
@@ -200,7 +200,7 @@ ssh-* | ecdsa-* | sk-*)
 	printf '%s\n' "$key" >"$stage/key.pub"
 	keyfile=$stage/key.pub
 	;;
-"~/"*) keyfile="$HOME/${key#\~/}" ;;
+\~/*) keyfile="$HOME/${key#\~/}" ;;
 esac
 ssh-keygen -Y sign -f "$keyfile" -n "$ns" "$out/SHA256SUMS" >/dev/null ||
 	die "could not sign SHA256SUMS (nothing was uploaded)"

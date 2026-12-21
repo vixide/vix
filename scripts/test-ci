@@ -54,7 +54,7 @@ fail "no job is a usage error" scripts/ci
 fail "unknown job is rejected" scripts/ci nonsense
 has "unknown job"
 pass "list works" scripts/ci list
-for j in fmt clippy build test examples doc reference-docs man-page licenses identifiers secret-history check feature-combos docs-check docs-links docs-links-external docs test-impact verify release-verify; do
+for j in fmt clippy build test examples doc reference-docs man-page licenses identifiers secret-history check feature-combos docs-check shellcheck docs-links docs-links-external docs test-impact verify release-verify; do
 	if grep -qx "$j" "$work/out"; then ok "list names $j"; else bad "list names $j"; fi
 done
 pass "fmt" scripts/ci fmt
@@ -68,6 +68,8 @@ has "cargo hack check -p vix-tui --each-feature"
 pass "docs = check-docs + offline links" scripts/ci docs
 has "scripts/check-docs"
 has "lychee --offline"
+pass "shellcheck" scripts/ci shellcheck
+has "scripts/check-shell"
 pass "external links are not offline" scripts/ci docs-links-external
 lacks "--offline"
 fail "test-impact needs a base" scripts/ci test-impact
@@ -212,6 +214,11 @@ block_has "Codeberg: security.yml scans the history" .forgejo/workflows/security
 block_has "Codeberg: ...from a full clone" .forgejo/workflows/security.yml secret-history "fetch-depth: 0"
 block_has "GitLab: the secret-history job scans the history" .gitlab-ci.yml secret-history "scripts/ci secret-history"
 block_has "GitLab: ...from a full clone" .gitlab-ci.yml secret-history 'GIT_DEPTH: "0"'
+
+echo "== shellcheck on the three forges (T1078)"
+block_has "GitHub: scripts-tests runs shellcheck" $gh/ci.yml scripts-tests "scripts/ci shellcheck"
+block_has "Codeberg: check runs shellcheck" .forgejo/workflows/ci.yml check "scripts/ci shellcheck"
+block_has "GitLab: shellcheck job runs shellcheck" .gitlab-ci.yml shellcheck "scripts/ci shellcheck"
 
 echo "== secret-history (throwaway repository, T832)"
 sh_repo="$work/secrets"

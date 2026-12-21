@@ -33,6 +33,7 @@
 #                   every push)
 #   feature-combos  every feature combination (T587; slow, scheduled/tags)
 #   docs-check      scripts/check-docs
+#   `shellcheck`    VIX_REQUIRE_SHELLCHECK=1 sh scripts/check-shell (T1078)
 #   docs-links      lychee, offline (blocking)
 #   docs-links-external  lychee, http(s) (advisory; the workflow marks it so)
 #   docs            docs-check then docs-links
@@ -155,6 +156,7 @@ job_feature_combos() {
 	run cargo hack check -p vix-tui --each-feature --no-dev-deps
 }
 job_docs_check() { run python3 scripts/check-docs; }
+job_shellcheck() { VIX_REQUIRE_SHELLCHECK=1 run sh scripts/check-shell; }
 job_docs_links() {
 	run lychee --offline --no-progress --exclude-path target --exclude-path CHANGELOG.md '**/*.md'
 }
@@ -256,7 +258,7 @@ list)
 esac
 name=$(printf '%s' "$job" | tr '-' '_')
 case "$name" in
-fmt | clippy | build | test | examples | doc | reference_docs | man_page | licenses | identifiers | secret_history | check | feature_combos | docs_check | docs_links | docs_links_external | docs | test_impact | verify | release_verify)
+fmt | clippy | build | test | examples | doc | reference_docs | man_page | licenses | identifiers | secret_history | check | feature_combos | docs_check | shellcheck | docs_links | docs_links_external | docs | test_impact | verify | release_verify)
 	"job_$name"
 	;;
 *) die "unknown job '$job' (try: scripts/ci list)" ;;

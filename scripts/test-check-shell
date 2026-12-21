@@ -1,0 +1,84 @@
+#!/bin/sh
+# Tests for scripts/check-shell (T1078).
+#
+#     scripts/test-check-shell
+#
+# Uses a private temporary directory removed on exit. Never modifies the
+# repository.
+set -u
+
+src=$(cd "$(dirname "$0")" && pwd)
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+fails=0
+checks=0
+ok() {
+	checks=$((checks + 1))
+	echo "  ok   $1"
+}
+bad() {
+	checks=$((checks + 1))
+	fails=$((fails + 1))
+	echo "  FAIL $1"
+	[ -f "$work/out" ] && sed 's/^/       /' "$work/out"
+}
+
+pass() {
+	name=$1
+	shift
+	if "$@" >"$work/out" 2>&1; then ok "$name"; else bad "$name"; fi
+}
+fail() {
+	name=$1
+	shift
+	if "$@" >"$work/out" 2>&1; then bad "$name (unexpectedly passed)"; else ok "$name"; fi
+}
+has() {
+	if grep -q -- "$1" "$work/out"; then ok "output has '$1'"; else bad "output has '$1'"; fi
+}
+
+printf '#!/bin/sh\nprintf "%%s\\n" "$1"\n' >"$work/clean.sh"
+printf '#!/bin/sh\n# BAD_TOKEN\ncase "$1" in "~/"*) : ;; esac\n' >"$work/bad.sh"
+
+echo "missing shellcheck"
+pass "skips when shellcheck is absent" env VIX_SHELLCHECK=no-such-shellcheck-binary sh "$src/check-shell" "$work/clean.sh"
+has "SKIP: shellcheck is not installed"
+fail "fails when VIX_REQUIRE_SHELLCHECK=1 and absent" env VIX_SHELLCHECK=no-such-shellcheck-binary VIX_REQUIRE_SHELLCHECK=1 sh "$src/check-shell" "$work/clean.sh"
+has "FAIL: shellcheck is not installed"
+
+echo "stub shellcheck"
+cat >"$work/stub-sc" <<'EOF'
+#!/bin/sh
+for arg in "$@"; do
+	case "$arg" in
+	-*) continue ;;
+	esac
+	if grep -q "BAD_TOKEN" "$arg"; then
+		echo "$arg: BAD_TOKEN found" >&2
+		exit 1
+	fi
+done
+exit 0
+EOF
+chmod +x "$work/stub-sc"
+pass "passes clean script with stub" env VIX_SHELLCHECK="$work/stub-sc" sh "$src/check-shell" "$work/clean.sh"
+has "OK: shellcheck passed on 1 shell script(s)"
+fail "rejects bad script with stub" env VIX_SHELLCHECK="$work/stub-sc" sh "$src/check-shell" "$work/bad.sh"
+has "BAD_TOKEN found"
+
+if command -v shellcheck >/dev/null 2>&1; then
+	echo "real shellcheck"
+	pass "real shellcheck passes clean script" env VIX_REQUIRE_SHELLCHECK=1 sh "$src/check-shell" "$work/clean.sh"
+	has "OK: shellcheck passed on 1 shell script(s)"
+	fail "real shellcheck rejects warning-level defect" env VIX_REQUIRE_SHELLCHECK=1 sh "$src/check-shell" "$work/bad.sh"
+	has "SC2088"
+else
+	echo "real shellcheck (skipped: shellcheck not installed)"
+fi
+
+if [ "$fails" -ne 0 ]; then
+	echo "test-check-shell: $fails of $checks check(s) failed"
+	exit 1
+fi
+echo "test-check-shell: all $checks checks passed"

@@ -101,7 +101,7 @@ there and executable (or run with `sh` or `python3`), each `-p` names a workspac
 | A desktop GUI | `gui/spec/index.md`, then `gui/<front end>/` | `scripts/check-gui` |
 | Docs, specs and agent guides | the page itself; `docs/SUMMARY.md` for the book | `scripts/check-docs`, `scripts/identifier-scan` |
 | CI and the forge workflows | `spec/ci/index.md`, then `scripts/ci` | `scripts/test-ci`, `scripts/ci list` |
-| The gate itself | `spec/local-ci/index.md`, `spec/tests/optimizations/index.md`, then `scripts/check` | `sh scripts/test-check-groups`, `sh scripts/test-smoke-and-hooks`, `scripts/check --tier smoke`, `scripts/check --tier fast` |
+| The gate itself | `spec/local-ci/index.md`, `spec/tests/optimizations/index.md`, then `scripts/check` | `sh scripts/check-shell`, `sh scripts/test-check-groups`, `sh scripts/test-smoke-and-hooks`, `scripts/check --tier smoke`, `scripts/check --tier fast` |
 
 ## Landing a change
 

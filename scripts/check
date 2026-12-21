@@ -347,7 +347,7 @@ smoke_needs_docs() {
 	while IFS= read -r _p; do
 		[ -n "$_p" ] || continue
 		case "$_p" in
-		*.md | docs/* | spec/* | agents/* | vixide.github.io/* | */spec/* | .claude/skills/* | llms.txt | llms.json | cspell.json | project-words.txt | CHANGELOG.md | AGENTS.md | CLAUDE.md | index.md | README.md)
+		*.md | docs/* | spec/* | agents/* | vixide.github.io/* | */spec/* | .claude/skills/* | llms.txt | llms.json | cspell.json | project-words.txt)
 			return 0
 			;;
 		esac
@@ -795,6 +795,27 @@ fi
 if in_tier push; then
 	step_begin "scripts/check-docs" check-docs
 	run_check_docs
+	step_end
+
+	step_begin "scripts/check-shell (T1078)" shellcheck
+	shell_out=$(mktemp)
+	if sh "$(dirname "$0")/check-shell" >"$shell_out" 2>&1; then
+		cat "$shell_out"
+	else
+		cat "$shell_out"
+		rm -f "$shell_out"
+		exit 1
+	fi
+	if grep -q "^SKIP: shellcheck is not installed" "$shell_out"; then
+		step_skip "shellcheck is not installed"
+	else
+		step_detail="shellcheck $(shellcheck --version 2>/dev/null | awk '/^version:/ { print $2; exit }')"
+	fi
+	rm -f "$shell_out"
+	step_end
+
+	step_begin "scripts/test-check-shell (T1078)" test-check-shell
+	sh "$(dirname "$0")/test-check-shell"
 	step_end
 
 	step_begin "scripts/test-attest (T761)" test-attest
