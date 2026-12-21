@@ -333,4 +333,8 @@ mod tests {
         assert_eq!(unknown_keys(&bad_nested), Vec::<String>::new());
         std::fs::remove_dir_all(&dir).ok();
     }
+
+    // Equivalent mutant: `collect_unknown`'s `None if !(prefix.is_empty() &&
+    // key == "languages")` as `None if true`: `Settings` has a `languages`
+    // table, so a top-level `languages` key is never `None` there.
 }

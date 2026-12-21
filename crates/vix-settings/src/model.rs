@@ -400,4 +400,84 @@ mod tests {
         assert_eq!(Environment::Staging.id(), "staging");
         assert_eq!(Environment::Production.id(), "production");
     }
+
+    #[test]
+    fn each_kind_has_its_label_port_and_next() {
+        let kinds = [Kind::Sqlite, Kind::Postgres, Kind::Mysql];
+        let labels: Vec<&str> = kinds.iter().map(|k| k.label()).collect();
+        assert_eq!(labels, ["sqlite", "postgres", "mysql"]);
+        let ports: Vec<&str> = kinds.iter().map(|k| k.default_port()).collect();
+        assert_eq!(ports, ["", "5432", "3306"]);
+        assert_eq!(Kind::Sqlite.next(), Kind::Postgres);
+        assert_eq!(Kind::Postgres.next(), Kind::Mysql);
+        assert_eq!(Kind::Mysql.next(), Kind::Sqlite, "the cycle closes");
+    }
+
+    #[test]
+    fn a_server_connection_needs_a_password_and_shows_its_access() {
+        let mut c = Connection {
+            kind: Kind::Sqlite,
+            ..Connection::default()
+        };
+        assert!(!c.needs_password(), "a file needs none");
+        c.kind = Kind::Postgres;
+        assert!(c.needs_password());
+        c.kind = Kind::Mysql;
+        assert!(c.needs_password());
+        assert_eq!(c.access_label(), "read-only");
+        c.writable = true;
+        assert_eq!(c.access_label(), "read-write");
+    }
+
+    #[test]
+    fn a_server_target_uses_the_kinds_port_when_none_is_set() {
+        let c = Connection {
+            kind: Kind::Postgres,
+            user: "u".into(),
+            host: "h".into(),
+            database: "d".into(),
+            ..Connection::default()
+        };
+        assert_eq!(c.target(), "u@h:5432/d");
+        let c = Connection {
+            port: "6000".into(),
+            ..c
+        };
+        assert_eq!(c.target(), "u@h:6000/d");
+    }
+
+    #[test]
+    fn environments_cycle_and_only_production_is_production() {
+        let mut e = Environment::Local;
+        let mut seen = Vec::new();
+        for _ in 0..Environment::ALL.len() {
+            seen.push(e);
+            e = e.next();
+        }
+        assert_eq!(seen, Environment::ALL, "next walks them in order");
+        assert_eq!(e, Environment::Local, "and back to the start");
+        let production: Vec<Environment> = Environment::ALL
+            .into_iter()
+            .filter(|e| e.is_production())
+            .collect();
+        assert_eq!(production, [Environment::Production]);
+    }
+
+    #[test]
+    fn the_default_capture_templates_and_target() {
+        let keys: Vec<String> = default_capture_templates()
+            .into_iter()
+            .map(|t| t.key)
+            .collect();
+        assert!(
+            keys.len() >= 5 && keys.contains(&"a".to_string()) && keys.contains(&"t".to_string()),
+            "{keys:?}"
+        );
+        let t: CaptureTemplate =
+            toml::from_str("key = \"x\"\ndescription = \"X\"\ntemplate = \"* %?\"\n").unwrap();
+        assert_eq!(
+            t.target, "cursor",
+            "a template with no target files at the cursor"
+        );
+    }
 }
