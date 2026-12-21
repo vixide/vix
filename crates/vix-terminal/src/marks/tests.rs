@@ -302,3 +302,108 @@ fn wrapped_rows_are_one_line_of_output() {
         Some("abcdefg\nh")
     );
 }
+
+/// What a fresh scanner finds in `bytes`, without the offsets.
+fn scan(bytes: &[u8]) -> Vec<Found> {
+    Scanner::default()
+        .feed(bytes)
+        .into_iter()
+        .map(|(_, f)| f)
+        .collect()
+}
+
+/// An OSC 133 body padded with `;x…` to `len` bytes.
+fn padded_mark(len: usize) -> Vec<u8> {
+    let mut body = b"133;A;".to_vec();
+    body.resize(len, b'x');
+    let mut bytes = b"\x1b]".to_vec();
+    bytes.extend(body);
+    bytes.push(0x07);
+    bytes
+}
+
+#[test]
+fn an_osc_body_of_up_to_64_bytes_is_read_and_a_longer_one_is_not_a_mark() {
+    assert_eq!(
+        scan(&padded_mark(OSC_KEEP)),
+        [Found::Mark(Mark::PromptStart)]
+    );
+    assert_eq!(scan(&padded_mark(OSC_KEEP + 1)), Vec::<Found>::new());
+    assert_eq!(scan(&padded_mark(200)), Vec::<Found>::new());
+}
+
+#[test]
+fn every_mark_letter_is_read() {
+    assert_eq!(
+        scan(b"\x1b]133;A\x07\x1b]133;B\x07\x1b]133;C\x07\x1b]133;D;2\x07\x1b]133;D\x07\x1b]133;Z\x07"),
+        [
+            Found::Mark(Mark::PromptStart),
+            Found::Mark(Mark::CommandStart),
+            Found::Mark(Mark::OutputStart),
+            Found::Mark(Mark::CommandEnd(Some(2))),
+            Found::Mark(Mark::CommandEnd(None)),
+        ]
+    );
+}
+
+#[test]
+fn a_second_escape_starts_the_sequence_again() {
+    assert_eq!(Scanner::default().feed(b"\x1b\x1bc"), [(3, Found::Reset)]);
+    assert_eq!(scan(b"\x1b[1\x1bc"), [Found::Reset], "an ESC inside a CSI");
+}
+
+#[test]
+fn private_modes_need_the_question_mark_first() {
+    assert_eq!(scan(b"\x1b[?1049h"), [Found::Mode(0)]);
+    assert_eq!(
+        scan(b"\x1b[1?h"),
+        Vec::<Found>::new(),
+        "a ? after a digit is not private"
+    );
+}
+
+#[test]
+fn only_a_plain_one_number_erase_is_an_erase() {
+    assert_eq!(scan(b"\x1b[2J"), [Found::Erase(2, 0)]);
+    assert!(scan(b"\x1b[2;3J").is_empty(), "several parameters");
+    assert_eq!(
+        scan(b"\x1b[1m"),
+        Vec::<Found>::new(),
+        "a colour is no erase"
+    );
+    assert_eq!(
+        scan(b"\x1b[\x182J"),
+        Vec::<Found>::new(),
+        "CAN cancels the sequence"
+    );
+}
+
+#[test]
+fn the_least_scrollback_keeps_marks_and_forget_drops_them() {
+    let (_, mut marks) = feed(24, MIN_SCROLLBACK, ZSH, 4096);
+    assert!(
+        marks.commands().count() > 0,
+        "two lines of scrollback are enough"
+    );
+    marks.forget();
+    assert_eq!(marks.commands().count(), 0);
+    let (_, none) = feed(24, MIN_SCROLLBACK - 1, ZSH, 4096);
+    assert_eq!(none.commands().count(), 0);
+}
+
+#[test]
+fn resizing_the_alternate_screen_counts_no_scrolled_lines() {
+    let mut p = parser(10, 80, 100);
+    let mut marks = ShellMarks::default();
+    marks.process(&mut p, b"\x1b[?1049h\x1b[10;1H");
+    marks.resize(&mut p, 4, 80);
+    assert_eq!(marks.scrolled(), 0);
+}
+
+#[test]
+fn lines_past_the_screen_are_left_out() {
+    let mut p = parser(5, 80, 100);
+    p.process(b"a\r\nb\r\nc\r\nd\r\ne");
+    assert_eq!(lines_text(&mut p, 0, 0, 6), "a\nb\nc\nd\ne\n");
+    assert_eq!(lines_text(&mut p, 0, 0, 4), "a\nb\nc\nd\ne");
+}
