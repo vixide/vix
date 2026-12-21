@@ -287,7 +287,7 @@
   </header>
   <div class="prose centered">
     <p class="small-print">
-      The current release is 3.4.0. <a href="/whats-new/">What’s new in 2.0</a>,
+      The current release is 3.4.0. <a href="/whats-new/">What’s new in 3.x and 2.0</a>,
       or <a href="/features/#new">the complete list</a>.
     </p>
     {#if newIn34.length > 0}

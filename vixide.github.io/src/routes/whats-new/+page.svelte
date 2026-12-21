@@ -1,7 +1,67 @@
 <script lang="ts">
   const docs = 'https://vixide.github.io/vix/';
 
-  // Every item is taken from the main repo's CHANGELOG.md ([2.0.0]) and
+  // Every 3.x item is taken from the main repo's CHANGELOG.md ([3.0.0] to
+  // [3.4.0]); keep the two in agreement.
+  const highlights3 = [
+    {
+      title: 'Undo a word at a time',
+      tag: '3.4',
+      text: 'Undo takes back a typed word, not a letter: characters typed in a row join one step until a space, a caret move, another kind of edit or a pause of a second, with several carets too, and Undo and Redo put every caret and selection back. The undo_pause_ms setting changes the pause; 0 brings back one step per character. The Vi keymap keeps its own undo units.',
+      href: `${docs}undo-store/index.html`
+    },
+    {
+      title: 'Your agent, kept in check',
+      tag: '3.4',
+      text: 'vix --mcp redacts credentials (cloud and Git-host tokens, private keys, password= values) from the file text it hands an agent, and logs each request without its contents. With --mcp-suggest an agent can propose an edit, which opens in the same hunk-by-hunk review as a coding agent’s writes and is dropped if the file changed meanwhile. Two commands install the server in Claude Code, and there are a Cursor plugin, a Gemini CLI extension and a Claude Desktop bundle.',
+      href: `${docs}mcp-server/index.html`
+    },
+    {
+      title: 'A terminal that knows your commands',
+      tag: '3.4',
+      text: 'zsh, bash and fish in Vix’s terminal mark each prompt as succeeded, failed or running, and Ctrl+Up and Ctrl+Down step between commands, without editing your startup files. vix FILE typed in that terminal opens the file in the Vix around it instead of starting a second one.',
+      href: `${docs}terminal/index.html`
+    },
+    {
+      title: 'Org as Emacs writes it',
+      tag: '3.3',
+      text: 'The agenda lays out a day, week or month as Emacs Org 9.8.7 does, with deadline warnings and overdue items carried to today. Files declare their own TODO keywords, repeating tasks move on when done, state changes are logged, #+STARTUP folds a file as it opens, and a file Emacs has locked is never written behind its back. Checked against more than a hundred cases recorded with Emacs itself.',
+      href: `${docs}org/index.html`
+    },
+    {
+      title: 'Tables you can point at',
+      tag: '3.3',
+      text: 'The Table Editor, Org Column View and the database results grid share one grid: click and drag to select, sort by several columns, resize and fit columns, and a right-click menu to copy rows as CSV, JSON or SQL. It reads only the rows on screen, so a 100,000-row CSV opens in about a tenth of a second.',
+      href: `${docs}edit-table/index.html`
+    },
+    {
+      title: 'Notes that keep their links',
+      tag: '3.3',
+      text: 'Markdown notes get backlinks and unlinked mentions, a health check for broken links and orphan notes, and link updates across the project when a note is renamed or moved. In a trusted workspace with markdown-oxide or Marksman installed, [[ completes wiki links and Go to Definition follows them.',
+      href: `${docs}markdown-preview/index.html`
+    },
+    {
+      title: 'Git, the IntelliJ way',
+      tag: '3.2',
+      text: 'Named changelists that commit, shelve and unshelve on their own; a three-pane merge editor (theirs, result, yours) for conflicts; optional Code Cleanup on commit; and a dependency view of what your workspace declares.',
+      href: `${docs}git-hunks-and-conflicts/index.html`
+    },
+    {
+      title: 'Notebooks and PDFs',
+      tag: '3.2',
+      text: 'An .ipynb opens as its cells with their saved outputs: edit, add, move, split and merge cells, and run them on a kernel in a build with the jupyter feature. A .pdf opens one page at a time in the terminal (with Poppler installed), with zoom, go to page and its text for search and copy.',
+      href: `${docs}jupyter/index.html`
+    }
+  ];
+
+  const more3 = [
+    ['Scripted sessions', 'vix --script FILE plays keys, typed text, actions and waits on screen text against a headless Vix, with screenshots, a JSON dump of its state and checks of saved bytes, and fails with the line that went wrong: smoke tests and demos without a terminal.'],
+    ['Programs that misbehave', 'A missing program is named with where to get it, instead of “No such file or directory”; helpers that hang are stopped, and output too large to be real is refused instead of filling memory.'],
+    ['Steady on long sessions', 'A frame no longer slows down as messages or undo history pile up, a Markdown file that is one long paragraph redraws only around the screen, and the grids read only the rows they show.'],
+    ['Stricter numbers (3.0)', '3.0 is a major version because out-of-range values became errors instead of quietly turning into a nearby value, across the vix-* crates and the script API. The changelog’s Breaking items list each one.']
+  ];
+
+  // Every 2.0 item is taken from the main repo's CHANGELOG.md ([2.0.0]) and
   // docs/whats-new-2-0/index.md; keep the three in agreement.
   const highlights = [
     {
@@ -55,7 +115,38 @@
 </script>
 
 <section class="section prose centered">
-  <h1>What’s new in Vix 2.0</h1>
+  <h1>What’s new in Vix</h1>
+  <p>
+    Vix is at 3.4. Below are the highlights of the 3.x releases, newest
+    first, then what 2.0 brought. Everything listed is built and tested;
+    where something needs a custom build or is partial, it says so. The full
+    record is the
+    <a href="https://github.com/vixide/vix/blob/main/CHANGELOG.md">changelog</a>.
+  </p>
+</section>
+
+<section class="section" aria-labelledby="highlights3-heading">
+  <header class="section-heading">
+    <h2 id="highlights3-heading">New in 3.x</h2>
+  </header>
+  <div class="prose centered">
+    <ul>
+      {#each highlights3 as item (item.title)}
+        <li>
+          <strong><a href={item.href}>{item.title}</a></strong>{item.tag ? ` (${item.tag})` : ''} — {item.text}
+        </li>
+      {/each}
+    </ul>
+    <ul>
+      {#each more3 as [title, text] (title)}
+        <li><strong>{title}</strong> — {text}</li>
+      {/each}
+    </ul>
+  </div>
+</section>
+
+<section class="section prose centered">
+  <h2>What’s new in Vix 2.0</h2>
   <p>
     2.0 takes Vix off your own machine and out of your own chair: edit a
     folder on another machine, edit the same file with other people, chat
