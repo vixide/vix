@@ -531,3 +531,73 @@ fn ai_command_line_does_not_reexpand_file_placeholder_inside_prompt() {
         )
     );
 }
+
+/// Tab's text: a tab for `indent_style = "tabs"`, else that many spaces,
+/// at least one.
+#[test]
+fn indent_string_follows_the_style_and_width() {
+    let mut s = Settings::default();
+    s.indent_style = "spaces".into();
+    s.tab_width = 3;
+    assert_eq!(s.indent_string(), "   ");
+    s.tab_width = 0;
+    assert_eq!(s.indent_string(), " ", "a zero width is one space");
+    s.indent_style = "tabs".into();
+    assert_eq!(s.indent_string(), "\t");
+}
+
+/// `{file}` before `{prompt}` in the template: each is replaced where it is.
+#[cfg(not(windows))]
+#[test]
+fn ai_command_line_fills_a_file_placeholder_that_comes_first() {
+    let mut s = Settings::default();
+    s.ai_command = "tool --in {file} --ask {prompt}".into();
+    assert_eq!(
+        s.ai_command_line("why", "/tmp/x"),
+        "tool --in '/tmp/x' --ask 'why'"
+    );
+}
+
+/// The default read-only paths cover the dependency trees the spec names.
+#[test]
+fn the_default_read_only_paths_cover_dependency_trees() {
+    let paths = Settings::default().editor_behavior.read_only_paths;
+    for p in ["~/.cargo/registry/**", "/nix/store/**"] {
+        assert!(paths.iter().any(|q| q == p), "{p} in {paths:?}");
+    }
+    assert!(paths.iter().all(|p| !p.is_empty()));
+}
+
+/// The files next to `config.toml` are named for what they hold, and a
+/// save loads back (the tests' user folders are throwaway, isolated-user-dirs).
+#[test]
+fn the_user_files_sit_beside_the_config_and_a_save_loads_back() {
+    let config = Settings::config_path().expect("a config path");
+    assert_eq!(
+        config.file_name().and_then(|n| n.to_str()),
+        Some("config.toml")
+    );
+    let dir = config.parent().expect("a config folder").to_path_buf();
+    assert_eq!(Settings::themes_dir(), Some(dir.join("themes")));
+    assert_eq!(Settings::scripts_dir(), Some(dir.join("scripts")));
+    assert_eq!(
+        Settings::plugins_lock_path(),
+        Some(dir.join("plugins.lock"))
+    );
+    assert_eq!(
+        Settings::user_dictionary_path(),
+        Some(dir.join("user_dictionary.txt"))
+    );
+    assert_eq!(Settings::macros_path(), Some(dir.join("macros.toml")));
+    assert_eq!(
+        Settings::keybindings_path(),
+        Some(dir.join("keybindings.toml"))
+    );
+    let data = Settings::data_dir().expect("a data folder");
+    assert!(data.components().count() > 1, "{data:?}");
+    let mut s = Settings::default();
+    s.tab_width = 7;
+    s.save().expect("saved");
+    assert_eq!(Settings::try_load().expect("loaded").tab_width, 7);
+    assert_eq!(Settings::load().tab_width, 7);
+}
