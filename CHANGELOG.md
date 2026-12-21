@@ -6,6 +6,8 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Fixed: the Org agenda opens more than twice as fast over many large Org files (142 ms instead of 336 ms for the day over 500 files and 21 MB): it no longer rescans a whole file for `#+CATEGORY:` once per heading (T1018).
+
 - Contributors: `tui/tests/trust_probe.rs` (ignored, run by hand) runs every action in an untrusted sandbox workspace with logging stand-ins for 58 programs and lists which actions start one; the first run's findings, none a gap under the trust model, are in `spec/security` (T1059, step 1).
 
 - Contributors: `cargo bench -p vix-editor-core --bench session_replay` replays a fixed 679-step editing session (typing, deleting, multi-caret edits, paste, undo, redo, folds, diagnostics) over a 10,000-line Unicode file and prints the p99 single step; `tests/session_replay.rs` checks the same trace against a `String` model after every step (T1024).

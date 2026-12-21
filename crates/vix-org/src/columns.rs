@@ -8,8 +8,7 @@
 //! `#+COLUMNS:` wins over a hardcoded default), building the display table,
 //! recomputing+rewriting summary values into property drawers, single-cell edits,
 //! and the `#+BEGIN: columnview` dynamic-block capture. It has no notion of a live
-//! editor or cursor beyond the 0-based line numbers callers already use elsewhere
-//! in this crate.
+//! editor or cursor beyond the 0-based line numbers callers already use elsewhere in this crate.
 //!
 //! All functions are pure so they can be unit-tested without a live editor.
 
@@ -58,8 +57,7 @@ const KEYWORDS: &[&str] = &[
     "INPROGRESS",
 ];
 
-/// One `%[WIDTH]PROPERTY[(TITLE)]{SUMMARY}` token inside a `#+COLUMNS`/`:COLUMNS:`
-/// spec.
+/// One `%[WIDTH]PROPERTY[(TITLE)]{SUMMARY}` token inside a `#+COLUMNS`/`:COLUMNS:` spec.
 #[expect(
     clippy::expect_used,
     reason = "fixed regex literal, compiled once and covered by tests"
@@ -72,13 +70,11 @@ static COL_TOKEN: LazyLock<Regex> = LazyLock::new(|| {
 /// One parsed column definition from a `COLUMNS` spec.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ColumnDef {
-    /// The property name to display (a special property like `ITEM`, or an
-    /// arbitrary entry property).
+    /// The property name to display (a special property like `ITEM`, or an arbitrary entry property).
     pub property: String,
     /// The column header, if given; defaults to `property` when absent.
     pub title: Option<String>,
-    /// The column's fixed display width, if given; auto-width from content
-    /// when absent.
+    /// The column's fixed display width, if given; auto-width from content when absent.
     pub width: Option<u16>,
     /// The raw summary-type token (e.g. `"+"`, `"X/"`, `":mean"`, `"est+"`),
     /// if this column rolls up a recursive summary for parent headings.
@@ -178,8 +174,7 @@ fn tokenize_quoted(s: &str) -> Vec<String> {
 }
 
 /// Scan `drawer_lines` for `:PROPERTY_ALL:` lines (Org's allowed-value lists),
-/// tokenizing each value list (quoted-with-spaces tokens count as one value;
-/// see `tokenize_quoted`, private).
+/// tokenizing each value list (quoted-with-spaces tokens count as one value; see `tokenize_quoted`, private).
 #[must_use]
 pub fn parse_all_values(drawer_lines: &[&str]) -> BTreeMap<String, Vec<String>> {
     let mut map = BTreeMap::new();
@@ -202,8 +197,7 @@ pub fn parse_all_values(drawer_lines: &[&str]) -> BTreeMap<String, Vec<String>> 
     map
 }
 
-/// The hardcoded fallback spec when no `COLUMNS` definition applies anywhere:
-/// `%ITEM %TODO %PRIORITY %TAGS`.
+/// The hardcoded fallback spec when no `COLUMNS` definition applies anywhere: `%ITEM %TODO %PRIORITY %TAGS`.
 fn default_columns_spec() -> ColumnsSpec {
     let plain = |property: &str| ColumnDef {
         property: property.to_string(),
@@ -382,8 +376,7 @@ fn direct_children(lines: &[&str], h: usize) -> Vec<usize> {
 }
 
 /// Split a headline's post-stars text into its keyword by `sets` (the file's
-/// `#+TODO` sets, T1010) and the remaining body, as column view shows and
-/// edits them.
+/// `#+TODO` sets, T1010) and the remaining body, as column view shows and edits them.
 fn split_keyword_generic<'a>(sets: &[TodoSet], rest: &'a str) -> (&'a str, &'a str) {
     let (kw, body) = keywords::split(sets, rest);
     (kw.unwrap_or_default(), body.trim_start())
@@ -497,13 +490,26 @@ fn category_from_filename(file_name: Option<&str>) -> String {
 /// `CATEGORY`: inherited from the entry's own drawer, then its ancestors, then
 /// a file-level `#+CATEGORY:` keyword, then the filename without extension.
 pub(crate) fn category_value(lines: &[&str], h: usize, file_name: Option<&str>) -> String {
+    inherited_category(lines, h).unwrap_or_else(|| file_category(lines, file_name))
+}
+
+/// Headline `h`'s `CATEGORY` property, its own or the nearest ancestor's.
+pub(crate) fn inherited_category(lines: &[&str], h: usize) -> Option<String> {
     let mut cur = Some(h);
     while let Some(c) = cur {
         if let Some(v) = property_value_opt(lines, c, "CATEGORY") {
-            return v;
+            return Some(v);
         }
         cur = parent_headline(lines, c);
     }
+    None
+}
+
+/// The category of a headline with no `CATEGORY` property: the file's
+/// first non-empty `#+CATEGORY:`, else the name from `file_name`. The same
+/// for every headline of a file, so a caller listing many works it out once
+/// (T1018: per headline it made the agenda quadratic in a file's length).
+pub(crate) fn file_category(lines: &[&str], file_name: Option<&str>) -> String {
     for line in lines {
         let t = line.trim();
         // `t.get(..11)` (T559, same reasoning as above): proves offset 11
@@ -521,8 +527,7 @@ pub(crate) fn category_value(lines: &[&str], h: usize, file_name: Option<&str>) 
 }
 
 /// The line one past the end of headline `h`'s own *entry* text (its body up
-/// to the next headline of any level — unlike a subtree, this excludes
-/// children).
+/// to the next headline of any level — unlike a subtree, this excludes children).
 fn entry_end(lines: &[&str], h: usize) -> usize {
     let mut i = next(h);
     while i < lines.len() && crate::headline_level(line_at(lines, i)).is_none() {
@@ -547,8 +552,7 @@ fn entry_timestamp(lines: &[&str], h: usize, active: bool) -> String {
             continue;
         }
         // `CLOCK:` lines and planning lines hold keyword timestamps, which
-        // Org's TIMESTAMP/TIMESTAMP_IA ("the first keyword-less timestamp")
-        // skip.
+        // Org's TIMESTAMP/TIMESTAMP_IA ("the first keyword-less timestamp") skip.
         let t = line.trim_start();
         if ["CLOCK:", "SCHEDULED:", "DEADLINE:", "CLOSED:"]
             .iter()
@@ -698,8 +702,7 @@ fn numeric_values(values: &[&str]) -> Vec<f64> {
         .collect()
 }
 
-/// Default number rendering for summaries (Rust `Display`, so `3` stays `3`
-/// and `1.5` stays `1.5`).
+/// Default number rendering for summaries (Rust `Display`, so `3` stays `3` and `1.5` stays `1.5`).
 fn format_plain_number(n: f64) -> String {
     format!("{n}")
 }
@@ -1007,8 +1010,7 @@ fn age_reduce(values: &[&str], op: &AgeOp) -> String {
 /// approximate mean (`(low+high)/2`) and variance (`((high-low)/4)^2`,
 /// treating the range as a pragmatic ~95%-interval approximation — *not*
 /// Org's exact Calc statistics, which are out of scope here), then reporting
-/// `mean - 2*sqrt(variance_sum)` .. `mean + 2*sqrt(variance_sum)`, rounded to
-/// one decimal.
+/// `mean - 2*sqrt(variance_sum)` .. `mean + 2*sqrt(variance_sum)`, rounded to one decimal.
 fn est_combine(values: &[&str]) -> String {
     let mut mean_sum = 0.0f64;
     let mut var_sum = 0.0f64;
@@ -1084,8 +1086,7 @@ struct RollupCtx<'a> {
 }
 
 /// Post-order (deepest first) recursive rollup: fill `display` for `h` and
-/// every descendant, and record any write-back-eligible summary cells into
-/// `pending`.
+/// every descendant, and record any write-back-eligible summary cells into `pending`.
 fn visit(
     h: usize,
     ctx: &RollupCtx<'_>,
@@ -1340,8 +1341,7 @@ bitflags::bitflags! {
     /// [`DblockParams`]'s independent on/off switches (T149), mirroring
     /// Org's own `:vlines`/`:skip-empty-rows`/`:indent`/`:link` dblock
     /// parameters — grouping them into a plain sub-struct would only
-    /// relocate `clippy::struct_excessive_bools`, not the shape of the
-    /// syntax being parsed.
+    /// relocate `clippy::struct_excessive_bools`, not the shape of the syntax being parsed.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub struct DblockFlags: u8 {
         /// Whether `:vlines t` was given.
@@ -2121,8 +2121,7 @@ CLOCK: [2026-08-12 Wed 09:00]--[2026-08-12 Wed 09:15] =>  0:15
     // was actually a char *boundary* -- a multi-byte character straddling
     // it panicked the slice before the keyword comparison even ran, on a
     // line that doesn't even match. These lines are exactly long enough in
-    // bytes to reach the checked offset only by way of a multi-byte
-    // character sitting right at it.
+    // bytes to reach the checked offset only by way of a multi-byte character sitting right at it.
 
     #[test]
     fn file_level_columns_spec_does_not_panic_on_a_multibyte_char_at_the_checked_offset() {
