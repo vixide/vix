@@ -13794,7 +13794,12 @@ a read-only study of tuancris/osiris at `dfbd283` (0.2.2). Ideas only; no code
 is taken. Order: T1061 (small), then T1060, then T1059; T1062 needs the
 maintainer.
 
-- [ ] **T1059 — Every action declares what trust it needs.** Today each
+- [ ] **T1059 — Every action declares what trust it needs.** (Step 1 done
+  2026-12-20: `tui/tests/trust_probe.rs` and its table in `spec/security`,
+  "Which actions start programs": 19 of 1,070 actions start a program in an
+  untrusted workspace, each an explicit action running your own command or
+  `git`/`jj`, so no gap to fix first; Git's obedience to a copied
+  `.git/config` is recorded as an open risk.) Today each
   feature that needs a trusted workspace calls `App::workspace_trusted()`
   itself (`tui/src/app/acp.rs`, `http.rs`, `jupyter.rs`,
   `native_agents.rs`, …); nothing lists the actions, so a new action that

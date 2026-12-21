@@ -6,6 +6,8 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Contributors: `tui/tests/trust_probe.rs` (ignored, run by hand) runs every action in an untrusted sandbox workspace with logging stand-ins for 58 programs and lists which actions start one; the first run's findings, none a gap under the trust model, are in `spec/security` (T1059, step 1).
+
 - Contributors: `cargo bench -p vix-editor-core --bench session_replay` replays a fixed 679-step editing session (typing, deleting, multi-caret edits, paste, undo, redo, folds, diagnostics) over a 10,000-line Unicode file and prints the p99 single step; `tests/session_replay.rs` checks the same trace against a `String` model after every step (T1024).
 
 - Contributors: [`spec/audit-decisions`](spec/audit-decisions/index.md) lists what is by design, what won't be fixed and what not to report, each with the decision and a test, and how to run an audit; `AGENTS.md` points agents to it before reporting, and `scripts/check-docs` checks every row's test exists (T1049).

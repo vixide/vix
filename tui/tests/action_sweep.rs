@@ -614,6 +614,19 @@ fn in_sandbox(test: &str, body: fn(&Path)) {
 
 /// [`in_sandbox`] for a test in `module` (another sweep's module path).
 pub(super) fn in_sandbox_at(module: &str, test: &str, body: fn(&Path)) {
+    in_sandbox_with(module, test, &[], body);
+}
+
+/// The variable naming the file the logging stand-ins of
+/// [`in_sandbox_with`] append to: one line per run, the program's name and
+/// its arguments.
+pub(super) const PROBE_LOG_VAR: &str = "VIX_TRUST_PROBE_LOG";
+
+/// [`in_sandbox_at`] with a logging stand-in on the sandbox's `PATH` for
+/// each name in `shims` (T1059's trust probe): a shell script that appends
+/// its name and arguments to the file in [`PROBE_LOG_VAR`] and does nothing
+/// else.
+pub(super) fn in_sandbox_with(module: &str, test: &str, shims: &[&str], body: fn(&Path)) {
     if std::env::var_os(SANDBOX_VAR).is_some() {
         let progress = PathBuf::from(std::env::var_os(PROGRESS_VAR).unwrap());
         body(&progress);
@@ -644,6 +657,18 @@ pub(super) fn in_sandbox_at(module: &str, test: &str, body: fn(&Path)) {
         std::fs::write(&docker, FAKE_DOCKER).unwrap();
         std::fs::set_permissions(&docker, std::fs::Permissions::from_mode(0o755)).unwrap();
     }
+    #[cfg(unix)]
+    for name in shims {
+        use std::os::unix::fs::PermissionsExt;
+        let shim = empty_path.join(name);
+        std::fs::write(
+            &shim,
+            format!("#!/bin/sh\necho \"{name} $*\" >> \"${PROBE_LOG_VAR}\"\n"),
+        )
+        .unwrap();
+        std::fs::set_permissions(&shim, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let probe_log = base.join("probe.log");
     std::fs::write(
         home.join(".gitconfig"),
         "[user]\n\tname = Sweep\n\temail = sweep@example.invalid\n[init]\n\tdefaultBranch = main\n",
@@ -651,10 +676,16 @@ pub(super) fn in_sandbox_at(module: &str, test: &str, body: fn(&Path)) {
     .unwrap();
     let progress = base.join("progress");
     let mut child = Command::new(std::env::current_exe().unwrap())
-        .args(["--exact", &crate::test_path(module, test), "--nocapture"])
+        .args([
+            "--exact",
+            &crate::test_path(module, test),
+            "--nocapture",
+            "--include-ignored",
+        ])
         .current_dir(&home)
         .env(SANDBOX_VAR, "1")
         .env(PROGRESS_VAR, &progress)
+        .env(PROBE_LOG_VAR, &probe_log)
         .env("PATH", &empty_path)
         .env("HOME", &home)
         .env("XDG_CONFIG_HOME", &config)
