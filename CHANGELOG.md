@@ -6,6 +6,8 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Fixed: **Org → Roam → Graph** builds in linear time: each node's id was found by searching every node, so 4,000 nodes took 71 ms where they now take 8 ms.
+
 - Docs: the VS Code guide no longer says Move Line Up/Down has no key: `Alt+Up` and `Alt+Down` move the line in every keymap, the VS Code ones included, and the VS Code migration ledger now marks them the same as VS Code, with a test under both VS Code keymaps.
 
 - Fixed: **Tools → Notes → Notes Health Check** and **Note Backlinks** stay fast in a large notes folder: over 8,000 notes the check took about 17 s, now about 50 ms. Each link was resolved by searching every note's name, and the orphan check asked every note whether any other note linked to it; the notes are now indexed by name once.
