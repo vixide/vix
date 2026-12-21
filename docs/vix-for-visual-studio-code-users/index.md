@@ -53,10 +53,10 @@ status and the test that proves it. The keys are checked against VS Code
 
 | Status | Keys | Tasks and launch configurations | Settings | Run Z audit | All |
 |---|---:|---:|---:|---:|---:|
-| same | 33 | 12 | 17 | 6 | 68 |
+| same | 35 | 12 | 17 | 6 | 70 |
 | different key | 6 | 0 | 0 | 0 | 6 |
 | left out by decision | 0 | 4 | 2 | 2 | 8 |
-| missing | 14 | 1 | 0 | 0 | 15 |
+| missing | 12 | 1 | 0 | 0 | 13 |
 | **All** | 53 | 17 | 19 | 8 | 97 |
 
 <!-- vscode-ledger:end -->
@@ -97,8 +97,7 @@ Credit where due:
   `.vix/run.toml`: `launch.json` and `tasks.json` are imported once, and only
   a documented subset (no extension task types, no `attach` or compound
   launches, no variables but `${workspaceFolder}`); see
-  [Debug targets](../debugger/index.md#debug-targets). **Move Line Up/Down**
-  is menu-only (**Edit**) for now, with no keybinding in any keymap.
+  [Debug targets](../debugger/index.md#debug-targets).
 - **The extension marketplace.** Fifty thousand extensions cover long-tail
   needs Vix never will. If your workflow depends on a specific extension
   (Jupyter, remote containers, a proprietary language pack), VS Code keeps it.

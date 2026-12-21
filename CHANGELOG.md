@@ -6,6 +6,8 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Docs: the VS Code guide no longer says Move Line Up/Down has no key: `Alt+Up` and `Alt+Down` move the line in every keymap, the VS Code ones included, and the VS Code migration ledger now marks them the same as VS Code, with a test under both VS Code keymaps.
+
 - Fixed: **Tools → Notes → Notes Health Check** and **Note Backlinks** stay fast in a large notes folder: over 8,000 notes the check took about 17 s, now about 50 ms. Each link was resolved by searching every note's name, and the orphan check asked every note whether any other note linked to it; the notes are now indexed by name once.
 
 - Fixed: Org Column View opens in milliseconds on a large file: for 5,000 headlines it took 11.6 s (14.6 s with a `CATEGORY` column), now 18 ms. Each cell read the whole file again for its `#+TODO:` keywords and its category; they are now read once per table. An `ALLTAGS` column (570 ms) and a summary column such as `%EFFORT{:}` (1.0 s, from writing each total back by rebuilding the whole file) take about 12 ms now too.
