@@ -225,6 +225,7 @@ impl Browser {
     /// pasted password for its next connect.
     fn save_form(&mut self) {
         let conn = self.form.to_connection();
+        let warning = connect::tls_hostname_warning(&conn, self.form_environment);
         let name = conn.name.clone();
         let old_name = match self.form.editing {
             Some(i) if i < self.connections.len() => self
@@ -263,6 +264,7 @@ impl Browser {
         }
         self.dirty.connections = true;
         self.view = View::Connections;
+        self.message = warning;
     }
 
     /// Keys on the password prompt. Typed characters go to
@@ -399,17 +401,13 @@ impl Browser {
             }
             ConnectOutcome::Connected { session, tunnel } => {
                 self.finish_connected(pending.conn.clone(), session, tunnel);
-                // Save the just-entered password for next time, if the
-                // connection opted in and we actually connected — checked
-                // after, exactly like the old synchronous path, so a
-                // keyring-save failure's message can still overwrite the
-                // "connected" one below it (T545's existing behavior).
-                if pending.conn.store_keyring
-                    && !pending.password.is_empty()
-                    && self.conn.is_some()
-                    && !secret::store(&pending.conn, &pending.password)
+                // Save the password after connecting so a keyring failure can
+                // overwrite the "connected" message (T545).
+                if self.conn.is_some()
+                    && let Some(msg) =
+                        connect::post_connect_warning(&pending.conn, None, &pending.password)
                 {
-                    self.message = Some(t!("msg.db_keyring_save_failed").to_string());
+                    self.message = Some(msg);
                 }
             }
         }
@@ -438,7 +436,8 @@ impl Browser {
             Ok((_, rows)) => {
                 self.tree = catalog::Tree::from_objects(&object_triples(rows));
                 self.load_columns(conn.kind);
-                self.message = Some(t!("msg.db_connected", name = conn.name).to_string());
+                let env = self.environment_of(&conn.name);
+                self.message = Some(connect::connected_message(&conn, env));
                 self.conn = Some(conn);
                 self.view = View::Workbench;
                 self.focus = Pane::Editor;

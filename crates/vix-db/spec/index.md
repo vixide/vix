@@ -684,6 +684,41 @@ From the [dbjoy](https://github.com/agustind/dbjoy) reading
   password typed on the prompt — so it is written to the OS keyring only
   when **Save to keyring** is on, and the credential waterfall applies on
   every later connect.
+- **Allow-listed connection labels and URL secret redaction (T1076).** Every
+  displayed connection label comes from an allow-list of non-secret fields —
+  `Connection::target` in `crates/vix-settings/src/model.rs` (`file` for
+  `SQLite`, `user@host:port/database` for server engines), `name` in the
+  workbench title, and `{name, kind, environment, database}` in MCP
+  `db_connections` (`tui/src/mcp.rs`) — never a raw URL or query string. The
+  in-memory session query log (`db::store::Log`) records only statement text,
+  duration, row count, outcome and origin, and `Session`'s `Debug` output
+  omits its held URL like `CancelHandle`. Driver connect errors in the session
+  worker, server-side cancel, whole-table export and MCP read-only queries
+  pass through `connect::redact_url_secret`
+  (`crates/vix-db/src/connect.rs::redact_url_secret`, forwarded by
+  `session::redact_url_secret`), which replaces the full URL, masks any inline
+  `scheme://user:secret@host` authority password and any secret query
+  parameter (`password`, `sslpassword`, `pass`, `pwd`, `passphrase`, `secret`,
+  `token`, `access_token`, `api_key`, case-insensitively) in the message, and
+  scrubs bare occurrences of every secret found in the URL's authority or
+  secret query parameters in both percent-encoded and percent-decoded form.
+- **Production TLS hostname-verification warning (T1076).** For a connection
+  in `Environment::Production` on `PostgreSQL` or `MySQL` without an SSH
+  tunnel (`!tunnel::wanted`) targeting a non-local host
+  (`!connect::is_local_host`), `connect::tls_hostname_warning`
+  (`crates/vix-db/src/connect.rs::tls_hostname_warning`, backed by
+  `crates/vix-db/src/connect.rs::needs_tls_hostname_warning` and
+  `crates/vix-db/src/connect.rs::verifies_tls_hostname`) warns on the status
+  line when saving the connection form, opening a workbench session, or
+  connecting a schema-compare target whenever `sslmode` does not verify the
+  server hostname — i.e. when `sslmode` is empty, `disable`/`disabled`,
+  `allow`, `prefer`/`preferred`, `require`/`required`, or
+  `verify-ca`/`verify_ca` instead of `verify-full` (`PostgreSQL`) or
+  `VERIFY_IDENTITY` (`MySQL`). Local hosts (`localhost`, `*.localhost`,
+  `127.0.0.0/8`, `::1`, IPv4-mapped loopback, Unix socket paths starting with
+  `/`, empty host), SSH-tunneled connections, `SQLite`, and non-`production`
+  environments do not warn. Covered by
+  `tui/tests/db_smoke.rs::remote_production_connection_warns_without_verify_full_and_redacts_query_secrets`.
 
 ## dbjoy-inspired: Copy for AI (T782)
 

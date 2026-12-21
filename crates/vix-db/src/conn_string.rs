@@ -672,4 +672,24 @@ mod tests {
             }
         }
     }
+
+    #[test]
+    fn secret_query_and_libpq_options_never_leak_into_connection_or_ignored_values() {
+        let p = ok(
+            "postgres://joel:authpw@db.example.com:5432/app?password=querypw&sslpassword=keypw&sslmode=require",
+        );
+        assert_eq!(p.connection.target(), "joel@db.example.com:5432/app");
+        let dbg = format!("{:?}", p.connection);
+        for secret in ["authpw", "querypw", "keypw"] {
+            assert!(!dbg.contains(secret), "{secret} leaked in {dbg}");
+        }
+        assert_eq!(p.ignored, vec!["sslpassword".to_string()]);
+
+        let q = ok("host=db.example.com user=joel password='pw1' sslpassword='pw2'");
+        let qdbg = format!("{:?}", q.connection);
+        for secret in ["pw1", "pw2"] {
+            assert!(!qdbg.contains(secret), "{secret} leaked in {qdbg}");
+        }
+        assert_eq!(q.ignored, vec!["sslpassword".to_string()]);
+    }
 }

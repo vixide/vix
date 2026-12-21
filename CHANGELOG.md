@@ -6,6 +6,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Fixed: database connect errors now redact secret URL query parameters (`?password=`, `?sslpassword=`, tokens, and percent-decoded forms) as well as authority passwords, `Session`'s `Debug` output omits its URL, and remote `production` `PostgreSQL`/`MySQL` connections warn when TLS does not verify the server hostname (`verify-full` / `VERIFY_IDENTITY`) without blocking local or SSH-tunneled workflows (T1076).
 - Contributors: `scripts/check-shell` (`scripts/check` and `scripts/ci shellcheck` on all three forges) runs `shellcheck -x --severity=warning` across every shell script in `scripts/` and `bin/`, with seven warnings fixed and a self-test in `scripts/test-check-shell` (T1078).
 
 - Fixed: **Tools → Notes → Notes Health Check** and **Note Backlinks** stay fast in a large notes folder: over 8,000 notes the check took about 17 s, now about 50 ms. Each link was resolved by searching every note's name, and the orphan check asked every note whether any other note linked to it; the notes are now indexed by name once.
