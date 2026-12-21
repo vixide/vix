@@ -2226,6 +2226,13 @@ table, the file's category once, and the inherited categories in one pass
 down the file with a stack of open ancestors; its tests check it against the
 per-cell functions on a nested file with its own keywords.
 
+A second pass the same day: each heading's inherited `CATEGORY` property
+was still found by climbing back up the file from that heading, which for a
+top-level heading is all the way to the top. `columns::inherited_categories`
+(shared with Column View, below) finds them all in one pass down the file.
+With the 1-minute load at 67 to 69, so these read high: the day agenda 94.5 ms
+(was 142), the week 123 ms (was 146), the day's layout alone 64 ms (was 115).
+
 ### The replayed session (T1024, measured 2026-12-20)
 
 `cargo bench -p vix-editor-core --bench session_replay -- --warm-up-time 1

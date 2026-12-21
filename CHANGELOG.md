@@ -12,7 +12,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Changed: restoring a session no longer parses every tab for syntax highlighting up front; each tab parses the first time it is shown. Restoring 50 files of 1 MiB now takes 61 ms to the first screen and 71 MiB of memory, down from 277 ms and 681 MiB (T1039).
 
-- Fixed: the Org agenda opens more than twice as fast over many large Org files (142 ms instead of 336 ms for the day over 500 files and 21 MB): it no longer rescans a whole file for `#+CATEGORY:` once per heading (T1018).
+- Fixed: the Org agenda opens more than three times as fast over many large Org files (about 95 ms instead of 336 ms for the day over 500 files and 21 MB): it no longer rescans a whole file for `#+CATEGORY:` once per heading, nor climbs back up the file for each heading's inherited category (T1018).
 
 - Contributors: `tui/tests/trust_probe.rs` (ignored, run by hand) runs every action in an untrusted sandbox workspace with logging stand-ins for 58 programs and lists which actions start one; the first run's findings, none a gap under the trust model, are in `spec/security` (T1059, step 1).
 

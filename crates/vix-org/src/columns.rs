@@ -21,6 +21,7 @@ use std::sync::LazyLock;
 use regex::Regex;
 
 mod facts;
+pub(crate) use facts::inherited_categories;
 
 /// Special property names resolved from the entry itself rather than looked up
 /// in its `:PROPERTIES:` drawer. Matched case-insensitively.
@@ -316,8 +317,7 @@ fn own_property_drawer(lines: &[&str], h: usize) -> Option<(usize, usize)> {
     }
 }
 
-/// The value of property `key` (case-insensitive) inside `drawer` lines, only
-/// if present and non-empty.
+/// The value of property `key` (case-insensitive) inside `drawer` lines, only if present and non-empty.
 fn property_value_in_drawer(drawer: &[&str], key: &str) -> Option<String> {
     for line in drawer {
         let t = line.trim();
