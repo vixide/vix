@@ -1208,3 +1208,12 @@ KDAB
 qmetaobject
 macdeployqt
 windeployqt
+# OpenEMR Rust study (spec/lessons/openemr-rust)
+openemr
+openehr
+OEMR
+gacl
+revinclude
+multiset
+lettre
+sslpassword

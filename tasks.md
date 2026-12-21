@@ -14056,6 +14056,91 @@ for a stable Qt Bridge for Rust and the maintainer; T1072 and T1073 need a yes.
   named in the install docs; the crates.io page says that building needs Qt
   6.10 or later and a C++ toolchain.
 
+## Run OEMR — lessons from openemr-rust (2026-12-21)
+
+Source: [`spec/lessons/openemr-rust`](spec/lessons/openemr-rust/index.md), a
+read-only study of `openemr-rust/openemr-rust` at `e1a542e8` (and its local
+audit and test-timing notes at `38dd9ea`). Ideas only; no code, schema or
+fixture is taken (`openemr-rust` is `GPL-3.0-or-later`). Suggested order:
+T1078 and T1076 first (small hygiene wins), then T1077 and T1080, then T1079,
+then T1075, and T1074 only when a SMART Backend Services partner needs it.
+T1049 (audit decisions) and T1061 (non-affiliation line) are already done on
+`821da468`.
+
+- [ ] **T1074 — SMART Backend Services `private_key_jwt` in `vix-fhir`.**
+  `crates/vix-fhir/spec/index.md` implements `oauth_client_secret` only; a
+  server that accepts only asymmetric `private_key_jwt` cannot be used (left
+  deferred by T812 until needed). Acceptance: gated on a real partner or
+  independent test server; `RS384` and `ES384` signed client assertions built
+  with `aws-lc-rs` (no `ring`, `tui/tests/post_quantum.rs` stays green),
+  endpoint discovery through `.well-known/smart-configuration`, least-privilege
+  `system/` scopes, fresh `jti` per assertion, and private keys read from an
+  env-named path (`FHIR_*`) never stored in `.vix/fhir.json`; tests verify
+  valid assertions and rejection of wrong key, expired/replayed `jti`, and
+  wrong `aud`.
+
+- [ ] **T1075 — Read FHIR `CapabilityStatement` and SMART configuration before
+  writes.** Left open in T807 (`crates/vix-fhir/spec/index.md`): Vix does not
+  check what FHIR version, write interactions, or auth methods a server
+  advertises. Acceptance: cache `GET [base]/metadata` (and SMART discovery
+  when authenticated) per profile in memory only (cleared by
+  `tools.fhir_clear`), show advertised FHIR version and auth methods in the
+  FHIR write confirmation or status line, and warn before sending an
+  unsupported interaction or versioned `If-Match` update; loopback tests cover
+  matching, unsupported, missing, and malformed capability documents.
+
+- [ ] **T1076 — `vix-db` URL display redaction and `verify-full` TLS warning.**
+  `openemr-rust`'s 2026-12-07 audit (`38dd9ea`) caught `?password=` leaking
+  when URL redaction masked only the authority, and its `OS1.4` rejects
+  `sslmode=require` and `verify-ca` in production because neither checks the
+  hostname. Acceptance: audit every `vix-db` display, error and query-log path
+  to confirm connection labels come from an allow-list of non-secret fields
+  (scheme, host, port, database, user, never raw URL query strings); add tests
+  with both authority credentials and `?password=`/`?sslpassword=` query
+  parameters asserting no secret appears; warn clearly on remote `production`
+  connections whose TLS mode is empty, `prefer`, `require`, or `verify-ca`
+  (without breaking local or tunneled workflows); update
+  `crates/vix-db/spec/index.md`.
+
+- [ ] **T1077 — Measure dev/test `opt-level` overrides and release
+  `overflow-checks`.** `openemr-rust` cut its OAuth integration test binary
+  from 70.8 s to 30.2 s by setting `opt-level = 3` on slow pure-Rust crypto
+  crates in `[profile.dev.package.*]` and sets `overflow-checks = true` in
+  `[profile.release]`. Acceptance: profile the slowest `cargo test` crates on
+  a quiet machine and benchmark whether targeted `[profile.dev.package.*]`
+  `opt-level = 2|3` overrides beat their cold-compile cost; measure the size
+  and speed impact of `[profile.release] overflow-checks = true` against the
+  current `opt-level = "z"` baseline (coordinate with T1060) and record the
+  decision and numbers in `docs/performance/index.md`.
+
+- [ ] **T1078 — Enforce `shellcheck --severity=warning` on `scripts/`.** Vix
+  shell scripts carry `# shellcheck` directives, but nothing in
+  `scripts/check` or CI runs `shellcheck`. Acceptance: add a `shellcheck` step
+  to `scripts/check` (skipped when absent, required when
+  `VIX_REQUIRE_SHELLCHECK=1` in CI) and to the CI workflows across all three
+  forges covering `scripts/` POSIX shell files; fix every reported warning at
+  `--severity=warning` without blanket disables; add a unit/smoke test in
+  `scripts/test-ci`.
+
+- [ ] **T1079 — Fuzz seed corpora and per-push compile check.**
+  `.github/workflows/fuzz.yml` runs 30 targets weekly on nightly, so a crate
+  API change can break a fuzz target silently until Sunday. Acceptance: add a
+  lightweight compile check (`cargo check` / `cargo fuzz build` on nightly,
+  or CI job in `ci.yml` / `fuzz.yml` when crates touched by fuzz targets
+  change) that catches broken fuzz targets before merge; commit small,
+  synthetic seed files under `fuzz/seeds/<target>/` for the high-risk parsers
+  (`fhir_parse`, `hl7_message`, `http_request`, `jwt_decode`, `mcp_jsonrpc`,
+  `settings_toml`, `sql_split`) with no private or patient data.
+
+- [ ] **T1080 — Automated WCAG 2.2 AA `axe-core` pass on `vixide.github.io`.**
+  `vixide.github.io/scripts/check-site.js` (T1063) checks links, hosts,
+  `noopener`, three widths and console errors, with no accessibility audit.
+  Acceptance: add an opt-in or bundled WCAG 2.2 A/AA `axe-core` check (light
+  and dark themes, all sitemap/crawled pages) to `vixide.github.io` `check`,
+  documenting what `axe-core` does not verify (manual keyboard/screen-reader
+  checks and AAA); fix any real contrast, label, or heading violation it
+  reports; verify clean run in headless Chromium.
+
 ## Run ALLOC — jemalloc for the MUSL build (2026-12-10)
 
 - [x] **T1056 — Replace mimalloc with jemalloc (the tikv crates).** The
@@ -14252,7 +14337,7 @@ scratch each time they come up.
 
 Generated by `cargo run --example list_commands -p vix-tui -- --write` (T888) from the checkboxes in this file, subtasks included: `- [x]` ticked, `- [~]` partial (started, some of it done), `- [ ]` open. A test fails when this block is stale.
 
-**642 tasks: 568 ticked, 15 partial, 59 open.**
+**649 tasks: 568 ticked, 15 partial, 66 open.**
 
 | Heading | Ticked | Partial | Open | Partial and open tasks |
 |---|---:|---:|---:|---|
@@ -14306,8 +14391,9 @@ Generated by `cargo run --example list_commands -p vix-tui -- --write` (T888) fr
 | Run OSI — lessons from Osiris (2026-12-20) | 1 | 0 | 3 | T1059, T1060, T1062 |
 | Run SZ — lessons from SozoIDE (2026-12-20) | 3 | 0 | 4 | T1065, T1066, T1068, T1069 |
 | Run QT — a Qt front end (2026-12-20) | 0 | 0 | 4 | T1070, T1071, T1072, T1073 |
+| Run OEMR — lessons from openemr-rust (2026-12-21) | 0 | 0 | 7 | T1074, T1075, T1076, T1077, T1078, T1079, T1080 |
 | Run ALLOC — jemalloc for the MUSL build (2026-12-10) | 2 | 0 | 0 | — |
-| **All** | 568 | 15 | 59 | |
+| **All** | 568 | 15 | 66 | |
 
 <!-- status:end -->
 
