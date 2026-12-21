@@ -1,4 +1,12 @@
 //! Edges of `lib.rs` its own tests did not reach.
+//!
+//! Mutants found equivalent, so left alone: `rot13`'s uppercase `-` to `+`
+//! (`2 * 'A'` is 130, a multiple of 26); `>` to `>=` in the "first unit after
+//! the cursor" fallbacks of `transpose_units_at`, `delete_unit_at` and
+//! `wrap_paragraph_at` (a unit starting at the cursor already matched); both
+//! neighbour checks in `section_units` (a blank line it then misses is
+//! trimmed from the section it joins); and `smart_toggle_at`'s `s < e` to
+//! `<=` (an empty word matches no pair).
 
 use super::{floor_char_boundary, rot13, section_units};
 

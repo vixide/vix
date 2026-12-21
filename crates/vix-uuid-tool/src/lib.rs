@@ -191,4 +191,24 @@ mod tests {
         assert_ne!(v4(), v4());
         assert_ne!(v7(), v7());
     }
+
+    /// (In `v2`, `|` and `^` give the same byte: the nibble was cleared.)
+    #[test]
+    fn a_v1_node_is_random_and_marked_multicast() {
+        let node = |s: String| {
+            let id = Uuid::parse_str(&s).expect("a uuid");
+            let bytes = id.into_bytes();
+            [
+                bytes[10], bytes[11], bytes[12], bytes[13], bytes[14], bytes[15],
+            ]
+        };
+        let (a, b) = (node(v1()), node(v1()));
+        for _ in 0..16 {
+            assert_eq!(node(v1())[0] & 1, 1, "multicast bit set on every node");
+        }
+        assert_ne!(a, b, "a fresh node each time");
+        assert!(
+            a[1..].iter().any(|&x| x != 0 && x != 1) || b[1..].iter().any(|&x| x != 0 && x != 1)
+        );
+    }
 }
