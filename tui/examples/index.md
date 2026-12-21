@@ -66,7 +66,7 @@ of leaving a stale example behind.
 
 These time things, so they never run in the gate or hosted CI; their
 numbers are in [`docs/performance`](../../docs/performance/index.md).
-`keystroke_cost`, `hot_exit_cost`, `large_syntax`, `monorepo_probe`, `org_agenda_cost`,
+`keystroke_cost`, `hot_exit_cost`, `large_syntax`, `monorepo_probe`, `org_agenda_cost`, `session_restore_cost`,
 `watch_scan_cost` and `workspace_search_latency`; each file's doc comment
 says how to run it.
 
