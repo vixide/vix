@@ -1034,6 +1034,35 @@ still a Technology Preview, needs Qt 6.10 or later, and makes the program
 Not adopted: CXX-Qt (generated `unsafe`), Qt Widgets (CXX-Qt only), static Qt,
 and any editor logic in QML.
 
+## Lessons from OpenEMR Rust (assessed 2026-12-21)
+
+[OpenEMR Rust](https://github.com/openemr-rust/openemr-rust) is a
+specification-driven rewrite of OpenEMR 8.6.0 (297 tables, 100 standard REST
+routes, 136 FHIR R4 / US Core routes) in Rust (`GPL-3.0-or-later`) on Axum,
+Axa, `sqlx` 0.9, PostgreSQL 19 and SvelteKit 3 / Lily Design System, built by
+the same maintainer. Because it is `GPL-3.0-or-later`, Vix takes ideas only —
+no code, schema, SQL or fixture. Its lessons sit in FHIR/SMART authentication,
+database transport verification and URL redaction, shell/fuzz hygiene,
+accessibility checks, and test-profile tuning. Full study:
+[`spec/lessons/openemr-rust`](spec/lessons/openemr-rust/index.md).
+
+| Takeaway | Where it fits | Tasks |
+| --- | --- | --- |
+| Run `shellcheck --severity=warning` on `scripts/` in `scripts/check` and CI | `scripts/`, `.github/workflows` | T1078 |
+| Allow-list URL display redaction (never leak `?password=`) and warn on non-`verify-full` TLS for remote `production` DBs | `vix-db` | T1076 |
+| Measure `[profile.dev.package.*]` `opt-level` and `[profile.release] overflow-checks = true` | `Cargo.toml`, `docs/performance` | T1077 |
+| Automated WCAG 2.2 AA `axe-core` audit across light and dark themes | `vixide.github.io/scripts` | T1080 |
+| Committed fuzz seed corpora and per-push fuzz compile check | `fuzz/`, `.github/workflows/fuzz.yml` | T1079 |
+| Read FHIR `CapabilityStatement` and SMART configuration before writes | `vix-fhir` | T1075 |
+| SMART Backend Services `private_key_jwt` (`RS384`/`ES384`) using `aws-lc-rs` when a partner needs it | `vix-fhir` | T1074 |
+
+Already covered in Vix: audit-decisions ledger (T1049), non-affiliation line
+(T1061), MCP secret redaction and request log (T1067), calibrated bench budgets
+(T1068), `ring`-free post-quantum TLS (T954/T956), memory-only PHI tabs (T805),
+and single integration-test binaries per crate (T1057). Not adopted: any
+`GPL-3.0-or-later` code or fixture, a server/database daemon, retroactive
+`PREFIX.N` numbering across 150 crate specs, and any `ring` exception.
+
 ## Sequencing & dependencies
 
 - Phase 0 first, in full — it is cheap (~days) and everything else leans on

@@ -24,4 +24,5 @@ For feature-by-feature comparisons of one Vix area with one product, see
 | [Osiris](https://github.com/tuancris/osiris) (a native AppKit and Win32 IDE derived from OpenIDEA; ideas only, no code) | 2026-12-20 | [tuancris/osiris](tuancris/osiris/index.md) | Run OSI, T1059–T1062 |
 | [SozoIDE](https://github.com/vritik246800/SozoIDE) (a Rust terminal IDE with an MCP server, Vix's nearest peer after TTT; ideas only, no code) | 2026-12-20 | [vritik246800/SozoIDE](vritik246800/SozoIDE/index.md) | Run SZ, T1063–T1069 |
 | [Qt](https://www.qt.io/development/qt-framework/qt-bridges) for Rust (Qt Bridge and CXX-Qt, assessed for a `vix-qt` front end) | 2026-12-20 | [qt](qt/index.md) | Run QT, T1070–T1073 |
+| [OpenEMR Rust](https://github.com/openemr-rust/openemr-rust) (OpenEMR 8.6.0 rewritten in Rust on Axum, Axa, `sqlx`, PostgreSQL 19 and SvelteKit 3; ideas only, no code) | 2026-12-21 | [openemr-rust](openemr-rust/index.md) | Run OEMR, T1074–T1080 |
 | [Andesine](https://github.com/vriteio/andesine) (a web knowledge base, CMS and docs workspace; ideas only, no code) | 2026-12-16 | [andesine](andesine/index.md) | Run AND, T1053–T1055 |
