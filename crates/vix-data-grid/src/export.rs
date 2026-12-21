@@ -133,4 +133,12 @@ mod tests {
         );
         assert_eq!(json(&header, &[]), "[]\n");
     }
+
+    #[test]
+    fn a_space_stays_and_a_control_character_is_escaped_in_json() {
+        assert_eq!(json_string(" a b "), "\" a b \"");
+        let escaped = |hex: &str| format!("\"\\{}{hex}\"", 'u');
+        assert_eq!(json_string("\u{1f}"), escaped("001f"));
+        assert_eq!(json_string("\u{0}"), escaped("0000"));
+    }
 }

@@ -172,4 +172,7 @@ mod tests {
         assert_eq!(fit("a\nb", 4), "a b ");
         assert_eq!(fit("a\tbcd", 3), "a \u{2026}");
     }
+
+    // Equivalent mutant: `is_plain_ascii` always `false` only skips the
+    // ASCII fast path; the general path fits the same text the same way.
 }

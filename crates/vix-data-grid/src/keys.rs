@@ -437,4 +437,10 @@ mod tests {
         assert_eq!(moved(GridCommand::Sort, (0, 0), size, 1), None);
         assert_eq!(moved(GridCommand::Down, (0, 0), (0, 0), 1), Some((0, 0)));
     }
+
+    #[test]
+    fn left_moves_one_column_and_stops_at_the_first() {
+        assert_eq!(moved(GridCommand::Left, (2, 3), (5, 5), 1), Some((2, 2)));
+        assert_eq!(moved(GridCommand::Left, (2, 0), (5, 5), 1), Some((2, 0)));
+    }
 }

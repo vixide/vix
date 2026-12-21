@@ -193,4 +193,31 @@ mod tests {
         s.clear();
         assert!(!s.contains(1));
     }
+
+    #[test]
+    fn insert_selects_a_row_once() {
+        let mut s = Selection::new();
+        s.insert(3);
+        s.insert(3);
+        assert!(s.contains(3));
+        assert_eq!(s.len(), 1);
+    }
+
+    #[test]
+    fn the_header_box_is_checked_partial_or_empty_over_the_visible_rows() {
+        let mut s = Selection::new();
+        s.insert(3);
+        s.insert(4);
+        assert_eq!(
+            s.header([3, 4]),
+            HeaderCheck::Checked,
+            "every visible row selected"
+        );
+        assert_eq!(s.header([3, 4, 5]), HeaderCheck::Partial);
+        assert_eq!(
+            s.header([7, 8]),
+            HeaderCheck::Empty,
+            "the selected rows are hidden"
+        );
+    }
 }

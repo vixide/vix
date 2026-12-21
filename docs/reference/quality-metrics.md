@@ -23,10 +23,10 @@ Every other number (crates, tests, keys, allowlist entries) is exact.
 |---|---|
 | Workspace crates (`tui/` and `crates/`) | 151 |
 | Desktop GUI crates (`gui/`) | 7 |
-| Lines of Rust in `src/` | 427,000 |
+| Lines of Rust in `src/` | 428,000 |
 | Lines of Rust in `tests/` | 83,000 |
 | Lines of Rust elsewhere (`benches/`, `examples/`, `build.rs`) | 8,000 |
-| Test functions (`#[test]`, `#[tokio::test]`) | 8,527 |
+| Test functions (`#[test]`, `#[tokio::test]`) | 8,554 |
 | Property tests (`#[test]` in `proptest!`) | 138 in 62 blocks |
 | Fuzz targets (`fuzz/fuzz_targets/`) | 30 |
 | Criterion benchmark files (`benches/`) | 17 |
@@ -165,8 +165,8 @@ file of the crate, property tests included.
 | `vix-coverage` | 500 | 0 | 11 | 0 | 0 |
 | `vix-cowork` | 5,000 | 900 | 100 | 7 | 0 |
 | `vix-cowork-net` | 1,700 | 800 | 39 | 0 | 0 |
-| `vix-dap` | 3,100 | 700 | 30 | 0 | 0 |
-| `vix-data-grid` | 4,000 | 0 | 38 | 0 | 0 |
+| `vix-dap` | 3,200 | 700 | 36 | 0 | 0 |
+| `vix-data-grid` | 4,400 | 0 | 55 | 0 | 0 |
 | `vix-db` | 34,500 | 0 | 587 | 0 | 0 |
 | `vix-diff-view` | 700 | 0 | 19 | 0 | 0 |
 | `vix-doctor` | 400 | 0 | 7 | 0 | 0 |
@@ -218,7 +218,7 @@ file of the crate, property tests included.
 | `vix-matrix-protocol` | 1,100 | 400 | 19 | 4 | 0 |
 | `vix-mcp-server` | 3,500 | 0 | 55 | 0 | 0 |
 | `vix-media-type` | 400 | 0 | 7 | 1 | 0 |
-| `vix-menu` | 4,500 | 0 | 28 | 0 | 0 |
+| `vix-menu` | 4,600 | 0 | 32 | 0 | 0 |
 | `vix-modal` | 4,100 | 0 | 110 | 1 | 0 |
 | `vix-nerd-font-picker` | 500 | 0 | 6 | 0 | 0 |
 | `vix-oci` | 2,200 | 200 | 47 | 0 | 0 |

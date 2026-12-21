@@ -246,3 +246,7 @@ impl View {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "hits_tests.rs"]
+mod tests;
