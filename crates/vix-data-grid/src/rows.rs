@@ -425,4 +425,36 @@ mod tests {
         assert_eq!(last_index(0), 0);
         assert_eq!(last_index(3), 2);
     }
+
+    #[test]
+    fn sorting_another_column_starts_it_ascending_whatever_this_one_was() {
+        for ascending in [true, false] {
+            assert_eq!(
+                cycle_sort(Some(SortMark { col: 1, ascending }), 0),
+                Some(SortMark {
+                    col: 0,
+                    ascending: true
+                }),
+                "from column 1 ascending={ascending}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_empty_cell_sorts_last_both_ways() {
+        use std::cmp::Ordering;
+        for ascending in [true, false] {
+            assert_eq!(key_order("", "b", ascending), Ordering::Greater);
+            assert_eq!(key_order("b", "  ", ascending), Ordering::Less);
+            assert_eq!(key_order(" ", "", ascending), Ordering::Equal);
+        }
+        assert_eq!(
+            key_order("a", "b", false),
+            Ordering::Greater,
+            "descending reverses the rest"
+        );
+    }
+
+    // Equivalent mutant: `find`'s `filter(|t| *t > 0)` as `>= 0` lets an
+    // empty grid through, but its loop over `1..=0` never runs: still `None`.
 }
