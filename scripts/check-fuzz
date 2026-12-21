@@ -1,0 +1,111 @@
+#!/bin/sh
+# Per-push fuzz workspace check (T1079; spec/test "Fuzzing", spec/local-ci):
+#
+#   sh scripts/check-fuzz
+#
+# Verifies without nightly that:
+#   1. `fuzz/fuzz_targets/*.rs`, `fuzz/Cargo.toml` `[[bin]]` names, and
+#      `.github/workflows/fuzz.yml` matrix targets agree exactly.
+#   2. Every target has at least one committed seed file
+#      `fuzz/corpus/<target>/seed-*`.
+#   3. `cargo fmt --manifest-path fuzz/Cargo.toml --all --check` passes.
+#   4. `cargo check --manifest-path fuzz/Cargo.toml --locked --bins` passes on
+#      stable/MSRV Rust.
+#
+# CARGO_TARGET_DIR, when set, gets ".fuzz" appended so `fuzz/` (`fuzz/Cargo.lock`)
+# never shares a target directory with the root workspace (`Cargo.lock`).
+# VIX_FUZZ_ROOT overrides the repository root (used by scripts/test-check-fuzz).
+set -eu
+
+top=${VIX_FUZZ_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}
+cd "$top"
+
+[ -f fuzz/Cargo.toml ] || {
+	echo "FAIL: fuzz/Cargo.toml not found" >&2
+	exit 1
+}
+[ -d fuzz/fuzz_targets ] || {
+	echo "FAIL: fuzz/fuzz_targets not found" >&2
+	exit 1
+}
+[ -f .github/workflows/fuzz.yml ] || {
+	echo "FAIL: .github/workflows/fuzz.yml not found" >&2
+	exit 1
+}
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+: >"$tmp/files"
+for f in fuzz/fuzz_targets/*.rs; do
+	[ -f "$f" ] || continue
+	base=${f##*/}
+	printf '%s\n' "${base%.rs}" >>"$tmp/files"
+done
+sort -u "$tmp/files" -o "$tmp/files"
+
+if [ ! -s "$tmp/files" ]; then
+	echo "FAIL: no fuzz targets found under fuzz/fuzz_targets/" >&2
+	exit 1
+fi
+
+awk '
+	/^\[\[bin\]\]$/ { bin = 1; next }
+	/^\[/ { bin = 0; next }
+	bin && /^name[[:space:]]*=/ {
+		sub(/^[^"]*"/, "")
+		sub(/".*$/, "")
+		print
+		bin = 0
+	}
+' fuzz/Cargo.toml | sort -u >"$tmp/toml"
+
+awk '
+	/^    strategy:/ { strat = 1; next }
+	strat && /^      matrix:/ { matrix = 1; next }
+	matrix && /^        target:/ { targets = 1; next }
+	targets && /^          - / { print $2; next }
+	targets { exit }
+' .github/workflows/fuzz.yml | sort -u >"$tmp/yml"
+
+if ! diff -u "$tmp/files" "$tmp/toml" >"$tmp/diff-toml"; then
+	echo "FAIL: fuzz/fuzz_targets/*.rs and fuzz/Cargo.toml [[bin]] targets disagree:" >&2
+	cat "$tmp/diff-toml" >&2
+	exit 1
+fi
+
+if ! diff -u "$tmp/files" "$tmp/yml" >"$tmp/diff-yml"; then
+	echo "FAIL: fuzz/fuzz_targets/*.rs and .github/workflows/fuzz.yml matrix targets disagree:" >&2
+	cat "$tmp/diff-yml" >&2
+	exit 1
+fi
+
+missing_seeds=""
+while IFS= read -r t; do
+	found=0
+	for s in "fuzz/corpus/$t"/seed-*; do
+		if [ -f "$s" ]; then
+			found=1
+			break
+		fi
+	done
+	if [ "$found" = 0 ]; then
+		missing_seeds="${missing_seeds:+$missing_seeds }$t"
+	fi
+done <"$tmp/files"
+
+if [ -n "$missing_seeds" ]; then
+	echo "FAIL: fuzz target(s) missing committed fuzz/corpus/<target>/seed-* files: $missing_seeds" >&2
+	exit 1
+fi
+
+if [ -n "${CARGO_TARGET_DIR:-}" ]; then
+	CARGO_TARGET_DIR="$CARGO_TARGET_DIR.fuzz"
+	export CARGO_TARGET_DIR
+fi
+
+cargo fmt --manifest-path fuzz/Cargo.toml --all --check
+cargo check --manifest-path fuzz/Cargo.toml --locked --bins
+
+count=$(wc -l <"$tmp/files" | tr -d ' ')
+echo "OK: fuzz workspace formatted and all $count fuzz target(s) compiled (Cargo.toml, fuzz.yml, and seed-* corpora aligned)"

@@ -552,6 +552,14 @@ of its output names each reason and each crate left out. A cold
 build took about 4 minutes and 10 GB on an Apple silicon Mac.
 `scripts/test-check-gui` tests it with stub commands.
 
+In the `push` and `full` tiers, `scripts/check` also runs `scripts/check-fuzz`
+(T1079): `cargo fmt --check`, target-registration alignment across
+`fuzz/fuzz_targets/*.rs`, `fuzz/Cargo.toml`, `.github/workflows/fuzz.yml`, and
+`fuzz/corpus/<target>/seed-*`, and `cargo check --manifest-path fuzz/Cargo.toml
+--locked --bins` on stable Rust (appending `.fuzz` to `CARGO_TARGET_DIR` when
+set so `fuzz/` never shares a target directory with the root workspace).
+`scripts/test-check-fuzz` tests it with stub commands.
+
 ## One entrypoint (option 8, T767, implemented)
 
 `scripts/ci <job>` is the only place a CI job's commands are written; the GitHub,

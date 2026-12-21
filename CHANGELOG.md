@@ -6,6 +6,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Contributors: `scripts/check-fuzz` (`scripts/check`, `scripts/ci fuzz-check`, and `scripts/ci check` across all three forges) checks `fuzz/` formatting, target registration (`fuzz/Cargo.toml`, `.github/workflows/fuzz.yml`, and `fuzz/corpus/<target>/seed-*`), and stable/MSRV `cargo check --locked --bins` on every push without nightly; synthetic seed corpora were expanded for `fhir_parse`, `hl7_message`, `http_request`, `jwt_decode`, `mcp_jsonrpc`, `settings_toml`, and `sql_split`, with a self-test in `scripts/test-check-fuzz` (T1079).
 - Fixed: **Org → Roam → Graph** builds in linear time: each node's id was found by searching every node, so 4,000 nodes took 71 ms where they now take 8 ms.
 
 - Docs: the VS Code guide no longer says Move Line Up/Down has no key: `Alt+Up` and `Alt+Down` move the line in every keymap, the VS Code ones included, and the VS Code migration ledger now marks them the same as VS Code, with a test under both VS Code keymaps.

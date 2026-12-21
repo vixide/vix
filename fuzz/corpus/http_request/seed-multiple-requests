@@ -1,0 +1,16 @@
+@base = https://api.example.com
+
+### Create item
+POST {{base}}/items
+Content-Type: application/json
+
+{"name": "synthetic"}
+
+### Replace item
+PUT {{base}}/items/1
+Content-Type: application/json
+
+{"name": "updated"}
+
+### Delete item
+DELETE {{base}}/items/1

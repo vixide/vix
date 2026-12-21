@@ -1,0 +1,14 @@
+[[db_connections]]
+name = "prod"
+kind = "postgres"
+host = "db.example.com"
+port = "5432"
+user = "reader"
+database = "app"
+sslmode = "verify-full"
+
+[db_environments]
+prod = "production"
+
+[db_mcp_shared]
+prod = false

@@ -461,6 +461,12 @@ nightly with `cargo fuzz`. Unlike mutation testing it is not advisory: a target 
 invariants, so a failure is a real bug. The job fails and uploads the crashing input as
 `fuzz-<target>`, to be turned into a unit test in the owning crate (`fuzz/README.md`).
 
+On every push and pull request, `scripts/ci fuzz-check` (`scripts/check-fuzz`, T1079;
+inside `scripts/ci check` on GitHub and Codeberg and as the `fuzz-check` job on GitLab)
+checks formatting, target registration (`fuzz/Cargo.toml`, `.github/workflows/fuzz.yml`,
+and `fuzz/corpus/<target>/seed-*`), and stable/MSRV `cargo check --locked --bins` so
+crate API changes cannot break a fuzz target silently until Sunday.
+
 ### Pinned third-party actions (T1066)
 
 Every action outside `actions/*` in a hand-written GitHub workflow is pinned

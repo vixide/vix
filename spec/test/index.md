@@ -436,6 +436,19 @@ When a target finds something: minimize it (`cargo +nightly fuzz tmin`), then
 write the minimized input as a **unit test in the crate that owns the code**.
 The generated corpus is not committed (only a few hand-written `seed-*` inputs per target); the regression is.
 
+`scripts/check-fuzz` (T1079; self-tested by `scripts/test-check-fuzz`) runs on
+every push and pull request in `scripts/check` (`push` and `full` tiers) and
+via `scripts/ci fuzz-check` / `scripts/ci check` across all three forges.
+Without needing nightly, it checks `cargo fmt --manifest-path fuzz/Cargo.toml
+--all --check`, `cargo check --manifest-path fuzz/Cargo.toml --locked --bins`
+on stable/MSRV Rust (using `$CARGO_TARGET_DIR.fuzz` when `CARGO_TARGET_DIR`
+is set so the two lockfiles never share a target directory), and target
+registration across `fuzz/fuzz_targets/*.rs`, `fuzz/Cargo.toml` `[[bin]]`,
+`.github/workflows/fuzz.yml`, and `fuzz/corpus/<target>/seed-*`. The
+high-risk parsers (`fhir_parse`, `hl7_message`, `http_request`, `jwt_decode`,
+`mcp_jsonrpc`, `settings_toml`, `sql_split`) carry multi-shape synthetic
+`fuzz/corpus/<target>/seed-*` corpora with no private or patient data.
+
 ## Mutation testing
 
 `cargo mutants` changes one thing at a time (`<` to `<=`, a function body to

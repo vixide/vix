@@ -252,6 +252,11 @@ shellcheck:
     - apt-get update && apt-get install --yes --no-install-recommends shellcheck
     - scripts/ci shellcheck
 
+fuzz-check:
+  stage: check
+  script:
+    - scripts/ci fuzz-check
+
 # T767 (spec/local-ci): the signed gate attestation (T761) for the pushed tip.
 # The trust root is the CI/CD variable VIX_ALLOWED_SIGNERS_DATA (the
 # allowed-signers file's text), never a file from the pushed tree. Advisory

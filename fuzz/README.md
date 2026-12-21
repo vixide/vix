@@ -36,10 +36,19 @@ function, where it runs on every `cargo test`.
 
 ## In CI
 
+`scripts/check-fuzz` (run on every push and pull request by `scripts/check` and
+`scripts/ci`, T1079) checks formatting, target registration (`fuzz/Cargo.toml`,
+`.github/workflows/fuzz.yml`, and committed `fuzz/corpus/<target>/seed-*`
+files), and stable/MSRV compilation (`cargo check --manifest-path
+fuzz/Cargo.toml --locked --bins`) so a crate API change cannot break a target
+silently until Sunday.
+
 `.github/workflows/fuzz.yml` runs every target for two minutes each week (and on
-demand, with a chosen length). A failure uploads the crashing input as the
-`fuzz-<target>` artifact; reproduce it with `cargo +nightly fuzz run <target>
-<file>`. A new target goes in that workflow's matrix as well as the table below.
+demand, with a chosen length) on nightly with `cargo fuzz`. A failure uploads
+the crashing input as the `fuzz-<target>` artifact; reproduce it with
+`cargo +nightly fuzz run <target> <file>`. A new target goes in that workflow's
+matrix as well as the table below, with at least one synthetic `seed-*` input
+in `fuzz/corpus/<target>/`.
 
 ## Targets
 
@@ -95,8 +104,10 @@ demand, with a chosen length). A failure uploads the crashing input as the
   are committed (a handful of tiny inputs per target, to start the fuzzer on
   the interesting shapes). A crash worth keeping becomes a unit test, not a
   corpus file.
-- Fuzzing is not part of the CI gate or the MSRV promise (`cargo-fuzz` needs
-  nightly). It is a tool for the person changing a parser.
+- Running `cargo fuzz` is not part of the CI gate or the MSRV promise
+  (`cargo-fuzz` needs nightly and sanitizers), though `scripts/check-fuzz`
+  type-checks every target on stable/MSRV Rust on every push (T1079). It is a
+  tool for the person changing a parser.
 - See [`spec/test/index.md`](../spec/test/index.md) for how fuzzing fits with the
   unit, integration, property, and benchmark layers.
 - Improvement plan T007 also asked for a "modeline parsing" target
