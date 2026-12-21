@@ -1184,7 +1184,8 @@ code of 2026-12-21 before that day's fixes, those two failed at ratios 64
 (1.06 s, then 68 s) and 58 (39 ms, then 2.3 s): each re-read the file for
 every headline. The notes health check over 500 and 4,000 notes
 (`notes.rs`, linear) failed at ratio 64 (256 ms, then 16.4 s) before its
-fix the same day.
+fix the same day, and the Org-roam graph over 500 and 4,000 nodes (same
+file) at ratio 33 (8.4 ms, then 277 ms).
 
 To add one: a new file in `tui/tests/slope/` with a `#[test]` that calls
 `check(name, class, n, setup)`, where `setup(size)` builds the fixture
