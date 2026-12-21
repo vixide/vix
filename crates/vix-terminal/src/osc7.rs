@@ -137,3 +137,26 @@ fn parse_file_uri(uri: &[u8]) -> Option<std::path::PathBuf> {
     }
     Some(std::path::PathBuf::from(text))
 }
+
+#[cfg(test)]
+mod edge_tests {
+    use super::*;
+
+    #[test]
+    fn a_body_of_exactly_the_most_bytes_waits_for_its_end() {
+        let mut path = b"file:///".to_vec();
+        path.resize(OSC7_MAX, b'a');
+        let mut start = OSC7.to_vec();
+        start.extend(&path);
+        let mut s = Osc7Scanner::default();
+        assert_eq!(s.feed(&start), None);
+        let dir = s.feed(b"\x07").expect("ended in the next chunk");
+        assert_eq!(dir.as_os_str().len(), OSC7_MAX - "file://".len());
+    }
+
+    #[test]
+    fn an_escape_not_followed_by_a_backslash_does_not_end_the_body() {
+        assert_eq!(osc_end(b"a\x1bX\x07"), Some((3, 1)));
+        assert_eq!(osc_end(b"a\x1b\\"), Some((1, 2)));
+    }
+}

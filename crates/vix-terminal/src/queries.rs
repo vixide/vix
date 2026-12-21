@@ -164,6 +164,7 @@ impl Queries {
                     ESC => self.state = State::Esc,
                     0x18 | 0x1a => self.state = State::Ground,
                     0x20..=0x3f => {
+                        // (`<=` is equivalent: no query has more than one byte.)
                         if self.params.len() < PARAMS_KEEP {
                             self.params.push(b);
                         } else {
@@ -208,6 +209,10 @@ impl Queries {
                 self.overflow = false;
                 State::Csi
             }
+            // Strings are tracked like the parser does, though no query can
+            // tell: an ESC ends a string and starts a sequence as in Ground,
+            // so the string arms (and the bell and cancel ones in Text) are
+            // equivalent under mutation.
             b']' => State::Text { bell: true },
             b'P' | b'X' | b'^' | b'_' => State::Text { bell: false },
             ESC => State::Esc,
@@ -428,5 +433,41 @@ mod tests {
         assert_eq!(Query::CursorPosition.reply(p.screen()), b"\x1b[3;4R");
         p.process(b"\x1b[?1049l");
         assert_eq!(Query::CursorPosition.reply(p.screen()), b"\x1b[1;1R");
+    }
+
+    fn found(bytes: &[u8]) -> Vec<Query> {
+        Queries::default()
+            .feed(bytes)
+            .into_iter()
+            .map(|(_, q)| q)
+            .collect()
+    }
+
+    #[test]
+    fn an_escape_restarts_a_sequence_and_a_cancel_ends_one() {
+        assert_eq!(
+            found(b"\x1b[1\x1b[c"),
+            [Query::DeviceAttributes],
+            "ESC inside a CSI"
+        );
+        assert_eq!(
+            found(b"\x1b\x1b[c"),
+            [Query::DeviceAttributes],
+            "ESC after ESC"
+        );
+        assert_eq!(found(b"\x1b[\x18c"), [], "CAN cancels the CSI");
+        assert_eq!(found(b"\x1b[\x1a6n"), [], "SUB cancels the CSI");
+    }
+
+    #[test]
+    fn absorb_sends_answers_only_when_there_are_some() {
+        let parser = Mutex::new(parser(4, 20));
+        let marks = Mutex::new(ShellMarks::default());
+        let (tx, rx) = std::sync::mpsc::sync_channel(4);
+        let mut q = Queries::default();
+        q.absorb(&parser, &marks, b"plain text", &tx);
+        assert!(rx.try_recv().is_err(), "nothing to answer, nothing sent");
+        q.absorb(&parser, &marks, b"\x1b[5n", &tx);
+        assert_eq!(rx.try_recv().ok().as_deref(), Some(STATUS_OK));
     }
 }
