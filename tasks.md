@@ -13217,7 +13217,11 @@ then T1023.
   Multiple carets and persistent-undo sections and the CHANGELOG's breaking
   changes say so. Only in a major release.
 
-- [ ] **T1023 — Typed offsets where units meet.** Characters, bytes (regex,
+- [ ] **T1023 — Typed offsets where units meet.** (Step 1 done 2026-12-21:
+  the two types and `Code::byte_at`/`char_at`; raw conversions outside
+  `vix-editor-core` 20 lines before, 7 after, none of them through a
+  `Code`; the public signatures wait for T1058's major version; the
+  vix-editor-core spec, "Typed offsets".) Characters, bytes (regex,
   Tree-sitter) and UTF-16/UTF-8/UTF-32 columns (LSP) are all `usize`; there
   are 58 `char_to_byte`/`byte_to_char` calls in `crates` and `tui/src`.
   Acceptance: `vix-editor-core` exports `CharOffset` and `ByteOffset`

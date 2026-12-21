@@ -19,6 +19,7 @@
 )]
 
 use crate::geo::Geo;
+use vix_editor_core::offset::{ByteOffset, CharOffset};
 use vix_input::{KeyCode, KeyEvent};
 
 use vix_structural_replace::{Pattern, render_replacement};
@@ -102,8 +103,11 @@ impl App {
         };
         let bounds = t.editor.selection_span();
         let text = t.text();
-        let from_byte = bounds.map_or(0, |(cs, _)| t.editor.code_ref().char_to_byte(cs));
-        let bound_end_byte = bounds.map(|(_, ce)| t.editor.code_ref().char_to_byte(ce));
+        let from_byte = bounds.map_or(0, |(cs, _)| {
+            t.editor.code_ref().byte_at(CharOffset::new(cs)).get()
+        });
+        let bound_end_byte =
+            bounds.map(|(_, ce)| t.editor.code_ref().byte_at(CharOffset::new(ce)).get());
         let found = pattern
             .find_from(&text, from_byte)
             .filter(|m| bound_end_byte.is_none_or(|end| m.end <= end));
@@ -111,8 +115,8 @@ impl App {
             self.status = t!("status.sr_no_matches").into();
             return;
         };
-        let cs = t.editor.code_ref().byte_to_char(m.start);
-        let ce = t.editor.code_ref().byte_to_char(m.end);
+        let cs = t.editor.code_ref().char_at(ByteOffset::new(m.start)).get();
+        let ce = t.editor.code_ref().char_at(ByteOffset::new(m.end)).get();
         super::highlight_match(t, cs, ce, area);
         self.structural_replace = Some(StructuralReplace {
             pattern: pattern.clone(),
@@ -231,8 +235,8 @@ fn apply_one_structural_replace(
     ce: usize,
 ) -> (usize, isize) {
     let source = t.text();
-    let bs = t.editor.code_ref().char_to_byte(cs);
-    let be = t.editor.code_ref().char_to_byte(ce);
+    let bs = t.editor.code_ref().byte_at(CharOffset::new(cs)).get();
+    let be = t.editor.code_ref().byte_at(CharOffset::new(ce)).get();
     let captures = pattern
         .find_from(&source, bs)
         .filter(|m| m.start == bs && m.end == be)
@@ -274,14 +278,15 @@ fn find_next_structural(
     bounds: Option<(usize, usize)>,
 ) -> Option<(usize, usize)> {
     let text = t.text();
-    let from_byte = t.editor.code_ref().char_to_byte(from);
-    let bound_end_byte = bounds.map(|(_, ce)| t.editor.code_ref().char_to_byte(ce));
+    let from_byte = t.editor.code_ref().byte_at(CharOffset::new(from)).get();
+    let bound_end_byte =
+        bounds.map(|(_, ce)| t.editor.code_ref().byte_at(CharOffset::new(ce)).get());
     let m = pattern
         .find_from(&text, from_byte)
         .filter(|m| bound_end_byte.is_none_or(|end| m.end <= end))?;
     Some((
-        t.editor.code_ref().byte_to_char(m.start),
-        t.editor.code_ref().byte_to_char(m.end),
+        t.editor.code_ref().char_at(ByteOffset::new(m.start)).get(),
+        t.editor.code_ref().char_at(ByteOffset::new(m.end)).get(),
     ))
 }
 

@@ -379,8 +379,7 @@ pub struct BackupMark {
 /// when the file is read and after each save, compared by `vix_authority::same_version` before the next save.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum DiskStamp {
-    /// Not captured (conflict checking is off, or the buffer has no file):
-    /// a save writes without checking.
+    /// Not captured (conflict checking is off, or the buffer has no file): a save writes without checking.
     #[default]
     Unknown,
     /// The file did not exist.
@@ -629,8 +628,7 @@ impl Editor {
         }
     }
 
-    /// Remove the focused pane, collapsing the split; a single remaining pane
-    /// returns to the unsplit state.
+    /// Remove the focused pane, collapsing the split; a single remaining pane returns to the unsplit state.
     pub fn unsplit(&mut self) {
         let Some(root) = self.split_root.take() else {
             return;
@@ -1838,7 +1836,9 @@ impl Editor {
     pub fn goto_byte(&mut self, byte: usize, area: Rect) {
         let Some(t) = self.active_tab() else { return };
         let code = t.editor.code_ref();
-        let off = code.byte_to_char(byte.min(code.len_bytes()));
+        let off = code
+            .char_at(vix_editor_core::offset::ByteOffset::new(byte))
+            .get();
         self.goto_offset(off, area);
     }
 
