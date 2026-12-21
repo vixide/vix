@@ -615,10 +615,12 @@ and now, so a whole-machine slowdown is not read as a code regression.
 Timing on a shared machine is not a gate today, and no CI step runs the
 benches. **Decision (2026-12-20): no CI job yet.** The trial runs in
 [`docs/performance`](../../docs/performance/index.md) ("Calibrating the
-budgets") put the calibration's own spread on a loaded machine at 29 %, over
-the budgets' 20 % tolerance, and no hosted runner has been measured. An
-opt-in CI job is added only once three runs on a quiet machine and three on
-one CI runner show a spread under 20 %.
+budgets") put the calibration's own spread at 29 % on a loaded machine and
+under 2 % on a quiet one (2026-12-21, as for the `greedy_wrap` benches it
+would scale). No hosted runner has been measured. An opt-in CI job is added
+only once three runs on one CI runner show a spread under 20 %. The
+reference records its Python version, and the report notes a run on another
+minor version.
 
 ### A baseline per machine
 

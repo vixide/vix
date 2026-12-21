@@ -2125,7 +2125,8 @@ with `--load 0`, while `scripts/bench-budgets` itself said "NO RESULT: the
 `.org` files (21.2 MB: about 24,500 TODO headings with scheduled and
 deadline dates over four months around today, tags and property drawers),
 then times each view as a user opens it, five runs, the median. Apple M2,
-1-minute load 17 to 43, so a quiet machine reads lower.
+1-minute load 17 to 43. A quiet rerun (load 7 to 35, rising as another
+build started) read the same within 3 ms (day 141.8 ms, week 147.2 ms).
 
 | View | Before | After |
 | ---- | ------ | ----- |
@@ -2159,7 +2160,10 @@ at 144 to 154 while another project built, so these read high:
 | A single step, p99 | 5.96 µs |
 | The slowest single step | 24.0 µs |
 
-This is the "before" run for T1021 (positions that follow edits); the
+A quiet run on 2026-12-21 (load 5 to 7) put the whole replay at 561 µs, 562 µs and
+563 µs (Criterion's interval), and a single step's median 0.54 µs, p99 6.08 µs and
+slowest 23.7 µs: the steps barely move with load, the whole replay by a
+third. This is the "before" run for T1021 (positions that follow edits); the
 trace keeps the line count fixed while folds exist, so it stays valid when
 folds start to follow edits, and the same command gives the "after"
 figure. No budget is set yet: `bench-budgets.json` is the maintainer's,
@@ -2200,8 +2204,18 @@ another project was building (1-minute load 139 to 148): 72.8, 65.4 and
 56.5 ms, a spread of 29 % of the lowest. That is over the budgets' 20 %
 tolerance, so under load the factor is no steadier than the benches it
 would scale; `scripts/bench-budgets` withholds its verdict at that load
-anyway. Still to measure before any CI step: three runs on a quiet machine
-and three on one hosted CI runner (`spec/test` "Benchmarking" records the
+anyway. Quiet runs on 2026-12-21, the same Apple M2, three runs 15 s apart,
+1-minute load 3.5 to 7: 32.93, 33.55 and 33.43 ms with Homebrew's Python
+3.15.3, and 33.73, 33.20 and 33.27 ms with macOS's Python 3.9.6, a spread
+of 1.9 % and 1.6 %. On a quiet machine the factor is steady, and on this
+one the two Python versions agree to 1 %; the reference still records its
+version (`"python"`), and the report adds a note when this run's minor
+version differs. The benches it would scale were as steady: three runs of
+`cargo bench -p vix-greedy-wrap --bench wrap -- --warm-up-time 1
+--measurement-time 3` gave `greedy_wrap/words/1000` 4.18 to 4.19 µs,
+`words/100000` 404.3 to 405.6 µs and `one_long_word/100000` 367.8 to
+375.1 µs, at most 2.0 % apart. Still to measure before any CI step: three
+runs on one hosted CI runner (`spec/test` "Benchmarking" records the
 decision).
 
 ### A baseline per machine (`scripts/bench-baseline`)
