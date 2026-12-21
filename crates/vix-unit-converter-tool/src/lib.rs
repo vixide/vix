@@ -563,4 +563,24 @@ mod tests {
         d.focus_next();
         assert_eq!(d.focus, Focus::Value);
     }
+
+    #[test]
+    fn typing_keeps_number_characters_and_backspace_deletes() {
+        let mut c = Converter::new();
+        c.value.clear();
+        for ch in "1x2e".chars() {
+            c.push(ch);
+        }
+        assert_eq!(c.value, "12e");
+        c.backspace();
+        assert_eq!(c.value, "12");
+    }
+
+    /// (`<` to `<=` at 1e15 is equivalent: both forms print it the same.)
+    #[test]
+    fn numbers_print_without_noise_or_a_negative_zero() {
+        assert_eq!(format_number(-0.0), "0");
+        assert_eq!(format_number(0.1 + 0.2), "0.3");
+        assert_eq!(format_number(3.0), "3");
+    }
 }

@@ -610,4 +610,59 @@ mod tests {
         conv.focus_next();
         assert_eq!(conv.focus, Field::Hsl);
     }
+
+    /// (Equivalent, so untested: `floor_to_u32`'s `|` against `^`, the bit
+    /// being clear; `triple`'s `&&` against `||`, a half-wrapped value fails
+    /// to parse either way; `<=` for the EPSILON channel checks; and `==` for the grey check, since
+    /// a grey's NaN hue and saturation print as 0 anyway.)
+    #[test]
+    fn hue_wedges_whites_and_out_of_range_hues() {
+        assert_eq!(Color::from_hsl("400, 50%, 50%"), None, "a hue past 360");
+        assert_eq!(
+            Color::from_hsl("0, 50%, 150%"),
+            None,
+            "a lightness past 100"
+        );
+        assert_eq!(
+            Color::from_hsl("0, 150%, 50%"),
+            None,
+            "a saturation past 100"
+        );
+        let green = Color {
+            r: 50,
+            g: 200,
+            b: 100,
+        }
+        .to_hsl();
+        assert!(green.contains("140"), "{green}");
+        let orange = Color::from_hsl("30, 100%, 50%").unwrap();
+        assert_eq!((orange.r, orange.g, orange.b), (255, 128, 0));
+        let white = Color {
+            r: 255,
+            g: 255,
+            b: 255,
+        }
+        .to_hsl();
+        assert!(white.contains("100%") && !white.contains("NaN"), "{white}");
+        let violet = Color {
+            r: 100,
+            g: 50,
+            b: 200,
+        }
+        .to_hsl();
+        assert!(violet.contains("260"), "{violet}");
+    }
+
+    #[test]
+    fn set_color_set_focus_and_labels() {
+        let mut c = Converter::new();
+        c.set_color(RED);
+        assert_eq!(c.current(), RED.to_hex());
+        c.set_focus(Field::Hsl);
+        assert_eq!(c.current(), RED.to_hsl());
+        assert_eq!(
+            [Field::Hex.label(), Field::Rgb.label(), Field::Hsl.label()],
+            ["HEX", "RGB", "HSL"]
+        );
+    }
 }
