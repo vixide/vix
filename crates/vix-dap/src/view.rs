@@ -50,8 +50,7 @@ pub enum RowKind {
     Thread(i64),
     /// A stack frame, by id.
     Frame(i64),
-    /// A scope (`path` of length 1) or a variable under it: child indexes
-    /// from the scope list down.
+    /// A scope (`path` of length 1) or a variable under it: child indexes from the scope list down.
     Node(Vec<usize>),
     /// The watch at this index.
     Watch(usize),
@@ -262,8 +261,7 @@ impl DebugView {
         self.threads = threads;
     }
 
-    /// A `stackTrace` reply for the selected thread: its top frame becomes
-    /// the selected one.
+    /// A `stackTrace` reply for the selected thread: its top frame becomes the selected one.
     pub fn set_stack(&mut self, frames: Vec<Frame>) {
         self.frame_id = frames.first().map(|f| f.id);
         self.frames = frames;
@@ -470,8 +468,7 @@ impl DebugView {
         self.move_by(0);
     }
 
-    /// Enter on the highlighted row: select a thread or frame, or toggle a
-    /// scope or variable.
+    /// Enter on the highlighted row: select a thread or frame, or toggle a scope or variable.
     pub fn activate(&mut self) -> Activation {
         let Some(row) = self.selected_row() else {
             return Activation::None;
@@ -494,8 +491,7 @@ impl DebugView {
         }
     }
 
-    /// Right: expand the highlighted scope or variable (or act like Enter on
-    /// a thread or frame).
+    /// Right: expand the highlighted scope or variable (or act like Enter on a thread or frame).
     pub fn expand(&mut self) -> Activation {
         match self.selected_row().map(|r| (r.kind, r.expanded)) {
             Some((RowKind::Node(path), false)) => self.toggle(&path, true),
@@ -948,3 +944,7 @@ mod tests {
         assert_eq!(s.toggle(&[99], true), Activation::None);
     }
 }
+
+#[cfg(test)]
+#[path = "view_edge_tests.rs"]
+mod view_edge_tests;
