@@ -95,6 +95,7 @@ mod tutor;
 mod undo_tree;
 mod vim_exercise;
 mod vim_parity;
+mod vscode_keys;
 mod workspace;
 #[cfg(all(feature = "lsp", unix))] // its one test needs a Unix file mode
 mod workspace_edit;

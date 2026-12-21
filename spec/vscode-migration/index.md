@@ -83,8 +83,8 @@ source.
 | VSC-30 | `editor.action.jumpToBracket` | `shift+cmd+\` | `ctrl+shift+\` | `C-S-\` | `edit.match_bracket` | same | `keymap_upstream::vscode_keys_match_upstream_and_vix` | Vix binds `Ctrl+]` to it too, which is Indent Line in VS Code (VSC-31). |
 | VSC-31 | `editor.action.indentLines` | `cmd+]` | `ctrl+]` | — | — | missing | — | `Ctrl+]` is Match Bracket in Vix (VSC-30). |
 | VSC-32 | `workbench.actions.view.problems` | `shift+cmd+m` | `ctrl+shift+m` | `C-S-m` | `lsp.diagnostics` | same | `keymap_upstream::vscode_keys_match_upstream_and_vix` |  |
-| VSC-33 | `editor.action.moveLinesUpAction` | `alt+up` | `alt+up` | — | `edit.move_line_up` | missing | — | Menu only (Edit), as the VS Code guide says. |
-| VSC-34 | `editor.action.moveLinesDownAction` | `alt+down` | `alt+down` | — | `edit.move_line_down` | missing | — | Menu only (Edit), as the VS Code guide says. |
+| VSC-33 | `editor.action.moveLinesUpAction` | `alt+up` | `alt+up` | `A-Up` | — | same | `vscode_keys::alt_up_and_alt_down_move_the_line_in_both_vs_code_keymaps` | The editor handles `Alt+Up` itself in every keymap (`edit.move_line_up`; `edit.column_select_up` with Shift), so no keymap table lists it. |
+| VSC-34 | `editor.action.moveLinesDownAction` | `alt+down` | `alt+down` | `A-Down` | — | same | `vscode_keys::alt_up_and_alt_down_move_the_line_in_both_vs_code_keymaps` | As VSC-33, with `Alt+Down`. |
 | VSC-35 | `editor.action.formatDocument` | `shift+alt+f` | `shift+alt+f` | — | `lsp.format` | missing | — | A menu item and a palette command. |
 | VSC-36 | `editor.action.quickFix` | `cmd+.` | `ctrl+.` | — | `lsp.code_action` | missing | — | A menu item and a palette command. |
 | VSC-37 | `editor.action.revealDefinition` | `f12` | `f12` | `F12` | `nav.goto_definition` | same | `keymap_upstream::vscode_keys_match_upstream_and_vix` | A key every Vix keymap shares. |

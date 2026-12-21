@@ -3,6 +3,7 @@
 # dictionary referenced by cspell.json; CSpell appends here when you "add word".
 # Project / product
 corasick
+PKCE
 nocapture
 vixide
 vix
