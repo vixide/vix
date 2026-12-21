@@ -96,8 +96,7 @@ pub struct Variable {
     pub name: String,
     /// Rendered value.
     pub value: String,
-    /// The reference its children are fetched with (`variables`); 0 when it
-    /// has none (a leaf).
+    /// The reference its children are fetched with (`variables`); 0 when it has none (a leaf).
     pub variables_reference: i64,
 }
 
@@ -351,8 +350,7 @@ impl InstructionBreakpoint {
     }
 }
 
-/// One exception filter an adapter advertises in `initialize`
-/// (`exceptionBreakpointFilters`, T617).
+/// One exception filter an adapter advertises in `initialize` (`exceptionBreakpointFilters`, T617).
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct ExceptionFilter {
@@ -378,8 +376,7 @@ impl ExceptionFilter {
 
 bitflags::bitflags! {
     /// The yes/no capabilities of [`Capabilities`] that Vix uses: a bitset,
-    /// not one `bool` field each, which is what satisfies
-    /// `clippy::struct_excessive_bools` (T149).
+    /// not one `bool` field each, which is what satisfies `clippy::struct_excessive_bools` (T149).
     #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
     pub struct Supports: u8 {
         /// `supportsSetVariable`.
@@ -517,8 +514,7 @@ pub enum DapEvent {
         /// Its scopes, in the adapter's order.
         scopes: Vec<Scope>,
     },
-    /// A `variables` response: the children of `reference` (a scope or a
-    /// structured variable).
+    /// A `variables` response: the children of `reference` (a scope or a structured variable).
     Variables {
         /// The `variablesReference` that was expanded.
         reference: i64,
@@ -2114,3 +2110,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
+
+#[cfg(test)]
+#[path = "edge_tests.rs"]
+mod edge_tests;
