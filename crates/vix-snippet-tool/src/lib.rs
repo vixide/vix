@@ -1,7 +1,6 @@
 //! A small library of reusable text snippets, plus the picker's selection state.
 //!
-//! Vix's Tools → Snippets… picker lists each snippet by name; choosing one
-//! inserts its body at the cursor. The set is curated and language-agnostic; the
+//! Vix's Tools → Snippets… picker lists each snippet by name; choosing one inserts its body at the cursor. The set is curated and language-agnostic; the
 //! host owns insertion.
 //!
 //! The crate has two halves:
@@ -17,10 +16,8 @@
 //!   the values supplied by the host through the [`Variables`] trait, so this
 //!   crate reads no files, clocks or clipboards itself.
 //!
-//! Parsing is total: every input yields a `Parsed`, malformed constructs degrade
-//! to literal text, and nesting depth is capped (`MAX_DEPTH` levels) so
-//! untrusted LSP text cannot overflow the stack. All offsets are **char**
-//! offsets, matching the editor buffer. Spec: `crates/vix-snippet-tool/spec/index.md`.
+//! Parsing is total: every input yields a `Parsed`, malformed constructs degrade to literal text, and nesting depth is capped (`MAX_DEPTH` levels) so
+//! untrusted LSP text cannot overflow the stack. All offsets are **char** offsets, matching the editor buffer. Spec: `crates/vix-snippet-tool/spec/index.md`.
 //!
 //! # Examples
 //! ```
@@ -42,8 +39,7 @@
     )
 )]
 
-/// The index `step` places after `from`. An index past the end of the input
-/// reads as the end, so an overflowing one is `usize::MAX`.
+/// The index `step` places after `from`. An index past the end of the input reads as the end, so an overflowing one is `usize::MAX`.
 fn ahead(from: usize, step: usize) -> usize {
     add_or(from, step, usize::MAX)
 }
@@ -1012,6 +1008,10 @@ fn first_case(w: &str, upper: bool) -> String {
 fn is_ident_start(c: char) -> bool {
     c.is_ascii_alphabetic() || c == '_'
 }
+
+#[cfg(test)]
+#[path = "edge_tests.rs"]
+mod edge_tests;
 
 #[cfg(test)]
 mod tests {
