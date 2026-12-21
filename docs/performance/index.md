@@ -1253,6 +1253,100 @@ largest crate) would grow the binary far more and was not tried. Nothing
 ships from the trial: the profile change waits for the maintainer
 (`tasks.md`, T1060).
 
+## Dev/test `opt-level` overrides and release `overflow-checks` (T1077, trial measured 2026-12-21)
+
+Follow-up to [T1060](#speed-for-the-hot-crates-size-for-the-rest-t1060-trial-measured-2026-12-21)
+and the `openemr-rust` study (`spec/lessons/openemr-rust`): measure (1)
+targeted `[profile.dev.package.*]` overrides for the slowest `cargo test`
+binaries, and (2) `[profile.release] overflow-checks = true` (`RCA-ENF-4` in
+[`spec/rust-checked-arithmetic`](../../spec/rust-checked-arithmetic/index.md))
+alone and combined with T1060's 14 hot crates at `opt-level = 3`.
+
+Apple M4 Max, 16 cores, macOS (Darwin 27.2.0), `rustc 1.100.1 (20ddd0171 2026-11-25)`.
+Each configuration ran via Cargo `--config` flags in its own clean-room target
+directory with `RUSTC_WRAPPER` unset, hermetic `HOME`/`XDG_*` directories,
+`GIT_CONFIG_GLOBAL=/dev/null`, and `CARGO_INCREMENTAL=0`, two runs per
+measurement. Concurrent machine load was elevated (1-minute load 10.5–17.9
+during Experiment 1 and 17.4–21.0 during Experiment 2, with brief Cargo
+package-cache lock waits), so cold build times below reflect load variance as
+well as codegen and are noted rather than used for exact break-even ratios.
+`Cargo.toml` is left unchanged pending the maintainer's decision alongside
+T1060.
+
+### Part 1: `[profile.dev.package.*]` overrides on `cargo test`
+
+In the full workspace test suite, several top wall-clock binaries are
+subprocess- or sleep-bound (`vix-tui --test authority` ~19.4 s,
+`vix-jupyter --test main` ~10.2 s, `vix-authority --test main` ~7.5 s,
+`vix-jupyter --lib` ~5.9 s, `vix-acp --lib` ~5.1 s — spawning `ssh`, fake
+Python kernels/agents, PTYs, and polling sleeps), so compiler optimization
+cannot speed them up. Unlike `openemr-rust` (which saw a large drop from
+optimizing pure-Rust `rsa` and `argon2`), Vix uses C/assembly-backed
+`aws-lc-rs` (`aws-lc-sys`, already compiled optimized).
+
+Three configurations were timed across the seven CPU-bearing binaries
+(`crypto3`: `snow`, `chacha20`, `chacha20poly1305`, `poly1305`, `blake2`,
+`sha2`, `hmac`, `hkdf`, `aes`, `aes-gcm`, `rcgen`, `rustls`, `rustls-webpki`
+at `opt-level = 3`; `hot2`: `ropey`, `regex`, `regex-automata`,
+`regex-syntax`, `aho-corasick`, `memchr`, `serde_json`, `toml`, `similar`,
+`proptest`, `rand_chacha`, `ratatui-core`, `ratatui-widgets`,
+`unicode-segmentation` at `opt-level = 2`). Test times are `cargo test`'s
+internal `finished in` values across two warm runs:
+
+| Measure | Baseline (`0`, `vix-i18n = 2`) | `crypto3` (`3`) | `hot2` (`2`) |
+| --- | ---: | ---: | ---: |
+| Cold `cargo test --no-run` *(load varied)* | 155.0 s | 49.5 s | 92.1 s |
+| `vix-large-file --lib` | 11.96–12.10 s | 12.73–13.68 s | 14.10–15.56 s |
+| `vix-editor-core --lib` | 2.60–2.61 s | 2.61–2.69 s | **1.98–2.14 s (−21 %)** |
+| `vix-editor-core --test main` | 2.52–2.54 s | 2.81–2.94 s | 2.52–2.56 s |
+| `vix-cowork-net --lib` | 1.59–1.63 s | **0.07–0.07 s (−96 %, 23×)** | 1.59–1.64 s |
+| `vix-hl7 --test main` | 0.04–0.04 s | 0.05–0.06 s | 0.02–0.03 s |
+| `vix-tui --lib` | 21.27–24.29 s | 22.04–22.11 s | **19.60–20.49 s (−12 %)** |
+| `vix-tui --test main` | 25.44–26.89 s | 25.93–29.06 s | **13.79–15.80 s (−43 %)** |
+| Sum of mean warm test times | 67.8 s | 68.4 s (+1 %) | **55.9 s (−11.9 s, −17 %)** |
+
+**Recommendation (`dev`/`test`).** Do **not** add the broad `crypto3` list:
+`aws-lc-rs` is already optimized, and the only crate that moved significantly
+was `vix-cowork-net` (1.61 s → 0.07 s, pure-Rust Noise via `snow`). Keep
+`[profile.dev.package.vix-i18n] opt-level = 2` as today, and consider adding
+only the high-leverage narrow set — `snow` (if cowork tests are run often) and
+the `hot2` text/regex/proptest crates (which cut `vix-tui --test main` by
+~11.4 s and `vix-tui --lib` by ~2.7 s per warm run) — once confirmed on a
+quieter machine for clean cold-compile deltas.
+
+### Part 2: `[profile.release] overflow-checks = true` (coordinating with T1060 and `RCA-ENF-4`)
+
+Vix's own crates already deny `clippy::arithmetic_side_effects` and use
+explicit `checked_*` arithmetic (`RCA-ENF-3`), so `overflow-checks = true` in
+`[profile.release]` (`RCA-ENF-4`) primarily guards third-party dependencies,
+macros, and any exempted sites. All runs used `--profile dist` (two runs per
+benchmark):
+
+| Measure | Shipped (`"z"`, off) | `"z"` + `overflow-checks` | vs shipped | T1060 14 hot at `3` + `overflow-checks` | vs shipped |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Binary size (`target/dist/vix`, stripped) | 36,092,544 B | 36,800,800 B | +708 KB (+2.0 %) | 37,249,936 B | +1,157 KB (+3.2 %) |
+| Clean build time *(load varied)* | 156.0 s | 128.5 s | −18 % | 66.0 s | −58 % |
+| `editor_core/session_replay/10000` (679 steps) | 640.0–647.8 µs | 901.5–909.0 µs | +41 % | **401.6–403.0 µs** | **−37 %** |
+| A single replay step, p99 | 6.67–7.04 µs | 7.96–8.83 µs | +23 % | **5.67–6.08 µs** | **−14 %** |
+| `greedy_wrap/words/100000` | 411.0–417.6 µs | 415.0–459.3 µs | +6 % | **300.0–302.8 µs** | **−27 %** |
+| `greedy_wrap/one_long_word/100000` | 700.5–709.7 µs | 694.4–778.2 µs | +4 % | **301.2–466.8 µs** | **−46 %** |
+| `palette/rank/short/10000` | 1.13–1.14 ms | 1.18–1.37 ms | +12 % | **0.67–0.79 ms** | **−36 %** |
+| `palette/rank/short/100000` | 13.34–13.67 ms | 13.99–15.39 ms | +9 % | **7.53–7.95 ms** | **−43 %** |
+| First frame, one 1 MiB file (`session_restore_cost`) | 32.7–33.2 ms | 33.2–36.4 ms | +6 % | **17.0–22.0 ms** | **−41 %** |
+| First frame, a 50-file session | 79.8–82.4 ms | 77.3–80.5 ms | −3 % | **57.2–57.5 ms** | **−29 %** |
+| Memory gained, a 50-file session | 70.4–70.5 MiB | 70.6–70.7 MiB | +0.3 % | 72.0–72.3 MiB | +2.4 % |
+
+**Recommendation (`release`/`dist`).** Do **not** enable
+`overflow-checks = true` alone at `opt-level = "z"`: under `"z"` LLVM leaves
+overflow checks inside tight loops, slowing `session_replay` by +41 % and
+`palette/rank` by +9–12 % while adding +708 KB (+2.0 %). Instead, **adopt
+T1060's 14 hot crates at `opt-level = 3` and `overflow-checks = true`
+together**: the shipped binary grows by +1,157 KB (+3.2 %, vs +1.3 % for T1060
+alone), satisfies `RCA-ENF-4`'s release overflow backstop, and still runs
+every measured hot path 14–46 % faster than today's shipped binary. Nothing
+ships from this trial: both profile changes wait for the maintainer (`T1060`,
+`T1077`).
+
 ## Binary size budget (T514)
 
 CI's `binary-size` job (T008) only tracks a delta against the immediately
