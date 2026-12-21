@@ -458,4 +458,12 @@ mod tests {
         };
         assert_eq!(tabs.indent_string().as_deref(), Some("    "));
     }
+
+    #[test]
+    fn a_found_setting_is_not_empty_and_an_unknown_offset_name_sets_nothing() {
+        assert!(Modeline::default().is_empty());
+        assert!(!emacs_var("tab-width", "4").is_empty());
+        assert_eq!(emacs_var("c-basic-offset", "2").indent_size, Some(2));
+        assert!(emacs_var("some-variable", "2").is_empty());
+    }
 }

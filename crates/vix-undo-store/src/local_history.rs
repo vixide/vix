@@ -592,4 +592,17 @@ mod tests {
         assert!(store.snapshot(&file, &huge, None).unwrap().is_none());
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    #[test]
+    fn keeping_one_snapshot_drops_only_the_older() {
+        let dir =
+            vix_fileops::user_dirs::temp_dir().join(format!("vix-lh-one-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let store = LocalHistory::at(dir.clone()).with_keep(1);
+        let file = dir.join("f.txt");
+        store.snapshot(&file, "first", None).unwrap();
+        store.snapshot(&file, "second", None).unwrap();
+        assert_eq!(store.list(&file).len(), 1, "the newest stays");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
