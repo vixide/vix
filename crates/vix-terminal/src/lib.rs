@@ -268,6 +268,8 @@ fn spawn_pty(
     // the reader sees EOF (T884; see the module docs for why).
     let watched = Arc::clone(&child);
     let slave = pair.slave;
+    // (Dropping the copy at once, the `!` deleted, is not seen by the tests:
+    // the child keeps its own copy open, so the reader still waits for it.)
     std::thread::spawn(move || {
         while !exited(&watched) {
             std::thread::sleep(EXIT_POLL);
@@ -1463,6 +1465,27 @@ mod pty_tests {
         assert!(t.restart("x").is_err());
         assert!(t.alive());
         assert!(t.lock().screen().contents().contains("keep me"));
+    }
+
+    #[test]
+    fn a_running_child_has_not_exited_and_a_killed_one_has() {
+        let pair = portable_pty::native_pty_system()
+            .openpty(portable_pty::PtySize::default())
+            .expect("a pty");
+        let mut cmd = portable_pty::CommandBuilder::new("/bin/sleep");
+        cmd.arg("30");
+        let child: SharedChild =
+            Arc::new(Mutex::new(pair.slave.spawn_command(cmd).expect("sleep")));
+        assert!(!exited(&child));
+        child.lock().expect("lock").kill().expect("killed");
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while !exited(&child) {
+            assert!(
+                Instant::now() < deadline,
+                "the killed child was never reaped"
+            );
+            std::thread::sleep(Duration::from_millis(10));
+        }
     }
 }
 
