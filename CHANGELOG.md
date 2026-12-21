@@ -6,6 +6,8 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Contributors: `vix-editor-core` has `CharOffset` and `ByteOffset`, which convert only through a buffer (`Code::byte_at`, `Code::char_at`, clamped at the end); every conversion outside the crate that went through a `Code` uses them now (T1023, step 1).
+
 - Changed: restoring a session no longer parses every tab for syntax highlighting up front; each tab parses the first time it is shown. Restoring 50 files of 1 MiB now takes 61 ms to the first screen and 71 MiB of memory, down from 277 ms and 681 MiB (T1039).
 
 - Fixed: the Org agenda opens more than twice as fast over many large Org files (142 ms instead of 336 ms for the day over 500 files and 21 MB): it no longer rescans a whole file for `#+CATEGORY:` once per heading (T1018).

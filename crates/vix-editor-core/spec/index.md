@@ -74,6 +74,28 @@ is, synchronously or on the worker by size, and is a no-op on any other
 buffer; `is_dormant` says which. A buffer with no grammar is never dormant.
 Tests: `crates/vix-editor-core/src/code/dormant_tests.rs`.
 
+## Typed offsets (T1023)
+
+`vix_editor_core::offset` has `CharOffset` (characters, the unit of carets,
+selections and every `Code` edit) and `ByteOffset` (UTF-8 bytes, the unit of
+regex matches and Tree-sitter nodes). They have no arithmetic between them
+and no conversion of their own: the only way across is through a buffer,
+`Code::byte_at` and `Code::char_at` (and `byte_range` and `char_range` for
+both ends), which clamp past the end and map a byte inside a multi-byte
+character to that character, where the untyped `char_to_byte` and
+`byte_to_char` panic past the end.
+
+Step 1 (2026-12-21) moved every caller outside this crate that converted
+through a `Code` onto them: of 58 lines with a raw conversion in `crates/`
+and `tui/src/`, 20 were outside this crate, 13 of them through a `Code`
+(structural replace, the replace of a found span, Go to Byte); 7 remain, none
+through a `Code`: three on a standalone rope in `tui/src/app.rs`, the find
+panel's own `&str` helper, and a doc comment in `vix-textops`. Changing the
+existing public signatures (`select_matches_in_selection`'s finder,
+Tree-sitter ranges, `vix-lsp-core::position`) to take the types is a
+breaking change, so it waits for the next major version (T1058).
+Tests: `crates/vix-editor-core/src/offset.rs`.
+
 ## Line breaks (T1036)
 
 A line ends at `\n`, at `\r\n` and at a lone `\r`, the three line ends

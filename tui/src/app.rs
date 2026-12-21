@@ -834,8 +834,7 @@ struct AgendaView {
 struct RunningCommand {
     /// Receiver for the reader thread's output.
     rx: std::sync::mpsc::Receiver<CmdMsg>,
-    /// The child process, shared so it can be reaped by the reader and killed by
-    /// the app.
+    /// The child process, shared so it can be reaped by the reader and killed by the app.
     child: std::sync::Arc<std::sync::Mutex<std::process::Child>>,
     /// The command line, for the completion notification.
     label: String,
@@ -882,8 +881,7 @@ enum AiDest {
     /// Open a reviewable accept/reject diff for tab `tab` over `target`, instead
     /// of replacing the text immediately (see [`crate::ai_diff`]).
     Diff { tab: usize, target: AiTarget },
-    /// Apply the reply to the DB workbench's SQL editor (see
-    /// `vix_db::Browser::apply_ai_reply`).
+    /// Apply the reply to the DB workbench's SQL editor (see `vix_db::Browser::apply_ai_reply`).
     #[cfg(feature = "sql")]
     Db,
     /// Open the git commit prompt pre-filled with the reply (T125's
@@ -982,15 +980,13 @@ pub(crate) struct HttpConsentKey {
 }
 
 /// A pending "trust this workspace?" decision (T132, T627), shown once per
-/// untrusted workspace that has at least one project script or a project
-/// settings file.
+/// untrusted workspace that has at least one project script or a project settings file.
 #[non_exhaustive]
 pub struct ScriptTrustPrompt {
     /// How many `.rhai` files are waiting under `.vix/scripts/`, unloaded
     /// until this prompt is answered.
     pub count: usize,
-    /// Whether `.vix/settings.toml` is waiting too, unapplied until this
-    /// prompt is answered (T627).
+    /// Whether `.vix/settings.toml` is waiting too, unapplied until this prompt is answered (T627).
     pub settings: bool,
     /// Whether an `.envrc`, a mise config or a `.vix/env.toml` detector is
     /// waiting too: `direnv`/`mise`/the detector's command stay unrun until
@@ -1117,8 +1113,7 @@ pub struct BranchChooser {
     pub branches: Vec<String>,
     /// Index of the highlighted branch.
     pub selected: usize,
-    /// When true, the chosen branch is merged into the current branch; otherwise
-    /// it is checked out.
+    /// When true, the chosen branch is merged into the current branch; otherwise it is checked out.
     pub merge: bool,
     /// When true this is the change-gutter base chooser (T664): the rows are
     /// `head`, `index`, `disk` and `branch:<name>` settings values and the
@@ -1185,8 +1180,7 @@ pub struct TaskChooser {
 /// One of the six project lifecycle command slots (`crate::tasks::
 /// lifecycle::LifecycleCommands`'s fields), addressed generically so the six
 /// `project.*` lifecycle actions (and their `project.subproject.*`
-/// counterparts) can share one prompt/cache/history code path instead of six
-/// near-identical copies.
+/// counterparts) can share one prompt/cache/history code path instead of six near-identical copies.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ProjectSlot {
     /// `project.configure` / `project.subproject.configure`.
@@ -1257,8 +1251,7 @@ impl ProjectSlot {
 /// (`project.*`/`project.subproject.*` actions), most-recent last — each
 /// command type keeps its own command history. Mirrors
 /// `vix_session::WorkspaceSession`'s six `project_history_*` fields (kept as
-/// plain fields there so `vix-session` stays free of a dependency on this
-/// crate's `vix-tasks`).
+/// plain fields there so `vix-session` stays free of a dependency on this crate's `vix-tasks`).
 #[derive(Debug, Clone, Default)]
 struct ProjectHistory {
     /// History for the `configure` slot.
@@ -1294,8 +1287,7 @@ struct LastProjectRun {
 struct PendingProjectCommand {
     /// Which lifecycle slot is being confirmed/edited.
     slot: ProjectSlot,
-    /// `None` for the top-level (workspace-root) actions; `Some(dir)` for
-    /// `project.subproject.*`.
+    /// `None` for the top-level (workspace-root) actions; `Some(dir)` for `project.subproject.*`.
     dir: Option<PathBuf>,
 }
 
@@ -15568,8 +15560,16 @@ pub(crate) fn state_color(
 /// rebuild, mirroring [`do_replace`]), leaving the cursor after the new text.
 fn replace_char_span(t: &mut Tab, span: (usize, usize), replacement: &str) {
     let content = t.text();
-    let bs = t.editor.code_ref().char_to_byte(span.0);
-    let be = t.editor.code_ref().char_to_byte(span.1);
+    let bs = t
+        .editor
+        .code_ref()
+        .byte_at(vix_editor_core::offset::CharOffset::new(span.0))
+        .get();
+    let be = t
+        .editor
+        .code_ref()
+        .byte_at(vix_editor_core::offset::CharOffset::new(span.1))
+        .get();
     let mut new = String::with_capacity(content.len().plus(replacement.len()));
     new.push_str(content.get(..bs).unwrap_or(""));
     new.push_str(replacement);

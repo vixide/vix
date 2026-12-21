@@ -16,6 +16,7 @@ use crate::history::History;
 
 mod coalesce;
 mod dormant;
+mod offsets;
 pub use coalesce::set_default_undo_pause;
 mod undo;
 use crate::selection::Selection;
@@ -2122,8 +2123,7 @@ mod tests {
     use super::*;
 
     /// T749: the chunk scan agrees with the `String`-based definition it
-    /// replaced, on line breaks, multi-byte text, and a buffer large enough
-    /// to span many rope chunks.
+    /// replaced, on line breaks, multi-byte text, and a buffer large enough to span many rope chunks.
     #[test]
     fn max_line_chars_matches_lines_of_the_text() {
         let long = "é".repeat(3000) + "\r\n" + &"x".repeat(10) + "\n";
@@ -2224,8 +2224,7 @@ mod tests {
         assert_eq!(code.changed_since(0), None, "older than the changes kept");
     }
 
-    /// Both whole-buffer passes are counted, so a test can assert that an
-    /// idle frame makes none (T749).
+    /// Both whole-buffer passes are counted, so a test can assert that an idle frame makes none (T749).
     #[test]
     fn whole_buffer_passes_are_counted() {
         let code = Code::new("one\ntwo\n", "", None).unwrap();
