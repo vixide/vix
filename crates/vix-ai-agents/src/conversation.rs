@@ -760,4 +760,30 @@ mod tests {
         drop(c);
         fs::remove_dir_all(root).unwrap();
     }
+
+    #[test]
+    fn exactly_eight_messages_hand_off_whole_and_nine_omit_the_first() {
+        let transcript = |n: usize| Transcript {
+            provider: Provider::Codex,
+            session: None,
+            messages: (0..n).map(|i| Message::User(format!("m{i}"))).collect(),
+        };
+        let eight = Handoff::from_transcript(transcript(8));
+        assert!(!eight.omitted_earlier);
+        assert_eq!(eight.messages.len(), 8);
+        let nine = Handoff::from_transcript(transcript(9));
+        assert!(nine.omitted_earlier);
+        assert!(matches!(nine.messages.first(), Some(Message::User(m)) if m == "m1"));
+    }
+
+    #[test]
+    fn a_missing_folder_lists_nothing_but_a_file_in_its_place_is_an_error() {
+        let root = std::env::temp_dir().join(Uuid::new_v4().to_string());
+        assert!(Store(root.join("none")).entries().unwrap().is_empty());
+        std::fs::create_dir_all(&root).unwrap();
+        let file = root.join("file");
+        std::fs::write(&file, "x").unwrap();
+        assert!(Store(file).entries().is_err(), "not a folder");
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }
