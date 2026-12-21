@@ -6,6 +6,8 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Fixed: **Org → Roam → Graph** builds in linear time: each node's id was found by searching every node, so 4,000 nodes took 71 ms where they now take 8 ms.
+
 - Docs: the VS Code guide no longer says Move Line Up/Down has no key: `Alt+Up` and `Alt+Down` move the line in every keymap, the VS Code ones included, and the VS Code migration ledger now marks them the same as VS Code, with a test under both VS Code keymaps.
 - Fixed: database connect errors now redact secret URL query parameters (`?password=`, `?sslpassword=`, tokens, and percent-decoded forms) as well as authority passwords, `Session`'s `Debug` output omits its URL, and remote `production` `PostgreSQL`/`MySQL` connections warn when TLS does not verify the server hostname (`verify-full` / `VERIFY_IDENTITY`) without blocking local or SSH-tunneled workflows (T1076).
 

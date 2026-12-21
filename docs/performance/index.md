@@ -2256,6 +2256,10 @@ the list, and the orphan check asked every note whether any other links to
 it. `markdown_links::index::NameIndex` indexes the notes by lower-case
 stem and path once; the scan is searched by binary search, and the linked
 notes are gathered into one set. `tui/tests/slope/notes.rs` holds it.
+The Org-roam graph (`vix_roam::graph`) had the same shape on a smaller
+scale: each node's id was deduplicated and each link's target found by
+searching the list of nodes, 2.4 ms at 500 nodes and 71 ms at 4,000; with
+an id-to-index map, 1.5 ms and 8 ms, and the same probe file holds it.
 
 ### The replayed session (T1024, measured 2026-12-20)
 

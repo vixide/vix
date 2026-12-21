@@ -230,8 +230,7 @@ pub fn nodeify(text: &str, line: usize, id: &str) -> Option<String> {
         lines.insert(below.checked_add(1)?, format!(":ID:       {id}"));
     } else {
         // Three inserts at the same index, in reverse, build the drawer in
-        // order: `:PROPERTIES:`, `:ID:`, `:END:` end up directly below the
-        // headline.
+        // order: `:PROPERTIES:`, `:ID:`, `:END:` end up directly below the headline.
         lines.insert(below, ":END:".to_string());
         lines.insert(below, format!(":ID:       {id}"));
         lines.insert(below, ":PROPERTIES:".to_string());
@@ -269,8 +268,7 @@ pub fn all_ids(content: &str) -> Vec<String> {
 /// The daily-note date reaches [`daily_filename`] from a free-text prompt and is
 /// then joined onto the dailies directory to build a path to write. Validating
 /// the exact `YYYY-MM-DD` shape here stops path traversal — e.g. a prompt of
-/// `../../../../tmp/pwned` would otherwise create/overwrite a file far outside
-/// the notes directory.
+/// `../../../../tmp/pwned` would otherwise create/overwrite a file far outside the notes directory.
 ///
 /// Only the shape is checked, not calendar validity: `2026-99-99` passes.
 ///
@@ -292,8 +290,7 @@ pub fn is_valid_daily_date(date: &str) -> bool {
 }
 
 /// The filename for the daily note of `date` (a `YYYY-MM-DD` string). Returns
-/// `None` when `date` is not a valid `YYYY-MM-DD`, so a crafted date can't be
-/// turned into a traversal path.
+/// `None` when `date` is not a valid `YYYY-MM-DD`, so a crafted date can't be turned into a traversal path.
 ///
 /// # Examples
 /// ```
@@ -324,8 +321,7 @@ pub fn daily_entry(time: &str, text: &str) -> String {
 /// Locate (start, end) line indices of the file-level property drawer — the
 /// `:PROPERTIES:` … `:END:` block at the very top (allowing leading blank lines).
 /// Returns the half-open line range covering both delimiters, so `end - 1` is the
-/// index of the `:END:` line. `None` if the file does not open with a drawer or
-/// the drawer is unterminated.
+/// index of the `:END:` line. `None` if the file does not open with a drawer or the drawer is unterminated.
 fn drawer_range(lines: &[&str]) -> Option<(usize, usize)> {
     let start = lines.iter().position(|l| !l.trim().is_empty())?;
     if !lines
@@ -387,8 +383,7 @@ pub fn append_property(content: &str, key: &str, value: &str) -> String {
 /// creating the line just after `#+title:` (or at the top) if absent. A tag
 /// already present is left untouched.
 ///
-/// Surrounding colons and whitespace on `tag` are ignored; an empty tag returns
-/// `content` unchanged.
+/// Surrounding colons and whitespace on `tag` are ignored; an empty tag returns `content` unchanged.
 ///
 /// # Examples
 /// ```
@@ -507,14 +502,18 @@ pub fn graph(files: &[(String, String)]) -> String {
     // `n<index>` rather than the ids themselves, since ids may contain
     // characters Mermaid rejects in identifiers.
     let mut ids: Vec<(String, String)> = Vec::new(); // (id, title)
+    // Each id's index in `ids`, so neither the dedupe nor a link's lookup
+    // searches the list (which made the graph quadratic in the nodes).
+    let mut at: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
     for (_, content) in files {
         if let (Some(id), Some(title)) = (node_id(content), node_title(content))
-            && !ids.iter().any(|(i, _)| *i == id)
+            && !at.contains_key(&id)
         {
+            at.insert(id.clone(), ids.len());
             ids.push((id, title));
         }
     }
-    let index = |id: &str| ids.iter().position(|(i, _)| i == id);
+    let index = |id: &str| at.get(id).copied();
     let mut out = String::from("#+title: Roam Graph\n\n#+begin_src mermaid\nflowchart LR\n");
     for (n, (_, title)) in ids.iter().enumerate() {
         // Neutralize characters that would break out of the quoted Mermaid node
