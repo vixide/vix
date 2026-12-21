@@ -197,6 +197,8 @@ impl Scanner {
                 State::Osc => match b {
                     0x07 => self.finish_osc(next, &mut found),
                     ESC => self.state = State::OscEsc,
+                    // Equivalent if deleted: a kept CAN or SUB spoils the body
+                    // (`133;A\x18` is no mark), so no mark is found either way.
                     0x18 | 0x1a => self.state = State::Ground,
                     _ if self.osc.len() < OSC_KEEP => self.osc.push(b),
                     _ => self.overflow = true,
@@ -370,6 +372,7 @@ impl ShellMarks {
         if alternate || rows == old {
             return;
         }
+        // (`<=` is equivalent: equal sizes returned above.)
         if rows < old {
             // Rows are pushed only once the blank rows below the cursor are gone.
             let below = sub_or(
@@ -551,6 +554,7 @@ pub fn lines_text(
     for line in first..=last {
         // The offset that shows `line` on the top row, or the row it is on
         // in the live screen.
+        // (`<=` is equivalent: at `line == scrolled` both give offset 0, row 0.)
         let (offset, row) = if line < scrolled {
             (sub_or(scrolled, line, 0), 0)
         } else {
