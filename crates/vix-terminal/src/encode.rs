@@ -169,3 +169,16 @@ fn function_key(n: u8) -> Vec<u8> {
         _ => Vec::new(),
     }
 }
+
+#[cfg(test)]
+mod edge_tests {
+    use super::*;
+
+    #[test]
+    fn ctrl_backtick_has_no_control_byte_and_is_sent_as_itself() {
+        let key = KeyEvent::new(KeyCode::Char('`'), KeyModifiers::CONTROL);
+        assert_eq!(encode_key(key), b"`");
+        let key = KeyEvent::new(KeyCode::Char('_'), KeyModifiers::CONTROL);
+        assert_eq!(encode_key(key), [0x1f]);
+    }
+}

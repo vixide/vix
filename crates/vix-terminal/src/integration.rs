@@ -216,4 +216,17 @@ mod tests {
         assert_eq!(fish_quote("/a b/c"), "'/a b/c'");
         assert_eq!(fish_quote("it's\\x"), "'it\\'s\\\\x'");
     }
+
+    #[test]
+    fn write_if_changed_replaces_different_text() {
+        let dir = std::env::temp_dir().join(format!("vix-wic-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("f");
+        write_if_changed(&path, "one").unwrap();
+        write_if_changed(&path, "two").unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "two");
+        write_if_changed(&path, "two").unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "two");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
