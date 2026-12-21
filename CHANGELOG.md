@@ -6,7 +6,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-- Fixed: Org Column View opens in milliseconds on a large file: for 5,000 headlines it took 11.6 s (14.6 s with a `CATEGORY` column), now 18 ms. Each cell read the whole file again for its `#+TODO:` keywords and its category; they are now read once per table.
+- Fixed: Org Column View opens in milliseconds on a large file: for 5,000 headlines it took 11.6 s (14.6 s with a `CATEGORY` column), now 18 ms. Each cell read the whole file again for its `#+TODO:` keywords and its category; they are now read once per table. An `ALLTAGS` column (570 ms) and a summary column such as `%EFFORT{:}` (1.0 s, from writing each total back by rebuilding the whole file) take about 12 ms now too.
 
 - Contributors: `vix-editor-core` has `CharOffset` and `ByteOffset`, which convert only through a buffer (`Code::byte_at`, `Code::char_at`, clamped at the end); every conversion outside the crate that went through a `Code` uses them now (T1023, step 1).
 

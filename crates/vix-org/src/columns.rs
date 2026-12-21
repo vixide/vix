@@ -419,27 +419,6 @@ pub(crate) fn item_tags(lines: &[&str], h: usize) -> String {
     }
 }
 
-/// A headline's own tags plus every ancestor's tags, deduplicated in
-/// nearest-first order, colon-wrapped.
-fn item_alltags(lines: &[&str], h: usize) -> String {
-    let mut tags: Vec<String> = Vec::new();
-    let mut cur = Some(h);
-    while let Some(c) = cur {
-        let own = item_tags(lines, c);
-        for t in own.trim_matches(':').split(':').filter(|s| !s.is_empty()) {
-            if !tags.iter().any(|x| x == t) {
-                tags.push(t.to_string());
-            }
-        }
-        cur = parent_headline(lines, c);
-    }
-    if tags.is_empty() {
-        String::new()
-    } else {
-        format!(":{}:", tags.join(":"))
-    }
-}
-
 /// The raw `<...>`/`[...]` timestamp text following `KEYWORD:` on headline
 /// `h`'s planning line(s), or `""` if absent.
 fn planning_value(lines: &[&str], h: usize, keyword: &str) -> String {
@@ -615,7 +594,7 @@ fn entry_value(
         "TODO" => facts.item_keyword(h),
         "PRIORITY" => facts.item_priority(h),
         "TAGS" => item_tags(lines, h),
-        "ALLTAGS" => item_alltags(lines, h),
+        "ALLTAGS" => facts.alltags(h),
         "DEADLINE" => planning_value(lines, h, "DEADLINE"),
         "SCHEDULED" => planning_value(lines, h, "SCHEDULED"),
         "CLOSED" => planning_value(lines, h, "CLOSED"),
@@ -1161,10 +1140,7 @@ fn compute_table_in_scope(
     }
 
     pending.sort_by_key(|p| std::cmp::Reverse(p.0));
-    let mut out_text = text.to_string();
-    for (line_no, prop, val) in pending {
-        out_text = crate::set_property(&out_text, line_no, &prop, &val).unwrap_or(out_text);
-    }
+    let out_text = facts::write_back(text, &pending);
 
     let rows: Vec<ColumnRow> = heads
         .iter()
@@ -2608,7 +2584,10 @@ mod cov_tests {
             parse_headline_parts(&keywords::todo_sets(""), "plain"),
             (String::new(), String::new(), String::new())
         );
-        assert_eq!(item_alltags(&["* Bare"], 0), "");
+        assert_eq!(
+            super::facts::FileFacts::new(&["* Bare"], None).alltags(0),
+            ""
+        );
         assert_eq!(clocksum_value(&["plain"], 0, None), "");
         assert_eq!(
             set_item_text("* Plain", 0, "Renamed").as_deref(),
@@ -2628,7 +2607,10 @@ mod cov_tests {
 
         // Duplicate tag between child and parent is not repeated.
         let dup_tags = vec!["* Parent :work:", "** Child :work:home:"];
-        assert_eq!(item_alltags(&dup_tags, 1), ":work:home:");
+        assert_eq!(
+            super::facts::FileFacts::new(&dup_tags, None).alltags(1),
+            ":work:home:"
+        );
 
         // Angle-bracket text that does not start with a digit is skipped.
         let non_ts = vec!["* H", "see <note> for details"];
