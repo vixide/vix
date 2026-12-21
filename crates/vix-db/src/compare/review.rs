@@ -540,14 +540,10 @@ impl Browser {
                     c.target_snapshot = snapshot;
                     c.set_changes();
                     c.screen = Screen::Review;
-                    // Like the workbench's own connect: a typed password is
-                    // saved for next time when the connection opted in.
-                    if let Some(target) = c.target.as_ref()
-                        && target.store_keyring
-                        && !typed.is_empty()
-                        && !crate::secret::store(target, &typed)
-                    {
-                        self.message = Some(t!("msg.db_keyring_save_failed").to_string());
+                    if let Some(msg) = c.target.as_ref().and_then(|target| {
+                        connect::post_connect_warning(target, c.target_env, &typed)
+                    }) {
+                        self.message = Some(msg);
                     }
                 }
                 Err(e) => {

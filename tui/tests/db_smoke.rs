@@ -1891,3 +1891,49 @@ fn copy_for_ai_puts_markdown_on_the_clipboard() {
     assert!(!md.contains("| 51 | p51 |"), "rows are capped at 50");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// T1076: pasting a remote production connection string with authority and
+/// query-string secrets keeps them out of `target()`, form fields and status
+/// messages, warns when TLS does not verify the hostname, and redacts query
+/// secrets from driver error text.
+#[test]
+fn remote_production_connection_warns_without_verify_full_and_redacts_query_secrets() {
+    let mut b = Browser::new(Vec::new());
+    key(&mut b, KeyCode::Char('a'));
+    let dsn = "postgresql://joel:auth_s3cret@db.example.com:5432/orders?sslpassword=key_s3cret&sslmode=require";
+    assert!(b.paste(dsn));
+    assert!(
+        b.form
+            .fields
+            .iter()
+            .all(|f| !f.contains("auth_s3cret") && !f.contains("key_s3cret"))
+    );
+    // Select Environment -> Production and save.
+    b.form.sel = vix::db::FORM_ENVIRONMENT;
+    for _ in 0..4 {
+        key(&mut b, KeyCode::Char(' '));
+    }
+    key(&mut b, KeyCode::Enter);
+    let saved = b.connections.last().unwrap();
+    assert_eq!(saved.target(), "joel@db.example.com:5432/orders");
+    let msg = b.message.clone().expect("production TLS warning");
+    assert!(!msg.contains("auth_s3cret"), "{msg}");
+    assert!(!msg.contains("key_s3cret"), "{msg}");
+    assert_eq!(
+        b.message,
+        connect::tls_hostname_warning(saved, connect::Environment::Production)
+    );
+    assert!(msg.contains("require"), "{msg}");
+    assert!(msg.contains("verify-full"), "{msg}");
+
+    let err_msg = format!(
+        "failed to connect to {dsn} (detail: password=q_s3cret sslpassword=key_s3cret auth_s3cret)"
+    );
+    let redacted = connect::redact_url_secret(
+        &err_msg,
+        "postgresql://joel:auth_s3cret@db.example.com:5432/orders?password=q_s3cret&sslpassword=key_s3cret&sslmode=require",
+    );
+    for secret in ["auth_s3cret", "q_s3cret", "key_s3cret"] {
+        assert!(!redacted.contains(secret), "{secret} leaked in {redacted}");
+    }
+}

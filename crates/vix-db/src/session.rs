@@ -406,7 +406,6 @@ impl CancelHandle {
 }
 
 /// A live database connection on its own worker thread.
-#[derive(Debug)]
 pub struct Session {
     /// Statements to the worker.
     req_tx: mpsc::Sender<Request>,
@@ -431,6 +430,16 @@ pub struct Session {
     /// `QueryError` field, because adding a field to that public,
     /// literal-constructible struct would be a semver break.
     error_position: std::sync::Arc<std::sync::atomic::AtomicUsize>,
+}
+
+impl std::fmt::Debug for Session {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        // The URL can carry a password; keep it out of debug output.
+        f.debug_struct("Session")
+            .field("setup", &self.setup)
+            .field("cancel_handle", &self.cancel_handle)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Session {
@@ -714,27 +723,10 @@ fn worker(
 
 /// Remove any credential from a connection error before it is shown in the UI.
 ///
-/// sqlx connect/config errors are stringified for display and, depending on the
-/// error variant, can echo the DSN — which embeds `user:password@host`. This
-/// replaces the full URL and, defensively, the bare password substring with
-/// placeholders so a password can never surface in a status message or log.
+/// Delegates to [`crate::connect::redact_url_secret`], which masks both
+/// authority passwords and secret query parameters.
 pub(crate) fn redact_url_secret(msg: &str, url: &str) -> String {
-    let mut out = msg.replace(url, "<database-url>");
-    if let Some(pw) = password_of(url).filter(|p| !p.is_empty()) {
-        out = out.replace(pw, "<redacted>");
-    }
-    out
-}
-
-/// The password component of a `scheme://user:password@host/…` URL, if present.
-/// Splits on the *last* `@` so an `@` inside the (percent-encoded) userinfo
-/// cannot be mistaken for the host separator. The result is still
-/// percent-encoded, exactly as it appears in the URL.
-fn password_of(url: &str) -> Option<&str> {
-    let after_scheme = url.split_once("://")?.1;
-    let authority = after_scheme.split(['/', '?']).next()?;
-    let userinfo = authority.rsplit_once('@')?.0;
-    userinfo.split_once(':').map(|(_, pw)| pw)
+    crate::connect::redact_url_secret(msg, url)
 }
 
 /// Execute one statement for its effect only (setup pragmas), discarding rows.
@@ -935,13 +927,18 @@ mod tests {
             !red2.contains("sup3rsecret"),
             "bare password leaked: {red2}"
         );
+        // Query-string credentials are redacted too.
+        let qurl = "postgres://joel@db.internal:5432/app?password=qsecret&sslpassword=ksecret";
+        let qred = redact_url_secret("failed with ?password=qsecret&sslpassword=ksecret", qurl);
+        assert!(!qred.contains("qsecret"), "query password leaked: {qred}");
+        assert!(!qred.contains("ksecret"), "sslpassword leaked: {qred}");
     }
 
     #[test]
-    fn password_of_extracts_only_the_password() {
-        assert_eq!(password_of("mysql://u:p%40ss@h:3306/d"), Some("p%40ss"));
-        assert_eq!(password_of("postgres://user@host/db"), None); // no password
-        assert_eq!(password_of("sqlite::memory:"), None); // no authority
+    fn session_debug_omits_connection_url() {
+        let s = memory();
+        let dbg = format!("{s:?}");
+        assert!(!dbg.contains("sqlite::memory:"), "{dbg}");
     }
 
     #[test]
