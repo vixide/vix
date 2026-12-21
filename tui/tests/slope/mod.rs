@@ -14,6 +14,7 @@
 use std::time::{Duration, Instant};
 
 mod messages;
+mod org;
 mod tabs;
 mod typing;
 mod undo;
