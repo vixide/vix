@@ -327,4 +327,22 @@ mod tests {
         }
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    #[test]
+    fn a_prompt_just_below_the_view_has_no_mark() {
+        let none: &[&str] = &[];
+        let mut term = Terminal::open_command("cat", none, std::path::Path::new("/"), 4, 20, 100)
+            .expect("cat on a PTY");
+        term.feed(b"\x1b]133;A\x07$ a\r\n\x1b]133;C\x07x\r\ny\r\nz\r\n\x1b]133;D;0\x07");
+        term.feed(b"\x1b]133;A\x07$ b\r\n\x1b]133;C\x07o\r\n\x1b]133;D;0\x07");
+        term.feed(b"\x1b]133;A\x07$ ");
+        term.scroll_by(3);
+        assert_eq!(term.scroll_offset(), 3);
+        assert_eq!(term.row_text(0), "$ a");
+        assert_eq!(
+            term.command_marks(),
+            [(0, CommandStatus::Succeeded)],
+            "`$ b` is on row 4, below the view"
+        );
+    }
 }
