@@ -114,6 +114,11 @@ status "--record-calibration exits 0" 0 $?
 has "--record-calibration writes the seconds" "$work/recorded.json" '"seconds": 0\.'
 has "--record-calibration names the work" "$work/recorded.json" '"work": "sorted() of 300,000'
 has "--record-calibration keeps the load" "$work/recorded.json" '"load_1m": 2'
+has "--record-calibration names the Python version" "$work/recorded.json" '"python": "'
+echo '{"seconds": 0.05, "machine": "ref-box", "python": "2.7.18"}' >"$work/oldpy.json"
+budgets oldpy --calibration "$work/oldpy.json" --calibrate-now 0.05 >/dev/null
+has "another Python version than the reference's is noted" "$work/oldpy.out" "note: the reference was measured with Python 2.7.18"
+hasnt "the same Python version is not noted" "$work/slower.out" "note: the reference"
 python3 "$src/bench-budgets" --calibrate-now 1 --no-calibrate >/dev/null 2>&1
 status "--calibrate-now and --no-calibrate together are a usage error" 2 $?
 

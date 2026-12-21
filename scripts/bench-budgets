@@ -46,6 +46,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import platform
 import sys
 import time
 from pathlib import Path
@@ -114,6 +115,10 @@ def calibration_factor(args: argparse.Namespace) -> float:
     print(f"Calibration: {now * 1000:.1f} ms here, {float(ref['seconds']) * 1000:.1f} ms "
           f"on {ref.get('machine', 'the reference machine')}; factor {scale:.2f} "
           "(never below 1)")
+    theirs, ours = ref.get("python"), platform.python_version()
+    if theirs and theirs.split(".")[:2] != ours.split(".")[:2]:
+        print(f"  note: the reference was measured with Python {theirs}, this run "
+              f"uses {ours}; the sort's speed can differ between versions")
     return scale
 
 
@@ -129,6 +134,7 @@ def record_calibration(path: Path, load: float | None) -> int:
         "seconds": round(seconds, 6),
         "date": time.strftime("%Y-%m-%d"),
         "machine": os.environ.get("VIX_BENCH_MACHINE") or os.uname().nodename.split(".")[0],
+        "python": platform.python_version(),
         "load_1m": None if load is None else round(load, 1),
     }
     try:
