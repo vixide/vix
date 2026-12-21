@@ -2239,6 +2239,24 @@ top-level heading is all the way to the top. `columns::inherited_categories`
 With the 1-minute load at 67 to 69, so these read high: the day agenda 94.5 ms
 (was 142), the week 123 ms (was 146), the day's layout alone 64 ms (was 115).
 
+### The notes health check over a large folder (measured 2026-12-21)
+
+`vix_roam::markdown_links::notes::Scan` over notes that each link to three
+others and to one note that does not exist (`cargo test --release`, Apple M2,
+load about 3):
+
+| Notes | Scan (before, after) | Issues (before, after) |
+| ----- | -------------------- | ---------------------- |
+| 1,000 | 195 ms, 5.5 ms | 92 ms, 4.2 ms |
+| 8,000 | 11.3 s, 26 ms | 5.9 s, 22 ms |
+
+Each link was resolved by comparing its name with every note's
+(`Notes::wiki_rel`, `inline_rel`), a scanned note was found by searching
+the list, and the orphan check asked every note whether any other links to
+it. `markdown_links::index::NameIndex` indexes the notes by lower-case
+stem and path once; the scan is searched by binary search, and the linked
+notes are gathered into one set. `tui/tests/slope/notes.rs` holds it.
+
 ### The replayed session (T1024, measured 2026-12-20)
 
 `cargo bench -p vix-editor-core --bench session_replay -- --warm-up-time 1

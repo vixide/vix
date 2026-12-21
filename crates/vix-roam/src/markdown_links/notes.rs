@@ -536,7 +536,11 @@ impl<'a> Scan<'a> {
 
     /// The scanned note at `path`.
     fn file(&self, path: &Path) -> Option<&Scanned> {
-        self.files.iter().find(|f| f.path == path)
+        let at = self
+            .files
+            .binary_search_by(|f| f.path.as_path().cmp(path))
+            .ok()?;
+        self.files.get(at)
     }
 
     /// The title of the note at `path`, when it was read.
@@ -674,17 +678,22 @@ impl<'a> Scan<'a> {
         for f in &self.files {
             self.link_issues(f, &mut out);
         }
+        // Every note another note links to, gathered once.
+        let linked_in: std::collections::HashSet<&Path> = self
+            .files
+            .iter()
+            .flat_map(|g| {
+                g.links
+                    .iter()
+                    .filter_map(move |(_, to)| to.as_deref().filter(|t| *t != g.path))
+            })
+            .collect();
         for f in &self.files {
             let links_out = f
                 .links
                 .iter()
                 .any(|(_, to)| to.as_ref().is_some_and(|t| *t != f.path));
-            let links_in = self.files.iter().any(|g| {
-                g.path != f.path
-                    && g.links
-                        .iter()
-                        .any(|(_, to)| to.as_deref() == Some(f.path.as_path()))
-            });
+            let links_in = linked_in.contains(f.path.as_path());
             if !links_out && !links_in {
                 out.push(Issue {
                     kind: IssueKind::Orphan,

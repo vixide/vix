@@ -1,5 +1,4 @@
-//! Markdown note links: find them, resolve them, and rewrite them when notes
-//! move (T1044).
+//! Markdown note links: find them, resolve them, and rewrite them when notes move (T1044).
 //!
 //! The pure core behind updating links when a Markdown note is renamed or
 //! moved, and the building blocks later note views reuse (backlinks, unlinked
@@ -42,8 +41,7 @@ pub enum LinkKind {
 pub struct Link {
     /// What kind of link it is.
     pub kind: LinkKind,
-    /// The bytes of the whole link, from its first `!` or `[` to its last
-    /// `]` or `)`.
+    /// The bytes of the whole link, from its first `!` or `[` to its last `]` or `)`.
     pub range: Range<usize>,
     /// The bytes of the target as written, without its fragment and label:
     /// what a rewrite replaces, so the rest of the link is kept.
@@ -114,8 +112,7 @@ fn run_len(b: &[u8], i: usize, c: u8) -> usize {
         .map_or(0, |rest| rest.iter().take_while(|&&x| x == c).count())
 }
 
-/// `line` without up to three leading spaces, or `None` when it is
-/// indented more.
+/// `line` without up to three leading spaces, or `None` when it is indented more.
 fn unindent(line: &str) -> Option<&str> {
     let rest = line.trim_start_matches(' ');
     (line.len().checked_sub(rest.len())? <= 3).then_some(rest)
@@ -186,8 +183,7 @@ fn code_spans(line: &str) -> Vec<Range<usize>> {
     out
 }
 
-/// Push the links of `line` (which starts at byte `base` of the text) to
-/// `out`.
+/// Push the links of `line` (which starts at byte `base` of the text) to `out`.
 fn scan_line(line: &str, base: usize, out: &mut Vec<Link>) {
     let spans = code_spans(line);
     let b = line.as_bytes();
@@ -227,8 +223,7 @@ fn shift((mut link, end): (Link, usize), by: usize) -> Option<(Link, usize)> {
     Some((link, end))
 }
 
-/// The link whose `[` is at byte `i` of `line`, with the line offset just
-/// past it.
+/// The link whose `[` is at byte `i` of `line`, with the line offset just past it.
 fn link_at(line: &str, i: usize) -> Option<(Link, usize)> {
     let b = line.as_bytes();
     let bang = i
@@ -410,8 +405,7 @@ pub fn percent_decode(s: &str) -> String {
 
 /// `path` as an inline link destination: the characters a bare
 /// destination cannot hold, and those that would read as an escape or a
-/// fragment, percent-encoded. In angle brackets only `<`, `>` and `%` and
-/// `#` are.
+/// fragment, percent-encoded. In angle brackets only `<`, `>` and `%` and `#` are.
 #[must_use]
 pub fn percent_encode(path: &str, angle: bool) -> String {
     let mut out = String::with_capacity(path.len());
@@ -516,16 +510,18 @@ pub struct Notes {
     root: PathBuf,
     /// Each file relative to the root, components joined with `/`, sorted.
     files: Vec<String>,
+    /// The files by name, built with them.
+    index: index::NameIndex,
 }
 
 impl Notes {
-    /// The Markdown files among `files` that are under `root`; others are
-    /// ignored.
+    /// The Markdown files among `files` that are under `root`; others are ignored.
     #[must_use]
     pub fn new(root: impl Into<PathBuf>, files: impl IntoIterator<Item = PathBuf>) -> Self {
         let mut notes = Self {
             root: root.into(),
             files: Vec::new(),
+            index: index::NameIndex::default(),
         };
         notes.files = files
             .into_iter()
@@ -534,6 +530,7 @@ impl Notes {
             .collect();
         notes.files.sort();
         notes.files.dedup();
+        notes.index = index::NameIndex::of(&notes.files);
         notes
     }
 
@@ -563,7 +560,8 @@ impl Notes {
     /// Whether `path` is one of the notes.
     #[must_use]
     pub fn contains(&self, path: &Path) -> bool {
-        self.rel(path).is_some_and(|r| self.files.contains(&r))
+        self.rel(path)
+            .is_some_and(|r| self.files.binary_search(&r).is_ok())
     }
 
     /// `path` relative to the root, `/`-separated; `None` outside it.
@@ -597,6 +595,16 @@ impl Notes {
         }
         let want = split_ext(target).0.to_lowercase();
         let suffix = format!("/{want}");
+        if !want.contains('/') {
+            let stem = self
+                .index
+                .stem(&want)
+                .iter()
+                .filter_map(|&i| self.files.get(i));
+            return stem
+                .min_by_key(|f| (f.matches('/').count(), f.len(), f.as_str()))
+                .map(String::as_str);
+        }
         self.files
             .iter()
             .filter(|f| {
@@ -613,11 +621,7 @@ impl Notes {
 
     /// How many notes have the stem `stem` (without regard to case).
     fn stem_count(&self, stem: &str) -> usize {
-        let want = stem.to_lowercase();
-        self.files
-            .iter()
-            .filter(|f| split_ext(file_name(f)).0.to_lowercase() == want)
-            .count()
+        self.index.stem(&stem.to_lowercase()).len()
     }
 
     /// The note an inline link's decoded `path` names from the note `from`
@@ -632,10 +636,10 @@ impl Notes {
             None => normalize(folder(from).into_iter().chain(path.split('/')))?,
         };
         let lower = want.to_lowercase();
-        self.files
-            .iter()
-            .find(|f| **f == want)
-            .or_else(|| self.files.iter().find(|f| f.to_lowercase() == lower))
+        let exact = self.files.binary_search(&want).ok();
+        exact
+            .or_else(|| self.index.lower(&lower))
+            .and_then(|i| self.files.get(i))
             .map(String::as_str)
     }
 
@@ -652,8 +656,7 @@ impl Notes {
     }
 }
 
-/// The edits that keep links pointing at the same notes when some files or
-/// folders move.
+/// The edits that keep links pointing at the same notes when some files or folders move.
 #[derive(Clone, Debug)]
 pub struct Relink<'a> {
     /// The notes before the moves.
@@ -676,9 +679,11 @@ impl<'a> Relink<'a> {
         let mut after = Notes {
             root: before.root.clone(),
             files: before.files.iter().map(|f| map_rel(&moves, f)).collect(),
+            index: index::NameIndex::default(),
         };
         after.files.sort();
         after.files.dedup();
+        after.index = index::NameIndex::of(&after.files);
         Self {
             before,
             after,
@@ -772,8 +777,7 @@ impl<'a> Relink<'a> {
     }
 }
 
-/// Where the relative path `rel` is after `moves`: the first move of it, or
-/// of a folder it is in.
+/// Where the relative path `rel` is after `moves`: the first move of it, or of a folder it is in.
 fn map_rel(moves: &[(String, String)], rel: &str) -> String {
     for (from, to) in moves {
         if rel == from {
@@ -789,6 +793,7 @@ fn map_rel(moves: &[(String, String)], rel: &str) -> String {
     rel.to_string()
 }
 
+mod index;
 pub mod notes;
 
 #[cfg(test)]
