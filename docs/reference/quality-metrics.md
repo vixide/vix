@@ -26,7 +26,7 @@ Every other number (crates, tests, keys, allowlist entries) is exact.
 | Lines of Rust in `src/` | 429,000 |
 | Lines of Rust in `tests/` | 83,000 |
 | Lines of Rust elsewhere (`benches/`, `examples/`, `build.rs`) | 8,000 |
-| Test functions (`#[test]`, `#[tokio::test]`) | 8,597 |
+| Test functions (`#[test]`, `#[tokio::test]`) | 8,602 |
 | Property tests (`#[test]` in `proptest!`) | 138 in 62 blocks |
 | Fuzz targets (`fuzz/fuzz_targets/`) | 30 |
 | Criterion benchmark files (`benches/`) | 17 |
@@ -145,7 +145,7 @@ file of the crate, property tests included.
 | `vix-civil-date` | 200 | 0 | 5 | 0 | 0 |
 | `vix-clipboard` | 500 | 100 | 10 | 0 | 0 |
 | `vix-clock-panel` | 300 | 0 | 5 | 0 | 0 |
-| `vix-color-converter-tool` | 600 | 0 | 9 | 0 | 0 |
+| `vix-color-converter-tool` | 700 | 0 | 11 | 0 | 0 |
 | `vix-column-view` | 2,000 | 0 | 32 | 0 | 0 |
 | `vix-conflict-tool` | 1,300 | 0 | 41 | 0 | 0 |
 | `vix-contact-panel` | 100 | 0 | 2 | 0 | 0 |
@@ -232,7 +232,7 @@ file of the crate, property tests included.
 | `vix-pomodoro-tool` | 400 | 0 | 8 | 0 | 0 |
 | `vix-project-env` | 1,400 | 0 | 31 | 0 | 0 |
 | `vix-qr-tool` | 100 | 0 | 3 | 1 | 0 |
-| `vix-regex-tool` | 200 | 0 | 5 | 0 | 0 |
+| `vix-regex-tool` | 200 | 0 | 6 | 0 | 0 |
 | `vix-review` | 2,900 | 0 | 48 | 0 | 0 |
 | `vix-right-dock` | 200 | 0 | 2 | 0 | 0 |
 | `vix-roam` | 3,200 | 0 | 46 | 0 | 0 |
@@ -261,7 +261,7 @@ file of the crate, property tests included.
 | `vix-tutor` | 500 | 0 | 14 | 0 | 0 |
 | `vix-undo-store` | 1,600 | 0 | 27 | 0 | 0 |
 | `vix-undo-tree-panel` | 500 | 0 | 7 | 0 | 0 |
-| `vix-unit-converter-tool` | 600 | 0 | 7 | 0 | 0 |
+| `vix-unit-converter-tool` | 600 | 0 | 9 | 0 | 0 |
 | `vix-url-tool` | 100 | 0 | 6 | 2 | 0 |
 | `vix-uuid-tool` | 200 | 0 | 7 | 0 | 0 |
 | `vix-vcard-panel` | 300 | 0 | 3 | 0 | 0 |

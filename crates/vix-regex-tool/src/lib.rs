@@ -178,4 +178,20 @@ mod tests {
         t.backspace();
         assert_eq!(t.subject, "");
     }
+
+    /// (A size limit of 0, the `<<` mutated, survives: the regex crate still
+    /// builds small patterns; only the 1 MiB ceiling is seen here.)
+    #[test]
+    fn a_sizable_pattern_fits_the_limit_and_a_huge_one_does_not() {
+        let mut t = Tester::new("abc".to_string());
+        for c in r"\w{3}".chars() {
+            t.push(c);
+        }
+        assert!(matches!(t.result(), Outcome::Matches(m) if m.len() == 1));
+        let mut huge = Tester::new("a".to_string());
+        for c in r"\w{1000}".chars() {
+            huge.push(c);
+        }
+        assert!(matches!(huge.result(), Outcome::Error(_)));
+    }
 }
