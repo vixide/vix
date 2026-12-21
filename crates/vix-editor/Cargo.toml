@@ -38,6 +38,8 @@ vix-theme = { workspace = true }
 
 [dev-dependencies]
 dunce = { workspace = true }
+# A grammar, so the tests can open a file whose parse is put off (T1039).
+vix-editor-core = { workspace = true, features = ["lang-rust"] }
 image = { workspace = true }
 # Test scratch directories live in the per-process isolated root and go away
 # with it (crates/vix-fileops user_dirs::temp_dir).

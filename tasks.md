@@ -13590,8 +13590,9 @@ and T1039, then T1038; T1040 needs the maintainer.
 - [ ] **T1039 — Restored tabs read on first view (measure first).**
   (Measured 2026-12-21, `tui/examples/session_restore_cost.rs`: restoring
   50 files of 1 MiB costs 98 ms and 246 MiB more than opening one, over
-  both bars, so the placeholders are to be built; figures in the
-  vix-session spec.)
+  both bars. Step 1 done the same day: restored tabs parse when first
+  shown, 61 ms and 71 MiB, under the time bar; the memory bar needs the
+  placeholders, still to build; figures in the vix-session spec.)
   Acceptance: a test restores a session of 50 files totalling 50 MB and
   records time to first screen and memory; if restoring costs more than
   100 ms or 20 MB over opening one file, tabs other than the active one are

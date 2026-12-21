@@ -19,6 +19,9 @@ use crate::code::{EditBatch, EditKind};
 use crate::code::{RopeGraphemes, grapheme_width, grapheme_width_and_chars_len};
 use crate::selection::{Selection, SelectionSnap};
 use crate::utils;
+
+#[path = "editor_dormant.rs"]
+mod dormant;
 use anyhow::{Result, anyhow};
 use ratatui_core::layout::Rect;
 use ratatui_core::style::{Color, Modifier, Style};
@@ -117,8 +120,7 @@ fn with_org_styles(mut theme: Theme) -> Theme {
     }
     theme
 }
-/// One highlighted span: start byte, end byte, style. (The identifier's
-/// spelling is historical.)
+/// One highlighted span: start byte, end byte, style. (The identifier's spelling is historical.)
 type Hightlight = (usize, usize, Style);
 /// Most highlight results [`Editor::highlight_interval`] keeps (T830). One
 /// entry is a whole viewport (one per visual row with soft wrap on), so this
@@ -201,13 +203,11 @@ bitflags::bitflags! {
         /// Show the line-number gutter.
         const SHOW_LINE_NUMBERS = 1 << 0;
         /// When line numbers are shown, non-current lines display their
-        /// distance from the cursor line; the cursor line shows its
-        /// absolute number.
+        /// distance from the cursor line; the cursor line shows its absolute number.
         const RELATIVE_LINE_NUMBERS = 1 << 1;
         /// Render visible glyphs for whitespace (space, tab, line ending).
         const SHOW_WHITESPACE = 1 << 2;
-        /// Wrap long logical lines across several screen rows instead of
-        /// scrolling horizontally.
+        /// Wrap long logical lines across several screen rows instead of scrolling horizontally.
         const SOFT_WRAP = 1 << 3;
         /// Auto-insert the matching closer when an opening bracket/quote is
         /// typed (and delete both with Backspace inside an empty pair).
@@ -267,8 +267,7 @@ pub struct Editor {
     pub(crate) marks: Option<Vec<(usize, usize, Color)>>,
 
     /// Spell-check marks: char ranges of misspelled words, drawn as a red
-    /// underline on a separate channel from `marks` (which the host uses for
-    /// search hits).
+    /// underline on a separate channel from `marks` (which the host uses for search hits).
     pub(crate) spell_marks: Option<Vec<(usize, usize)>>,
 
     /// LSP diagnostic marks: `(start char, end char, color)`, drawn as a colored
@@ -315,8 +314,7 @@ pub struct Editor {
     /// one. Like `inlay_hints`, computed once against the buffer state at
     /// the moment the response arrived — an edit before a token can leave
     /// it stale until the next request/response round trip replaces the
-    /// whole list, the same accepted risk `inlay_hints`/`fold_ranges`
-    /// already carry.
+    /// whole list, the same accepted risk `inlay_hints`/`fold_ranges` already carry.
     pub(crate) semantic_tokens: Vec<(usize, usize, String)>,
 
     /// Code lenses (T726): `(line, label)`, sorted by line, one entry per
@@ -330,8 +328,7 @@ pub struct Editor {
     pub(crate) highlights_cache: RefCell<HightlightCache>,
 
     /// [`Editor::max_line_width`]'s last answer (the widest line, at the
-    /// buffer revision it was measured for), and when it was last measured
-    /// by a whole-buffer pass.
+    /// buffer revision it was measured for), and when it was last measured by a whole-buffer pass.
     pub(crate) max_width_cache: Cell<Option<(crate::code::WidestLineAt, Instant)>>,
     /// The screen cell the primary caret was drawn at by the last render, or
     /// `None` when it was scrolled out of view (or no cursor is drawn). The
@@ -340,13 +337,11 @@ pub struct Editor {
     pub(crate) drawn_caret: Cell<Option<(u16, u16)>>,
 
     /// Independent display/editing toggles (line numbers, whitespace, soft
-    /// wrap, auto-pair, rainbow brackets) — see [`Flags`] for what each bit
-    /// means.
+    /// wrap, auto-pair, rainbow brackets) — see [`Flags`] for what each bit means.
     pub(crate) flags: Flags,
 
     /// Optional end-of-line virtual note `(line, text)` drawn dimmed after that
-    /// line's content (e.g. inline git blame for the cursor line). Non-wrapped
-    /// view only.
+    /// line's content (e.g. inline git blame for the cursor line). Non-wrapped view only.
     pub(crate) eol_note: Option<(usize, String)>,
 
     /// End-of-line virtual text per producer, sorted by layer (T614) — see
@@ -397,8 +392,7 @@ pub struct Editor {
     /// non-vertical motion routes through [`Editor::set_cursor`]). This stops the
     /// classic drift where moving through a short line snaps the column inward.
     pub(crate) goal_col: Option<usize>,
-    /// Other participants' carets and selections (Cowork, T693), drawn under
-    /// the local cursor.
+    /// Other participants' carets and selections (Cowork, T693), drawn under the local cursor.
     pub(crate) remote_carets: Vec<crate::remote::RemoteCaret>,
 }
 
@@ -851,8 +845,7 @@ impl Editor {
         let carets = self.gather();
         self.code.tx();
         self.code.set_state_before(self.cursor, self.selection);
-        // The carets stay on their text, so Undo and Redo put every one of
-        // them back (T1022).
+        // The carets stay on their text, so Undo and Redo put every one of them back (T1022).
         self.code.set_carets_before(carets);
         for &(start, end) in ranges.iter().rev() {
             self.code.remove(start, end);
@@ -1038,8 +1031,7 @@ impl Editor {
     /// would leave one undo entry per character.
     ///
     /// With extra carets it pastes at every caret instead (see
-    /// [`Editor::multi_paste`]: one line per caret when the counts match),
-    /// without re-indenting.
+    /// [`Editor::multi_paste`]: one line per caret when the counts match), without re-indenting.
     pub fn paste_text(&mut self, text: &str) {
         if text.is_empty() {
             return;
@@ -1152,8 +1144,7 @@ impl Editor {
     }
 
     /// Unfold the innermost active fold that starts at or contains `line`
-    /// (T658). Unlike [`Self::toggle_fold`], it never folds. Returns `true` if
-    /// a fold was removed.
+    /// (T658). Unlike [`Self::toggle_fold`], it never folds. Returns `true` if a fold was removed.
     pub fn unfold(&mut self, line: usize) -> bool {
         let Some(i) = self
             .folds
@@ -1194,8 +1185,7 @@ impl Editor {
         true
     }
 
-    /// Whether `line` is hidden inside a currently-folded range
-    /// (`start < line <= end`).
+    /// Whether `line` is hidden inside a currently-folded range (`start < line <= end`).
     #[must_use]
     pub fn is_line_hidden(&self, line: usize) -> bool {
         self.folds.iter().any(|&(s, e)| s < line && line <= e)
@@ -1428,8 +1418,7 @@ impl Editor {
     /// thread (`◆` open, `◇` resolved), then the diff or coverage bar
     /// (`▎`). A thread is something a person put on that line on purpose,
     /// so it wins over the ambient change bar; the bar is still visible on
-    /// every other changed line. When two threads share a line, an open
-    /// one wins.
+    /// every other changed line. When two threads share a line, an open one wins.
     pub fn set_comment_marks(&mut self, mut marks: Vec<(usize, CommentMark)>) {
         marks.sort_by_key(|&(line, mark)| (line, mark != CommentMark::Open));
         marks.dedup_by_key(|&mut (line, _)| line);
@@ -1853,8 +1842,7 @@ mod tests {
     use super::Editor;
 
     /// A large buffer reuses its width while typing, and rescans once the
-    /// width is older than `MAX_WIDTH_STALE`; a small buffer rescans on
-    /// every edit.
+    /// width is older than `MAX_WIDTH_STALE`; a small buffer rescans on every edit.
     #[test]
     fn max_line_width_is_lazy_only_in_large_buffers() {
         use crate::actions::Delete;

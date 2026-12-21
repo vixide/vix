@@ -246,6 +246,7 @@ fn body_columns(app: &App, body: Rect) -> BodyColumns {
 /// hit-testing, draw each pane, then draw any active overlay on top.
 pub fn draw(app: &mut App, frame: &mut Frame) {
     focus_cursor::begin();
+    app.editor.wake_shown(); // a restored tab parses when first shown (T1039)
     // Refresh misspelled-word underlines before painting. Frames also fire on
     // idle ticks and while a task is busy, so this only re-scans the buffer when
     // the active tab or its content changed (T597).
@@ -492,8 +493,7 @@ fn draw_overlays(app: &mut App, frame: &mut Frame, area: Rect, menu_bar: Rect) {
     // others, which the old per-layer `is_some()` cascade also tolerated.
     let open: Vec<OverlayId> = app.open_overlays().map(|o| o.id).collect();
     // The topmost layer that takes the focus decides where the terminal
-    // cursor goes (`focus_cursor`); passive popups over the editor leave the
-    // caret where it is.
+    // cursor goes (`focus_cursor`); passive popups over the editor leave the caret where it is.
     let top = open.iter().rposition(|&id| takes_focus(id));
     for (i, id) in open.into_iter().enumerate() {
         if Some(i) == top {
