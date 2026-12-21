@@ -383,4 +383,10 @@ mod tests {
         let e = expand("s.for", Family::Rust).unwrap();
         assert_eq!(e.body, "for ${1:item} in s {\n\t$0\n}");
     }
+
+    #[test]
+    fn a_key_needs_a_dot_before_it() {
+        assert_eq!(body("ready if", Family::Rust), None, "a space, not a dot");
+        assert_eq!(body("ready.", Family::Rust), None, "a dot, no key");
+    }
 }
