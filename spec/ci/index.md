@@ -25,6 +25,7 @@ cargo doc --workspace --no-deps                          # RUSTDOCFLAGS=-D warni
 cargo run --example list_commands -- --write && git diff --exit-code -- docs/reference/  # T305: generated reference current?
 cargo run --example generate_man && git diff --exit-code -- tui/man/          # T307: man page current?
 python3 scripts/check-docs                               # documentation integrity
+sh scripts/check-shell                                   # T1078: shellcheck --severity=warning on scripts/ and bin/
 ```
 
 **The examples build once (T990).** `scripts/run-examples` holds the one list
@@ -105,6 +106,7 @@ deliberately copied into each file, which is a standing risk of drift.
 | `secret-history` | `scripts/secret-scan-history` over every fetched ref: no commit ever added a line that looks like a real secret (T832); refuses a shallow clone. Run by the `secret-history` job of each forge's security workflow, not by `check` |
 | `feature-combos` | every feature combination (T587), run on the schedule and on tags |
 | `docs-check`, `docs-links`, `docs-links-external`, `docs` | `scripts/check-docs`; lychee offline (blocking); lychee http(s) (advisory, marked so by the workflow); the first two together |
+| `shellcheck` | `VIX_REQUIRE_SHELLCHECK=1 sh scripts/check-shell`: `shellcheck -x --severity=warning` over every shell script in `scripts/` and `bin/` (T1078) |
 | `verify` | the signed gate attestation for the pushed tip (below) |
 | `release-verify` | release-qualifying evidence for a release candidate, always required (T866; "Release evidence" below) |
 

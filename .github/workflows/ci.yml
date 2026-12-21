@@ -261,10 +261,13 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - name: scripts/ci shellcheck
+        run: scripts/ci shellcheck
       - name: run scripts/test-* suites
         run: |
           set -e
           for t in \
+            scripts/test-check-shell \
             scripts/test-attest \
             scripts/test-secret-scan-history \
             scripts/test-identifier-scan \

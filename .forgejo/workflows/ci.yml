@@ -78,7 +78,7 @@ jobs:
         # vendored C, so a working C toolchain is required.
         run: |
           apt-get update
-          apt-get install --yes --no-install-recommends build-essential pkg-config
+          apt-get install --yes --no-install-recommends build-essential pkg-config shellcheck
 
       - name: Install Rust ${{ env.RUST_TOOLCHAIN }}
         run: |
@@ -101,6 +101,8 @@ jobs:
             cargo-${{ env.RUST_TOOLCHAIN }}-
 
       # T767: the command list lives in scripts/ci (the one CI entrypoint).
+      - name: scripts/ci shellcheck
+        run: scripts/ci shellcheck
       - name: scripts/ci check
         run: scripts/ci check
 

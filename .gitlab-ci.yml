@@ -245,6 +245,13 @@ docs:
     # (with a notice); GitHub and Codeberg run it as required.
     - scripts/ci docs-check
 
+shellcheck:
+  stage: check
+  cache: {}
+  script:
+    - apt-get update && apt-get install --yes --no-install-recommends shellcheck
+    - scripts/ci shellcheck
+
 # T767 (spec/local-ci): the signed gate attestation (T761) for the pushed tip.
 # The trust root is the CI/CD variable VIX_ALLOWED_SIGNERS_DATA (the
 # allowed-signers file's text), never a file from the pushed tree. Advisory

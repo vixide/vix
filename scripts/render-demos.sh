@@ -103,9 +103,9 @@ if [ "$container" = 1 ]; then
 	jj_version=${VIX_DEMO_JJ_VERSION:-0.48.0}
 	echo "==> building $render_image on $vhs_base (cached after the first run)"
 	load=""
-	if "$cli" build --help 2>/dev/null | grep -q -- '--load'; then
-		load="--load"
-	fi
+	case "$("$cli" build --help 2>/dev/null || true)" in
+	*--load*) load="--load" ;;
+	esac
 	# shellcheck disable=SC2086 # $load is empty or one flag
 	"$cli" build -q $load -t "$render_image" - >/dev/null <<DOCKERFILE
 # jj for menu-jj.tape, built from crates.io: the VHS image has no package.
