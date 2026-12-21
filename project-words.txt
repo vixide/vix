@@ -2,6 +2,7 @@
 # One word per line; lines starting with '#' are comments. This is the external
 # dictionary referenced by cspell.json; CSpell appends here when you "add word".
 # Project / product
+corasick
 nocapture
 vixide
 vix

@@ -13828,6 +13828,10 @@ maintainer.
   tests; a table plus a test is the Vix-sized version.
 
 - [ ] **T1060 — Trial: speed for the hot crates, size for the rest.**
+  (Trial measured 2026-12-21, `docs/performance` "Speed for the hot crates":
+  14 crates at `opt-level = 3` make the shipped binary 1.3 % larger and
+  its hot paths 31 % to 59 % faster; recommendation adopt. Waiting for the
+  maintainer's say-so to change `[profile.release]`.)
   `[profile.release]` is `opt-level = "z"` for every crate, while
   `docs/performance` measures a `[profile.bench]` build at 3, so the
   published bench numbers describe a binary Vix does not ship. Acceptance (a
