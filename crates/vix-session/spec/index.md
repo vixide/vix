@@ -242,6 +242,30 @@ changes panel or a changelist action first needs them in a workspace
 `crates/vix-session/src/tests.rs` and
 `tui/src/app/changelists/tests.rs::changelists_group_the_panel_move_files_and_survive_a_restart`.
 
+## Restoring a large session (T1039, measured 2026-12-21)
+
+`tui/examples/session_restore_cost.rs` restores 50 files of 1 MiB each
+(50 MiB of Rust, Markdown, JSON, TOML and plain text) through
+`App::apply_session`, against opening one of them, five fresh processes
+each, the median. Apple M2, `--profile bench`; the 1-minute load rose from
+13 to 117 during the run, so the times read high (the memory does not
+depend on it):
+
+| Start | Time to first frame | Memory gained |
+| ----- | ------------------- | ------------- |
+| Open one file | 21 ms | 15 MiB |
+| Restore all 50 | 119 ms | 261 MiB |
+
+Restoring costs 98 ms and 246 MiB more than opening one file, over both of
+T1039's bars (100 ms or 20 MB), the memory by twelve times. Every restored
+tab today holds its whole text, parsed and highlighted, from the start. So
+the next step of T1039 is to restore the tabs other than the active one as
+placeholders that read their file when first shown, with their cursor,
+scroll, folds and bookmarks, and no change to hot-exit backups. A
+placeholder holds no text, so every path that writes a tab to disk (save,
+save all, hot exit, auto-save, format on save) must skip it, with a test
+each.
+
 ## Roadmap
 
 - Per-workspace "reopen last session" command for the disabled-by-default case.
