@@ -84,8 +84,7 @@ pub struct Item {
 
 /// How a dropdown entry shows the on/off state of the setting it changes
 /// (`crates/vix-menu/spec`, "Check and radio items"). The host decides
-/// whether the entry is on, by its action id; the menu only says which kind
-/// of mark to draw.
+/// whether the entry is on, by its action id; the menu only says which kind of mark to draw.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Mark {
@@ -830,8 +829,7 @@ const VIEW_TERMINAL_CURSOR: &[Item] = &[
 ];
 
 /// Terminal font-zoom commands, grouped under View → Zoom. Best-effort: works on
-/// terminals that honor a font-resize escape (xterm/urxvt); others zoom via their
-/// own keybindings.
+/// terminals that honor a font-resize escape (xterm/urxvt); others zoom via their own keybindings.
 const VIEW_ZOOM: &[Item] = &[
     Item::leaf("menu.item.view.zoom_in", "view.zoom_in", ""),
     Item::leaf("menu.item.view.zoom_out", "view.zoom_out", ""),
@@ -1525,8 +1523,7 @@ const TOOLS_ABOUT: &[Item] = &[
 ];
 
 /// The Tools menu: palette, insert/convert/format/checksum helpers, panels,
-/// terminal, LSP, Cowork. Its large submenu tree is built from the
-/// `TOOLS_*` slices above.
+/// terminal, LSP, Cowork. Its large submenu tree is built from the `TOOLS_*` slices above.
 const TOOLS: &[Item] = &[
     Item::leaf("menu.item.tools.palette", "tools.palette", "Ctrl P"),
     Item::leaf("menu.item.tools.palette_resume", "palette.resume", ""),
@@ -1814,8 +1811,7 @@ const GIT_LOG: &[Item] = &[
     Item::leaf("menu.item.git.log_all", "git.log", ""),
     SEP,
     // T207: an interactive commit-list panel (select a row to see that
-    // commit's diff in a tab), distinct from the plain streamed-to-the-dock
-    // views above.
+    // commit's diff in a tab), distinct from the plain streamed-to-the-dock views above.
     Item::leaf("menu.item.git.browse_log", "git.browse_log", ""),
     // T681: the interactive commit graph (lanes, decorations, filter, actions).
     Item::leaf("menu.item.git.graph", "git.graph", ""),
@@ -3601,5 +3597,8 @@ mod path;
 mod terminal;
 pub use path::menu_path;
 
+#[cfg(test)]
+#[path = "state_tests.rs"]
+mod state_tests;
 #[cfg(test)]
 mod tests;
