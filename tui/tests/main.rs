@@ -75,6 +75,7 @@ mod snapshots;
 mod spawn_sites;
 mod spec_test_names;
 mod task_status_block;
+mod trust_probe;
 mod undo_sweep;
 mod vscode_ledger;
 

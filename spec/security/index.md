@@ -210,6 +210,38 @@ address), so "No network without the user" above is unchanged.
 
 See `crates/vix-terminal/spec/index.md`, "Opening files in this Vix".
 
+## Which actions start programs (T1059, step 1)
+
+`tui/tests/trust_probe.rs` runs every action id once, in the action sweep's
+sandbox, over a workspace nobody has trusted that asks for things to run (a
+task in `.vix/run.toml`, an `.envrc`, npm scripts, a `.prettierrc.js`, a
+`Makefile`). Besides `git` and a fake `docker`, the sandbox's `PATH` holds a
+logging stand-in for 58 programs (shells, build tools, toolchains and language
+servers, formatters, environment loaders, network tools, coding agents,
+database clients, openers, editors) that records its name and arguments and
+runs nothing. It is ignored by default and run by hand:
+`cargo test -p vix-tui --test main trust_probe:: -- --ignored`, which writes
+`target/trust-probe.tsv`.
+
+The run of 2026-12-20, over 1,070 action ids: `App::new` started none of
+them, and 19 actions started one, each through `sh -c`. None is a gap under
+the trust model above ("You, at the keyboard ... every action you take
+explicitly" and "Your own configuration ... and the commands it names"):
+
+| Actions | What starts | Gate today | Why that is enough |
+| ------- | ----------- | ---------- | ------------------ |
+| `ai.define`, `ai.explain`, `ai.generate_doc_comment`, `ai.improve`, `ai.summarize` | `ai_command` (the sweep sets the CLI provider) with the selection on standard input | none | Your own setting; a project's `.vix/settings.toml` is read only in a trusted workspace |
+| `tools.test` | `test_command` (default `cargo test`), which builds and runs the project's code | none | You chose to run the project's tests, with your own command; the automatic starts that run project code (language servers, environment detectors, project scripts) wait for trust |
+| `git.status`, `git.log` and its three `--since` forms, `git.log_graph`, `git.fetch`, `git.pull_ff`, `git.pull_merge`, `git.pull_rebase`, `git.pull_squash`, `git.push` | `git` | none | You chose a Git command. Open risk: Git itself obeys the repository's `.git/config` (`core.fsmonitor`, hooks on pull and merge), which a cloned repository cannot set but a copied or unpacked one can; Vix does not set `safe.directory` or override those for an untrusted workspace |
+| `jj.init` | `jj git init --colocate` | none | You chose it; it writes `.jj` and runs no project content |
+
+Not seen by this probe: a start behind a prompt, a key or a chosen list
+entry (the tasks of `run.*`, **Run → Start Debugging**, the terminal), which
+the trust model already gates or makes explicit, and `git`, which is the
+real program rather than a stand-in, so the Git runs Vix makes on its own
+(the status at start, the gutter) are not listed. The rest of T1059 (one
+trust class per action, checked in one place) builds on this table.
+
 ## See also
 
 - [`spec/ci`](../ci/index.md): `cargo deny`, the mutation-testing run.
