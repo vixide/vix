@@ -313,3 +313,7 @@ pub fn extend_by_key(grid: &mut dyn GridControl, from: usize, to: usize) {
     grid.view_mut().select_rows(Gesture::Extend, to, &ids);
     grid.set_cursor_row(to);
 }
+
+#[cfg(test)]
+#[path = "control_tests.rs"]
+mod tests;
