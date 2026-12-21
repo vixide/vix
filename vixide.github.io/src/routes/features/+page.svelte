@@ -6,6 +6,7 @@
   const docs = 'https://vixide.github.io/vix/';
 
   const sections = [
+    { id: 'new3', label: 'New in 3.x' },
     { id: 'new', label: 'New in 2.0' },
     { id: 'editing', label: 'Editing' },
     { id: 'navigation', label: 'Navigation and search' },
@@ -65,11 +66,12 @@
   </p>
   <p>
     This page describes Vix as of the current release, 3.4.0. The features
-    under <a href="#new">New in 2.0</a> are new since 1.8, and anything
-    marked as new in 3.3.0 arrived in that release; the
+    under <a href="#new3">New in 3.x</a> arrived in 3.0 to 3.4, those under
+    <a href="#new">New in 2.0</a> are new since 1.8, and anything marked as
+    new in 3.3.0 arrived in that release; the
     <a href="https://github.com/vixide/vix/blob/main/CHANGELOG.md">changelog</a>
-    has the details. The generated reference lists every one of the 801
-    <a href={`${docs}reference/actions.html`}>actions</a> and 101
+    has the details. The generated reference lists every one of the 1,070
+    <a href={`${docs}reference/actions.html`}>actions</a> and 130
     <a href={`${docs}reference/settings.html`}>settings</a>.
   </p>
   <nav class="toc" aria-label="On this page">
@@ -79,6 +81,26 @@
       {/each}
     </ul>
   </nav>
+</section>
+
+<section class="section" id="new3" aria-labelledby="new3-heading">
+  <header class="section-heading">
+    <h2 id="new3-heading">New in 3.x</h2>
+  </header>
+  <div class="prose centered">
+    <ul>
+      <li><strong><a href={`${docs}undo-store/index.html`}>Undo a word at a time</a></strong> (3.4) — typed characters join one undo step until a space, a caret move, another kind of edit or a pause (<code>undo_pause_ms</code>, default 1000; <code>0</code> for one step per character), with several carets too; the Vi keymap keeps its own undo units.</li>
+      <li><strong><a href={`${docs}mcp-server/index.html`}>MCP server, kept in check</a></strong> (3.4) — <code>vix --mcp</code> redacts credentials from the file text it returns and logs each request without contents; <code>--mcp-suggest</code> lets an agent queue an edit that opens in Vix's hunk-by-hunk review; plugins for Claude Code, Cursor, Gemini CLI and Claude Desktop run the <code>vix</code> you installed.</li>
+      <li><strong><a href={`${docs}terminal/index.html`}>Terminal shell integration</a></strong> (3.4) — zsh, bash and fish mark each prompt as succeeded, failed or running, <kbd>Ctrl+Up</kbd> and <kbd>Ctrl+Down</kbd> step between commands, and <code>vix FILE</code> typed there opens in the Vix around it.</li>
+      <li><strong><a href={`${docs}cli/index.html`}>Scripted sessions</a></strong> (3.4) — <code>vix --script FILE</code> plays keys, text, actions and waits on screen text headless, with screenshots, a JSON state dump and saved-byte checks.</li>
+      <li><strong><a href={`${docs}org/index.html`}>Org as Emacs writes it</a></strong> (3.3) — the agenda laid out as Emacs Org 9.8.7 does, per-file TODO keywords, repeating tasks, state logging, <code>#+STARTUP</code> folding and respect for Emacs file locks, checked against cases recorded with Emacs.</li>
+      <li><strong><a href={`${docs}edit-table/index.html`}>One grid for tables and results</a></strong> (3.3) — the Table Editor, Org Column View and database results take the mouse, sort by several columns, resize columns and copy rows as CSV, JSON or SQL; a 100,000-row CSV opens in about 0.1 s.</li>
+      <li><strong><a href={`${docs}markdown-preview/index.html`}>Markdown notes</a></strong> (3.3) — backlinks and unlinked mentions, a notes health check, link updates when a note is renamed or moved, and wiki-link completion through markdown-oxide or Marksman.</li>
+      <li><strong><a href={`${docs}git-hunks-and-conflicts/index.html`}>Changelists and a merge editor</a></strong> (3.2) — named changelists that commit and shelve on their own, a three-pane merge editor, optional Code Cleanup on commit, and a dependency view.</li>
+      <li><strong><a href={`${docs}jupyter/index.html`}>Notebooks and PDFs</a></strong> (3.2) — <code>.ipynb</code> files open as cells with their outputs (run them with the <code>jupyter</code> feature), and <code>.pdf</code> files open page by page in the terminal (with Poppler installed).</li>
+    </ul>
+    <p><a href="/whats-new/">More on each in What's new.</a></p>
+  </div>
 </section>
 
 <section class="section" id="new" aria-labelledby="new-heading">
@@ -95,7 +117,7 @@
       <li><strong>IDE features</strong> — <a href={`${docs}ide-parity/index.html`}>Local History</a> (a snapshot on every save, with diff and restore), Search Everywhere, a Refactor menu, Organize Imports and Code Cleanup, named run configurations in <code>.vix/run.toml</code>, Peek Definition, CodeLens, and postfix completion.</li>
       <li><strong>Large File Viewer</strong> — <strong>File → Open in Large File Viewer…</strong> views a multi-gigabyte file read-only without loading it, with go to line, percentage or byte offset and background search. On an Apple M4 Max with a warm cache, a 4 GiB log opens to its first screen in under a millisecond and is fully indexed in about half a second, in under 5 MiB of memory (<a href={`${docs}performance/index.html#large-file-viewer-t733`}>measured</a>).</li>
       <li><strong><a href={`${docs}oc/index.html`}>OC menu</a></strong> — containers, images, volumes, networks and Podman pods on Docker, Podman or nerdctl, with Compose and image builds; every removing or running command shows its exact command first, and <code>oc_mode = "read-only"</code> limits it to viewing.</li>
-      <li><strong><a href={`${docs}mcp-server/index.html`}>MCP server</a></strong> — <code>vix --mcp</code> lets an AI agent read a workspace as Vix sees it (open buffers, symbols, outline, SQLite schemas) over the Model Context Protocol. Read-only.</li>
+      <li><strong><a href={`${docs}mcp-server/index.html`}>MCP server</a></strong> — <code>vix --mcp</code> lets an AI agent read a workspace as Vix sees it (open buffers, symbols, outline, SQLite schemas) over the Model Context Protocol. Read-only, unless you start it with <code>--mcp-suggest</code> (3.4), which lets the agent queue edits for your review.</li>
       <li><strong>Inline ghost-text completion</strong> — a dimmed suggestion after the cursor from a language server or an AI fill-in-the-middle prompt (<code>inline_completion = "off" | "lsp" | "ai"</code>, off by default). <kbd>Tab</kbd> accepts it, <kbd>Ctrl+Right</kbd> accepts one word, <kbd>Esc</kbd> dismisses it.</li>
       <li><strong>Safe saving</strong> — a file with several hard links, or one owned by another user, is written in place so the links and the owner survive, and every in-place save first copies the original to a recovery directory.</li>
       <li><strong>Project environments</strong> — Vix detects a <code>.venv</code>, direnv or mise environment and applies it to language servers, tasks and the integrated terminal; direnv and mise run only in a workspace you have trusted.</li>
