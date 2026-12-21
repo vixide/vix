@@ -54,7 +54,7 @@ fail "no job is a usage error" scripts/ci
 fail "unknown job is rejected" scripts/ci nonsense
 has "unknown job"
 pass "list works" scripts/ci list
-for j in fmt clippy build test examples doc reference-docs man-page licenses identifiers secret-history check feature-combos docs-check shellcheck docs-links docs-links-external docs test-impact verify release-verify; do
+for j in fmt clippy build test examples doc reference-docs man-page licenses identifiers secret-history check feature-combos docs-check shellcheck fuzz-check docs-links docs-links-external docs test-impact verify release-verify; do
 	if grep -qx "$j" "$work/out"; then ok "list names $j"; else bad "list names $j"; fi
 done
 pass "fmt" scripts/ci fmt
@@ -62,7 +62,7 @@ has "cargo fmt --all --check"
 pass "clippy is pedantic-denied" scripts/ci clippy
 has "clippy --workspace --all-targets -- -D warnings"
 pass "check runs the whole Linux gate" scripts/ci check
-for c in "cargo fmt" "cargo build" "cargo clippy" "cargo doc" "generate_man" "list_commands -- --write" check-binary-licenses; do has "$c"; done
+for c in "cargo fmt" "cargo build" "cargo clippy" "cargo doc" "generate_man" "list_commands -- --write" check-binary-licenses check-fuzz; do has "$c"; done
 pass "feature-combos" scripts/ci feature-combos
 has "cargo hack check -p vix-tui --each-feature"
 pass "docs = check-docs + offline links" scripts/ci docs
@@ -70,6 +70,8 @@ has "scripts/check-docs"
 has "lychee --offline"
 pass "shellcheck" scripts/ci shellcheck
 has "scripts/check-shell"
+pass "fuzz-check" scripts/ci fuzz-check
+has "scripts/check-fuzz"
 pass "external links are not offline" scripts/ci docs-links-external
 lacks "--offline"
 fail "test-impact needs a base" scripts/ci test-impact
@@ -219,6 +221,12 @@ echo "== shellcheck on the three forges (T1078)"
 block_has "GitHub: scripts-tests runs shellcheck" $gh/ci.yml scripts-tests "scripts/ci shellcheck"
 block_has "Codeberg: check runs shellcheck" .forgejo/workflows/ci.yml check "scripts/ci shellcheck"
 block_has "GitLab: shellcheck job runs shellcheck" .gitlab-ci.yml shellcheck "scripts/ci shellcheck"
+
+echo "== fuzz compile check on the three forges (T1079)"
+block_has "GitHub: check runs scripts/ci check (includes fuzz-check)" $gh/ci.yml check "scripts/ci check"
+block_has "GitHub: scripts-tests runs test-check-fuzz" $gh/ci.yml scripts-tests "scripts/test-check-fuzz"
+block_has "Codeberg: check runs scripts/ci check (includes fuzz-check)" .forgejo/workflows/ci.yml check "scripts/ci check"
+block_has "GitLab: fuzz-check job runs fuzz-check" .gitlab-ci.yml fuzz-check "scripts/ci fuzz-check"
 
 echo "== secret-history (throwaway repository, T832)"
 sh_repo="$work/secrets"

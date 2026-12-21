@@ -1,0 +1,6 @@
+keymap = "vi"
+undo_pause_ms = 500
+
+[[lsp_servers]]
+language = "rust"
+command = ["rust-analyzer"]

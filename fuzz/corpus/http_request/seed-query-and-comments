@@ -1,0 +1,5 @@
+# hash comment
+// slash comment
+GET https://example.com/search?q=alpha&limit=10
+Accept: application/json
+Cache-Control: no-cache

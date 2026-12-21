@@ -1,0 +1,129 @@
+#!/bin/sh
+# Self-test for scripts/check-fuzz (T1079).
+#
+#   sh scripts/test-check-fuzz
+#
+# No network, no real build: a stub `cargo` records CARGO_TARGET_DIR and args,
+# and scratch repositories exercise every registration and corpus failure path.
+set -u
+
+src=$(cd "$(dirname "$0")" && pwd)
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+export HOME="$work/home"
+mkdir -p "$HOME" "$work/bin"
+unset CARGO_TARGET_DIR VIX_FUZZ_ROOT
+
+fails=0
+checks=0
+ok() {
+	checks=$((checks + 1))
+	echo "  ok   $1"
+}
+bad() {
+	checks=$((checks + 1))
+	fails=$((fails + 1))
+	echo "  FAIL $1"
+	if [ -f "$work/out" ]; then sed 's/^/       /' "$work/out"; fi
+	if [ -f "$work/cargo.log" ]; then sed 's/^/       /' "$work/cargo.log"; fi
+}
+
+cat >"$work/bin/cargo" <<'E'
+#!/bin/sh
+echo "${CARGO_TARGET_DIR-unset}|$*" >>"$STUB_LOG"
+[ "$1" != "${STUB_FAIL:-}" ]
+E
+chmod +x "$work/bin/cargo"
+export PATH="$work/bin:$PATH" STUB_LOG="$work/cargo.log"
+
+run_check() {
+	want=$1
+	name=$2
+	shift 2
+	: >"$STUB_LOG"
+	env "$@" sh "$src/check-fuzz" >"$work/out" 2>&1
+	got=$?
+	if [ "$got" = "$want" ]; then
+		ok "$name (exit $got)"
+	else
+		bad "$name (exit $got, want $want)"
+	fi
+}
+has() {
+	if grep -q -- "$2" "$3"; then
+		ok "$1"
+	else
+		bad "$1 (missing '$2')"
+	fi
+}
+
+echo "== real repository layout (stub cargo)"
+run_check 0 "real repo passes with unset CARGO_TARGET_DIR" env
+has "runs fuzz fmt --check" "^unset|fmt --manifest-path fuzz/Cargo.toml --all --check$" "$STUB_LOG"
+has "runs locked cargo check --bins" "^unset|check --manifest-path fuzz/Cargo.toml --locked --bins$" "$STUB_LOG"
+has "reports all 30 targets" "OK: fuzz workspace formatted and all 30 fuzz target(s) compiled" "$work/out"
+
+run_check 0 "real repo isolates CARGO_TARGET_DIR" CARGO_TARGET_DIR=/x/target
+has "appends .fuzz to target dir" "^/x/target.fuzz|check --manifest-path fuzz/Cargo.toml --locked --bins$" "$STUB_LOG"
+
+echo "== synthetic repository failure cases"
+make_repo() {
+	rm -rf "$work/repo"
+	mkdir -p "$work/repo/fuzz/fuzz_targets" "$work/repo/fuzz/corpus/alpha" "$work/repo/fuzz/corpus/beta" "$work/repo/.github/workflows"
+	: >"$work/repo/fuzz/fuzz_targets/alpha.rs"
+	: >"$work/repo/fuzz/fuzz_targets/beta.rs"
+	: >"$work/repo/fuzz/corpus/alpha/seed-01"
+	: >"$work/repo/fuzz/corpus/beta/seed-01"
+	cat >"$work/repo/fuzz/Cargo.toml" <<'E'
+[package]
+name = "vix-fuzz"
+version = "0.0.0"
+
+[[bin]]
+name = "alpha"
+path = "fuzz_targets/alpha.rs"
+
+[[bin]]
+name = "beta"
+path = "fuzz_targets/beta.rs"
+E
+	cat >"$work/repo/.github/workflows/fuzz.yml" <<'E'
+jobs:
+  fuzz:
+    strategy:
+      matrix:
+        target:
+          - alpha
+          - beta
+E
+}
+
+make_repo
+run_check 0 "valid 2-target layout passes" VIX_FUZZ_ROOT="$work/repo"
+has "reports 2 targets" "all 2 fuzz target(s) compiled" "$work/out"
+
+make_repo
+: >"$work/repo/fuzz/fuzz_targets/orphan.rs"
+run_check 1 "unregistered target fails" VIX_FUZZ_ROOT="$work/repo"
+has "names Cargo.toml mismatch" "fuzz/Cargo.toml" "$work/out"
+
+make_repo
+grep -v -- "- beta" "$work/repo/.github/workflows/fuzz.yml" >"$work/fuzz.yml.tmp"
+mv "$work/fuzz.yml.tmp" "$work/repo/.github/workflows/fuzz.yml"
+run_check 1 "missing fuzz.yml matrix entry fails" VIX_FUZZ_ROOT="$work/repo"
+has "names fuzz.yml mismatch" "fuzz.yml" "$work/out"
+
+make_repo
+rm -f "$work/repo/fuzz/corpus/alpha/seed-01"
+run_check 1 "missing seed corpus fails" VIX_FUZZ_ROOT="$work/repo"
+has "names missing seed target" "alpha" "$work/out"
+
+make_repo
+run_check 1 "failing fmt fails" VIX_FUZZ_ROOT="$work/repo" STUB_FAIL=fmt
+run_check 1 "failing check fails" VIX_FUZZ_ROOT="$work/repo" STUB_FAIL=check
+
+if [ "$fails" -gt 0 ]; then
+	echo "test-check-fuzz: $fails of $checks check(s) failed"
+	exit 1
+fi
+echo "test-check-fuzz: all $checks checks passed"

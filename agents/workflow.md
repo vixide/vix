@@ -99,6 +99,7 @@ there and executable (or run with `sh` or `python3`), each `-p` names a workspac
 | A key binding, keymap or setting | `crates/vix-keymap-model/spec/index.md` | `cargo test -p vix-tui --lib integration::keybindings`, `cargo test -p vix-tui --test main keymaps_reference::`, `cargo run -q --example list_commands -p vix-tui -- --write` |
 | User-facing text (i18n) | the right `crates/vix-i18n/locales/*.yml` file, rendered with `t!` | `cargo test -p vix-tui --test main i18n_keys::`, `cargo test -p vix-tui --test main menu_bar_locale::` |
 | A desktop GUI | `gui/spec/index.md`, then `gui/<front end>/` | `scripts/check-gui` |
+| A fuzz target or seed (`fuzz/`) | `spec/test/index.md`, `fuzz/README.md` | `sh scripts/check-fuzz`, `sh scripts/test-check-fuzz` |
 | Docs, specs and agent guides | the page itself; `docs/SUMMARY.md` for the book | `scripts/check-docs`, `scripts/identifier-scan` |
 | CI and the forge workflows | `spec/ci/index.md`, then `scripts/ci` | `scripts/test-ci`, `scripts/ci list` |
 | The gate itself | `spec/local-ci/index.md`, `spec/tests/optimizations/index.md`, then `scripts/check` | `sh scripts/check-shell`, `sh scripts/test-check-groups`, `sh scripts/test-smoke-and-hooks`, `scripts/check --tier smoke`, `scripts/check --tier fast` |

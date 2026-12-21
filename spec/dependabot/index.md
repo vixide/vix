@@ -55,8 +55,9 @@ weekly group.
   already covers advisory scanning on all three forges; Dependabot adds
   version-bump PRs on top of that, on GitHub.
 - **No separate `fuzz/` entry** (still true after T832 added `gui/` and
-  `matrix/`: `fuzz/` is dev-only and not built in CI, so a PR for its
-  own pins would pass CI without being tested). `fuzz/Cargo.toml` declares its own
+  `matrix/`: `fuzz/` is dev-only (type-checked in CI by `scripts/check-fuzz`,
+  fuzzed weekly on nightly), so a PR for its
+  own pins would pass CI without being fuzzed). `fuzz/Cargo.toml` declares its own
   `[workspace]` (see [`fuzz/README.md`](../../fuzz/README.md) — deliberately
   separate so `cargo build`/`cargo check --workspace` at the repo root never
   touches it), but it path-depends on several `crates/vix-*` members of *this*

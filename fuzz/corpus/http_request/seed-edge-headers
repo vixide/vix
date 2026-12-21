@@ -1,0 +1,7 @@
+POST https://example.com/echo
+X-Repeat: one
+X-Repeat: two
+X-Empty:
+X-Tight:1
+
+plain text body
