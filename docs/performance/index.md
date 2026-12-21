@@ -2207,6 +2207,25 @@ per file (`columns::file_category`). The day agenda is under the task's
 The first run, before the fix and with the load at 28 to 55, read 502 ms
 for the week and 620 ms for the day.
 
+### Org Column View over a large file (measured 2026-12-21)
+
+The same pattern was in Column View, and worse. `vix_org::build_column_table`
+over a file of 5,000 `TODO` headlines, each with a property drawer
+(`cargo test --release`, Apple M2, load about 3):
+
+| Columns | Before | After |
+| ------- | ------ | ----- |
+| `%ITEM %TODO` | 11.6 s | 15 ms |
+| `%ITEM %TODO %CATEGORY` | 14.6 s | 18 ms |
+
+Every `ITEM`, `TODO`, `PRIORITY` and `BLOCKED` cell read the file's
+`#+TODO:` lines again, and every `CATEGORY` cell scanned the file for
+`#+CATEGORY:` and climbed back to the top of the file for an inherited
+property. `columns::facts::FileFacts` now reads the keyword sets once per
+table, the file's category once, and the inherited categories in one pass
+down the file with a stack of open ancestors; its tests check it against the
+per-cell functions on a nested file with its own keywords.
+
 ### The replayed session (T1024, measured 2026-12-20)
 
 `cargo bench -p vix-editor-core --bench session_replay -- --warm-up-time 1
