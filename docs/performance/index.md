@@ -2217,6 +2217,8 @@ over a file of 5,000 `TODO` headlines, each with a property drawer
 | ------- | ------ | ----- |
 | `%ITEM %TODO` | 11.6 s | 15 ms |
 | `%ITEM %TODO %CATEGORY` | 14.6 s | 18 ms |
+| `%ITEM %ALLTAGS` (1,000 projects of 4 tasks) | 570 ms | 13 ms |
+| `%ITEM %EFFORT{:}` (the same file, totals written back) | 1.02 s | 11 ms |
 
 Every `ITEM`, `TODO`, `PRIORITY` and `BLOCKED` cell read the file's
 `#+TODO:` lines again, and every `CATEGORY` cell scanned the file for
@@ -2224,7 +2226,11 @@ Every `ITEM`, `TODO`, `PRIORITY` and `BLOCKED` cell read the file's
 property. `columns::facts::FileFacts` now reads the keyword sets once per
 table, the file's category once, and the inherited categories in one pass
 down the file with a stack of open ancestors; its tests check it against the
-per-cell functions on a nested file with its own keywords.
+per-cell functions on a nested file with its own keywords. A second pass
+gave `ALLTAGS` the same one-pass walk, and made the write-back of summary
+totals edit each headline's own entry and splice it back
+(`columns::facts::write_back`), where each total used to rebuild the whole
+file; a test checks it gives the same text as the edit-at-a-time loop.
 
 A second pass the same day: each heading's inherited `CATEGORY` property
 was still found by climbing back up the file from that heading, which for a
