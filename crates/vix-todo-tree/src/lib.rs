@@ -474,4 +474,21 @@ mod tests {
         assert!(Panel::new(vec![]).is_empty());
         assert!(Panel::new(vec![]).activate().is_none());
     }
+
+    /// (Mutating `key`'s `==` survives: it flips tag and file keys alike,
+    /// so they still never collide.)
+    #[test]
+    fn moving_paging_and_scrolling_follow_the_rows() {
+        assert!(Panel::new(vec![]).is_empty());
+        let mut p = panel();
+        assert!(!p.is_empty());
+        assert_eq!(p.len(), 8);
+        p.page_down(3);
+        assert_eq!(p.selected, 3);
+        p.up();
+        assert_eq!(p.selected, 2);
+        p.select_index(7);
+        p.ensure_visible(3);
+        assert_eq!(p.scroll, 5, "the last row at the bottom of a 3-row window");
+    }
 }
