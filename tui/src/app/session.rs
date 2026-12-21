@@ -225,6 +225,8 @@ impl App {
         let mut opened = 0usize;
         // The saved files that opened, with their index in `ws.files`.
         let mut reopened: Vec<(usize, PathBuf)> = Vec::new();
+        // Each tab's syntax parse waits until it is first shown (T1039).
+        self.editor.open_dormant = true;
         for (i, file) in ws.files.iter().enumerate() {
             let path = PathBuf::from(file);
             // A file that is gone, refused or only asking first (over the
@@ -242,6 +244,7 @@ impl App {
             }
             opened = opened.plus(1);
         }
+        self.editor.open_dormant = false;
 
         if opened > 0 {
             // The first reopened file normally takes over the blank tab
@@ -348,8 +351,7 @@ impl App {
                 .collect(),
             // The project.* cache/history fields are filled in by
             // `save_session`, which has the full picture (this run's
-            // in-memory copy vs. the prior on-disk save); left at their
-            // defaults here.
+            // in-memory copy vs. the prior on-disk save); left at their defaults here.
             ..Default::default()
         }
     }
@@ -357,8 +359,7 @@ impl App {
     /// Capture the current session and persist it to the per-workspace store.
     /// Also carries the project command cache/history forward: unchanged
     /// when this run never loaded it (see
-    /// [`App::ensure_project_session_loaded`]), else this run's in-memory
-    /// copy.
+    /// [`App::ensure_project_session_loaded`]), else this run's in-memory copy.
     ///
     /// # Errors
     ///
@@ -485,8 +486,7 @@ impl App {
         }
     }
 
-    /// Handle a mouse event in the workspace chooser: clicking a row switches to that
-    /// workspace.
+    /// Handle a mouse event in the workspace chooser: clicking a row switches to that workspace.
     pub(super) fn workspace_chooser_mouse(&mut self, mouse: MouseEvent) {
         if let Some(idx) = self.chooser_row(mouse)
             && let Some(c) = self.chooser.workspace_mut()

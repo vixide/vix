@@ -62,6 +62,18 @@ is an O(1) structural share, which is how the Vi motions and operators read
 the buffer without copying it (T843, `crates/vix-modal/spec/index.md` §
 Design: motions).
 
+### A parse put off until shown (T1039)
+
+`Code::from_rope_dormant` (and `Editor::from_rope_dormant`) build a buffer
+with its grammar, highlight query and injections but no tree: it behaves
+as a large buffer whose first background parse has not landed yet (no
+highlights, folds or syntax ranges; text, edits and undo as always). An edit
+moves the parse generation only. `Code::wake` (`Editor::wake_syntax`, which
+also drops the cached highlights) runs the first parse of the text as it then
+is, synchronously or on the worker by size, and is a no-op on any other
+buffer; `is_dormant` says which. A buffer with no grammar is never dormant.
+Tests: `crates/vix-editor-core/src/code/dormant_tests.rs`.
+
 ## Line breaks (T1036)
 
 A line ends at `\n`, at `\r\n` and at a lone `\r`, the three line ends

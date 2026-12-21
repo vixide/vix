@@ -33,8 +33,7 @@ use vix_textops::{sentence_start_before, sentence_start_from};
 
 use vix_theme as theme;
 
-/// Whether line `row` is blank — empty or only whitespace. Out-of-range rows are
-/// treated as blank.
+/// Whether line `row` is blank — empty or only whitespace. Out-of-range rows are treated as blank.
 fn line_is_blank(code: &Code, row: usize) -> bool {
     if row >= code.len_lines() {
         return true;
@@ -56,8 +55,7 @@ fn is_section_break(code: &Code, row: usize, n: usize) -> bool {
 
 /// Char offsets where each word begins: a word char whose predecessor is not a
 /// word char. The Go → Word navigation's definition of a word start, as it
-/// was computed before T851 (on a copy of the whole text); kept as the
-/// tests' oracle.
+/// was computed before T851 (on a copy of the whole text); kept as the tests' oracle.
 #[cfg(test)]
 fn word_starts(text: &str) -> Vec<usize> {
     let mut starts = Vec::new();
@@ -212,8 +210,7 @@ fn apply_theme(ed: &mut CodeEditor) {
 fn make_editor(path: Option<&Path>, text: &str, flags: Flags, indent: &str) -> CodeEditor {
     let lang = lang_for_path(path, text);
     // An empty syntax theme keeps the editor monochrome (no token colors), as the
-    // theme spec requires. `CodeEditor::new` falls back to plain "text" on an
-    // unknown grammar.
+    // theme spec requires. `CodeEditor::new` falls back to plain "text" on an unknown grammar.
     let ed = CodeEditor::new(&lang, text, Vec::new())
         .or_else(|_| CodeEditor::new("text", text, Vec::new()))
         .expect("code editor init for plain text never fails");
@@ -226,12 +223,22 @@ fn make_editor(path: Option<&Path>, text: &str, flags: Flags, indent: &str) -> C
     clippy::expect_used,
     reason = "the plain-text grammar always initializes, as in make_editor"
 )]
-fn make_editor_from_rope(path: &Path, text: ropey::Rope, flags: Flags, indent: &str) -> CodeEditor {
+fn make_editor_from_rope(
+    path: &Path,
+    text: ropey::Rope,
+    flags: Flags,
+    indent: &str,
+    dormant: bool,
+) -> CodeEditor {
     // Only the first line matters to language detection (a shebang).
     let first_line = text.lines().next().map_or_default(String::from);
     let lang = lang_for_path(Some(path), &first_line);
-    let ed = CodeEditor::from_rope(&lang, text, Vec::new())
-        .expect("code editor init for plain text never fails");
+    let ed = if dormant {
+        CodeEditor::from_rope_dormant(&lang, text, Vec::new())
+    } else {
+        CodeEditor::from_rope(&lang, text, Vec::new())
+    }
+    .expect("code editor init for plain text never fails");
     configure_editor(ed, flags, indent)
 }
 
@@ -321,11 +328,9 @@ pub struct Tab {
     /// toggling View-only never clears it.
     pub fs_access: FsAccess,
     /// [`PathAccess::Protected`] when opened under a `read_only_paths` glob
-    /// (T662), so it started locked; the title shows the lock until View →
-    /// Read Only unlocks it.
+    /// (T662), so it started locked; the title shows the lock until View → Read Only unlocks it.
     pub path_access: PathAccess,
-    /// The encoding and BOM the file was read in, and is saved back in
-    /// (T661). UTF-8 for a new buffer.
+    /// The encoding and BOM the file was read in, and is saved back in (T661). UTF-8 for a new buffer.
     pub encoding: vix_encoding::TextEncoding,
     /// The file's version on disk as this buffer last saw it (T713), for the
     /// save-conflict check. Only captured while [`Flags::CHECK_CONFLICTS`]
@@ -371,8 +376,7 @@ pub struct BackupMark {
 }
 
 /// What a [`Tab`] knows about its file's version on disk (T713): captured
-/// when the file is read and after each save, compared by
-/// `vix_authority::same_version` before the next save.
+/// when the file is read and after each save, compared by `vix_authority::same_version` before the next save.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum DiskStamp {
     /// Not captured (conflict checking is off, or the buffer has no file):
@@ -418,8 +422,7 @@ impl Tab {
     }
 
     /// Whether this buffer belongs to someone else's Cowork session (its path
-    /// is the synthetic [`REMOTE_PATH_PREFIX`] form and it never reaches disk
-    /// from here).
+    /// is the synthetic [`REMOTE_PATH_PREFIX`] form and it never reaches disk from here).
     pub fn is_remote(&self) -> bool {
         self.path.as_deref().is_some_and(is_remote_path)
     }
@@ -555,6 +558,9 @@ pub struct Editor {
     pub max_text_bytes: u64,
     /// Paths that open read-only (the `read_only_paths` setting, T662).
     pub read_only_paths: vix_fileops::PathPatterns,
+    /// While set, a file opened streams into a tab whose syntax parse waits
+    /// until it is shown (T1039): a session restore sets it around its opens.
+    pub open_dormant: bool,
 }
 
 impl Default for Editor {
@@ -564,8 +570,7 @@ impl Default for Editor {
 }
 
 impl Editor {
-    /// Create an editor with one empty buffer and the given display /
-    /// indentation settings.
+    /// Create an editor with one empty buffer and the given display / indentation settings.
     #[must_use]
     pub fn new(flags: Flags, indent: String) -> Self {
         let mut e = Editor {
@@ -577,6 +582,7 @@ impl Editor {
             focused_leaf: 0,
             max_text_bytes: vix_fileops::MAX_TEXT_BYTES,
             read_only_paths: vix_fileops::PathPatterns::default(),
+            open_dormant: false,
         };
         e.new_tab();
         e
@@ -692,8 +698,7 @@ impl Editor {
         self.focused_leaf
     }
 
-    /// Lay out the split panes into `area` (focused leaf synced to `active`).
-    /// Empty when unsplit.
+    /// Lay out the split panes into `area` (focused leaf synced to `active`). Empty when unsplit.
     pub fn split_layout(&mut self, area: Rect) -> Vec<crate::pane_tree::LeafBox> {
         self.sync_split();
         self.split_root.as_ref().map_or_default(|r| r.layout(area))
@@ -707,8 +712,7 @@ impl Editor {
             .map_or_default(|r| r.dividers(area))
     }
 
-    /// Focus the pane under `(col, row)` within `area`; returns whether a pane was
-    /// hit.
+    /// Focus the pane under `(col, row)` within `area`; returns whether a pane was hit.
     pub fn focus_pane_at(&mut self, area: Rect, col: u16, row: u16) -> bool {
         self.sync_split();
         let Some(leaf) = self
@@ -722,8 +726,7 @@ impl Editor {
         true
     }
 
-    /// Drag a split divider under `(col, row)` within `area`; returns whether one
-    /// was resized.
+    /// Drag a split divider under `(col, row)` within `area`; returns whether one was resized.
     pub fn resize_split_at(&mut self, area: Rect, col: u16, row: u16) -> bool {
         self.split_root
             .as_mut()
@@ -888,8 +891,7 @@ impl Editor {
         }
     }
 
-    /// Apply the current line-number settings (visibility + relative) to every
-    /// buffer.
+    /// Apply the current line-number settings (visibility + relative) to every buffer.
     pub fn refresh_line_numbers(&mut self) {
         for tab in &mut self.tabs {
             tab.editor
@@ -979,12 +981,24 @@ impl Editor {
         let (editor, lossy, encoding) =
             match auth.stream_text_guarded(&canon, max_bytes, &mut |chunk| rope.append(chunk))? {
                 vix_fileops::TextStream::Streamed => (
-                    make_editor_from_rope(&canon, rope.finish(), self.flags, &self.indent),
+                    make_editor_from_rope(
+                        &canon,
+                        rope.finish(),
+                        self.flags,
+                        &self.indent,
+                        self.open_dormant,
+                    ),
                     false,
                     vix_encoding::TextEncoding::UTF8,
                 ),
                 vix_fileops::TextStream::Whole(file) => (
-                    make_editor(Some(&canon), &file.text, self.flags, &self.indent),
+                    make_editor_from_rope(
+                        &canon,
+                        ropey::Rope::from_str(&file.text),
+                        self.flags,
+                        &self.indent,
+                        self.open_dormant,
+                    ),
                     file.lossy,
                     file.encoding,
                 ),
@@ -1133,8 +1147,7 @@ impl Editor {
             return Err(io::ErrorKind::InvalidInput.into());
         }
         // The guards of `read_text_guarded` (T571) minus its binary check: the
-        // user picked this encoding on purpose, and UTF-16 without a BOM looks
-        // binary.
+        // user picked this encoding on purpose, and UTF-16 without a BOM looks binary.
         let auth = vix_authority::current();
         let meta = auth.metadata(&path)?;
         if self.flags.contains(Flags::CHECK_CONFLICTS) {
@@ -1193,8 +1206,7 @@ impl Editor {
     ///
     /// # Errors
     ///
-    /// As [`Editor::save_active`], or `PermissionDenied` for a path that
-    /// leads out of `root`.
+    /// As [`Editor::save_active`], or `PermissionDenied` for a path that leads out of `root`.
     pub fn save_active_within(
         &mut self,
         opts: SaveOptions,
@@ -1216,8 +1228,7 @@ impl Editor {
     }
 
     /// Save the active buffer to its own path. With `check` the tab's recorded
-    /// [`DiskStamp`] is compared against the file first; without it the write is
-    /// unconditional.
+    /// [`DiskStamp`] is compared against the file first; without it the write is unconditional.
     ///
     /// # Errors
     ///
@@ -1436,8 +1447,7 @@ impl Editor {
         }
     }
 
-    /// Move the active cursor to the very start of the buffer and scroll it into
-    /// `area`.
+    /// Move the active cursor to the very start of the buffer and scroll it into `area`.
     pub fn cursor_document_start(&mut self, area: Rect) {
         if let Some(t) = self.active_tab_mut() {
             t.editor.set_cursor(0);
@@ -1725,8 +1735,7 @@ impl Editor {
     }
 
     /// Move to the start of the current sentence (Go → Sentence → Start):
-    /// the last sentence start at or before the cursor, read back from it
-    /// on the rope (T851).
+    /// the last sentence start at or before the cursor, read back from it on the rope (T851).
     pub fn cursor_sentence_start(&mut self, area: Rect) {
         let Some(t) = self.active_tab() else { return };
         let off = sentence_start_at_or_before(t.editor.code_ref().rope(), t.editor.get_cursor());
@@ -1743,8 +1752,7 @@ impl Editor {
     }
 
     /// Move to the start of the next sentence (Go → Sentence → Next). Reads
-    /// the rope from just behind the cursor to the start it lands on, not
-    /// the whole buffer (T830).
+    /// the rope from just behind the cursor to the start it lands on, not the whole buffer (T830).
     pub fn cursor_sentence_next(&mut self, area: Rect) {
         let Some(t) = self.active_tab() else { return };
         let cur = t.editor.get_cursor();
@@ -1754,8 +1762,7 @@ impl Editor {
     }
 
     /// Move to the start of the previous sentence (Go → Sentence →
-    /// Previous). Reads the rope back from the cursor only to the start it
-    /// lands on (T830).
+    /// Previous). Reads the rope back from the cursor only to the start it lands on (T830).
     pub fn cursor_sentence_prev(&mut self, area: Rect) {
         let Some(t) = self.active_tab() else { return };
         let cur = t.editor.get_cursor();
@@ -1765,8 +1772,7 @@ impl Editor {
     }
 
     /// Jump to the 1-based `n`th sentence (Go → Sentence → Number). Counts
-    /// sentence starts on the rope from the top, reading only up to the
-    /// one it lands on (T851).
+    /// sentence starts on the rope from the top, reading only up to the one it lands on (T851).
     pub fn goto_sentence(&mut self, n: usize, area: Rect) {
         let Some(t) = self.active_tab() else { return };
         if let Some(off) = nth_sentence_start(t.editor.code_ref().rope(), n.saturating_sub(1)) {
@@ -1775,8 +1781,7 @@ impl Editor {
     }
 
     /// Move to the start of the current word — or the previous word's start if the
-    /// cursor is not on a word (Go → Word → Start). Reads the rope back from
-    /// the cursor (T851).
+    /// cursor is not on a word (Go → Word → Start). Reads the rope back from the cursor (T851).
     pub fn cursor_word_start(&mut self, area: Rect) {
         let Some(t) = self.active_tab() else { return };
         let cur = t.editor.get_cursor();
@@ -1813,8 +1818,7 @@ impl Editor {
     }
 
     /// Jump to the 1-based `n`th word (Go → Word → Number). Counts word
-    /// starts on the rope from the top, reading only up to the one it lands
-    /// on (T851).
+    /// starts on the rope from the top, reading only up to the one it lands on (T851).
     pub fn goto_word(&mut self, n: usize, area: Rect) {
         let Some(t) = self.active_tab() else { return };
         if let Some(off) = nth_word_start(t.editor.code_ref().rope(), n.saturating_sub(1)) {
@@ -1976,8 +1980,7 @@ impl Editor {
         }
     }
 
-    /// Join the active buffer's current line with the next (or all selected
-    /// lines into one).
+    /// Join the active buffer's current line with the next (or all selected lines into one).
     pub fn join_lines(&mut self) {
         if let Some(t) = self.active_tab_mut() {
             if t.is_image() {
@@ -2039,8 +2042,7 @@ impl Editor {
         }
     }
 
-    /// Move the active buffer's cursor line up or down by one row, scrolling it
-    /// into `area`.
+    /// Move the active buffer's cursor line up or down by one row, scrolling it into `area`.
     pub fn move_line(&mut self, down: bool, area: Rect) {
         if let Some(t) = self.active_tab_mut() {
             if t.is_image() {
@@ -2095,8 +2097,7 @@ impl Editor {
     /// selection, else exactly the one character ahead (never a whole indent
     /// unit); a no-op at the end of the buffer. One undo step, which puts the
     /// cursor and selection back where they were. This is the core
-    /// [`CodeEditor::delete`], so the app, the GUIs and this
-    /// crate share one forward delete.
+    /// [`CodeEditor::delete`], so the app, the GUIs and this crate share one forward delete.
     pub fn delete_forward(&mut self) {
         if let Some(t) = self.active_tab_mut() {
             t.editor.delete();
@@ -2239,8 +2240,7 @@ fn word_start_at_or_before(rope: &ropey::Rope, cur: usize) -> usize {
 }
 
 /// The first word start (a word char whose predecessor is not one) after char offset
-/// `cur` in `rope`, read forward from `cur` (T851). `None` when no word
-/// starts after it.
+/// `cur` in `rope`, read forward from `cur` (T851). `None` when no word starts after it.
 fn next_word_start(rope: &ropey::Rope, cur: usize) -> Option<usize> {
     if cur >= rope.len_chars() {
         return None;
@@ -2322,8 +2322,7 @@ mod nav_tests {
         (next, prev)
     }
 
-    /// The rope scans give the old answer at every cursor position of
-    /// `text`, and one past its end.
+    /// The rope scans give the old answer at every cursor position of `text`, and one past its end.
     fn assert_matches_old(text: &str) {
         let rope = ropey::Rope::from_str(text);
         let len = rope.len_chars();

@@ -112,6 +112,9 @@ fn main() {
     }
     let count: usize = args.get(1).and_then(|a| a.parse().ok()).unwrap_or(50);
     let kib: usize = args.get(2).and_then(|a| a.parse().ok()).unwrap_or(1024);
+    // `plain` as the third argument writes plain text only, so no file is
+    // parsed for highlighting: the difference is what parsing costs.
+    let plain = args.get(3).is_some_and(|a| a == "plain");
     let dir = vix_fileops::user_dirs::temp_dir()
         .join(format!("vix-session-restore-cost-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -119,7 +122,7 @@ fn main() {
     let mut total = 0usize;
     let files: Vec<PathBuf> = (0..count)
         .map(|n| {
-            let ext = KINDS[n % KINDS.len()];
+            let ext = if plain { "txt" } else { KINDS[n % KINDS.len()] };
             let text = body(ext, n, kib << 10);
             total += text.len();
             let path = dir.join(format!("file{n}.{ext}"));

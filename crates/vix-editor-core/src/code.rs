@@ -10,12 +10,12 @@
 //! counter so a superseded parse is never installed. Grammars are compiled in
 //! behind the `lang-*` Cargo features; highlight queries are embedded from
 //! `langs/`. Offsets in the public API are *character* offsets unless named
-//! `byte`. See `crates/vix-editor-core/spec/index.md` and
-//! `crates/vix-editor-core/spec/syntax-highlighting/`.
+//! `byte`. See `crates/vix-editor-core/spec/index.md` and `crates/vix-editor-core/spec/syntax-highlighting/`.
 
 use crate::history::History;
 
 mod coalesce;
+mod dormant;
 pub use coalesce::set_default_undo_pause;
 mod undo;
 use crate::selection::Selection;
@@ -122,8 +122,7 @@ pub fn full_text_scans() -> u64 {
     FULL_TEXT_SCANS.with(std::cell::Cell::get)
 }
 
-/// A change event reported to a change callback:
-/// `(start_line, start_col, end_line, end_col, text)`.
+/// A change event reported to a change callback: `(start_line, start_col, end_line, end_col, text)`.
 pub(crate) type ChangeEvent = (usize, usize, usize, usize, String);
 
 /// Tree-sitter injection parsers and queries, each keyed by language name.
@@ -226,8 +225,7 @@ const ASYNC_PARSE_THRESHOLD: usize = 50_000;
 /// large files): the tree costs about 42 bytes of resident memory per byte of
 /// text and the first parse about 140 ms per MiB, so 8 MiB is ~340 MiB and
 /// ~1.1 s on the background worker, while 64 MiB would be ~2.7 GiB and ~10 s.
-/// The size is checked once, when the buffer is created; a buffer edited past
-/// it keeps its tree.
+/// The size is checked once, when the buffer is created; a buffer edited past it keeps its tree.
 pub const SYNTAX_MAX_BYTES: usize = 8 << 20;
 
 /// A reparse job sent to the background worker.
@@ -289,8 +287,7 @@ fn parse_worker_loop(
     }
     while let Ok(mut req) = requests.recv() {
         // Coalesce any queued requests so rapid typing skips parsing stale
-        // intermediate snapshots while still acknowledging each superseded
-        // generation with `tree: None`.
+        // intermediate snapshots while still acknowledging each superseded generation with `tree: None`.
         let mut closed = false;
         while let Ok(newer) = requests.try_recv() {
             if results
@@ -382,6 +379,9 @@ pub struct Code {
     /// The language has a grammar but the buffer was over
     /// [`SYNTAX_MAX_BYTES`] when created, so Tree-sitter is off for it.
     syntax_off_for_size: bool,
+    /// Built with its grammar but not parsed yet (T1039, [`Code::from_rope_dormant`]):
+    /// edits move the generation only, and [`Code::wake`] runs the first parse.
+    first_parse: dormant::FirstParse,
     /// Where the last [`RECENT_CHANGES_KEPT`] content changes happened, for
     /// [`Code::changed_since`] (T858). Positions only, never the text.
     recent_changes: std::collections::VecDeque<RecentChange>,
@@ -389,8 +389,7 @@ pub struct Code {
     batch_reparse: BatchReparse,
 }
 
-/// Whether `edit_tree` schedules a reparse immediately or defers it until the
-/// end of a multi-edit batch.
+/// Whether `edit_tree` schedules a reparse immediately or defers it until the end of a multi-edit batch.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum BatchReparse {
     /// Schedule a reparse on every `edit_tree`.
@@ -474,8 +473,7 @@ pub(crate) struct WidestLine {
 }
 
 /// A [`WidestLine`] as it was at `revision`, when the buffer was
-/// `len_chars` characters long: what [`Code::widest_line_after`] brings
-/// forward.
+/// `len_chars` characters long: what [`Code::widest_line_after`] brings forward.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct WidestLineAt {
     /// The line.
@@ -522,8 +520,7 @@ impl Drop for Code {
     /// The worker's `progress_callback` (see `parse_worker_loop`) already
     /// polls this same flag periodically to break out early; this only adds
     /// the one missing trigger for it — dropping `Code` itself, not just a
-    /// newer request superseding an older one (`request_async_parse` already
-    /// handles that case).
+    /// newer request superseding an older one (`request_async_parse` already handles that case).
     fn drop(&mut self) {
         if let Some(worker) = &self.parse_worker {
             worker.cancel.store(true, Ordering::Relaxed);
@@ -537,8 +534,7 @@ impl Code {
     /// # Errors
     ///
     /// Returns an error if the language's highlight query cannot be loaded,
-    /// the Tree-sitter parser cannot be configured for the language, or the
-    /// highlight query fails to compile.
+    /// the Tree-sitter parser cannot be configured for the language, or the highlight query fails to compile.
     pub fn new(
         text: &str,
         lang: &str,
@@ -557,6 +553,16 @@ impl Code {
         content: Rope,
         lang: &str,
         custom_highlights: Option<HashMap<String, String>>,
+    ) -> Result<Self> {
+        Self::build(content, lang, custom_highlights, false)
+    }
+
+    /// [`Code::from_rope`], parsed now or (`dormant`) only on [`Code::wake`].
+    fn build(
+        content: Rope,
+        lang: &str,
+        custom_highlights: Option<HashMap<String, String>>,
+        dormant: bool,
     ) -> Result<Self> {
         let len = content.len_bytes();
         let mut code = Self {
@@ -580,6 +586,7 @@ impl Code {
             edit_log: None,
             applying_remote: false,
             syntax_off_for_size: false,
+            first_parse: dormant::FirstParse::Done,
             recent_changes: std::collections::VecDeque::new(),
             batch_reparse: BatchReparse::Immediate,
         };
@@ -600,7 +607,7 @@ impl Code {
             // `None` (every tree-dependent method already handles that
             // gracefully, returning no highlights/ranges) until `poll_parse`
             // installs the result. Below the threshold, behavior is unchanged.
-            let tree = if len < ASYNC_PARSE_THRESHOLD {
+            let tree = if len < ASYNC_PARSE_THRESHOLD && !dormant {
                 parser.parse(code.content.to_string(), None)
             } else {
                 None
@@ -612,7 +619,8 @@ impl Code {
             code.query = Some(query);
             code.injection_parsers = Some(iparsers);
             code.injection_queries = Some(iqueries);
-            if code.tree.is_none() && len >= ASYNC_PARSE_THRESHOLD {
+            code.first_parse = dormant::FirstParse::from_dormant(dormant);
+            if code.tree.is_none() && len >= ASYNC_PARSE_THRESHOLD && !dormant {
                 // `request_async_parse` uses `self.edit_gen` as the request's
                 // generation, and a freshly created worker's own `installed`
                 // field also starts at 0 -- without this bump, generation 0's
@@ -627,8 +635,7 @@ impl Code {
                 if !code.request_async_parse() {
                     // The background worker failed to start (e.g. thread
                     // spawn failed) -- fall back to a synchronous parse
-                    // rather than leaving this buffer permanently
-                    // unhighlighted.
+                    // rather than leaving this buffer permanently unhighlighted.
                     let text = code.content.to_string();
                     code.tree = code.parser.as_mut().and_then(|p| p.parse(&text, None));
                 }
@@ -1268,6 +1275,9 @@ impl Code {
             tree.edit(&edit);
         }
         self.edit_gen = add_u64_or(self.edit_gen, 1, 0);
+        if self.first_parse == dormant::FirstParse::Waiting {
+            return;
+        }
         if self.batch_reparse != BatchReparse::Immediate {
             self.batch_reparse = BatchReparse::Pending;
             return;
@@ -1278,14 +1288,12 @@ impl Code {
     /// Run a synchronous or async reparse for the current buffer content.
     fn schedule_reparse(&mut self) {
         // Small/medium buffers reparse synchronously (identical to the original
-        // behavior); large buffers reparse on the background worker so typing
-        // stays responsive.
+        // behavior); large buffers reparse on the background worker so typing stays responsive.
         if self.content.len_bytes() < ASYNC_PARSE_THRESHOLD || !self.request_async_parse() {
             self.reparse();
             // The buffer is now current via a synchronous reparse, so any
             // earlier in-flight async request is superseded. Clear the stale
-            // pending flag so `parse_pending` can't latch true and make the
-            // host fast-poll forever.
+            // pending flag so `parse_pending` can't latch true and make the host fast-poll forever.
             if let Some(worker) = self.parse_worker.as_mut() {
                 worker.requested = worker.installed;
             }
@@ -1380,9 +1388,9 @@ impl Code {
     }
 
     /// Synchronously reparse the whole buffer, feeding Tree-sitter rope chunks
-    /// directly (no `String` copy) and reusing the previous tree for
-    /// incremental parsing.
+    /// directly (no `String` copy) and reusing the previous tree for incremental parsing.
     fn reparse(&mut self) {
+        self.first_parse = dormant::FirstParse::Done;
         if let Some(parser) = self.parser.as_mut() {
             let rope = &self.content;
             self.tree = parser.parse_with_options(
@@ -1504,8 +1512,7 @@ impl Code {
     }
 
     /// Char ranges of `comment` and `string` tokens across the whole buffer,
-    /// for spell-checking. Returns an empty list when the language has no
-    /// Tree-sitter query or no parse tree.
+    /// for spell-checking. Returns an empty list when the language has no Tree-sitter query or no parse tree.
     #[must_use]
     pub fn comment_string_ranges(&self) -> Vec<(usize, usize)> {
         let Some(query) = &self.query else {
@@ -1651,8 +1658,7 @@ impl Code {
         self.edit_log = None;
     }
 
-    /// Take the changes recorded since the last call (empty when logging is
-    /// off).
+    /// Take the changes recorded since the last call (empty when logging is off).
     pub fn take_edit_log(&mut self) -> Vec<Splice> {
         self.edit_log.as_mut().map_or_default(std::mem::take)
     }
@@ -1846,8 +1852,7 @@ impl Code {
     ///
     /// This ensures that pasted blocks keep their relative structure while aligning to the cursor.
     ///
-    /// Inserts `text` with indentation-awareness at `offset`. Returns the number
-    /// of characters inserted.
+    /// Inserts `text` with indentation-awareness at `offset`. Returns the number of characters inserted.
     pub fn smart_paste(&mut self, offset: usize, text: &str) -> usize {
         let (row, col) = self.point(offset);
         let base_level = self.indentation_level(row, col);
@@ -1955,16 +1960,14 @@ pub struct ChunksBytes<'a> {
 impl<'a> Iterator for ChunksBytes<'a> {
     type Item = &'a [u8];
 
-    /// Returns the next chunk as a byte slice.
-    /// Internally converts a `&str` to a `&[u8]` without allocation.
+    /// Returns the next chunk as a byte slice. Internally converts a `&str` to a `&[u8]` without allocation.
     #[inline]
     fn next(&mut self) -> Option<Self::Item> {
         self.chunks.next().map(str::as_bytes)
     }
 }
 
-/// A lightweight wrapper around a `RopeSlice`
-/// that implements `tree_sitter::TextProvider`.
+/// A lightweight wrapper around a `RopeSlice` that implements `tree_sitter::TextProvider`.
 /// This allows using `tree-sitter`'s `QueryCursor::matches`
 /// directly on a `Rope` without converting it to a `String`.
 pub struct RopeProvider<'a>(pub RopeSlice<'a>);
@@ -1993,8 +1996,7 @@ pub struct RopeGraphemes<'a> {
     cur_chunk: &'a str,
     /// Byte offset of `cur_chunk` within `text`.
     cur_chunk_start: usize,
-    /// Grapheme-boundary state machine; asked for more context when a cluster
-    /// straddles a chunk boundary.
+    /// Grapheme-boundary state machine; asked for more context when a cluster straddles a chunk boundary.
     cursor: GraphemeCursor,
 }
 
@@ -2150,8 +2152,7 @@ mod tests {
 
     /// T858: after random edits, [`Code::changed_since`] covers every
     /// change (the text outside its range is the old text, shifted), and
-    /// [`Code::widest_line_after`], when it answers, gives the width a
-    /// whole-buffer count would.
+    /// [`Code::widest_line_after`], when it answers, gives the width a whole-buffer count would.
     #[test]
     fn changed_since_and_widest_line_after_match_the_text() {
         let pieces = [
@@ -2751,8 +2752,7 @@ mod tests {
         let mut code = Code::new("ab", "rust", None).unwrap();
         assert_eq!(code.smart_paste(1, ""), 0);
         assert_eq!(code.get_content(), "ab");
-        // A trailing newline is kept; a dedent drops a level; blank lines are
-        // inserted as they are.
+        // A trailing newline is kept; a dedent drops a level; blank lines are inserted as they are.
         let mut code = Code::new("fn f() {\n    \n}", "rust", None).unwrap();
         let n = code.smart_paste(13, "if a {\n    b;\n\n}\n");
         assert_eq!(

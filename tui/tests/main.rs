@@ -70,6 +70,7 @@ mod quality_metrics;
 mod rebind_sandbox;
 mod script_smoke;
 mod secret_scan;
+mod session_dormant;
 mod slope;
 mod snapshots;
 mod spawn_sites;

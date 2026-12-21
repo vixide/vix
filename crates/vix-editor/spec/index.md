@@ -384,6 +384,15 @@ edited-results review lines; and the picker preview's title. Lists built by
 walking the root itself (the file index, explorer, roam and agenda file
 lists, the file finder) share its spelling and keep a plain prefix test.
 
+## Tabs parsed when first shown (T1039)
+
+While `Editor::open_dormant` is set, a file opened goes into a tab whose
+syntax parse waits (`vix_editor_core::Code::from_rope_dormant`); the App
+sets it around a session restore only. `Editor::wake_shown` runs that parse
+for every tab on screen (the active one and each split pane's) and returns
+how many woke; the App calls it at the start of every frame, so a tab is
+highlighted the first time it is drawn. Test: `crates/vix-editor/src/wake.rs`.
+
 ## Save-conflict check (T713)
 
 `Flags::CHECK_CONFLICTS` (off by default; the App turns it on for a remote

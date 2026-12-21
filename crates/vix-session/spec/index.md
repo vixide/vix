@@ -256,15 +256,33 @@ depend on it):
 | Open one file | 21 ms | 15 MiB |
 | Restore all 50 | 119 ms | 261 MiB |
 
-Restoring costs 98 ms and 246 MiB more than opening one file, over both of
-T1039's bars (100 ms or 20 MB), the memory by twelve times. Every restored
-tab today holds its whole text, parsed and highlighted, from the start. So
-the next step of T1039 is to restore the tabs other than the active one as
-placeholders that read their file when first shown, with their cursor,
-scroll, folds and bookmarks, and no change to hot-exit backups. A
-placeholder holds no text, so every path that writes a tab to disk (save,
-save all, hot exit, auto-save, format on save) must skip it, with a test
-each.
+Restoring cost 98 ms and 246 MiB more than opening one file, over both of
+T1039's bars (100 ms or 20 MB). A quiet rerun (load 2 to 6) read 277 ms and
+681 MiB: the background parses of the large tabs were further along when the
+frame was drawn. With plain text only (`-- 50 1024 plain`, nothing to parse)
+the restore read 35 ms and 67 MiB, so the parse was most of both.
+
+**Since T1039's first step** each restored tab is opened with its text but
+without its syntax parse (`App::apply_session` sets
+`vix_editor::Editor::open_dormant` around its opens; `Code::from_rope_dormant`
+in `vix-editor-core`), and `ui::draw` wakes the tabs on screen first
+(`Editor::wake_shown`), so a tab parses the first time it is shown. The
+quiet run after it:
+
+| Start | Time to first frame | Memory gained |
+| ----- | ------------------- | ------------- |
+| Open one file | 20 ms | 15 MiB |
+| Restore all 50 | 61 ms | 71 MiB |
+
+41 ms over one file, under the time bar; 56 MiB over, still over the memory
+bar, since every tab holds its text. Meeting that needs the placeholder step:
+tabs other than the active one hold no text until first shown, keeping
+their cursor, scroll, folds and bookmarks, with no change to hot-exit
+backups. A placeholder holds no text, so every path that writes a tab to
+disk (save, save all, hot exit, auto-save, format on save) and every one
+that reads open tabs instead of the disk (workspace search, replace in
+files, a language server's workspace edit) must treat it as its file, with
+a test each. `tui/tests/session_dormant.rs` checks the deferred parse.
 
 ## Roadmap
 

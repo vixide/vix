@@ -19,3 +19,4 @@ vix_i18n::surface!();
 pub mod editor;
 pub mod pane_tree;
 pub mod pdf;
+mod wake;
