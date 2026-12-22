@@ -238,6 +238,9 @@ impl std::fmt::Display for BidiError {
 
 impl std::error::Error for BidiError {}
 
+/// (Always `true` is equivalent under mutation: left-to-right text then goes
+/// through the bidi library and comes back as the identity anyway; this is
+/// the shortcut.)
 fn strong_rtl(c: char) -> bool {
     matches!(
         unicode_bidi::bidi_class(c),
