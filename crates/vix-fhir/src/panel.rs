@@ -146,4 +146,15 @@ mod tests {
         p.ensure_visible(5);
         assert!(p.scroll > 0 && p.scroll <= p.selected);
     }
+
+    #[test]
+    fn up_steps_back_and_an_empty_bundle_is_empty() {
+        let mut p = panel(3);
+        assert!(!p.is_empty());
+        p.down();
+        p.down();
+        p.up();
+        assert_eq!(p.selected, 1);
+        assert!(panel(0).is_empty());
+    }
 }
