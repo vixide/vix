@@ -204,4 +204,16 @@ mod tests {
         p.backspace();
         assert_eq!((p.selected, p.scroll), (0, 0));
     }
+
+    /// (In `matches`, the first `||` as `&&` is equivalent: an empty query is
+    /// in every value too.)
+    #[test]
+    fn up_moves_back_to_the_row_above() {
+        let mut p = panel();
+        let first = p.selected_row().unwrap().label.clone();
+        p.down();
+        assert_ne!(p.selected_row().unwrap().label, first);
+        p.up();
+        assert_eq!(p.selected_row().unwrap().label, first);
+    }
 }

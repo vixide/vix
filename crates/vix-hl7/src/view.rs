@@ -188,4 +188,16 @@ mod tests {
         let m = Message::parse("PID|1|abc");
         assert_eq!(rows(&m).len(), 3);
     }
+
+    #[test]
+    fn components_get_rows_and_single_subcomponents_do_not() {
+        let m = Message::parse("PID|1||X^Y");
+        let labels: Vec<String> = rows(&m).into_iter().map(|r| r.label).collect();
+        assert!(labels.iter().any(|l| l == "PID-3.2"), "{labels:?}");
+        assert!(labels.iter().any(|l| l == "PID-3.1"), "{labels:?}");
+        assert!(!labels.iter().any(|l| l == "PID-3.1.1"), "{labels:?}");
+        let subs = Message::parse("PID|1||A&B");
+        let labels: Vec<String> = rows(&subs).into_iter().map(|r| r.label).collect();
+        assert!(labels.iter().any(|l| l == "PID-3.1.2"), "{labels:?}");
+    }
 }
