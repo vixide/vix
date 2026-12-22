@@ -519,4 +519,52 @@ mod tests {
         assert_eq!(insert_point("abc", (2, 0), true), 2);
         assert_eq!(insert_point("abc", (2, 0), false), 0);
     }
+
+    /// (In `select_lines`, `end < len` to `<=` is equivalent: at the end of
+    /// the text `line_after(end)` is `end`, which is `after` already.)
+    #[test]
+    fn select_lines_counts_the_selections_last_character() {
+        let text = "one\ntwo\nthree";
+        assert_eq!(
+            select_lines(text, 0, 0),
+            (0, 4),
+            "a cursor at the very start"
+        );
+        assert_eq!(
+            select_lines(text, 0, 3),
+            (0, 4),
+            "`one` without its line break"
+        );
+        assert_eq!(select_lines(text, 1, 4), (0, 4), "ending at the line break");
+    }
+
+    #[test]
+    fn long_word_end_moves_past_an_end_it_is_on() {
+        assert_eq!(long_word_end("one two", 2, 1), 6);
+    }
+
+    #[test]
+    fn a_linewise_paste_goes_below_the_selections_last_line() {
+        let text = "one\ntwo\nthree";
+        assert_eq!(
+            paste(text, 0, 5, "new\n", false).at,
+            8,
+            "selection into `two`"
+        );
+        assert_eq!(
+            paste(text, 4, 4, "new\n", false).at,
+            8,
+            "a cursor at `two`'s start"
+        );
+        assert_eq!(
+            paste(text, 0, 3, "new\n", false).at,
+            4,
+            "`one` without its break"
+        );
+        assert_eq!(
+            paste(text, 1, 4, "new\n", false).at,
+            4,
+            "ending at the break"
+        );
+    }
 }

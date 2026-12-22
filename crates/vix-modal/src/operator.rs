@@ -610,4 +610,46 @@ mod tests {
         );
         assert_eq!(first_non_blank_at("abc", 99), 99);
     }
+
+    #[test]
+    fn an_empty_selection_is_the_cursor_and_linewise_takes_the_cursors_line() {
+        assert_eq!(
+            visual_range("one two", Some((3, 3)), 5, false),
+            visual_range("one two", None, 5, false)
+        );
+        let text = "one\ntwo";
+        assert_eq!(
+            visual_range(text, None, 4, true),
+            visual_range(text, None, 5, true),
+            "at `two`'s start, still `two`"
+        );
+    }
+
+    #[test]
+    fn a_linewise_put_below_the_last_line_goes_at_the_end() {
+        let value = RegisterValue {
+            text: "new".to_string(),
+            kind: RegisterKind::Line,
+        };
+        let (at, _, _) = paste_plan("one\ntwo", 5, &value, false);
+        assert_eq!(at, 7);
+    }
+
+    #[test]
+    fn a_counted_put_is_allowed_up_to_the_limit_exactly() {
+        assert_eq!(PUT_LIMIT_BYTES, 64 * 1024 * 1024);
+        let kib = RegisterValue {
+            text: "x".repeat(1024),
+            kind: RegisterKind::Char,
+        };
+        assert!(
+            paste_plan_counted("", 0, &kib, false, 2048).is_some(),
+            "2 MiB"
+        );
+        assert!(
+            paste_plan_counted("", 0, &kib, false, 64 * 1024).is_some(),
+            "exactly the limit"
+        );
+        assert!(paste_plan_counted("", 0, &kib, false, 64 * 1024 + 1).is_none());
+    }
 }
