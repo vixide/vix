@@ -169,4 +169,10 @@ mod tests {
         assert_eq!(escape("a|b^c", &d), "a\\F\\b\\S\\c");
         assert_eq!(escape("a\rb", &d), "ab", "a bare CR is dropped");
     }
+
+    #[test]
+    fn an_empty_hex_sequence_is_kept_literally() {
+        let d = Delimiters::default();
+        assert_eq!(unescape(r"a\X\b", &d), r"a\X\b");
+    }
 }

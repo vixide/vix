@@ -575,4 +575,32 @@ mod tests {
             assert_eq!(SendError::Tls(f).code(), f.code());
         }
     }
+
+    #[test]
+    fn setup_errors_have_their_codes() {
+        let codes = [
+            TlsSetupError::Ca,
+            TlsSetupError::ClientCert,
+            TlsSetupError::ClientKey,
+            TlsSetupError::ClientIncomplete,
+            TlsSetupError::ClientMismatch,
+            TlsSetupError::Pin,
+        ]
+        .map(|e| e.code());
+        assert_eq!(
+            codes,
+            [
+                "ca",
+                "client_cert",
+                "client_key",
+                "client_incomplete",
+                "client_mismatch",
+                "pin"
+            ]
+        );
+        assert_eq!(
+            TlsSetupError::Pin.to_string(),
+            "unusable TLS material (pin)"
+        );
+    }
 }

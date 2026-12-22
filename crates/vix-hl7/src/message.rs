@@ -431,4 +431,11 @@ mod tests {
         assert_eq!(sub("PID-99"), None);
         assert_eq!(sub("ZZZ-1"), None);
     }
+
+    /// (`pieces.len() > 1` to `>=` is equivalent: a bare `MSH` has no fields
+    /// to split either way.)
+    #[test]
+    fn a_bare_msh_name_is_an_ordinary_segment() {
+        assert_eq!(Message::parse("MSH").to_er7(), "MSH");
+    }
 }
