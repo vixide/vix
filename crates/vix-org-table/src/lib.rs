@@ -1,12 +1,8 @@
-//! Org-mode pipe-table editing: parsing, alignment, structural edits, and TBLFM
-//! formulas.
+//! Org-mode pipe-table editing: parsing, alignment, structural edits, and TBLFM formulas.
 //!
-//! This is a pragmatic subset of Org's table editor
-//! (<https://orgmode.org/manual/Tables.html>), not a complete implementation.
-//! Out of scope: Calc-mode formulas and unit conversions, Lisp formulas
-//! (`'(...)`), named field/column references (`$name`), duration-aware
-//! arithmetic beyond the [`copy_down`] increment case, `remote()` cross-table
-//! references, recalculation-on-every-keystroke (recalculation only happens
+//! This is a pragmatic subset of Org's table editor (<https://orgmode.org/manual/Tables.html>), not a complete implementation.
+//! Out of scope: Calc-mode formulas and unit conversions, Lisp formulas (`'(...)`), named field/column references (`$name`), duration-aware
+//! arithmetic beyond the [`copy_down`] increment case, `remote()` cross-table references, recalculation-on-every-keystroke (recalculation only happens
 //! when [`recalc`]/[`apply_tblfm`] is called explicitly), and Unicode
 //! grapheme clusters (widths are display widths, so a CJK character counts
 //! two columns, but a combining sequence is not treated as one unit).
@@ -1596,6 +1592,10 @@ fn apply_printf_format(v: f64, fmt: &str) -> Option<String> {
     let prec: usize = rest.get(..digits_end)?.parse().ok()?;
     Some(format!("{v:.prec$}"))
 }
+
+#[cfg(test)]
+#[path = "offset_tests.rs"]
+mod offset_tests;
 
 #[cfg(test)]
 mod tests {
