@@ -105,6 +105,7 @@ pub fn classify(rgb: (u8, u8, u8)) -> Background {
     // Weights favour green because the eye is most sensitive to it; the 127.5
     // midpoint splits the 0..=255 range in half.
     let luma = 0.2126 * f64::from(r) + 0.7152 * f64::from(g) + 0.0722 * f64::from(b);
+    // (`>=` is equivalent: no whole-number RGB has a luma of exactly 127.5.)
     if luma > 127.5 {
         Background::Light
     } else {
