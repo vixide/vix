@@ -421,4 +421,9 @@ mod tests {
             "the leading space, from the text's start"
         );
     }
+
+    #[test]
+    fn a_quote_ending_the_line_above_is_not_paired() {
+        assert_eq!(inner_quote("a\"\n\"b\"", 4, '"'), Some((4, 5)));
+    }
 }
