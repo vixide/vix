@@ -326,4 +326,9 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    fn the_reply_cap_is_32_mib() {
+        assert_eq!(MAX_REPLY_BYTES, 33_554_432);
+    }
 }

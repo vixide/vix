@@ -412,4 +412,17 @@ mod tests {
             Err(FhirError::BadUrl("ftp://auth.e.com/token".into()))
         );
     }
+
+    #[test]
+    fn the_bare_prefix_blank_secrets_and_empty_tokens_are_refused() {
+        assert!(check_env_name("FHIR_").is_err());
+        assert!(check_env_name("FHIR_X").is_ok());
+        let blank = |_: &str| Some("  \n".to_string());
+        assert!(matches!(
+            read_env("FHIR_X", &blank),
+            Err(FhirError::EnvMissing(_))
+        ));
+        assert!(parse_token_response(r#"{"access_token":""}"#).is_err());
+        assert!(parse_token_response(r#"{"access_token":"t"}"#).is_ok());
+    }
 }

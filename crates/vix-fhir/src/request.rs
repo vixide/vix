@@ -631,4 +631,10 @@ mod tests {
         };
         assert_eq!(spec.build(&profile()), Err(FhirError::MissingId));
     }
+
+    #[test]
+    fn pretty_keeps_escaped_quotes_breaks_at_commas_and_drops_spaces() {
+        let out = pretty(r#"{ "a" : "x\"y" , "b" : 1 }"#).unwrap();
+        assert_eq!(out, "{\n  \"a\": \"x\\\"y\",\n  \"b\": 1\n}");
+    }
 }
