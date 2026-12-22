@@ -505,3 +505,57 @@ proptest! {
         let _ = test_name_at(&lines, 3);
     }
 }
+
+/// Edges a mutation pass found untested.
+#[test]
+fn labels_cache_values_inherits_and_target_kinds() {
+    let root = Path::new("/src/proj");
+    let p = presets_from(Some(PRESETS), None, root).unwrap();
+    assert_eq!(
+        p[1].binary_dir.as_deref(),
+        Some("/src/proj/out/rel"),
+        "inherited through an array"
+    );
+    let named = r#"{ "version": 6, "configurePresets": [
+      { "name": "a", "displayName": "" }, { "name": "b", "displayName": "b" } ] }"#;
+    let labels: Vec<String> = presets_from(Some(named), None, root)
+        .unwrap()
+        .iter()
+        .map(ConfigurePreset::label)
+        .collect();
+    assert_eq!(
+        labels,
+        ["a", "b"],
+        "an empty or repeated display name adds nothing"
+    );
+    assert_eq!(
+        cache_value(&serde_json::json!(false)).as_deref(),
+        Some("OFF")
+    );
+    assert_eq!(cache_value(&serde_json::json!(true)).as_deref(), Some("ON"));
+    assert_eq!(
+        TargetKind::from_api("STATIC_LIBRARY"),
+        TargetKind::StaticLibrary
+    );
+    assert_eq!(display_relative(root, root), ".");
+}
+
+/// A chain of inherits is followed as deep as the limit allows, no deeper.
+#[test]
+fn inherits_stop_at_the_depth_limit() {
+    let chain = |n: usize| {
+        let mut list = vec![r#"{ "name": "p0", "generator": "Ninja" }"#.to_string()];
+        for i in 1..=n {
+            list.push(format!(r#"{{ "name": "p{i}", "inherits": "p{}" }}"#, i - 1));
+        }
+        format!(
+            r#"{{ "version": 6, "configurePresets": [{}] }}"#,
+            list.join(",")
+        )
+    };
+    let root = Path::new("/r");
+    let deepest_ok = (1..80)
+        .take_while(|&n| presets_from(Some(&chain(n)), None, root).is_ok())
+        .last();
+    assert_eq!(deepest_ok, Some(MAX_INHERIT_DEPTH));
+}
