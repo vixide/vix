@@ -517,3 +517,92 @@ fn regex_escape_escapes_metacharacters() {
         "a\\.b\\(c\\)\\[d\\]\\$\\^\\*\\+\\?\\|\\{\\}\\\\"
     );
 }
+
+/// Helpers a mutation pass found untested.
+#[test]
+fn python_files_failure_headers_and_error_lines() {
+    assert!(is_python_file("t/A.PY"));
+    assert!(!is_python_file("t/a.txt"));
+    assert_eq!(pytest_failure_header("____ test_x ____"), Some("test_x"));
+    assert_eq!(
+        pytest_failure_header("____ a b ____"),
+        None,
+        "a name has no space"
+    );
+    assert_eq!(pytest_failure_header("________"), None);
+    assert!(is_error_line("error[E0308]: mismatched types"));
+    assert!(is_error_line("error: could not compile"));
+    assert!(!is_error_line("error: test failed, to rerun pass"));
+}
+
+#[test]
+fn generic_ids_are_pytest_only_for_a_python_file_and_a_case() {
+    assert_eq!(generic_id("a.py::t").runner, Runner::Pytest);
+    assert_eq!(generic_id("a.txt::t").runner, Runner::Other);
+    assert_eq!(generic_id("a.py::").runner, Runner::Other);
+}
+
+#[test]
+fn a_package_comes_from_the_build_dir_layout() {
+    assert_eq!(
+        package_of("x", "target/debug/build/mypkg/abc/out/t"),
+        "mypkg"
+    );
+    assert_eq!(package_of("x", "target/debug/build/mypkg/abc/other/t"), "");
+}
+
+#[test]
+fn ctest_lines_need_both_counts_and_skips_are_ignored() {
+    assert_eq!(
+        ctest_result("/3 Test #1: a ....   Passed    0.01 sec"),
+        None
+    );
+    assert_eq!(
+        ctest_result("1/ Test #1: a ....   Passed    0.01 sec"),
+        None
+    );
+    assert_eq!(
+        ctest_result("1/x Test #1: a ....   Passed    0.01 sec"),
+        None
+    );
+    let skipped = ctest_result("1/3 Test #1: a ....***Skipped   0.01 sec");
+    assert_eq!(skipped.map(|(_, s)| s), Some(Status::Ignore));
+    let not_run = ctest_result("1/3 Test #1: a ....***Not Run   0.01 sec");
+    assert_eq!(not_run.map(|(_, s)| s), Some(Status::Ignore));
+}
+
+#[test]
+fn node_lines_need_a_duration_and_a_name_and_skips_are_ignored() {
+    assert_eq!(parse("✔ a (x)"), []);
+    assert_eq!(parse("✔  (1.2ms)"), []);
+    let skipped = parse("✔ a (1.2ms) # SKIP");
+    assert_eq!(skipped.first().map(|r| r.status), Some(Status::Ignore));
+    let todo = parse("✔ a (1.2ms) # TODO");
+    assert_eq!(todo.first().map(|r| r.status), Some(Status::Ignore));
+}
+
+#[test]
+fn a_setup_failure_is_an_error_line() {
+    assert!(is_error_line("tests/a.py [setup failed]"));
+}
+
+/// A rerun that produced cases sets the outcome from the merged cases; one
+/// that produced none (it did not build) keeps its own outcome.
+#[test]
+fn merge_takes_the_outcome_from_what_the_rerun_produced() {
+    let mut partly = parse_suite("test a ... FAILED\ntest c ... FAILED\n", 101, false);
+    partly.merge(parse_suite("test a ... ok\n", 0, false), 3);
+    assert_eq!(
+        partly.outcome,
+        SuiteOutcome::Failed,
+        "c still fails, though the rerun passed"
+    );
+    let mut broken = parse_suite("test a ... ok\n", 0, false);
+    let rerun = parse_suite("error: could not compile\n", 101, false);
+    let expected = rerun.outcome;
+    broken.merge(rerun, 1);
+    assert_eq!(
+        broken.outcome, expected,
+        "nothing ran: the rerun's own outcome"
+    );
+}
