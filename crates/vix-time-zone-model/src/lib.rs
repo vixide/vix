@@ -258,4 +258,41 @@ mod tests {
         assert_eq!(format_offset(-30), "UTC-00:30");
         assert_eq!(format_offset(0), "UTC+00:00");
     }
+
+    /// A numeric abbreviation (`-03`, `+0530`) names the zone's offset, so
+    /// the two agree, sign included.
+    #[test]
+    fn a_numeric_abbreviation_matches_its_offset() {
+        let mut checked = 0;
+        for z in ZONES {
+            let Some(sign) = z.abbrev.chars().next().filter(|c| matches!(c, '+' | '-')) else {
+                continue;
+            };
+            let digits = &z.abbrev[1..];
+            let (hours, minutes) = digits.split_at(2.min(digits.len()));
+            let hours: i32 = hours.parse().expect("hours");
+            let minutes: i32 = if minutes.is_empty() {
+                0
+            } else {
+                minutes.parse().expect("minutes")
+            };
+            let magnitude = hours * 60 + minutes;
+            let expected = if sign == '-' { -magnitude } else { magnitude };
+            assert_eq!(z.std_offset_minutes, expected, "{} ({})", z.name, z.abbrev);
+            checked += 1;
+        }
+        assert!(checked > 50, "only {checked} numeric abbreviations");
+    }
+
+    /// Named abbreviations west of Greenwich carry their offsets too.
+    #[test]
+    fn named_western_abbreviations_have_their_offsets() {
+        for (abbrev, offset) in [("AST", -240), ("HST", -600), ("SST", -660)] {
+            let zones: Vec<_> = ZONES.iter().filter(|z| z.abbrev == abbrev).collect();
+            assert!(!zones.is_empty(), "{abbrev}");
+            for z in zones {
+                assert_eq!(z.std_offset_minutes, offset, "{} ({abbrev})", z.name);
+            }
+        }
+    }
 }
