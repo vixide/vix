@@ -1,11 +1,8 @@
-//! The dependency view (T939, IDE-25): the dependencies a workspace
-//! declares, read from its manifests, with the version each lock file
+//! The dependency view (T939, IDE-25): the dependencies a workspace declares, read from its manifests, with the version each lock file
 //! pins.
 //!
-//! Pure parsing, like the rest of this crate: [`scan`](crate::deps::scan) takes the
-//! project's file listing and a reader, and returns one [`Dependency`](crate::deps::Dependency) per
-//! declaration with the manifest line that declares it. Nothing here touches
-//! the network: versions come only from lock files already on disk, never
+//! Pure parsing, like the rest of this crate: [`scan`](crate::deps::scan) takes the project's file listing and a reader, and returns one [`Dependency`](crate::deps::Dependency) per
+//! declaration with the manifest line that declares it. Nothing here touches the network: versions come only from lock files already on disk, never
 //! from a registry.
 //!
 //! | Ecosystem | Manifests | Sections | Lock files |
@@ -57,8 +54,7 @@ pub struct Dependency {
     pub manifest: String,
     /// The 0-based line of the manifest that declares it.
     pub line: usize,
-    /// The section as the manifest names it (`dev-dependencies`,
-    /// `target.'cfg(unix)'.dependencies`, `devDependencies`,
+    /// The section as the manifest names it (`dev-dependencies`, `target.'cfg(unix)'.dependencies`, `devDependencies`,
     /// `project.optional-dependencies.test`, `require (indirect)`, …).
     pub section: String,
     /// The name it is declared under.
@@ -888,6 +884,10 @@ fn wildcard_chars(p: &[char], t: &[char]) -> bool {
         },
     }
 }
+
+#[cfg(test)]
+#[path = "deps_edge_tests.rs"]
+mod deps_edge_tests;
 
 #[cfg(test)]
 mod tests {

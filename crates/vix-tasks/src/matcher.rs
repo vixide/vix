@@ -1,16 +1,12 @@
 //! Problem matchers (T632): turn a command's output into a list of
-//! [`Problem`](crate::matcher::Problem)s — compiler errors, lint findings, failing tests — the way VS
-//! Code's `problemMatcher`, Emacs's `compilation-mode` and Vim's quickfix list
+//! [`Problem`](crate::matcher::Problem)s — compiler errors, lint findings, failing tests — the way VS Code's `problemMatcher`, Emacs's `compilation-mode` and Vim's quickfix list
 //! do.
 //!
-//! A [`Scanner`](crate::matcher::Scanner) is fed one output line at a time, as the host streams it, and
-//! keeps the small amount of state the multi-line formats need (a rustc header
-//! waiting for its ` --> ` arrow, an eslint file-name line, a Python traceback's
-//! innermost frame). [`ProblemList`](crate::matcher::ProblemList) holds a finished run's problems with a
+//! A [`Scanner`](crate::matcher::Scanner) is fed one output line at a time, as the host streams it, and keeps the small amount of state the multi-line formats need (a rustc header
+//! waiting for its ` --> ` arrow, an eslint file-name line, a Python traceback's innermost frame). [`ProblemList`](crate::matcher::ProblemList) holds a finished run's problems with a
 //! wrap-around navigation cursor for next/previous error.
 //!
-//! Everything here is pure: no file is ever read. [`resolve_path`](crate::matcher::resolve_path) only joins
-//! and folds path text; whether the file exists, and opening it, is the host's
+//! Everything here is pure: no file is ever read. [`resolve_path`](crate::matcher::resolve_path) only joins and folds path text; whether the file exists, and opening it, is the host's
 //! job, done only when the user acts.
 
 use std::borrow::Cow;
@@ -938,6 +934,10 @@ impl ProblemList {
         Some(Step { index, wrapped })
     }
 }
+
+#[cfg(test)]
+#[path = "matcher_edge_tests.rs"]
+mod matcher_edge_tests;
 
 #[cfg(test)]
 mod tests {
