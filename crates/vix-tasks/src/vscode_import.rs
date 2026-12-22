@@ -1,13 +1,9 @@
-//! Importing VS Code's `.vscode/tasks.json` and `.vscode/launch.json`
-//! (T821) into `.vix/run.toml`: a documented subset of fields becomes
-//! [`RunConfig`](crate::run_config::RunConfig)s and [`DebugTarget`](crate::debug_target::DebugTarget)s, and everything that could not come
-//! across is listed as an [`Issue`](crate::vscode_import::Issue) for the host's preview, so nothing is
+//! Importing VS Code's `.vscode/tasks.json` and `.vscode/launch.json` (T821) into `.vix/run.toml`: a documented subset of fields becomes
+//! [`RunConfig`](crate::run_config::RunConfig)s and [`DebugTarget`](crate::debug_target::DebugTarget)s, and everything that could not come across is listed as an [`Issue`](crate::vscode_import::Issue) for the host's preview, so nothing is
 //! saved before the user has seen what was dropped.
 //!
-//! The subset (see `crates/vix-tasks/spec`): tasks of type `shell` or
-//! `process` with `label`, `command`, `args`, `options.cwd`,
-//! `options.env`, `dependsOn`; launch configurations with `request`
-//! `launch` and `name`, `type`, `program`, `args`, `cwd`, `env`,
+//! The subset (see `crates/vix-tasks/spec`): tasks of type `shell` or `process` with `label`, `command`, `args`, `options.cwd`,
+//! `options.env`, `dependsOn`; launch configurations with `request` `launch` and `name`, `type`, `program`, `args`, `cwd`, `env`,
 //! `preLaunchTask`. `${workspaceFolder}` is resolved; other variables are
 //! kept as written and listed.
 
@@ -678,6 +674,10 @@ fn drop_trailing_commas(text: &str) -> String {
     }
     out
 }
+
+#[cfg(test)]
+#[path = "vscode_edge_tests.rs"]
+mod vscode_edge_tests;
 
 #[cfg(test)]
 mod tests {
