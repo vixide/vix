@@ -200,4 +200,9 @@ mod tests {
         assert_eq!(slice.range_string(1, 4), "éll");
         assert_eq!(slice.whole_string(), s);
     }
+
+    #[test]
+    fn a_string_counts_its_characters() {
+        assert_eq!(Text::len_chars(&"héllo".to_string()), 5);
+    }
 }

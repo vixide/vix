@@ -382,4 +382,43 @@ mod tests {
         assert_eq!(inner_word("foo", 0, 5), Some((0, 3)));
         assert_eq!(inner_pair("", 0, 1, '(', ')'), None);
     }
+
+    /// (Equivalent: `pos + 1` to `pos * 1` in `word_or_space_run`, the run
+    /// growing past `pos` anyway; and `line_start - 1` to `/ 1` in
+    /// `find_quote_pair`, which stops on the line break, never a quote.)
+    #[test]
+    fn text_objects_clamp_past_the_end_and_stay_on_their_line() {
+        assert_eq!(
+            inner_quote("x\n\"ab\"", 3, '"'),
+            Some((3, 5)),
+            "quotes on the second line"
+        );
+        assert_eq!(inner_quote("ab\ncd \"ef\"", 8, '"'), Some((7, 9)));
+        assert_eq!(
+            around_word("ab cd", 4, 1),
+            Some((2, 5)),
+            "no space after: the space before"
+        );
+        assert_eq!(
+            inner_word("ab cd", 99, 1),
+            Some((3, 5)),
+            "past the end: the last word"
+        );
+        assert_eq!(
+            inner_word("ab cd", 0, 3),
+            Some((0, 5)),
+            "a count running to the end"
+        );
+        assert_eq!(inner_pair("(ab)", 99, 1, '(', ')'), Some((1, 3)));
+        assert_eq!(
+            inner_quote("\"x\n\"ab\"", 4, '"'),
+            Some((4, 6)),
+            "a quote on the line above is not paired"
+        );
+        assert_eq!(
+            around_word(" ab", 1, 1),
+            Some((0, 3)),
+            "the leading space, from the text's start"
+        );
+    }
 }

@@ -669,4 +669,15 @@ mod tests {
         // `grapheme_end` past the trailing newline is a no-op.
         assert_eq!(grapheme_end("a\n", 2), 2);
     }
+
+    /// On the last line, `w` stops at the line's last character and `dw`'s
+    /// range at its end; neither wraps. (`on_last_line` always false, or its
+    /// `||` as `&&`, is equivalent: on the last line no step crosses a line.)
+    #[test]
+    fn w_on_the_last_line_stops_at_its_end() {
+        assert_eq!(vi_word_forward("foo\nbar", 4, 1), 6);
+        assert_eq!(vi_word_forward("foo\nbar baz", 4, 2), 10);
+        assert_eq!(vi_word_forward_for_operator("foo\nbar", 4, 1), 7);
+        assert_eq!(vi_word_forward_for_operator("foo bar\nbaz", 4, 1), 7);
+    }
 }
