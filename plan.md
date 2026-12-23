@@ -1063,6 +1063,60 @@ and single integration-test binaries per crate (T1057). Not adopted: any
 `GPL-3.0-or-later` code or fixture, a server/database daemon, retroactive
 `PREFIX.N` numbering across 150 crate specs, and any `ring` exception.
 
+## Lessons from Winc (assessed 2026-12-23)
+
+[Winc](https://github.com/DEEIX-AI/Winc) is a seven-week-old desktop editor in
+Rust with its own CPU-drawn toolkit (GPL-3.0-or-later, 6,106 stars). Its small
+memory comes from that toolkit and is not something Vix can borrow. Two of its
+checks are: the linter refuses file access that would skip the remote file
+layer, and Vim mode replays 9,548 cases recorded from a real Vim. Looking for
+the first in Vix found two calls that use the wrong machine's files on a remote
+workspace. Full study:
+[`spec/lessons/deeix-ai/winc`](spec/lessons/deeix-ai/winc/index.md).
+
+| Takeaway | Where it fits | Tasks |
+| --- | --- | --- |
+| Fix the two calls that skip the authority, and fail the build on a new one | `vix-authority`, `tui/tests` | T1081 |
+| Record generated Vim cases once, replay them in every test run | `vix-modal` | T996 (sharpened) |
+
+Not adopted: a toolkit of our own, few tests on purpose, a contributor licence
+agreement, an in-app updater, and any Winc code.
+
+## Lessons from Wu (assessed 2026-12-23)
+
+[Wu](https://github.com/dstrml/wu) is a fork of Zed with a chat panel for the
+coding agents a user already has (GPL-3.0-or-later, 943 stars). One of its small
+fixes exposed a real bug in Vix: for files under git-crypt, Git LFS or any
+other Git filter, the change gutter is wrong and staging one hunk damages the
+index. That fix comes before everything else in these three studies. Full
+study: [`spec/lessons/dstrml/wu`](spec/lessons/dstrml/wu/index.md).
+
+| Takeaway | Where it fits | Tasks |
+| --- | --- | --- |
+| Compare with, and stage from, the text Git would check out | `vix-git`, the App's Git code | T1082 |
+| Ask before quitting while an agent is working | `App::request_quit`, `spec/ai-agents` | T1083 |
+| Copy the selection with its path and line | Edit menu, action catalog | T1084 |
+
+Not adopted: forking a large editor, `ring` for TLS, updating other people's
+agent tools, a ban on AI co-author lines, and any Wu code.
+
+## Lessons from RSCode (assessed 2026-12-23)
+
+[RSCode](https://github.com/rokartur/rscode) is VSRustium renamed, so this only
+updates Run AA. In three weeks it went from 675 to 15,335 stars and to 475 open
+issues. The clearest message from its Windows users is about console windows
+popping up whenever the app starts a program; Vix's desktop front ends look
+exposed to the same fault. Full study:
+[`spec/lessons/rokartur/rscode`](spec/lessons/rokartur/rscode/index.md).
+
+| Takeaway | Where it fits | Tasks |
+| --- | --- | --- |
+| Start programs without a console window from the Windows GUIs | `vix-authority`, `gui/`, `spec/external-programs` | T1085 |
+| A test filter that matches nothing fails | `scripts/`, `agents/workflow.md` | T1086 |
+
+Not adopted: a 1:1 clone of VS Code, wide release of an untested platform, and
+benchmark times from a busy machine.
+
 ## Sequencing & dependencies
 
 - Phase 0 first, in full — it is cheap (~days) and everything else leans on

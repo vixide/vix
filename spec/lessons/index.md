@@ -25,4 +25,7 @@ For feature-by-feature comparisons of one Vix area with one product, see
 | [SozoIDE](https://github.com/vritik246800/SozoIDE) (a Rust terminal IDE with an MCP server, Vix's nearest peer after TTT; ideas only, no code) | 2026-12-20 | [vritik246800/SozoIDE](vritik246800/SozoIDE/index.md) | Run SZ, T1063–T1069 |
 | [Qt](https://www.qt.io/development/qt-framework/qt-bridges) for Rust (Qt Bridge and CXX-Qt, assessed for a `vix-qt` front end) | 2026-12-20 | [qt](qt/index.md) | Run QT, T1070–T1073 |
 | [OpenEMR Rust](https://github.com/openemr-rust/openemr-rust) (OpenEMR 8.6.0 rewritten in Rust on Axum, Axa, `sqlx`, PostgreSQL 19 and SvelteKit 3; ideas only, no code) | 2026-12-21 | [openemr-rust](openemr-rust/index.md) | Run OEMR, T1074–T1080 |
+| [Winc](https://github.com/DEEIX-AI/Winc) (a small, fast desktop editor in Rust with its own toolkit; ideas only, no code) | 2026-12-23 | [deeix-ai/winc](deeix-ai/winc/index.md) | Run WINC, T1081 (and T996) |
+| [Wu](https://github.com/dstrml/wu) (a Zed fork with a panel for coding agents; ideas only, no code) | 2026-12-23 | [dstrml/wu](dstrml/wu/index.md) | Run WU, T1082–T1084 |
+| [RSCode](https://github.com/rokartur/rscode) (VSRustium renamed, a follow-up to the first study; ideas only, no code) | 2026-12-23 | [rokartur/rscode](rokartur/rscode/index.md) | Run RSC, T1085–T1086 |
 | [Andesine](https://github.com/vriteio/andesine) (a web knowledge base, CMS and docs workspace; ideas only, no code) | 2026-12-16 | [andesine](andesine/index.md) | Run AND, T1053–T1055 |

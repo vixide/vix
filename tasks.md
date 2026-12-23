@@ -12693,6 +12693,12 @@ the maintainer.
   divergence table in the owning spec (`crates/vix-modal/spec`,
   [`spec/emacs-menus`](spec/emacs-menus/index.md) or the keymap spec), and a row no
   case uses fails; [`spec/ide-parity`](spec/ide-parity/index.md) cites the test.
+  Sharpened 2026-12-23 by [Winc](spec/lessons/deeix-ai/winc/index.md), which
+  replays 9,548 Vim cases: generate the vi cases from combinations of operator,
+  motion, count and register over a few fixed buffers, not only by hand; also
+  record the registers; a `--check` run compares the recordings with the pinned
+  editor without writing; extend T844's Vim runner rather than add a second
+  one, and record from the same Vim it pins.
 - [~] **T997 — One contract for every outside program.** (Partly done:
   [`spec/external-programs`](spec/external-programs/index.md) states the
   six rules and has 21 rows, one per family plus plumbing and test
@@ -14179,6 +14185,111 @@ T1049 (audit decisions) and T1061 (non-affiliation line) are already done on
   checks and AAA); fix any real contrast, label, or heading violation it
   reports; verify clean run in headless Chromium.
 
+## Run WINC — lessons from Winc (2026-12-23)
+
+Source: [`spec/lessons/deeix-ai/winc`](spec/lessons/deeix-ai/winc/index.md), a
+read-only study of DEEIX-AI/Winc at `7900805e`. Ideas only; no code is taken
+(GPL-3.0-or-later). Its second lesson sharpens T996. Order across the three
+2026-12-23 studies: T1082 (damages an index), T1081, T1085, T1083, then T1084
+and T1086.
+
+- [ ] **T1081 — Workspace file access that skips the authority fails a test.**
+  `crates/vix-authority/spec/index.md` lists by hand the calls that stay on
+  this machine; nothing checks it, and two calls slipped past (read from the
+  code, not reproduced):
+  `tui/src/app/commit_cleanup.rs::clean_staged_file` reads and writes a
+  workspace file with `std::fs`, so under a remote workspace it does nothing or
+  rewrites a local file of the same path; `tui/src/app/git.rs::gutter_base_text`
+  reads the `disk` base the same way. Acceptance: first a failing test for each
+  with `FakeAuthority` (`tui/tests/authority_fake.rs`), the cleanup one also
+  proving that a local file at the same path is untouched; both calls routed
+  through the authority, keeping the file's encoding and the atomic write;
+  `tui/tests/fs_sites.rs`, in the style of `spawn_sites.rs`, scans `tui/src` and
+  `crates/*/src` outside tests for `std::fs` calls, `File::open` and
+  `create`, `OpenOptions` and the `Path` probes (`exists`, `is_file`, `is_dir`,
+  `metadata`, `canonicalize`, `read_dir`), and fails on a file with more calls
+  than its row allows; each row gives the reason the call is local; the spec's
+  list points to that table instead of repeating it; a planted call fails; any
+  other wrongly routed call the first run finds is fixed or gets its own task.
+
+## Run WU — lessons from Wu (2026-12-23)
+
+Source: [`spec/lessons/dstrml/wu`](spec/lessons/dstrml/wu/index.md), a read-only
+study of dstrml/wu at `a89e919` (1.8.1). Ideas only; no code is taken
+(GPL-3.0-or-later). T1082 is a data-integrity bug and goes first.
+
+- [ ] **T1082 — Files with a Git filter: right gutter marks, safe hunk
+  staging.** `vix_git::head_blob`, `index_blob` and `rev_blob` return the
+  stored blob (`git show`), which for git-crypt, Git LFS or any `filter=`
+  attribute is not the text in the buffer. Reproduced 2026-12-23 against
+  `vix-git` with a ROT13 filter: an untouched file shows every line modified, and
+  the steps of `App::stage_hunk` (`index_blob`, splice, `stage_content`) report
+  success and leave the other lines filtered twice in the index. Acceptance:
+  the reproduction becomes tests, one in `vix-git` and one through the App's
+  stage and unstage hunk; the text used for the gutter, Compare, hunk staging
+  and the merge editor's three stages is what a checkout would write
+  (`git cat-file --filters`), decoded and with line ends as the file opener
+  gives them, so `working-tree-encoding` and `core.autocrlf` files are right too;
+  a filter is a command from Git's configuration, so it runs only in a trusted
+  workspace; an LFS object that is not on disk is not downloaded (T891), and the
+  file is treated as having no base; when the base cannot be produced
+  (untrusted, filter missing or failing) the gutter shows no marks and hunk
+  staging refuses with a translated reason, never a guess; a file with no
+  filter costs no extra process per refresh (measure it); `stage_content`'s own
+  contract, that it takes checked-out text, is stated in
+  `crates/vix-git/spec`; CHANGELOG says which files were affected.
+
+- [ ] **T1083 — Ask before quitting while an agent is working.**
+  `App::request_quit` asks about unsaved tabs only, and quitting interrupts a
+  running turn (`spec/ai-agents/providers.md`). Acceptance: when a native
+  conversation or an ACP agent has a turn running, or waits for an answer to a
+  permission request, quitting asks once, names the agent, and offers Quit and
+  Cancel with Cancel as the default; unsaved tabs are asked about first, as
+  today; `:qa!` and a second quit key while the question is open quit without
+  more questions; closing a desktop window takes the same path; an idle agent
+  asks nothing; the text goes through `t!` in every locale; tests cover each
+  case. Tasks and terminals with a running program are left out: decide them
+  separately if users ask.
+
+- [ ] **T1084 — Copy with Location.** No action copies a file's path or the
+  place of the selection. Acceptance: `edit.copy_location` copies
+  `path:line` or `path:start-end` relative to the workspace, and
+  `edit.copy_with_location` copies that line followed by the selected text in a
+  fenced block with the language's name, the fence longer than any run of
+  backticks in the text; a selection that ends at column 0 does not count that
+  last line; with several carets each selection is copied in order; an untitled
+  buffer uses its tab name; both are in the Edit menu and the palette, with a key
+  only where a keymap has a free one; every locale; tests for each rule.
+
+## Run RSC — lessons from RSCode (2026-12-23)
+
+Source: [`spec/lessons/rokartur/rscode`](spec/lessons/rokartur/rscode/index.md),
+a follow-up to Run AA: RSCode is VSRustium renamed, read at `048931a5`. Ideas
+only; no code is taken (Apache-2.0).
+
+- [ ] **T1085 — No console windows from the desktop GUIs on Windows.** The
+  front ends are built with `windows_subsystem = "windows"` and nothing sets
+  `CREATE_NO_WINDOW`, so each console program they start (git, `rg`, a language
+  server, a formatter) should open a window of its own. RSCode has at least a
+  dozen reports of this; Vix's case is reasoned from the code, not seen.
+  Acceptance: first confirm it on Windows with `vix-egui` and say here what was
+  seen; one helper sets the flag (`CommandExt::creation_flags` is safe, so
+  `unsafe_code = "forbid"` holds) and only when the process is a GUI front end,
+  since the terminal app shares its own console with its children; every spawn
+  site in `tui/tests/spawn_sites.rs` that can run in a GUI goes through it, and
+  that test fails for one that does not; the integrated terminal still works;
+  a Windows test starts a console program from a GUI-subsystem parent and finds
+  no visible console window; `spec/external-programs` gains the rule.
+
+- [ ] **T1086 — A test filter that matches nothing fails.** `cargo test -p x
+  typo` ends with success and 0 tests, which reads as a pass, above all to an
+  agent. Acceptance: `scripts/test-one [-p CRATE] FILTER...` runs the tests,
+  prints compile errors, failures and the summary, and exits non-zero when cargo
+  fails or when no test ran, ignored tests not counted; its self-test uses
+  canned output for a pass, a failure, no match and only-ignored; the
+  closest-check table in `agents/workflow.md` and the agent brief use it;
+  `scripts/check-docs` still checks the filters written there.
+
 ## Run ALLOC — jemalloc for the MUSL build (2026-12-10)
 
 - [x] **T1056 — Replace mimalloc with jemalloc (the tikv crates).** The
@@ -14375,7 +14486,7 @@ scratch each time they come up.
 
 Generated by `cargo run --example list_commands -p vix-tui -- --write` (T888) from the checkboxes in this file, subtasks included: `- [x]` ticked, `- [~]` partial (started, some of it done), `- [ ]` open. A test fails when this block is stale.
 
-**649 tasks: 572 ticked, 15 partial, 62 open.**
+**655 tasks: 572 ticked, 15 partial, 68 open.**
 
 | Heading | Ticked | Partial | Open | Partial and open tasks |
 |---|---:|---:|---:|---|
@@ -14430,8 +14541,11 @@ Generated by `cargo run --example list_commands -p vix-tui -- --write` (T888) fr
 | Run SZ — lessons from SozoIDE (2026-12-20) | 3 | 0 | 4 | T1065, T1066, T1068, T1069 |
 | Run QT — a Qt front end (2026-12-20) | 0 | 0 | 4 | T1070, T1071, T1072, T1073 |
 | Run OEMR — lessons from openemr-rust (2026-12-21) | 4 | 0 | 3 | T1074, T1075, T1080 |
+| Run WINC — lessons from Winc (2026-12-23) | 0 | 0 | 1 | T1081 |
+| Run WU — lessons from Wu (2026-12-23) | 0 | 0 | 3 | T1082, T1083, T1084 |
+| Run RSC — lessons from RSCode (2026-12-23) | 0 | 0 | 2 | T1085, T1086 |
 | Run ALLOC — jemalloc for the MUSL build (2026-12-10) | 2 | 0 | 0 | — |
-| **All** | 572 | 15 | 62 | |
+| **All** | 572 | 15 | 68 | |
 
 <!-- status:end -->
 

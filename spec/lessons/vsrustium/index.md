@@ -10,6 +10,9 @@ at `f4d6aab` (2026-12-02), read as data only: nothing from it was built, install
 or run. Repository facts from the GitHub API on the same day. Line links below
 are pinned to that commit. Vix facts from this repository at `9d2a1a21`.*
 
+*Update 2026-12-23: the project is now called RSCode. What changed since this
+study is in [rokartur/rscode](../rokartur/rscode/index.md).*
+
 ## What it is
 
 VSRustium calls itself "VS Code, rebuilt in Rust": VS Code 1.148.0's workbench,
