@@ -20,7 +20,71 @@
 
 use vix_input::{KeyCode, KeyEvent};
 
-use super::{App, ScriptTrustPrompt};
+use super::App;
+
+/// A pending "trust this workspace?" decision (T132, T627), shown once per
+/// untrusted workspace that has at least one project script or a project settings file.
+#[non_exhaustive]
+pub struct ScriptTrustPrompt {
+    /// How many `.rhai` files are waiting under `.vix/scripts/`, unloaded
+    /// until this prompt is answered.
+    pub count: usize,
+    /// Whether `.vix/settings.toml` is waiting too, unapplied until this prompt is answered (T627).
+    pub settings: bool,
+    /// Whether an `.envrc`, a mise config or a `.vix/env.toml` detector is
+    /// waiting too: `direnv`/`mise`/the detector's command stay unrun until
+    /// this prompt is answered (T667).
+    pub env: bool,
+    /// A built-in language server (its program name) that opening a file
+    /// would start, waiting until this prompt is answered.
+    pub language_server: Option<String>,
+    /// The Git filter (its driver's name) that comparing or staging the
+    /// active file would run, waiting until this prompt is answered (T1082).
+    pub git_filter: Option<String>,
+}
+
+impl ScriptTrustPrompt {
+    /// What the prompt says is waiting for the answer.
+    pub(crate) fn message(&self) -> String {
+        // T627: the same prompt covers `.vix/settings.toml`.
+        let message = match (self.count > 0, self.settings) {
+            (true, true) => format!(
+                "{} {}",
+                t!("ui.script_trust_message", count = self.count),
+                t!("ui.workspace_trust_settings_also")
+            ),
+            (true, false) => t!("ui.script_trust_message", count = self.count).to_string(),
+            (false, true) => t!("ui.workspace_trust_settings_message").to_string(),
+            (false, false) if self.env => t!("ui.workspace_trust_env_message").to_string(),
+            (false, false) => t!("ui.agent_workspace_trust").to_string(),
+        };
+        // T667: an environment source (`.envrc`, mise, `.vix/env.toml`) too.
+        let message = if self.env && (self.count > 0 || self.settings) {
+            format!("{message} {}", t!("ui.workspace_trust_env_also"))
+        } else {
+            message
+        };
+        // A built-in language server waiting on the answer.
+        let message = match &self.language_server {
+            Some(server) if self.count == 0 && !self.settings && !self.env => {
+                t!("ui.workspace_trust_lsp_message", server = server).to_string()
+            }
+            Some(server) => format!(
+                "{message} {}",
+                t!("ui.workspace_trust_lsp_also", server = server)
+            ),
+            None => message,
+        };
+        // The active file's Git filter (T1082).
+        match &self.git_filter {
+            Some(filter) => format!(
+                "{message} {}",
+                t!("ui.workspace_trust_filter_also", filter = filter)
+            ),
+            None => message,
+        }
+    }
+}
 
 impl App {
     /// Whether this workspace's project scripts and settings are trusted:
@@ -92,6 +156,22 @@ impl App {
                 git_filter: None,
             });
             self.script_trust_opened_at = Some(std::time::Instant::now());
+        }
+    }
+
+    /// The trust prompt for everything this workspace has waiting, plus the
+    /// language server or the Git filter that brings the question up now.
+    pub(super) fn trust_prompt(
+        &self,
+        language_server: Option<String>,
+        git_filter: Option<String>,
+    ) -> ScriptTrustPrompt {
+        ScriptTrustPrompt {
+            count: self.project_script_count(),
+            settings: vix_settings::project_settings_path(&self.root).is_file(),
+            env: vix_project_env::needs_trust(&self.root, Self::user_env_file().as_deref()),
+            language_server,
+            git_filter,
         }
     }
 
@@ -320,13 +400,7 @@ impl App {
         ) else {
             return;
         };
-        self.script_trust = Some(ScriptTrustPrompt {
-            count: self.project_script_count(),
-            settings: vix_settings::project_settings_path(&self.root).is_file(),
-            env: vix_project_env::needs_trust(&self.root, Self::user_env_file().as_deref()),
-            language_server: Some(server),
-            git_filter: None,
-        });
+        self.script_trust = Some(self.trust_prompt(Some(server), None));
         self.script_trust_opened_at = Some(std::time::Instant::now());
     }
 

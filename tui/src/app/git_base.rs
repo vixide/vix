@@ -17,7 +17,9 @@
 
 use std::path::Path;
 
-use super::{App, ScriptTrustPrompt};
+use super::App;
+use super::git::git_error_text;
+use crate::editor::Tab;
 use crate::encoding::{self, TextEncoding};
 use crate::git::{BlobAt, CheckedOut, FilterBlock, Filters};
 
@@ -139,7 +141,7 @@ impl App {
             .tabs
             .iter()
             .find(|t| t.path.as_deref() == Some(path));
-        let text = tab.map(crate::editor::Tab::text);
+        let text = tab.map(Tab::text);
         let buffer = tab.map(|t| t.encoding).zip(text.as_deref());
         match self.checked_out_text(&rel, at, buffer) {
             Ok(Some(base)) => GitBase::Text(base),
@@ -164,14 +166,69 @@ impl App {
             && self.remote_host().is_none()
             && self.script_trust.is_none()
         {
-            self.script_trust = Some(ScriptTrustPrompt {
-                count: self.project_script_count(),
-                settings: vix_settings::project_settings_path(&self.root).is_file(),
-                env: vix_project_env::needs_trust(&self.root, Self::user_env_file().as_deref()),
-                language_server: None,
-                git_filter: Some(filter.to_string()),
-            });
+            self.script_trust = Some(self.trust_prompt(None, Some(filter.to_string())));
             self.script_trust_opened_at = Some(std::time::Instant::now());
+        }
+    }
+
+    /// `base` to splice a hunk into, or `Err`, with the status line saying why,
+    /// when its bytes are not text that goes back unchanged.
+    pub(super) fn stageable(&mut self, base: BaseText) -> Result<(String, TextEncoding), ()> {
+        let Some(encoding) = base.encoding else {
+            self.status = t!("status.git_base_not_text").to_string();
+            return Err(());
+        };
+        Ok((base.text, encoding))
+    }
+
+    /// The staged version of `rel` to splice a hunk into, or `None` when the
+    /// index does not have it. `Err`, with the status line saying why, when it
+    /// can't be read as text that goes back unchanged (T1082).
+    pub(super) fn staged_base(&mut self, rel: &str) -> Result<Option<(String, TextEncoding)>, ()> {
+        let text = self.editor.active_tab().map_or_default(Tab::text);
+        let buffer = self
+            .editor
+            .active_tab()
+            .map(|t| (t.encoding, text.as_str()));
+        match self.checked_out_text(rel, crate::git::BlobAt::Index, buffer) {
+            Ok(None) => Ok(None),
+            Ok(Some(base)) => self.stageable(base).map(Some),
+            Err(blocked) => {
+                self.report_blocked(&blocked);
+                Err(())
+            }
+        }
+    }
+
+    /// Write `new_index`, in `encoding`, as `rel`'s index content, reporting
+    /// success via `ok_key` or failure via `err_key` (with git's own error).
+    /// Extracted after this tail was found duplicated in
+    /// `stage_hunk`/`unstage_hunk` (Run H, T528).
+    pub(super) fn apply_hunk_index(
+        &mut self,
+        rel: &str,
+        (new_index, encoding): (&str, TextEncoding),
+        ok_key: &str,
+        err_key: &str,
+    ) {
+        let bytes = match crate::encoding::encode(new_index, encoding) {
+            Ok(bytes) => bytes,
+            Err(e) => {
+                self.status = t!(
+                    "status.git_hunk_unmappable",
+                    encoding = e.encoding,
+                    ch = e.ch
+                )
+                .to_string();
+                return;
+            }
+        };
+        match crate::git::stage_bytes(&self.root, rel, &bytes) {
+            Ok(()) => {
+                self.refresh_git();
+                self.status = t!(ok_key).to_string();
+            }
+            Err(e) => self.status = t!(err_key, error = git_error_text(&e)).to_string(),
         }
     }
 

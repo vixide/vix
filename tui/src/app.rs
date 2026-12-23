@@ -221,6 +221,7 @@ mod terminal;
 mod terminal_off;
 mod textobjects;
 mod trust;
+pub use trust::ScriptTrustPrompt;
 mod tutor;
 mod undo_tree;
 mod welcome;
@@ -979,27 +980,6 @@ pub(crate) struct HttpConsentKey {
     pub(crate) file: Option<PathBuf>,
     /// `scheme://host[:port]`, lower-cased.
     pub(crate) origin: String,
-}
-
-/// A pending "trust this workspace?" decision (T132, T627), shown once per
-/// untrusted workspace that has at least one project script or a project settings file.
-#[non_exhaustive]
-pub struct ScriptTrustPrompt {
-    /// How many `.rhai` files are waiting under `.vix/scripts/`, unloaded
-    /// until this prompt is answered.
-    pub count: usize,
-    /// Whether `.vix/settings.toml` is waiting too, unapplied until this prompt is answered (T627).
-    pub settings: bool,
-    /// Whether an `.envrc`, a mise config or a `.vix/env.toml` detector is
-    /// waiting too: `direnv`/`mise`/the detector's command stay unrun until
-    /// this prompt is answered (T667).
-    pub env: bool,
-    /// A built-in language server (its program name) that opening a file
-    /// would start, waiting until this prompt is answered.
-    pub language_server: Option<String>,
-    /// The Git filter (its driver's name) that comparing or staging the
-    /// active file would run, waiting until this prompt is answered (T1082).
-    pub git_filter: Option<String>,
 }
 
 /// How long after the script-trust prompt opens its keys are ignored (T655):

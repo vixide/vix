@@ -54,7 +54,8 @@ mod worktree;
 
 #[cfg(feature = "process")]
 pub use checked_out::{
-    BlobAt, CheckedOut, FilterBlock, Filters, checked_out_blob, stage_bytes, stored_without_crlf,
+    BlobAt, CheckedOut, FilterBlock, Filters, checked_out_blob, stage_bytes, stage_content,
+    stored_without_crlf,
 };
 #[cfg(feature = "process")]
 pub use codeowners::repo_toplevel;
@@ -1055,42 +1056,6 @@ pub fn conflict_stages(dir: &Path, rel_path: &str) -> Option<ConflictStages> {
         theirs: stage(3),
     };
     (stages.ours.is_some() || stages.theirs.is_some()).then_some(stages)
-}
-
-#[cfg(feature = "process")]
-/// [`stage_bytes`] for UTF-8 text: `content` is the file as it would stand in
-/// the working tree, not its stored form.
-///
-/// # Errors
-/// Returns an error when the git plumbing commands fail.
-pub fn stage_content(dir: &Path, rel_path: &str, content: &str) -> Result<(), GitError> {
-    stage_bytes(dir, rel_path, content.as_bytes())
-}
-
-#[cfg(feature = "process")]
-/// Hash `content` into a blob, through the clean side of `path`'s
-/// attributes, and point the index at it. T650: `--cacheinfo` takes a
-/// repository-root-relative path whatever the cwd, so `cwd` is the top level
-/// and `path` root-relative throughout ([`repo_target`]).
-fn stage_bytes_at(cwd: &Path, path: &str, content: &[u8]) -> Result<(), GitError> {
-    let hash = git_stdin(
-        cwd,
-        &["hash-object", "-w", "--path", path, "--stdin"],
-        content,
-    )?;
-    let sha = hash.trim();
-    // Preserve the file's existing index mode when known; default to a regular
-    // non-executable file.
-    let mode = git_stdout(cwd, &["ls-files", "-s", "--", path])
-        .and_then(|s| s.split_whitespace().next().map(str::to_string))
-        .unwrap_or_else(|| "100644".to_string());
-    let info = format!("{mode},{sha},{path}");
-    let out = git(cwd, &["update-index", "--add", "--cacheinfo", &info])?;
-    if out.status.success() {
-        Ok(())
-    } else {
-        Err(GitError::from_output(&out))
-    }
 }
 
 #[cfg(feature = "process")]

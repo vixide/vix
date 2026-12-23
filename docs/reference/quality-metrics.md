@@ -45,7 +45,7 @@ with `main`, and no file over 800 lines may grow. A line marked
 
 | Smell | Count |
 |---|---|
-| Files over 800 lines | 110 |
+| Files over 800 lines | 109 |
 | `.unwrap()` and `.expect(` calls | 29 |
 | `allow` and `expect` attributes | 152 |
 | `TODO` and `FIXME` without a task id | 4 |
@@ -257,7 +257,7 @@ file of the crate, property tests included.
 | `vix-theme-model` | 1,300 | 0 | 18 | 0 | 0 |
 | `vix-time-zone-model` | 2,800 | 0 | 8 | 0 | 0 |
 | `vix-todo-tree` | 500 | 0 | 9 | 0 | 0 |
-| `vix-tui` | 152,100 | 59,600 | 3,304 | 0 | 10 |
+| `vix-tui` | 152,200 | 59,600 | 3,304 | 0 | 10 |
 | `vix-tutor` | 500 | 0 | 14 | 0 | 0 |
 | `vix-undo-store` | 1,600 | 0 | 27 | 0 | 0 |
 | `vix-undo-tree-panel` | 500 | 0 | 7 | 0 | 0 |

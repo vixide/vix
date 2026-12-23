@@ -8,7 +8,7 @@
 
 use std::path::Path;
 
-use crate::{GitError, git, git_command_env, git_output, repo_target, stage_bytes_at};
+use crate::{GitError, git, git_command_env, git_output, git_stdin, git_stdout, repo_target};
 
 /// Which stored version of a file [`checked_out_blob`] reads.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -276,8 +276,36 @@ pub fn stored_without_crlf(dir: &Path, rel_path: &str, at: BlobAt<'_>) -> bool {
 /// # Errors
 /// Git's own error when it refuses.
 pub fn stage_bytes(dir: &Path, rel_path: &str, content: &[u8]) -> Result<(), GitError> {
+    // T650: `--cacheinfo` takes a repository-root-relative path whatever the
+    // cwd, so run from the top level with the root-relative path throughout.
     let (cwd, path) = repo_target(dir, rel_path);
-    stage_bytes_at(&cwd, &path, content)
+    let hash = git_stdin(
+        &cwd,
+        &["hash-object", "-w", "--path", &path, "--stdin"],
+        content,
+    )?;
+    let sha = hash.trim();
+    // Preserve the file's existing index mode when known; default to a regular
+    // non-executable file.
+    let mode = git_stdout(&cwd, &["ls-files", "-s", "--", &path])
+        .and_then(|s| s.split_whitespace().next().map(str::to_string))
+        .unwrap_or_else(|| "100644".to_string());
+    let info = format!("{mode},{sha},{path}");
+    let out = git(&cwd, &["update-index", "--add", "--cacheinfo", &info])?;
+    if out.status.success() {
+        Ok(())
+    } else {
+        Err(GitError::from_output(&out))
+    }
+}
+
+/// [`stage_bytes`] for UTF-8 text: `content` is the file as it would stand in
+/// the working tree, not its stored form.
+///
+/// # Errors
+/// Returns an error when the git plumbing commands fail.
+pub fn stage_content(dir: &Path, rel_path: &str, content: &str) -> Result<(), GitError> {
+    stage_bytes(dir, rel_path, content.as_bytes())
 }
 
 #[cfg(test)]

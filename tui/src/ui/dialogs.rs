@@ -120,45 +120,8 @@ pub(super) fn draw_script_trust(app: &App, frame: &mut Frame, area: Rect) {
         .direction(Direction::Vertical)
         .constraints([Constraint::Min(1), Constraint::Length(1)])
         .split(inner);
-    // T627: the same prompt covers `.vix/settings.toml`.
-    let message = match (p.count > 0, p.settings) {
-        (true, true) => format!(
-            "{} {}",
-            t!("ui.script_trust_message", count = p.count),
-            t!("ui.workspace_trust_settings_also")
-        ),
-        (true, false) => t!("ui.script_trust_message", count = p.count).to_string(),
-        (false, true) => t!("ui.workspace_trust_settings_message").to_string(),
-        (false, false) if p.env => t!("ui.workspace_trust_env_message").to_string(),
-        (false, false) => t!("ui.agent_workspace_trust").to_string(),
-    };
-    // T667: an environment source (`.envrc`, mise, `.vix/env.toml`) too.
-    let message = if p.env && (p.count > 0 || p.settings) {
-        format!("{message} {}", t!("ui.workspace_trust_env_also"))
-    } else {
-        message
-    };
-    // A built-in language server waiting on the answer.
-    let message = match &p.language_server {
-        Some(server) if p.count == 0 && !p.settings && !p.env => {
-            t!("ui.workspace_trust_lsp_message", server = server).to_string()
-        }
-        Some(server) => format!(
-            "{message} {}",
-            t!("ui.workspace_trust_lsp_also", server = server)
-        ),
-        None => message,
-    };
-    // The active file's Git filter (T1082).
-    let message = match &p.git_filter {
-        Some(filter) => format!(
-            "{message} {}",
-            t!("ui.workspace_trust_filter_also", filter = filter)
-        ),
-        None => message,
-    };
     frame.render_widget(
-        Paragraph::new(message).wrap(Wrap { trim: true }),
+        Paragraph::new(p.message()).wrap(Wrap { trim: true }),
         chunk(&chunks, 0),
     );
     let hint = Line::from(Span::styled(

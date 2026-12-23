@@ -25,7 +25,7 @@ use std::path::{Path, PathBuf};
 use crate::app::picker_panels::list_panel_full_nav_key;
 use vix_input::{KeyCode, KeyEvent, MouseEvent};
 
-use super::git_base::{BaseText, GitBase};
+use super::git_base::GitBase;
 use super::git_refresh::{GitSnapshot, SlowStatus};
 #[cfg(feature = "ai")]
 use super::{AiDest, AiReplace};
@@ -669,67 +669,6 @@ impl App {
         };
         let rel = rel.to_string_lossy().replace('\\', "/");
         Some((hunk, path, rel, current))
-    }
-
-    /// `base` to splice a hunk into, or `Err`, with the status line saying why,
-    /// when its bytes are not text that goes back unchanged.
-    fn stageable(&mut self, base: BaseText) -> Result<(String, TextEncoding), ()> {
-        let Some(encoding) = base.encoding else {
-            self.status = t!("status.git_base_not_text").to_string();
-            return Err(());
-        };
-        Ok((base.text, encoding))
-    }
-
-    /// The staged version of `rel` to splice a hunk into, or `None` when the
-    /// index does not have it. `Err`, with the status line saying why, when it
-    /// can't be read as text that goes back unchanged (T1082).
-    fn staged_base(&mut self, rel: &str) -> Result<Option<(String, TextEncoding)>, ()> {
-        let text = self.editor.active_tab().map_or_default(Tab::text);
-        let buffer = self
-            .editor
-            .active_tab()
-            .map(|t| (t.encoding, text.as_str()));
-        match self.checked_out_text(rel, crate::git::BlobAt::Index, buffer) {
-            Ok(None) => Ok(None),
-            Ok(Some(base)) => self.stageable(base).map(Some),
-            Err(blocked) => {
-                self.report_blocked(&blocked);
-                Err(())
-            }
-        }
-    }
-
-    /// Write `new_index`, in `encoding`, as `rel`'s index content, reporting
-    /// success via `ok_key` or failure via `err_key` (with git's own error).
-    /// Extracted after this tail was found duplicated in
-    /// `stage_hunk`/`unstage_hunk` (Run H, T528).
-    fn apply_hunk_index(
-        &mut self,
-        rel: &str,
-        (new_index, encoding): (&str, TextEncoding),
-        ok_key: &str,
-        err_key: &str,
-    ) {
-        let bytes = match crate::encoding::encode(new_index, encoding) {
-            Ok(bytes) => bytes,
-            Err(e) => {
-                self.status = t!(
-                    "status.git_hunk_unmappable",
-                    encoding = e.encoding,
-                    ch = e.ch
-                )
-                .to_string();
-                return;
-            }
-        };
-        match crate::git::stage_bytes(&self.root, rel, &bytes) {
-            Ok(()) => {
-                self.refresh_git();
-                self.status = t!(ok_key).to_string();
-            }
-            Err(e) => self.status = t!(err_key, error = git_error_text(&e)).to_string(),
-        }
     }
 
     /// Stage just the hunk under the cursor into the git index, leaving the rest
