@@ -1218,3 +1218,13 @@ revinclude
 multiset
 lettre
 sslpassword
+# Winc, Wu and RSCode studies (spec/lessons, T1081–T1086)
+Winc
+winc
+DEEIX
+deeix
+CPUI
+cpui
+dstrml
+RSCode
+rscode
