@@ -119,6 +119,11 @@ const ALLOWED: &[(&str, &str, &str)] = &[
         "`process` feature, enabled only by root `git`",
     ),
     (
+        "crates/vix-git/src/guarded.rs",
+        "the runs Vix makes unasked (status, inline blame), with every program the repository names switched off in an untrusted workspace (T1087)",
+        "`process` feature, enabled only by root `git`",
+    ),
+    (
         "crates/vix-git/src/program.rs",
         "`program::output`: the git runners' spawn, reading within 256 MiB of output and 64 KiB of error text (T1004)",
         "`process` feature, enabled only by root `git`",
