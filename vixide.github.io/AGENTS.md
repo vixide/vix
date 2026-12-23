@@ -95,7 +95,7 @@ covers how this subproject publishes.
 - Label a version, and every feature in it, as not released until it is:
   features in the `[Unreleased]` section of the `vix` repo's
   `CHANGELOG.md` are marked "not released yet" wherever they appear, and a
-  released version's features are described as released (3.4.0 is the
+  released version's features are described as released (3.5.0 is the
   current release on crates.io; 3.1.0 is the latest binary release, the
   one Homebrew, npm and the installers serve; the "New in 2.0" lists on `/features/` and the home page
   are released features). Install channels that are templates or not

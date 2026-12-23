@@ -14227,7 +14227,7 @@ and T1086.
 
 - [x] **T1088 — Tab over a large selection froze Vix.** (Done 2026-12-23. The
   scheduled chaos run hung at seed 51311448136 with `--churn 1`: Select All,
-  then Tab, parsed the file once per line. Indent, outdent, comment, edits at
+  then Tab, parsed the file once per line. Indent, unindent, comment, edits at
   several carets, batches, Undo and Redo now parse once:
   `crates/vix-editor-core/src/code/batch.rs`,
   [spec](crates/vix-editor-core/spec/syntax-highlighting/index.md).)

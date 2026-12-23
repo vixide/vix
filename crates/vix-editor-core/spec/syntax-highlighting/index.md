@@ -75,7 +75,7 @@ runs a query.
 
 ## Reparsing
 
-A command that makes many edits (indenting, commenting or outdenting a
+A command that makes many edits (indenting, commenting or removing the indent of a
 selection, an edit at several carets, a batch, Undo and Redo of one) reparses
 once, after its last edit (`Code::batched`, T1088); one parse per line used to
 freeze Vix on a few thousand lines. Test:
