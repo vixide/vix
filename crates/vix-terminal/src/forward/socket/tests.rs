@@ -182,7 +182,7 @@ fn a_line_of_exactly_the_limit_is_read_and_one_byte_more_is_too_long() {
 #[test]
 fn a_shared_directory_is_made_private_and_a_symlink_is_refused() {
     use std::os::unix::fs::PermissionsExt;
-    let open = dir("perm");
+    let open = dir("shr");
     std::fs::create_dir_all(&open).unwrap();
     std::fs::set_permissions(&open, std::fs::Permissions::from_mode(0o755)).unwrap();
     super::prepare_dir(&open).unwrap();
