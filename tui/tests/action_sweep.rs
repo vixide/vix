@@ -657,6 +657,8 @@ pub(super) fn in_sandbox_with(module: &str, test: &str, shims: &[&str], body: fn
         std::fs::write(&docker, FAKE_DOCKER).unwrap();
         std::fs::set_permissions(&docker, std::fs::Permissions::from_mode(0o755)).unwrap();
     }
+    #[cfg(not(unix))]
+    let _ = shims; // the stand-ins are shell scripts
     #[cfg(unix)]
     for name in shims {
         use std::os::unix::fs::PermissionsExt;

@@ -25,6 +25,13 @@ ignore = [
     # Revisit when loro updates postcard. (Its `im` notices, 0247, 0248 and
     # 0251, went away with loro 1.19 on 2026-11-30.)
     "RUSTSEC-2023-0089",
+    # 2026-12-23: yanked, not vulnerable. The author yanks every `saa` release
+    # but the newest two, and those were under two days old (the maintainer's
+    # minimum age for a new dependency). 5.6.7 is the release that fixed the
+    # cancellation deadlocks, so going back is worse. Reached through
+    #   vix-jupyter -> zeromq -> scc -> saa
+    # Remove this and run `cargo update -p saa` from 2026-12-24 15:00 UTC.
+    { crate = "saa@5.6.7", reason = "yanked for a newer release; replacement too new on 2026-12-23" },
 ]
 
 [licenses]
