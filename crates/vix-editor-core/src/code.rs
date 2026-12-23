@@ -14,6 +14,7 @@
 
 use crate::history::History;
 
+mod batch;
 mod coalesce;
 mod dormant;
 mod offsets;
@@ -22,6 +23,7 @@ mod undo;
 use crate::selection::Selection;
 use crate::utils::{calculate_end_position, comment as lang_comment, count_indent_units, indent};
 use anyhow::{Result, anyhow};
+use batch::BatchReparse;
 use ropey::{Rope, RopeSlice};
 use rust_embed::RustEmbed;
 use std::cell::RefCell;
@@ -388,17 +390,6 @@ pub struct Code {
     recent_changes: std::collections::VecDeque<RecentChange>,
     /// Reparse scheduling mode for multi-edit batches (e.g. multi-cursor).
     batch_reparse: BatchReparse,
-}
-
-/// Whether `edit_tree` schedules a reparse immediately or defers it until the end of a multi-edit batch.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum BatchReparse {
-    /// Schedule a reparse on every `edit_tree`.
-    Immediate,
-    /// Defer reparses; no `edit_tree` has run yet in this batch.
-    Deferred,
-    /// Defer reparses; at least one `edit_tree` ran and needs a reparse at batch end.
-    Pending,
 }
 
 /// How many content changes [`Code::changed_since`] can look back over.
@@ -1244,22 +1235,6 @@ impl Code {
         }
     }
 
-    /// Defer Tree-sitter reparses until [`Code::end_batch_edit`] so a
-    /// multi-cursor edit runs one reparse instead of one per caret.
-    pub(crate) fn begin_batch_edit(&mut self) {
-        self.batch_reparse = BatchReparse::Deferred;
-    }
-
-    /// Finish a batched edit started with [`Code::begin_batch_edit`], running
-    /// the deferred Tree-sitter reparse once if any edits touched the tree.
-    pub(crate) fn end_batch_edit(&mut self) {
-        let pending = self.batch_reparse == BatchReparse::Pending;
-        self.batch_reparse = BatchReparse::Immediate;
-        if pending {
-            self.schedule_reparse();
-        }
-    }
-
     /// Tell Tree-sitter about `edit` and schedule a reparse: synchronous below
     /// `ASYNC_PARSE_THRESHOLD` bytes (or when no worker can be started),
     /// otherwise on the background worker. Always bumps the edit generation.
@@ -1391,6 +1366,8 @@ impl Code {
     /// Synchronously reparse the whole buffer, feeding Tree-sitter rope chunks
     /// directly (no `String` copy) and reusing the previous tree for incremental parsing.
     fn reparse(&mut self) {
+        #[cfg(test)]
+        batch::count::note();
         self.first_parse = dormant::FirstParse::Done;
         if let Some(parser) = self.parser.as_mut() {
             let rope = &self.content;

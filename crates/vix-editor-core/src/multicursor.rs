@@ -396,40 +396,34 @@ impl Editor {
             prev = Some((start, end));
             accepted.push((i, start, end, edit));
         }
-        // Defer Tree-sitter reparsing across all carets so N carets trigger
-        // one reparse instead of up to 2N reparses.
-        let batch_reparse = accepted.len() > 1;
-        if batch_reparse {
-            code.begin_batch_edit();
-        }
-        for (i, start, end, edit) in accepted {
-            let added = edit.text.chars().count();
-            let at = shifted(start, shift);
-            if end > start {
-                code.remove(at, shifted(end, shift));
+        // N carets parse once instead of up to 2N times.
+        code.batched(|code| {
+            for (i, start, end, edit) in accepted {
+                let added = edit.text.chars().count();
+                let at = shifted(start, shift);
+                if end > start {
+                    code.remove(at, shifted(end, shift));
+                }
+                code.insert(at, &edit.text);
+                shift = shift_by(
+                    shift,
+                    signed(added)
+                        .checked_sub(signed(sub_or(end, start, 0)))
+                        .unwrap_or(0),
+                );
+                let (from, to) = (edit.select.0.min(added), edit.select.1.min(added));
+                #[expect(
+                    clippy::indexing_slicing,
+                    reason = "i came from enumerate over edits, which has the same length as result"
+                )]
+                {
+                    result[i] = Some((
+                        add_or(at, to, usize::MAX),
+                        (from != to).then_some(add_or(at, from, usize::MAX)),
+                    ));
+                }
             }
-            code.insert(at, &edit.text);
-            shift = shift_by(
-                shift,
-                signed(added)
-                    .checked_sub(signed(sub_or(end, start, 0)))
-                    .unwrap_or(0),
-            );
-            let (from, to) = (edit.select.0.min(added), edit.select.1.min(added));
-            #[expect(
-                clippy::indexing_slicing,
-                reason = "i came from enumerate over edits, which has the same length as result"
-            )]
-            {
-                result[i] = Some((
-                    add_or(at, to, usize::MAX),
-                    (from != to).then_some(add_or(at, from, usize::MAX)),
-                ));
-            }
-        }
-        if batch_reparse {
-            code.end_batch_edit();
-        }
+        });
         let result: Vec<_> = result.into_iter().flatten().collect();
         #[expect(
             clippy::indexing_slicing,
@@ -466,19 +460,21 @@ impl Editor {
         // `(line start, chars added or removed)`, in original offsets: the
         // rows go last to first, so an edit never moves a row still to come.
         let mut changes: Vec<(usize, usize)> = Vec::new();
-        for &row in rows.iter().rev() {
-            let start = code.line_to_char(row);
-            if outdent {
-                let n = code.find_indent_at_line_start(row).unwrap_or(0).min(unit);
-                if n > 0 {
-                    code.remove(start, add_or(start, n, usize::MAX));
-                    changes.push((start, n));
+        code.batched(|code| {
+            for &row in rows.iter().rev() {
+                let start = code.line_to_char(row);
+                if outdent {
+                    let n = code.find_indent_at_line_start(row).unwrap_or(0).min(unit);
+                    if n > 0 {
+                        code.remove(start, add_or(start, n, usize::MAX));
+                        changes.push((start, n));
+                    }
+                } else {
+                    code.insert(start, &indent);
+                    changes.push((start, unit));
                 }
-            } else {
-                code.insert(start, &indent);
-                changes.push((start, unit));
             }
-        }
+        });
         let moved = |p: usize| -> usize {
             if outdent {
                 let gone: usize = changes
@@ -526,6 +522,7 @@ impl Editor {
         // Like `multi_replace`: a caret whose span starts inside text an earlier
         // caret already removed is merged into that caret.
         let mut prev_end = 0;
+        code.batched(|code| {
         for (i, (pos, anchor)) in items {
             let (pos, anchor) = (pos.min(len), anchor.map(|a| a.min(len)));
             // Clamped at the buffer edges, so Backspace at 0 or Delete at the
@@ -552,6 +549,7 @@ impl Editor {
                 result[i] = Some((rs, None));
             }
         }
+        });
         let result: Vec<_> = result.into_iter().flatten().collect();
         #[expect(
             clippy::indexing_slicing,
