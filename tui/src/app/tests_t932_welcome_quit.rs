@@ -149,6 +149,7 @@ fn trust_prompt(a: &mut App) {
         settings: false,
         env: false,
         language_server: None,
+        git_filter: None,
     });
 }
 

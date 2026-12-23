@@ -78,12 +78,30 @@ impl App {
             self.status = t!("status.git_merge_dirty", path = rel).to_string();
             return;
         }
-        let editor = if let Some(st) = crate::git::conflict_stages(&self.root, &rel) {
-            let has_base = st.base.is_some();
+        // As a checkout would write them, since the result is saved to the
+        // working file (T1082).
+        let encoding = self.merge_tab(&abs).map(|t| t.encoding);
+        let stage = |n| {
+            self.checked_out_text(
+                &rel,
+                crate::git::BlobAt::Stage(n),
+                encoding.map(|enc| (enc, "")),
+            )
+            .map(|base| base.map(|b| b.text))
+        };
+        let (base, ours, theirs) = match (stage(1), stage(2), stage(3)) {
+            (Ok(base), Ok(ours), Ok(theirs)) => (base, ours, theirs),
+            (Err(blocked), ..) | (_, Err(blocked), _) | (.., Err(blocked)) => {
+                self.report_blocked(&blocked);
+                return;
+            }
+        };
+        let editor = if ours.is_some() || theirs.is_some() {
+            let has_base = base.is_some();
             let chunks = merge::merge3(
-                st.base.as_deref().unwrap_or_default(),
-                st.ours.as_deref().unwrap_or_default(),
-                st.theirs.as_deref().unwrap_or_default(),
+                base.as_deref().unwrap_or_default(),
+                ours.as_deref().unwrap_or_default(),
+                theirs.as_deref().unwrap_or_default(),
             );
             MergeEditor::new(rel, chunks, has_base)
         } else {

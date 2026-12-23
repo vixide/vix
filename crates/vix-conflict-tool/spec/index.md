@@ -75,7 +75,9 @@ A file whose open buffer has unsaved edits is refused (save or revert it
 first), since saving the merge replaces the buffer.
 
 - **Where the versions come from.** The index's conflict stages
-  (`vix_git::conflict_stages`: stage 1 the base, 2 yours, 3 theirs). When
+  (`vix_git::BlobAt::Stage`: stage 1 the base, 2 yours, 3 theirs), each as
+  a checkout would write it, since the result is saved to the working file
+  (T1082); a Git filter that may not run or fails keeps the editor shut. When
   git has none (the file holds markers but is not in an unresolved merge),
   [`merge::from_markers`] reads the marker blocks as conflicts with an
   empty base, and the base pane is not offered.
@@ -123,7 +125,7 @@ conflicted file of the merge (the editor takes one file at a time; reopen it
 for the next).
 
 Code: `crates/vix-conflict-tool/src/merge.rs` (`merge::merge3`,
-`merge::from_markers`, `merge::MergeEditor`), `crates/vix-git/src/lib.rs::conflict_stages`,
+`merge::from_markers`, `merge::MergeEditor`), `crates/vix-git/src/checked_out.rs::checked_out_blob`,
 `tui/src/app/git_merge.rs` (`App::open_merge_editor`, `App::git_merge_key`,
 `App::git_merge_save`) and `tui/src/ui/choosers.rs::draw_git_merge`. Tests:
 the module's unit tests (`merge::tests::one_sided_and_conflicting_changes_are_told_apart`,

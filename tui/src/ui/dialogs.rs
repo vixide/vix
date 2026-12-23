@@ -89,7 +89,9 @@ pub(super) fn draw_script_trust(app: &App, frame: &mut Frame, area: Rect) {
     let parts = usize::from(p.count > 0)
         .plus(usize::from(p.settings))
         .plus(usize::from(p.env))
-        .plus(usize::from(p.language_server.is_some()));
+        .plus(usize::from(p.language_server.is_some()))
+        // It follows a general question, so it is never the only text.
+        .plus(usize::from(p.git_filter.is_some()).times(2));
     let height = if parts > 1 { 9u16 } else { 7 }.min(area.height);
     let rect = Rect {
         x: area.x.plus((area.width.minus(width)).quot(2)),
@@ -144,6 +146,14 @@ pub(super) fn draw_script_trust(app: &App, frame: &mut Frame, area: Rect) {
         Some(server) => format!(
             "{message} {}",
             t!("ui.workspace_trust_lsp_also", server = server)
+        ),
+        None => message,
+    };
+    // The active file's Git filter (T1082).
+    let message = match &p.git_filter {
+        Some(filter) => format!(
+            "{message} {}",
+            t!("ui.workspace_trust_filter_also", filter = filter)
         ),
         None => message,
     };
@@ -551,6 +561,7 @@ mod tests {
             settings,
             env,
             language_server: lsp.map(str::to_string),
+            git_filter: None,
         };
         p.count = count;
         a.script_trust = Some(p);
@@ -591,6 +602,17 @@ mod tests {
         let lsp_also = trust(1, false, false, Some("gopls"));
         let t = flat(&render(100, 20, |f, r| draw_script_trust(&lsp_also, f, r)));
         assert!(t.contains("gopls"));
+
+        let mut filter = trust(0, false, false, None);
+        if let Some(p) = filter.script_trust.as_mut() {
+            p.git_filter = Some("git-crypt".to_string());
+        }
+        let t = flat(&render(100, 20, |f, r| draw_script_trust(&filter, f, r)));
+        assert!(t.contains("git-crypt"));
+        assert!(
+            t.contains("Git configuration."),
+            "the whole message fits: {t}"
+        );
     }
 
     #[test]

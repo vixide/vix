@@ -2,6 +2,7 @@
 //! module here, so the crate links one test binary instead of one per file.
 //! Run one file's tests with `cargo test -p vix-git --test main <module>::`.
 
+mod checked_out;
 mod conflict_stages;
 mod index_refresh;
 mod rebase;

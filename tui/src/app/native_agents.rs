@@ -525,6 +525,7 @@ impl App {
                     settings: vix_settings::project_settings_path(&self.root).is_file(),
                     env: vix_project_env::needs_trust(&self.root, Self::user_env_file().as_deref()),
                     language_server: None,
+                    git_filter: None,
                 });
                 self.script_trust_opened_at = Some(std::time::Instant::now());
             }

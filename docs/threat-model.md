@@ -46,7 +46,8 @@ code.
   (can set commands), `.vix/env.toml` and direnv/mise detection,
   `node_modules/.bin/prettier`, project Jupyter kernelspecs, ACP agents, the
   well-known language servers found on `PATH` (they run the project's build
-  scripts and macros).
+  scripts and macros), the Git filter of a file being compared or staged by
+  hunk.
 - **Mitigations.** One persisted decision per workspace root
   (`tui/src/app/trust.rs`, stored as `scripts_trusted` in
   `crates/vix-session/src/lib.rs`; `Session::set_workspace` carries it across
@@ -57,7 +58,9 @@ code.
   (`tui/src/app/scripts.rs`) and the project's Prettier
   (`tui/src/app/prettier.rs`). Well-known language servers ask first, naming
   the server (`maybe_prompt_lsp_trust` in `tui/src/app/trust.rs`,
-  `crates/vix-lsp/src/defaults.rs`). A trusted plugin whose SHA-256 changes is
+  `crates/vix-lsp/src/defaults.rs`), and a file's Git filter runs for the
+  change gutter, hunk actions, diffs and merge editor only once trusted
+  (`tui/src/app/git_base.rs`). A trusted plugin whose SHA-256 changes is
   not loaded (`crates/vix-script/src/plugins.rs`). Tasks run only when chosen,
   through a prompt that shows the resolved command.
 - **Open risks.** Trust is all-or-nothing per root: trusting a workspace for

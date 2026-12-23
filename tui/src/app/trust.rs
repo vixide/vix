@@ -89,6 +89,7 @@ impl App {
                 settings,
                 env,
                 language_server: None,
+                git_filter: None,
             });
             self.script_trust_opened_at = Some(std::time::Instant::now());
         }
@@ -324,6 +325,7 @@ impl App {
             settings: vix_settings::project_settings_path(&self.root).is_file(),
             env: vix_project_env::needs_trust(&self.root, Self::user_env_file().as_deref()),
             language_server: Some(server),
+            git_filter: None,
         });
         self.script_trust_opened_at = Some(std::time::Instant::now());
     }
@@ -341,6 +343,9 @@ impl App {
         self.resolve_key_overrides();
         self.load_project_settings();
         self.add_builtin_lsp_servers();
+        // A file whose Git filter may run now has a base to compare with.
+        #[cfg(feature = "git")]
+        self.forget_git_bases();
         self.status = t!("status.scripts_trusted").to_string();
     }
 
