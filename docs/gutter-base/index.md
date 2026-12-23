@@ -20,6 +20,10 @@ An unrecognized value, or `branch:` with no name, means `head`. A file that
 is absent from the base (new, or not on that branch) compares against empty,
 so every line shows as added. Changing the base recomputes the marks at once.
 
+A file with a Git filter (git-crypt, Git LFS) has marks only in a workspace you
+trust, where Vix may run the filter; see
+[Hunk Staging](../git-hunks-and-conflicts/index.md#what-a-hunk-is).
+
 Stage Hunk, Unstage Hunk and hunk navigation always work against HEAD and
 the index, whatever the gutter base is. While the
 [coverage gutter](../coverage/index.md) is visible it takes the gutter column

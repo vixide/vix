@@ -94,6 +94,8 @@ mod file_browser_input;
 #[cfg(feature = "git")]
 mod git;
 #[cfg(feature = "git")]
+mod git_base;
+#[cfg(feature = "git")]
 mod git_fetch;
 #[cfg(feature = "git")]
 mod git_graph;
@@ -219,6 +221,7 @@ mod terminal;
 mod terminal_off;
 mod textobjects;
 mod trust;
+pub use trust::ScriptTrustPrompt;
 mod tutor;
 mod undo_tree;
 mod welcome;
@@ -977,24 +980,6 @@ pub(crate) struct HttpConsentKey {
     pub(crate) file: Option<PathBuf>,
     /// `scheme://host[:port]`, lower-cased.
     pub(crate) origin: String,
-}
-
-/// A pending "trust this workspace?" decision (T132, T627), shown once per
-/// untrusted workspace that has at least one project script or a project settings file.
-#[non_exhaustive]
-pub struct ScriptTrustPrompt {
-    /// How many `.rhai` files are waiting under `.vix/scripts/`, unloaded
-    /// until this prompt is answered.
-    pub count: usize,
-    /// Whether `.vix/settings.toml` is waiting too, unapplied until this prompt is answered (T627).
-    pub settings: bool,
-    /// Whether an `.envrc`, a mise config or a `.vix/env.toml` detector is
-    /// waiting too: `direnv`/`mise`/the detector's command stay unrun until
-    /// this prompt is answered (T667).
-    pub env: bool,
-    /// A built-in language server (its program name) that opening a file
-    /// would start, waiting until this prompt is answered.
-    pub language_server: Option<String>,
 }
 
 /// How long after the script-trust prompt opens its keys are ignored (T655):
@@ -2825,7 +2810,7 @@ pub struct App {
     /// Cached HEAD blob text per file path, for the editor diff gutter. Cleared
     /// on save / git actions so it refetches.
     #[cfg(feature = "git")]
-    git_head_cache: std::collections::HashMap<PathBuf, String>,
+    git_head_cache: std::collections::HashMap<PathBuf, git_base::GitBase>,
     /// The `(path, buffer revision)` the diff gutter was last computed for
     /// (T510: `refresh_git_gutter` is called every redraw, so this skips
     /// recomputing the Myers diff when neither has changed since).
@@ -2834,7 +2819,7 @@ pub struct App {
     /// Cached text of each file at the chosen gutter base (T664), for bases
     /// other than HEAD. Cleared with `git_head_cache` and on a base change.
     #[cfg(feature = "git")]
-    git_gutter_base_cache: std::collections::HashMap<PathBuf, String>,
+    git_gutter_base_cache: std::collections::HashMap<PathBuf, git_base::GitBase>,
     /// The branch review shown in the editor (T665: **Git -> Review Range**).
     #[cfg(feature = "git")]
     pub review: Option<git_review::ReviewState>,

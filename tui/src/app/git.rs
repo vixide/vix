@@ -25,6 +25,7 @@ use std::path::{Path, PathBuf};
 use crate::app::picker_panels::list_panel_full_nav_key;
 use vix_input::{KeyCode, KeyEvent, MouseEvent};
 
+use super::git_base::GitBase;
 use super::git_refresh::{GitSnapshot, SlowStatus};
 #[cfg(feature = "ai")]
 use super::{AiDest, AiReplace};
@@ -32,6 +33,7 @@ use super::{
     App, AppFlags, BranchChooser, Confirm, ConfirmKind, GitPanel, Prompt, PromptKind, gutter_sign,
 };
 use crate::editor::Tab;
+use crate::encoding::TextEncoding;
 
 impl GitSnapshot {
     /// Read the git state of `root`: three `git` runs (repo?, branch,
@@ -216,9 +218,7 @@ impl App {
         self.flags.set(AppFlags::GIT_REPO, snapshot.repo);
         // HEAD may have moved (commit/checkout) or the working tree changed; drop
         // the cached HEAD blobs so the diff gutter refetches.
-        self.git_head_cache.clear();
-        self.git_gutter_base_cache.clear();
-        self.git_gutter_cache_key = None;
+        self.forget_git_bases();
         self.git_branch = snapshot.branch;
         self.git_status = snapshot.status;
         if let Some(slow) = snapshot.slow_without_fsmonitor {
@@ -277,8 +277,12 @@ impl App {
         }
         self.git_gutter_cache_key = Some(key);
         let current = self.editor.active_tab().map_or_default(Tab::text);
-        let base_text = self.gutter_base_text(&path, &base);
-        let marks = crate::git::diff_marks(&base_text, &current);
+        let base = self.gutter_base_text(&path, &base);
+        // A base a Git filter keeps from us gives no marks, not wrong ones.
+        let marks = match &base {
+            GitBase::Text(base) => crate::git::diff_marks(&base.text, &current),
+            GitBase::Blocked(_) => Vec::new(),
+        };
         let signs: Vec<_> = marks
             .iter()
             .map(|&(line, m)| {
@@ -299,43 +303,33 @@ impl App {
     /// The text of `path` at the change-gutter `base` (T664), cached per path
     /// until the next git refresh. A file absent from the base (new, or not on
     /// the branch) compares against empty, so every line reads as added.
-    fn gutter_base_text(&mut self, path: &Path, base: &crate::git::GutterBase) -> String {
-        use crate::git::GutterBase;
+    fn gutter_base_text(&mut self, path: &Path, base: &crate::git::GutterBase) -> GitBase {
+        use crate::git::{BlobAt, GutterBase};
         if matches!(base, GutterBase::Head) {
             return self.head_text_cached(path);
         }
         if let Some(t) = self.git_gutter_base_cache.get(path) {
             return t.clone();
         }
-        let rel = self
-            .path_under_root(path)
-            .map(|p| p.to_string_lossy().replace('\\', "/"));
         let text = match base {
-            GutterBase::Disk => std::fs::read_to_string(path).unwrap_or_default(),
-            GutterBase::Index => rel
-                .and_then(|r| crate::git::index_blob(&self.root, &r))
-                .unwrap_or_default(),
-            GutterBase::Branch(b) => rel
-                .and_then(|r| crate::git::rev_blob(&self.root, b, &r))
-                .unwrap_or_default(),
-            _ => String::new(),
+            GutterBase::Disk => GitBase::utf8(std::fs::read_to_string(path).unwrap_or_default()),
+            GutterBase::Index => self.base_of_tab(path, BlobAt::Index),
+            GutterBase::Branch(b) => self.base_of_tab(path, BlobAt::Rev(b)),
+            _ => GitBase::utf8(""),
         };
         self.git_gutter_base_cache
             .insert(path.to_path_buf(), text.clone());
         text
     }
 
-    /// The cached HEAD blob of `path`, fetched on first use.
-    fn head_text_cached(&mut self, path: &Path) -> String {
-        if !self.git_head_cache.contains_key(path) {
-            let head = self
-                .path_under_root(path)
-                .map(|p| p.to_string_lossy().replace('\\', "/"))
-                .and_then(|rel| crate::git::head_blob(&self.root, &rel))
-                .unwrap_or_default();
-            self.git_head_cache.insert(path.to_path_buf(), head);
+    /// The cached HEAD version of `path`, fetched on first use.
+    fn head_text_cached(&mut self, path: &Path) -> GitBase {
+        if let Some(head) = self.git_head_cache.get(path) {
+            return head.clone();
         }
-        self.git_head_cache.get(path).cloned().unwrap_or_default()
+        let head = self.base_of_tab(path, crate::git::BlobAt::Head);
+        self.git_head_cache.insert(path.to_path_buf(), head.clone());
+        head
     }
 
     /// Git -> Change Gutter Base...: choose what the change gutter compares
@@ -370,41 +364,37 @@ impl App {
     }
 
     /// The diff hunks for the active tab (committed HEAD vs the current buffer),
-    /// populating the HEAD blob cache on demand. Empty outside a repo or for
-    /// images / unsaved buffers.
-    fn active_hunks(&mut self) -> Vec<crate::git::Hunk> {
-        if !self.flags.contains(AppFlags::GIT_REPO) {
-            return Vec::new();
-        }
-        let Some((path, current)) = self.editor.active_tab().and_then(|t| {
-            if t.is_image() {
-                return None;
-            }
-            t.path.clone().map(|p| (p, t.text()))
-        }) else {
-            return Vec::new();
+    /// populating the HEAD cache on demand. `None`, with the status line saying
+    /// why, when there are none: no change, outside a repo, an image or an
+    /// unsaved buffer, or a Git filter that keeps HEAD's text from us (T1082).
+    fn active_hunks(&mut self) -> Option<Vec<crate::git::Hunk>> {
+        let target = self
+            .editor
+            .active_tab()
+            .filter(|t| self.flags.contains(AppFlags::GIT_REPO) && !t.is_image())
+            .and_then(|t| t.path.clone().map(|p| (p, t.text())));
+        let hunks = match target {
+            None => Vec::new(),
+            Some((path, current)) => match self.head_text_cached(&path) {
+                GitBase::Text(head) => crate::git::hunks(&head.text, &current),
+                GitBase::Blocked(blocked) => {
+                    self.report_blocked(&blocked);
+                    return None;
+                }
+            },
         };
-        if !self.git_head_cache.contains_key(&path) {
-            let head = self
-                .path_under_root(&path)
-                .map(|p| p.to_string_lossy().replace('\\', "/"))
-                .and_then(|rel| crate::git::head_blob(&self.root, &rel))
-                .unwrap_or_default();
-            self.git_head_cache.insert(path.clone(), head);
+        if hunks.is_empty() {
+            self.status = t!("status.no_changes").to_string();
+            return None;
         }
-        crate::git::hunks(
-            self.git_head_cache.get(&path).map_or("", String::as_str),
-            &current,
-        )
+        Some(hunks)
     }
 
     /// Move the cursor to the next (or previous) changed hunk, wrapping around.
     pub(super) fn diff_goto(&mut self, forward: bool) {
-        let hunks = self.active_hunks();
-        if hunks.is_empty() {
-            self.status = t!("status.no_changes").to_string();
+        let Some(hunks) = self.active_hunks() else {
             return;
-        }
+        };
         let line = self
             .editor
             .active_tab()
@@ -432,11 +422,9 @@ impl App {
     /// Restore the committed (HEAD) version of the hunk under the cursor in the
     /// working buffer. No-op (with a status) when there is no hunk there.
     fn revert_hunk(&mut self) {
-        let hunks = self.active_hunks();
-        if hunks.is_empty() {
-            self.status = t!("status.no_changes").to_string();
+        let Some(hunks) = self.active_hunks() else {
             return;
-        }
+        };
         let Some((line, content)) = self
             .editor
             .active_tab()
@@ -662,11 +650,7 @@ impl App {
         &mut self,
         failed_key: &str,
     ) -> Option<(crate::git::Hunk, PathBuf, String, String)> {
-        let hunks = self.active_hunks();
-        if hunks.is_empty() {
-            self.status = t!("status.no_changes").to_string();
-            return None;
-        }
+        let hunks = self.active_hunks()?;
         let line = self
             .editor
             .active_tab()
@@ -687,20 +671,6 @@ impl App {
         Some((hunk, path, rel, current))
     }
 
-    /// Write `new_index` as `rel`'s index content, reporting success via
-    /// `ok_key` or failure via `err_key` (with git's own error). Extracted
-    /// after this tail was found duplicated in `stage_hunk`/`unstage_hunk`
-    /// (Run H, T528).
-    fn apply_hunk_index(&mut self, rel: &str, new_index: &str, ok_key: &str, err_key: &str) {
-        match crate::git::stage_content(&self.root, rel, new_index) {
-            Ok(()) => {
-                self.refresh_git();
-                self.status = t!(ok_key).to_string();
-            }
-            Err(e) => self.status = t!(err_key, error = git_error_text(&e)).to_string(),
-        }
-    }
-
     /// Stage just the hunk under the cursor into the git index, leaving the rest
     /// of the file's changes unstaged and the working tree untouched. Safe: it
     /// only stages when the index still matches HEAD for the hunk's region.
@@ -711,9 +681,22 @@ impl App {
         };
         // Base the new index content on the currently-staged version (== HEAD
         // when nothing is staged yet), so other hunks stay unstaged.
-        let base = crate::git::index_blob(&self.root, &rel)
-            .or_else(|| self.git_head_cache.get(&path).cloned())
-            .unwrap_or_default();
+        let Ok(staged) = self.staged_base(&rel) else {
+            return;
+        };
+        let base = match staged {
+            Some(base) => Ok(base),
+            None => match self.head_text_cached(&path) {
+                GitBase::Text(head) => self.stageable(head),
+                GitBase::Blocked(blocked) => {
+                    self.report_blocked(&blocked);
+                    Err(())
+                }
+            },
+        };
+        let Ok((base, encoding)) = base else {
+            return;
+        };
         let base_lines = crate::git::split_lines(&base);
         let head_count = crate::git::line_count(&hunk.head_text);
         // The hunk's committed lines must still be present in the index region,
@@ -740,7 +723,7 @@ impl App {
         );
         self.apply_hunk_index(
             &rel,
-            &new_index,
+            (&new_index, encoding),
             "status.hunk_staged",
             "status.stage_hunk_failed",
         );
@@ -758,7 +741,10 @@ impl App {
         };
         // The index must currently carry this hunk's working-tree lines (i.e. it
         // is staged); replacing them with the committed text removes it.
-        let Some(base) = crate::git::index_blob(&self.root, &rel) else {
+        let Ok(staged) = self.staged_base(&rel) else {
+            return;
+        };
+        let Some((base, encoding)) = staged else {
             self.status = t!("status.unstage_hunk_failed", error = "nothing staged").to_string();
             return;
         };
@@ -786,7 +772,7 @@ impl App {
         );
         self.apply_hunk_index(
             &rel,
-            &new_index,
+            (&new_index, encoding),
             "status.hunk_unstaged",
             "status.unstage_hunk_failed",
         );
@@ -1920,26 +1906,34 @@ impl App {
         let canon = crate::authority::current()
             .canonicalize(&abs)
             .unwrap_or_else(|_| abs.clone());
-        let current = self
+        let (encoding, current) = self
             .editor
             .tabs
             .iter()
             .find(|t| t.path.as_deref() == Some(canon.as_path()))
-            .map(crate::editor::Tab::text)
+            .map(|t| (t.encoding, t.text()))
             .or_else(|| {
                 crate::authority::current()
                     .read_to_string_guarded(&abs)
                     .ok()
+                    .map(|text| (TextEncoding::UTF8, text))
             })
             .unwrap_or_default();
-        let (old, label) = match base {
-            DiffBase::Head => (crate::git::head_blob(&self.root, rel), "HEAD".to_string()),
+        let (at, label) = match base {
+            DiffBase::Head => (crate::git::BlobAt::Head, "HEAD".to_string()),
             DiffBase::Index => (
-                crate::git::index_blob(&self.root, rel),
+                crate::git::BlobAt::Index,
                 t!("ui.git_diff_staged").to_string(),
             ),
         };
-        let lines = crate::diff_view::build(&old.unwrap_or_default(), &current);
+        let old = match self.checked_out_text(rel, at, Some((encoding, &current))) {
+            Ok(old) => old.map_or_default(|b| b.text),
+            Err(blocked) => {
+                self.report_blocked(&blocked);
+                return;
+            }
+        };
+        let lines = crate::diff_view::build(&old, &current);
         if lines.is_empty() {
             self.status = t!("status.diff_identical").to_string();
             return;
@@ -2063,6 +2057,8 @@ mod cov_r3;
 #[cfg(test)]
 mod cov_r4;
 #[cfg(test)]
+mod filter_tests;
+#[cfg(test)]
 mod scope_tests;
 #[cfg(test)]
 pub(super) mod tests;
@@ -2095,7 +2091,7 @@ mod k4_git_tests {
         app.status.clear();
         app.apply_hunk_index(
             "lib.rs",
-            "x\n",
+            ("x\n", TextEncoding::UTF8),
             "status.hunk_staged",
             "status.stage_hunk_failed",
         );
@@ -2171,7 +2167,8 @@ mod k4_git_tests {
         std::fs::write(&f, "new line\n").expect("write");
         app.open_path(&f, false);
         let canon = app.active_path().expect("active path");
-        app.git_head_cache.insert(canon, "old line\n".into());
+        app.git_head_cache
+            .insert(canon, GitBase::utf8("old line\n"));
         app.stage_hunk();
 
         // git_panel_mouse clicking a row while git_panel is None (L959)

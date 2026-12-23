@@ -381,15 +381,13 @@ fn the_gutter_without_a_tab_or_after_a_cached_base_does_nothing_more() {
     app.set_gutter_base("disk");
     app.refresh_git_gutter();
     let cached = app.git_gutter_base_cache.get(&d.join("a.txt")).cloned();
-    assert_eq!(cached.as_deref(), Some("one\n"));
+    assert_eq!(cached, Some(GitBase::utf8("one\n")));
     // An edit changes the revision but not the cached disk base.
     app.on_key(ch('x'));
     app.refresh_git_gutter();
     assert_eq!(
-        app.git_gutter_base_cache
-            .get(&d.join("a.txt"))
-            .map(String::as_str),
-        Some("one\n")
+        app.git_gutter_base_cache.get(&d.join("a.txt")).cloned(),
+        Some(GitBase::utf8("one\n"))
     );
     let marks = app
         .editor

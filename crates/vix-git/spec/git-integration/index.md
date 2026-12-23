@@ -79,9 +79,19 @@ base text is cached per path and dropped on every git refresh (save, commit,
 checkout). The marks stay line-level (`vix_git::diff_marks`); the word-level
 diff lives in the diff views, not the gutter. Stage Hunk, Unstage Hunk and hunk
 navigation always work against HEAD/the index regardless of the gutter base.
-Implemented by `vix_git::GutterBase` / `vix_git::rev_blob` and
+Implemented by `vix_git::GutterBase` / `vix_git::checked_out_blob` and
 `App::gutter_base_text` / `App::set_gutter_base`; the chooser reuses
 `BranchChooser` with `gutter: true`.
+
+Every base but `disk` is the text a checkout would write, not the stored blob
+(T1082, [the checked-out text](../index.md#the-checked-out-text-t1082)). For a
+file whose Git filter may not run (an untrusted workspace), fails, or has no
+content on this machine (Git LFS), the gutter shows no marks. Next/Previous
+Change, Revert/Stage/Unstage Hunk, Diff with HEAD/Staged and the merge editor
+then do nothing and say why (`status.git_filter_untrusted`,
+`status.git_filter_failed`, `status.git_filter_not_downloaded`). In a local
+workspace that is not trusted they also open the trust prompt, which names the
+filter, even after an earlier no; the gutter alone never asks.
 
 ## Blame (Git → Blame Line, action `git.blame`)
 

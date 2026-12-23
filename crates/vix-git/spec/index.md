@@ -48,6 +48,9 @@ content at a revision. See [git-history](git-history/index.md).
   one (the file is not in an unresolved merge). It feeds the merge editor
   (`crates/vix-conflict-tool/spec/index.md`, "Merge editor"); test
   `conflict_stages::a_conflicted_merge_has_base_yours_and_theirs_stages`.
+- **The checked-out text** (T1082): [`checked_out_blob`] gives a stored
+  version of a file ([`BlobAt`]: `HEAD`, the index, a conflict stage, a
+  revision) as a checkout would write it; see the section below.
 - **Review** (T665): [`review_revision`] (T820) gives the object ids a range
   stands for now (`git rev-parse`, ids only, joined by spaces), which a
   review's comments record. [`review_diff`] gives the unified diff of a revision
@@ -69,6 +72,53 @@ names the owners of a path; see the section below.
 [`serialize_todo`]/[`check_todo`]/[`plan`] and the [`RebaseTodo`] overlay
 state (pure), with runners to start, continue and abort a rebase and to
 cherry-pick a commit; see the section below.
+
+## The checked-out text (T1082)
+
+Git stores a file's clean form and converts it on checkout: line ends
+(`core.autocrlf`, `eol`), `working-tree-encoding`, and the smudge command of a
+`filter=` attribute (git-crypt, Git LFS). A buffer holds the converted form,
+so nothing else may be compared with it.
+
+- **Two forms, two families.** [`head_blob`], [`index_blob`], [`rev_blob`] and
+  [`conflict_stages`] give the stored form. [`checked_out_blob`] gives the
+  checked-out one (`git cat-file --filters`), as bytes. The gutter, the hunk
+  actions, the diffs against `HEAD` and the index, and the merge editor use
+  only the second.
+- **Staging takes the checked-out form.** [`stage_bytes`] (and
+  [`stage_content`], the same for UTF-8 text) runs the clean side
+  (`git hash-object --path`), as `git add` does. Giving it the stored form
+  cleans the text twice and damages the index.
+- **A filter needs permission.** Its command comes from Git's configuration.
+  With [`Filters::Refuse`] it is never run by this comparison: the attribute
+  is looked up first (`git check-attr -a`, which does not confuse a driver
+  named `unspecified` with no filter), and a file with a configured driver is
+  [`CheckedOut::Blocked`], a file that version lacks included, since staging
+  it would run the clean side. A `filter=` whose driver has no command is no
+  filter.
+- **A failure is never text.** Git prints the stored bytes and succeeds when a
+  filter that is not `required` fails. If git wrote anything to stderr, the
+  conversion runs again with that filter required, so git's exit status
+  decides ([`FilterBlock::Failed`]); a filter that only talks is fine.
+- **Git LFS downloads nothing.** `GIT_LFS_SKIP_SMUDGE=1` makes git-lfs print
+  the pointer for content that is not on this machine, and a pointer from a
+  configured driver is [`FilterBlock::NotDownloaded`].
+- **Cost.** One git process, as before, for a file with no filter; one more
+  with [`Filters::Refuse`], and for a file that version lacks. Measured
+  2026-12-23 on this repository's `plan.md` (Apple M4 Max, median of 60):
+  `git show` 6.6 ms, trusted 6.2 ms, untrusted 12.0 ms, new file 12.8 ms. The
+  App reads a base once per file per git refresh.
+
+In the App (`tui/src/app/git_base.rs`), `App::checked_out_text` allows filters
+only in a trusted workspace and decodes the bytes as the file opener does: in
+the buffer's encoding when that is exact, else detected; the encoding goes back
+with a staged hunk. A base that is text in no encoding can be looked at, not
+staged. When the checked-out form has only CRLF and the buffer only LF, and
+the stored form has no CRLF, git converts this file and the line ends are not
+a change.
+
+Tests: `crates/vix-git/tests/checked_out.rs` and
+`tui/src/app/git/filter_tests.rs`, both with real filters.
 
 ## Stash list and worktrees (T634)
 

@@ -296,6 +296,7 @@ fn popups() -> Vec<ByHand> {
                 settings: false,
                 env: false,
                 language_server: None,
+                git_filter: None,
             });
         }),
     ]

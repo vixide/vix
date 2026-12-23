@@ -520,12 +520,7 @@ impl App {
                 && self.remote_session_key().is_none()
                 && self.script_trust.is_none()
             {
-                self.script_trust = Some(super::ScriptTrustPrompt {
-                    count: self.project_script_count(),
-                    settings: vix_settings::project_settings_path(&self.root).is_file(),
-                    env: vix_project_env::needs_trust(&self.root, Self::user_env_file().as_deref()),
-                    language_server: None,
-                });
+                self.script_trust = Some(self.trust_prompt(None, None));
                 self.script_trust_opened_at = Some(std::time::Instant::now());
             }
             return;

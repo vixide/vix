@@ -39,6 +39,8 @@
 // The `process`-gated runners are re-exported only when that feature is on,
 // leaving the pure parsers usable without spawning `git`.
 mod changelist;
+#[cfg(feature = "process")]
+mod checked_out;
 mod codeowners;
 mod hunk;
 #[cfg(feature = "process")]
@@ -50,6 +52,11 @@ mod scope;
 mod stash;
 mod worktree;
 
+#[cfg(feature = "process")]
+pub use checked_out::{
+    BlobAt, CheckedOut, FilterBlock, Filters, checked_out_blob, stage_bytes, stage_content,
+    stored_without_crlf,
+};
 #[cfg(feature = "process")]
 pub use codeowners::repo_toplevel;
 pub use codeowners::{
@@ -63,9 +70,9 @@ pub use index_refresh::{
     refresh_racy_index,
 };
 #[cfg(feature = "process")]
-use program::git_program;
-#[cfg(feature = "process")]
 pub use program::installed;
+#[cfg(feature = "process")]
+use program::{git_program, output as git_output};
 pub use rebase::{
     RebaseAction, RebasePlan, RebaseTodo, TodoCommit, TodoItem, TodoProblem, check_todo,
     parse_todo, plan, serialize_todo,
@@ -340,6 +347,8 @@ impl GutterBase {
 #[cfg(feature = "process")]
 /// The contents of `rel_path` at revision `rev` (a branch name, tag or hash),
 /// or `None` when the path does not exist there or on any error (T664).
+/// This is the stored form; [`checked_out_blob`] gives the one to compare
+/// with a buffer.
 #[must_use]
 pub fn rev_blob(dir: &Path, rev: &str, rel_path: &str) -> Option<String> {
     if rev.starts_with('-') {
@@ -531,7 +540,7 @@ pub fn blame_line(
                 "--",
                 &path,
             ],
-            text,
+            text.as_bytes(),
         )
         .ok()?,
     };
@@ -764,7 +773,7 @@ fn git_spec(
 
 #[cfg(feature = "process")]
 fn git(dir: &Path, args: &[&str]) -> std::io::Result<std::process::Output> {
-    program::output(git_command(dir, args)?)
+    git_output(git_command(dir, args)?)
 }
 
 #[cfg(feature = "process")]
@@ -950,7 +959,9 @@ pub fn status(dir: &Path) -> Vec<FileStatus> {
 
 #[cfg(feature = "process")]
 /// The committed (`HEAD`) contents of `rel_path` (relative to `dir`), or `None`
-/// if the path is not in HEAD (newly added/untracked) or on any error.
+/// if the path is not in HEAD (newly added/untracked) or on any error. This
+/// is the stored form; [`checked_out_blob`] gives the one to compare with a
+/// buffer.
 #[must_use]
 pub fn head_blob(dir: &Path, rel_path: &str) -> Option<String> {
     // Use the raw (untrimmed) output: a blob's trailing newline is significant
@@ -998,7 +1009,8 @@ pub fn stage(dir: &Path, rel_path: &str) -> Result<(), GitError> {
 
 #[cfg(feature = "process")]
 /// The staged (index) version of `rel_path` (`git show :path`), trailing newline
-/// preserved. `None` when the file is not in the index.
+/// preserved. `None` when the file is not in the index. This is the stored
+/// form; [`checked_out_blob`] gives the one to splice and stage again.
 #[must_use]
 pub fn index_blob(dir: &Path, rel_path: &str) -> Option<String> {
     let (cwd, path) = repo_target(dir, rel_path);
@@ -1027,7 +1039,8 @@ pub struct ConflictStages {
 #[cfg(feature = "process")]
 /// The conflict stages of `rel_path` (`git show :1:path`, `:2:`, `:3:`),
 /// or `None` when the index holds neither yours nor theirs, so the file is
-/// not in an unresolved merge (T937).
+/// not in an unresolved merge (T937). These are the stored forms;
+/// [`checked_out_blob`] with [`BlobAt::Stage`] gives the ones to merge.
 #[must_use]
 pub fn conflict_stages(dir: &Path, rel_path: &str) -> Option<ConflictStages> {
     let (cwd, path) = repo_target(dir, rel_path);
@@ -1046,39 +1059,8 @@ pub fn conflict_stages(dir: &Path, rel_path: &str) -> Option<ConflictStages> {
 }
 
 #[cfg(feature = "process")]
-/// Replace the index entry for `rel_path` with exactly `content` (used to stage
-/// a single hunk): hash the content into a blob and point the index at it,
-/// keeping the working tree untouched.
-///
-/// # Errors
-/// Returns an error when the git plumbing commands fail.
-pub fn stage_content(dir: &Path, rel_path: &str, content: &str) -> Result<(), GitError> {
-    // T650: `--cacheinfo` takes a repository-root-relative path whatever the
-    // cwd, so run from the top level with the root-relative path throughout.
-    let (cwd, path) = repo_target(dir, rel_path);
-    let hash = git_stdin(
-        &cwd,
-        &["hash-object", "-w", "--path", &path, "--stdin"],
-        content,
-    )?;
-    let sha = hash.trim();
-    // Preserve the file's existing index mode when known; default to a regular
-    // non-executable file.
-    let mode = git_stdout(&cwd, &["ls-files", "-s", "--", &path])
-        .and_then(|s| s.split_whitespace().next().map(str::to_string))
-        .unwrap_or_else(|| "100644".to_string());
-    let info = format!("{mode},{sha},{path}");
-    let out = git(&cwd, &["update-index", "--add", "--cacheinfo", &info])?;
-    if out.status.success() {
-        Ok(())
-    } else {
-        Err(GitError::from_output(&out))
-    }
-}
-
-#[cfg(feature = "process")]
 /// Run a git command feeding `input` on stdin; return its stdout on success.
-fn git_stdin(dir: &Path, args: &[&str], input: &str) -> Result<String, GitError> {
+fn git_stdin(dir: &Path, args: &[&str], input: &[u8]) -> Result<String, GitError> {
     use std::io::Write;
     use std::process::Stdio;
     let mut child = git_command(dir, args)?
@@ -1094,7 +1076,7 @@ fn git_stdin(dir: &Path, args: &[&str], input: &str) -> Result<String, GitError>
         .stdin
         .take()
         .ok_or_else(|| GitError::Io(std::io::Error::other("no stdin")))?
-        .write_all(input.as_bytes());
+        .write_all(input);
     let out = program::wait_capped(child)?;
     match written {
         Err(e) if e.kind() != std::io::ErrorKind::BrokenPipe => return Err(GitError::Io(e)),
@@ -1151,7 +1133,7 @@ pub fn apply_patch(dir: &Path, patch: &str, target: ApplyTarget) -> Result<(), G
         ApplyTarget::RevertWorktree => args.push("--reverse"),
     }
     args.push("-");
-    git_stdin(dir, &args, patch).map(|_| ())
+    git_stdin(dir, &args, patch.as_bytes()).map(|_| ())
 }
 
 #[cfg(feature = "process")]

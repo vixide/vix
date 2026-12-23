@@ -40,8 +40,16 @@ hunks these commands find.
 Hunks need a saved file inside a git repository: in an untitled buffer, or
 with no changes, every hunk command reports *No changes against HEAD*.
 
+A file that Git stores in another form (git-crypt, Git LFS, or any `filter=`
+in `.gitattributes`) is compared and staged as the text you see. The filter is
+a command from the repository's Git configuration, so Vix runs it only in a
+workspace you trust: until then the file shows no change marks, and the first
+hunk command asks. If the filter is missing or fails, or a Git LFS file's
+content is not on your machine, Vix says so and stages nothing.
+
 <!-- Sources: tui/src/app/git.rs (active_hunks compares git_head_cache, the
-HEAD blob, with Tab::text); crates/vix-git/src/lib.rs (Hunk, Hunk::contains:
+HEAD version, with Tab::text); tui/src/app/git_base.rs (checked_out_text,
+report_blocked); crates/vix-git/src/lib.rs (Hunk, Hunk::contains:
 a pure deletion matches its single anchor line; hunks groups maximal runs of
 adjacent changed lines); crates/vix-i18n/locales/status.yml
 (status.no_changes); docs/reference/settings.md (git_gutter_base). -->
