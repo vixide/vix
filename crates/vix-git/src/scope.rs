@@ -110,21 +110,12 @@ pub fn merge_scoped_status(all: &mut Vec<FileStatus>, scope: &PathScope, fresh: 
 /// The changed files inside `scope`: `git status --porcelain -- <pathspec>`
 /// run in `dir` (the workspace root), the paths made relative to `dir` as
 /// [`status`](crate::status) makes them. On the T800 fixture one subproject's
-/// status takes 23 ms where the whole repository's takes 359 ms.
+/// status takes 23 ms where the whole repository's takes 359 ms. Like it, this
+/// runs no program the repository's configuration names; [`crate::status_with`]
+/// can.
 #[must_use]
 pub fn status_in(dir: &Path, scope: &PathScope) -> Vec<FileStatus> {
-    let Some(spec) = scope.pathspec() else {
-        return crate::status(dir);
-    };
-    crate::index_refresh::refresh_index_once(dir);
-    let mut rows = crate::git_stdout(dir, &["status", "--porcelain", "--", &spec])
-        .map_or_default(|s| crate::parse_status(&s));
-    if let Some(loc) = crate::locate(dir).filter(|l| !l.prefix.is_empty()) {
-        for row in &mut rows {
-            row.path = crate::relative_to_prefix(&loc.prefix, &row.path);
-        }
-    }
-    rows
+    crate::status_with(dir, scope, crate::Filters::Refuse)
 }
 
 #[cfg(feature = "process")]

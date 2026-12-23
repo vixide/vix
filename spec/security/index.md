@@ -232,14 +232,16 @@ explicitly" and "Your own configuration ... and the commands it names"):
 | ------- | ----------- | ---------- | ------------------ |
 | `ai.define`, `ai.explain`, `ai.generate_doc_comment`, `ai.improve`, `ai.summarize` | `ai_command` (the sweep sets the CLI provider) with the selection on standard input | none | Your own setting; a project's `.vix/settings.toml` is read only in a trusted workspace |
 | `tools.test` | `test_command` (default `cargo test`), which builds and runs the project's code | none | You chose to run the project's tests, with your own command; the automatic starts that run project code (language servers, environment detectors, project scripts) wait for trust |
-| `git.status`, `git.log` and its three `--since` forms, `git.log_graph`, `git.fetch`, `git.pull_ff`, `git.pull_merge`, `git.pull_rebase`, `git.pull_squash`, `git.push` | `git` | none | You chose a Git command. Open risk: Git itself obeys the repository's `.git/config` (`core.fsmonitor`, hooks on pull and merge), which a cloned repository cannot set but a copied or unpacked one can; Vix does not set `safe.directory` or override those for an untrusted workspace |
+| `git.status`, `git.log` and its three `--since` forms, `git.log_graph`, `git.fetch`, `git.pull_ff`, `git.pull_merge`, `git.pull_rebase`, `git.pull_squash`, `git.push` | `git` | none | You chose a Git command. Open risk: Git itself obeys the repository's `.git/config` (`core.fsmonitor`, hooks on pull and merge), which a cloned repository cannot set but a copied or unpacked one can; Vix does not set `safe.directory` or override those for a command you chose |
 | `jj.init` | `jj git init --colocate` | none | You chose it; it writes `.jj` and runs no project content |
 
 Not seen by this probe: a start behind a prompt, a key or a chosen list
 entry (the tasks of `run.*`, **Run → Start Debugging**, the terminal), which
 the trust model already gates or makes explicit, and `git`, which is the
 real program rather than a stand-in, so the Git runs Vix makes on its own
-(the status at start, the gutter) are not listed. The rest of T1059 (one
+(the status at start, the gutter) are not listed; those start no program the
+repository names until it is trusted (T1087,
+[`vix-git`](../../crates/vix-git/spec/index.md#the-runs-vix-makes-unasked-t1087)). The rest of T1059 (one
 trust class per action, checked in one place) builds on this table.
 
 ## See also

@@ -93,24 +93,29 @@ fn only_line_ends_may_differ(checked_out: &str, buffer: &str) -> bool {
 }
 
 impl App {
+    /// Whether the git runs Vix makes by itself may start the programs Git's
+    /// configuration names (T1087): only in a trusted workspace, since a copied
+    /// repository brings its configuration along.
+    pub(super) fn git_filters(&self) -> Filters {
+        if self.workspace_trusted() {
+            Filters::Run
+        } else {
+            Filters::Refuse
+        }
+    }
+
     /// The version `at` of root-relative `rel`, to compare with `buffer` (its
     /// encoding and text, when it is open). `None` when that version does not
     /// have the file.
     ///
-    /// The file's filter runs only in a trusted workspace: its command comes
-    /// from Git's configuration, which a copied repository brings along.
+    /// The file's filter runs only in a trusted workspace ([`App::git_filters`]).
     pub(super) fn checked_out_text(
         &self,
         rel: &str,
         at: BlobAt<'_>,
         buffer: Option<(TextEncoding, &str)>,
     ) -> Result<Option<BaseText>, Blocked> {
-        let filters = if self.workspace_trusted() {
-            Filters::Run
-        } else {
-            Filters::Refuse
-        };
-        let bytes = match crate::git::checked_out_blob(&self.root, rel, at, filters) {
+        let bytes = match crate::git::checked_out_blob(&self.root, rel, at, self.git_filters()) {
             CheckedOut::Bytes(bytes) => bytes,
             CheckedOut::Blocked { filter, why } => return Err(Blocked { filter, why }),
             _ => return Ok(None),

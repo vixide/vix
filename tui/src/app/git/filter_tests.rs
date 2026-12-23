@@ -233,3 +233,37 @@ fn the_merge_editor_shows_filtered_sides_as_text() {
     assert_eq!(merge.result(), "one\ntheirs\nthree\n");
     let _ = std::fs::remove_dir_all(d);
 }
+
+/// T1087: what Vix asks git by itself (the status on opening a folder, the
+/// marks, the inline blame) starts no program the repository names before the
+/// workspace is trusted, and does after.
+#[test]
+fn an_untrusted_repository_starts_nothing_by_itself() {
+    let (d, mut app) = filtered(
+        "filter-planted",
+        "*.txt filter=rot diff=rot\n",
+        b"one\ntwo\n",
+    );
+    let marker = d.join(".git/planted");
+    let command = format!("touch '{}'; {ROT13}", marker.display());
+    for key in ["filter.rot.clean", "filter.rot.smudge", "diff.rot.textconv"] {
+        git(&d, &["config", key, &command]);
+    }
+    // The same size, so git has to read it.
+    std::fs::write(d.join("a.txt"), "one\nTWO\n").unwrap();
+    app.settings.subsystems.inline_blame = true;
+    let look = |app: &mut App| {
+        app.refresh_git();
+        app.start_git_refresh();
+        app.wait_for_git_refresh();
+        app.refresh_git_gutter();
+        app.clear_inline_blame();
+        app.wait_for_inline_blame();
+        std::fs::remove_file(&marker).is_ok()
+    };
+    assert!(!look(&mut app));
+    assert!(app.git_status.iter().any(|f| f.path == "a.txt"));
+    trust(&mut app);
+    assert!(look(&mut app), "the fixture works");
+    let _ = std::fs::remove_dir_all(d);
+}

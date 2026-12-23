@@ -46,8 +46,8 @@ code.
   (can set commands), `.vix/env.toml` and direnv/mise detection,
   `node_modules/.bin/prettier`, project Jupyter kernelspecs, ACP agents, the
   well-known language servers found on `PATH` (they run the project's build
-  scripts and macros), the Git filter of a file being compared or staged by
-  hunk.
+  scripts and macros), and the programs a copied or unpacked repository's own
+  `.git/config` names: filters, text conversion, hooks, fetch commands.
 - **Mitigations.** One persisted decision per workspace root
   (`tui/src/app/trust.rs`, stored as `scripts_trusted` in
   `crates/vix-session/src/lib.rs`; `Session::set_workspace` carries it across
@@ -60,13 +60,17 @@ code.
   the server (`maybe_prompt_lsp_trust` in `tui/src/app/trust.rs`,
   `crates/vix-lsp/src/defaults.rs`), and a file's Git filter runs for the
   change gutter, hunk actions, diffs and merge editor only once trusted
-  (`tui/src/app/git_base.rs`). A trusted plugin whose SHA-256 changes is
+  (`tui/src/app/git_base.rs`). Until then the git runs Vix makes by itself
+  (status, index refresh, inline blame) switch off every program the
+  repository's configuration names (`crates/vix-git/src/guarded.rs`, T1087). A trusted plugin whose SHA-256 changes is
   not loaded (`crates/vix-script/src/plugins.rs`). Tasks run only when chosen,
   through a prompt that shows the resolved command.
 - **Open risks.** Trust is all-or-nothing per root: trusting a workspace for
   its scripts also trusts its settings and language servers. A trusted
   workspace that later pulls a hostile commit stays trusted (only plugins
-  are re-checked by hash; `.vix/settings.toml` and scripts are not).
+  are re-checked by hash; `.vix/settings.toml` and scripts are not). A Git
+  command you choose from a menu runs git as the repository configures it,
+  trusted or not.
 
 ### The authority slot and the remote agent over SSH
 

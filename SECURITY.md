@@ -159,6 +159,9 @@ Until then Vix does not:
 - run project environment detectors (direnv, mise, `.vix/env.toml`);
 - use a project's own Prettier from `node_modules/.bin`, or its Jupyter
   kernelspecs;
+- run, for its own Git status, change marks and inline blame, a program the
+  repository's `.git/config` names (a filter, a text conversion, a hook, a
+  fetch command);
 - start ACP agents or native Codex and Claude Code conversations;
 - start the well-known language servers it finds on your `PATH` (it asks,
   naming the server, the first time you open a file one would serve).

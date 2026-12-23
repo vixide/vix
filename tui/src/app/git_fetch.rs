@@ -109,7 +109,14 @@ impl FetchAsk {
                 contents,
             } => Fetched::Blame {
                 line,
-                blame: crate::git::blame_line(&dir, &name, line, contents.as_deref()),
+                // The user asked for this one, so git runs as it is set up.
+                blame: crate::git::blame_line_with(
+                    &dir,
+                    &name,
+                    line,
+                    contents.as_deref(),
+                    crate::git::Filters::Run,
+                ),
             },
             Self::History { dir, rel } => Fetched::History {
                 entries: crate::git::file_log(&dir, &rel, 200),

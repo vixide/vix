@@ -91,11 +91,12 @@ impl App {
             let root = self.root.clone();
             let worker_root = root.clone();
             let slow = self.git_slow_status;
+            let filters = self.git_filters();
             let (tx, rx) = mpsc::channel();
             std::thread::spawn(move || {
                 // The App may have dropped the job (a newer refresh): nobody
                 // is waiting for this one then.
-                let _ = tx.send(GitSnapshot::take(&worker_root, slow));
+                let _ = tx.send(GitSnapshot::take(&worker_root, slow, filters));
             });
             self.git_refresh_job = Some(GitRefreshJob { rx, root });
         }

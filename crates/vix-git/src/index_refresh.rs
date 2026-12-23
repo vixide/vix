@@ -24,6 +24,9 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 use std::time::UNIX_EPOCH;
 
+use crate::Filters;
+use crate::guarded::Guard;
+
 /// The fewest racily clean entries worth a refresh: below this, and below
 /// [`REFRESH_MIN_RACY_BYTES`], re-hashing them costs a status a few
 /// milliseconds and no lock is worth taking for it.
@@ -96,11 +99,11 @@ fn index_path(dir: &Path) -> Option<(PathBuf, bool)> {
 #[must_use]
 pub fn racy_entries(dir: &Path) -> Option<RacyEntries> {
     let (index, _) = index_path(dir)?;
-    racy_entries_of(dir, &index)
+    racy_entries_of(dir, &index, &Guard::new(dir, Filters::Refuse)?)
 }
 
 /// [`racy_entries`] for a known index file.
-fn racy_entries_of(dir: &Path, index: &Path) -> Option<RacyEntries> {
+fn racy_entries_of(dir: &Path, index: &Path, guard: &Guard) -> Option<RacyEntries> {
     let index_secs = fs::metadata(index)
         .ok()?
         .modified()
@@ -108,7 +111,7 @@ fn racy_entries_of(dir: &Path, index: &Path) -> Option<RacyEntries> {
         .duration_since(UNIX_EPOCH)
         .ok()?
         .as_secs();
-    let debug = crate::git_stdout(dir, &["ls-files", "--debug"])?;
+    let debug = guard.stdout(dir, &["ls-files", "--debug"])?;
     Some(count_racy(&debug, index_secs))
 }
 
@@ -147,9 +150,15 @@ fn count_racy(debug: &str, index_secs: u64) -> RacyEntries {
 /// Refresh the racily clean index of the repository around `dir`, if it is
 /// worth it, without holding `index.lock` while git hashes (see the module
 /// documentation). Never fails loudly: whatever stops it is the returned
-/// outcome, and the index is then exactly as it was.
+/// outcome, and the index is then exactly as it was. Runs no program the
+/// repository's configuration names.
 #[must_use]
 pub fn refresh_racy_index(dir: &Path) -> IndexRefresh {
+    Guard::new(dir, Filters::Refuse).map_or(IndexRefresh::Failed, |guard| refresh(dir, &guard))
+}
+
+/// [`refresh_racy_index`] under `guard`.
+fn refresh(dir: &Path, guard: &Guard) -> IndexRefresh {
     if vix_authority::current().name() != "local" {
         return IndexRefresh::NotLocal;
     }
@@ -163,13 +172,13 @@ pub fn refresh_racy_index(dir: &Path) -> IndexRefresh {
     if lock.exists() {
         return IndexRefresh::Locked;
     }
-    let Some(racy) = racy_entries_of(dir, &index) else {
+    let Some(racy) = racy_entries_of(dir, &index, guard) else {
         return IndexRefresh::NoIndex;
     };
     if !racy.worth_refreshing() {
         return IndexRefresh::NotNeeded(racy);
     }
-    let Some(refreshed) = refresh_copy(dir, &index) else {
+    let Some(refreshed) = refresh_copy(dir, &index, guard) else {
         return IndexRefresh::Failed;
     };
     match install(&index, &refreshed.snapshot, &refreshed.bytes) {
@@ -204,8 +213,9 @@ impl Drop for RemoveOnDrop {
 }
 
 /// Copy the index beside itself (same modification time, so git sees the
-/// same racy entries) and let git refresh the copy.
-fn refresh_copy(dir: &Path, index: &Path) -> Option<Refreshed> {
+/// same racy entries) and let git refresh the copy. A hook that watches the
+/// index is not told: this one is not the repository's.
+fn refresh_copy(dir: &Path, index: &Path, runs: &Guard) -> Option<Refreshed> {
     let modified = fs::metadata(index).ok()?.modified().ok()?;
     let snapshot = fs::read(index).ok()?;
     let mut name = index.as_os_str().to_owned();
@@ -223,13 +233,18 @@ fn refresh_copy(dir: &Path, index: &Path) -> Option<Refreshed> {
     if fs::metadata(&copy).ok()?.modified().ok()? != modified {
         return None;
     }
-    let out = crate::git_command_env(
-        dir,
-        &["update-index", "-q", "--refresh", "--force-write-index"],
-        &[("GIT_INDEX_FILE", copy.to_str()?)],
-    )
-    .ok()
-    .and_then(|cmd| crate::program::output(cmd).ok())?;
+    let args = [
+        "-c",
+        "core.hooksPath=/dev/null",
+        "update-index",
+        "-q",
+        "--refresh",
+        "--force-write-index",
+    ];
+    let out = runs
+        .command(dir, &args, &[("GIT_INDEX_FILE", copy.to_str()?)])
+        .ok()
+        .and_then(|cmd| crate::program::output(cmd).ok())?;
     if !out.status.success() {
         return None;
     }
@@ -282,7 +297,7 @@ fn install(index: &Path, snapshot: &[u8], bytes: &[u8]) -> Result<(), IndexRefre
 /// Run [`refresh_racy_index`] for the repository around `dir` the first
 /// time any status asks this session, and never again for it, whatever the
 /// outcome (a lock held by the user is not waited for or retried).
-pub(crate) fn refresh_index_once(dir: &Path) {
+pub(crate) fn refresh_index_once(dir: &Path, guard: &Guard) {
     static DONE: OnceLock<Mutex<std::collections::HashSet<PathBuf>>> = OnceLock::new();
     if vix_authority::current().name() != "local" {
         return;
@@ -295,7 +310,7 @@ pub(crate) fn refresh_index_once(dir: &Path) {
         .lock()
         .is_ok_and(|mut done| done.insert(loc.top.clone()));
     if first {
-        let _ = refresh_racy_index(&loc.top);
+        let _ = refresh(&loc.top, guard);
     }
 }
 

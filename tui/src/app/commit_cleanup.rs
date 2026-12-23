@@ -111,7 +111,12 @@ impl App {
             self.status = t!("status.commit_cleanup_busy").to_string();
             return;
         }
-        let targets = crate::git::cleanup_targets(&crate::git::status(&self.root));
+        let status = crate::git::status_with(
+            &self.root,
+            &crate::git::PathScope::Repository,
+            self.git_filters(),
+        );
+        let targets = crate::git::cleanup_targets(&status);
         let mut cc = CommitCleanup::new(message, self.editor.active);
         cc.partly_staged = targets.partly_staged;
         for rel in targets.files {

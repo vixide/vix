@@ -42,6 +42,8 @@ mod changelist;
 #[cfg(feature = "process")]
 mod checked_out;
 mod codeowners;
+#[cfg(feature = "process")]
+mod guarded;
 mod hunk;
 #[cfg(feature = "process")]
 mod index_refresh;
@@ -63,6 +65,10 @@ pub use codeowners::{
     CODEOWNERS_LOCATIONS, CodeOwners, MAX_CODEOWNERS_BYTES, OwnerMatch, OwnerRule, OwnerSection,
     codeowners_location,
 };
+#[cfg(feature = "process")]
+use guarded::git_stdin;
+#[cfg(feature = "process")]
+pub use guarded::{blame_line, blame_line_with, is_dirty, status, status_with};
 pub use hunk::{Hunk, hunks, line_count, split_lines};
 #[cfg(feature = "process")]
 pub use index_refresh::{
@@ -507,46 +513,6 @@ fn epoch_to_date(secs: i64, tz_offset: i32) -> Option<String> {
     Some(format!("{y:04}-{m:02}-{d:02}"))
 }
 
-#[cfg(feature = "process")]
-/// `git blame` for a single 1-based line of a repo-relative path, parsed into a
-/// [`BlameLine`]. `None` when not a repo, the path is untracked, or on error.
-///
-/// `contents` is the buffer's text when it has unsaved edits (T657): git then
-/// blames that text (`--contents -`) instead of the copy on disk, so `line`
-/// means the same line the user sees, and edited lines come back uncommitted.
-#[must_use]
-pub fn blame_line(
-    dir: &Path,
-    rel_path: &str,
-    line: usize,
-    contents: Option<&str>,
-) -> Option<BlameLine> {
-    let spec = format!("{line},{line}");
-    let (cwd, path) = repo_target(dir, rel_path);
-    let out = match contents {
-        None => git_stdout(
-            &cwd,
-            &["blame", "--line-porcelain", "-L", &spec, "--", &path],
-        )?,
-        Some(text) => git_stdin(
-            &cwd,
-            &[
-                "blame",
-                "--line-porcelain",
-                "-L",
-                &spec,
-                "--contents",
-                "-",
-                "--",
-                &path,
-            ],
-            text.as_bytes(),
-        )
-        .ok()?,
-    };
-    parse_blame_porcelain(&out)
-}
-
 // ----- runners (shell out to `git`) --------------------------------------
 
 #[cfg(feature = "process")]
@@ -723,6 +689,11 @@ fn with_no_ext_diff<'a>(args: &[&'a str]) -> Vec<&'a str> {
 }
 
 #[cfg(feature = "process")]
+/// Tells git not to fetch a missing object of a partial clone (git 2.45): a
+/// fetch runs commands the repository's configuration names.
+const NO_LAZY_FETCH: (&str, &str) = ("GIT_NO_LAZY_FETCH", "1");
+
+#[cfg(feature = "process")]
 /// The process [`git_command_env`] starts: `program` with `args` in `dir`,
 /// literal pathspecs (T651), no optional locks for a read-only subcommand
 /// (T800b), then `env`.
@@ -742,14 +713,18 @@ fn git_spec(
         // untracked cache) back to the index, so it takes no `index.lock`.
         spec = spec.env("GIT_OPTIONAL_LOCKS", "0");
     }
-    // Disable repository-local execution hooks (`core.fsmonitor`,
-    // `diff.external` via `--no-ext-diff`, and unsafe `ext::`/`fd::` transport
-    // helpers) so opening an untrusted directory containing a crafted
-    // `.git/config` cannot execute code on `git status` / `git diff` /
-    // `git fetch`. Skip `-c` overrides when querying `git config` itself so
+    // Switch off, for every run, what no command of Vix's needs:
+    // `core.fsmonitor`, `diff.external` (`--no-ext-diff`) and the `ext::` and
+    // `fd::` transports. Filters, text conversion and hooks are the user's own
+    // setup in a trusted repository, so they are switched off only for the
+    // runs Vix makes unasked in one that is not (`guarded`, T1087). Skip `-c` overrides when querying `git config` itself so
     // `git config --get core.fsmonitor` (T800h) still observes the user's
     // actual setting.
     let sub = git_subcommand(args);
+    if matches!(sub, Some("rev-parse" | "rev-list")) {
+        // They need commits, which every partial clone has (T1087).
+        spec = spec.env(NO_LAZY_FETCH.0, NO_LAZY_FETCH.1);
+    }
     if sub != Some("config") {
         spec = spec.args([
             "-c",
@@ -932,32 +907,6 @@ pub fn branch(dir: &Path) -> Option<String> {
 }
 
 #[cfg(feature = "process")]
-/// Whether the working tree has any staged or unstaged changes (incl. untracked).
-#[must_use]
-pub fn is_dirty(dir: &Path) -> bool {
-    index_refresh::refresh_index_once(dir);
-    git_stdout(dir, &["status", "--porcelain"]).is_some_and(|s| !s.is_empty())
-}
-
-#[cfg(feature = "process")]
-/// The changed files reported by `git status --porcelain`.
-#[must_use]
-pub fn status(dir: &Path) -> Vec<FileStatus> {
-    // T933: a racily clean index (a fresh clone) is refreshed once, so this
-    // and every later status stop re-hashing it.
-    index_refresh::refresh_index_once(dir);
-    let mut rows = git_stdout(dir, &["status", "--porcelain"]).map_or_default(|s| parse_status(&s));
-    // Porcelain paths are always repository-root-relative; callers work
-    // relative to `dir` (T650).
-    if let Some(loc) = locate(dir).filter(|l| !l.prefix.is_empty()) {
-        for row in &mut rows {
-            row.path = relative_to_prefix(&loc.prefix, &row.path);
-        }
-    }
-    rows
-}
-
-#[cfg(feature = "process")]
 /// The committed (`HEAD`) contents of `rel_path` (relative to `dir`), or `None`
 /// if the path is not in HEAD (newly added/untracked) or on any error. This
 /// is the stored form; [`checked_out_blob`] gives the one to compare with a
@@ -1056,38 +1005,6 @@ pub fn conflict_stages(dir: &Path, rel_path: &str) -> Option<ConflictStages> {
         theirs: stage(3),
     };
     (stages.ours.is_some() || stages.theirs.is_some()).then_some(stages)
-}
-
-#[cfg(feature = "process")]
-/// Run a git command feeding `input` on stdin; return its stdout on success.
-fn git_stdin(dir: &Path, args: &[&str], input: &[u8]) -> Result<String, GitError> {
-    use std::io::Write;
-    use std::process::Stdio;
-    let mut child = git_command(dir, args)?
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()?;
-    // Git may exit before it has read its input (outside a repository, or
-    // on a bad argument). Writing then fails with a broken pipe; that is not
-    // the answer: wait for git and report its own failure. Any other write
-    // error, or a broken pipe from a git that still claims success, is real.
-    let written = child
-        .stdin
-        .take()
-        .ok_or_else(|| GitError::Io(std::io::Error::other("no stdin")))?
-        .write_all(input);
-    let out = program::wait_capped(child)?;
-    match written {
-        Err(e) if e.kind() != std::io::ErrorKind::BrokenPipe => return Err(GitError::Io(e)),
-        Err(e) if out.status.success() => return Err(GitError::Io(e)),
-        _ => {}
-    }
-    if out.status.success() {
-        Ok(String::from_utf8_lossy(&out.stdout).into_owned())
-    } else {
-        Err(GitError::from_output(&out))
-    }
 }
 
 #[cfg(feature = "process")]
