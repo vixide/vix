@@ -6,6 +6,15 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [3.5.0] - 2026-12-24
+
+A security release: update if you open folders that came from someone else.
+Version 3.4.0 reached crates.io only in part, so `cargo install vix` kept
+installing 3.3.0; 3.5.0 has everything listed under 3.4.0 as well.
+
+- Security: opening an untrusted folder can no longer run a command from its `.git/config`. A copied or unpacked repository (not a clone) could name a filter there that Vix's own `git status` then ran; the inline blame, the refresh of the Git index and a fetch in a partial clone could start one too. In a workspace you have not trusted those now run no program the repository names, so a file with a Git filter may be listed as modified, and changes inside a submodule are not listed, until you trust it (T1087). Anyone who opens folders from others should update.
+- Fixed: changing the indentation of a large selection or commenting it, and undoing or redoing that, no longer freezes Vix. The whole file was parsed again for every line; it is now parsed once (T1088, found by the weekly random-input run).
+- Added (library): `vix_git::status_with` and `blame_line_with` say whether such programs may run; `status`, `status_in`, `is_dirty`, `blame_line` and `refresh_racy_index` never run one (T1087).
 - Fixed: **Git → Stage Hunk** and **Unstage Hunk** no longer damage the staged version of a file that Git stores in another form: a file under git-crypt, Git LFS or any other `filter=` in `.gitattributes`, or with `working-tree-encoding`. The hunk was put into the stored form, which then went through the filter again, so the file's other lines were staged scrambled while Vix reported success; a file that is not UTF-8 was staged with `U+FFFD` in place of its accented letters. If you staged or unstaged single hunks of such a file, check it with `git diff --staged` before you commit, or stage the whole file again (T1082).
 - Fixed: the change gutter, **Next Change**, **Revert Hunk**, **Diff with HEAD**, **Diff with Staged** and the merge editor compare such files as the text you see; every line used to read as changed, also in a file whose line ends Git converts (`core.autocrlf`, `eol=crlf`). A Git filter is a command from the repository's configuration, so it runs for these only in a trusted workspace: until then the file has no change marks and the first hunk command asks. Nothing is downloaded for Git LFS, and when a filter is missing or fails Vix says so and stages nothing (T1082).
 - Added (library): `vix_git::checked_out_blob`, `stage_bytes` and `stored_without_crlf` (T1082).

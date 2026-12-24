@@ -847,12 +847,12 @@ impl Editor {
         self.code.set_state_before(self.cursor, self.selection);
         // The carets stay on their text, so Undo and Redo put every one of them back (T1022).
         self.code.set_carets_before(carets);
-        for &(start, end) in ranges.iter().rev() {
-            self.code.remove(start, end);
-        }
-        if !suffix.is_empty() {
-            self.code.insert(self.code.len(), suffix);
-        }
+        self.code.batched(|code| {
+            ranges.iter().rev().for_each(|&(a, b)| code.remove(a, b));
+            if !suffix.is_empty() {
+                code.insert(code.len(), suffix);
+            }
+        });
         self.cursor = moved(self.cursor);
         self.selection = self
             .selection
@@ -880,17 +880,16 @@ impl Editor {
             self.code.set_state_after(state.offset, state.selection);
         }
 
-        for edit in &batch.edits {
-            match &edit.kind {
-                EditKind::Insert { offset, text } => {
-                    self.code.insert(*offset, text);
-                }
-                EditKind::Remove { offset, text } => {
-                    self.code
-                        .remove(*offset, add_or(*offset, text.chars().count(), usize::MAX));
+        self.code.batched(|code| {
+            for edit in &batch.edits {
+                match &edit.kind {
+                    EditKind::Insert { offset, text } => code.insert(*offset, text),
+                    EditKind::Remove { offset, text } => {
+                        code.remove(*offset, add_or(*offset, text.chars().count(), usize::MAX));
+                    }
                 }
             }
-        }
+        });
         self.code.commit();
         self.reset_highlight_cache();
     }

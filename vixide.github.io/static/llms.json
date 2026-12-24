@@ -2,9 +2,9 @@
   "$schema": "https://llmstxt.org/llms.json",
   "name": "Vix",
   "summary": "Vix is a keyboard-friendly terminal text editor (a \"Simple Terminal Rust IDE\") built on ratatui: a thin App shell (package vix-tui in tui/, building the vix command) over 150 focused vix-* member crates in a Cargo workspace (edition 2024), with desktop GUIs in gui/.",
-  "description": "Development is specification-driven: each crate owns a spec at crates/<crate>/spec/index.md; cross-cutting and app-level specs live under spec/. When behavior and spec disagree, decide which is correct and make them match. AGENTS.md is the canonical entry point for both human and AI contributors — read it first. The workspace version is 3.4.0 (released 2026-12-20).",
+  "description": "Development is specification-driven: each crate owns a spec at crates/<crate>/spec/index.md; cross-cutting and app-level specs live under spec/. When behavior and spec disagree, decide which is correct and make them match. AGENTS.md is the canonical entry point for both human and AI contributors — read it first. The workspace version is 3.5.0 (released 2026-12-20).",
   "repository": "https://github.com/vixide/vix",
-  "version": "3.4.0",
+  "version": "3.5.0",
   "license": "Apache-2.0 OR BSD-3-Clause OR MIT OR GPL-2.0-only OR GPL-3.0-only OR OGL-UK-3.0 OR CC-BY-SA-4.0",
   "sections": [
     {
@@ -12,27 +12,27 @@
       "links": [
         {
           "title": "AGENTS.md",
-          "url": "https://github.com/vixide/vix/blob/main/AGENTS.md",
+          "url": "AGENTS.md",
           "notes": "entry point — what Vix is, build/test/lint, hard rules, non-negotiable conventions, where things live, the change checklist"
         },
         {
           "title": "index.md",
-          "url": "https://github.com/vixide/vix/blob/main/index.md",
+          "url": "index.md",
           "notes": "user-facing overview — features, install & run, configuration, license"
         },
         {
           "title": "docs/index.md",
-          "url": "https://github.com/vixide/vix/blob/main/docs/index.md",
+          "url": "docs/index.md",
           "notes": "the full documentation map"
         },
         {
           "title": "docs/getting-started/index.md",
-          "url": "https://github.com/vixide/vix/blob/main/docs/getting-started/index.md",
+          "url": "docs/getting-started/index.md",
           "notes": "install, first run, the published install channels"
         },
         {
           "title": "spec/index/index.md",
-          "url": "https://github.com/vixide/vix/blob/main/spec/index/index.md",
+          "url": "spec/index/index.md",
           "notes": "specification overview — goals, dependency crates, build/run"
         }
       ]
@@ -42,167 +42,167 @@
       "links": [
         {
           "title": "Architecture",
-          "url": "https://github.com/vixide/vix/blob/main/docs/architecture/index.md",
+          "url": "docs/architecture/index.md",
           "notes": "workspace layout (App shell + vix-* member crates), event flow, rendering, theming, i18n, configuration, testing"
         },
         {
           "title": "Keybindings",
-          "url": "https://github.com/vixide/vix/blob/main/docs/keybindings/index.md",
+          "url": "docs/keybindings/index.md",
           "notes": "every keyboard shortcut and mouse gesture, including keymaps"
         },
         {
           "title": "Configuration",
-          "url": "https://github.com/vixide/vix/blob/main/docs/configuration/index.md",
+          "url": "docs/configuration/index.md",
           "notes": "settings file, every key, CLI flags"
         },
         {
           "title": "Keymaps",
-          "url": "https://github.com/vixide/vix/blob/main/docs/keymaps/index.md",
+          "url": "docs/keymaps/index.md",
           "notes": "Apple, VSCode, Emacs, Vi, Spacemacs, IntelliJ, Eclipse, Sublime, Zed, Fresh, ttt, Helix"
         },
         {
           "title": "Menus",
-          "url": "https://github.com/vixide/vix/blob/main/docs/menus/index.md",
+          "url": "docs/menus/index.md",
           "notes": ""
         },
         {
           "title": "Themes",
-          "url": "https://github.com/vixide/vix/blob/main/docs/themes/index.md",
+          "url": "docs/themes/index.md",
           "notes": ""
         },
         {
           "title": "Internationalization",
-          "url": "https://github.com/vixide/vix/blob/main/docs/internationalization/index.md",
+          "url": "docs/internationalization/index.md",
           "notes": ""
         },
         {
           "title": "Generated action reference",
-          "url": "https://github.com/vixide/vix/blob/main/docs/reference/actions.md",
+          "url": "docs/reference/actions.md",
           "notes": "every action id, its title and menu path, generated from the real catalog"
         },
         {
           "title": "Language Server Protocol",
-          "url": "https://github.com/vixide/vix/blob/main/docs/language-server-protocol/index.md",
+          "url": "docs/language-server-protocol/index.md",
           "notes": "diagnostics, hover, go-to-definition, completion, progress"
         },
         {
           "title": "Debugger",
-          "url": "https://github.com/vixide/vix/blob/main/docs/debugger/index.md",
+          "url": "docs/debugger/index.md",
           "notes": "Debug Adapter Protocol — breakpoints with conditions, exception filters, attach, stepping, call stack, variables tree, watches, inline values"
         },
         {
           "title": "IDE parity features",
-          "url": "https://github.com/vixide/vix/blob/main/docs/ide-parity/index.md",
+          "url": "docs/ide-parity/index.md",
           "notes": "Local History, Search Everywhere, Refactor… and Organize Imports, run configurations, peek definition, CodeLens, postfix completion"
         },
         {
           "title": "What's new in 2.0",
-          "url": "https://github.com/vixide/vix/blob/main/docs/whats-new-2-0/index.md",
+          "url": "docs/whats-new-2-0/index.md",
           "notes": "user-facing release notes for 2.0 — highlights, upgrading, what is not done"
         },
         {
           "title": "Launch kit",
-          "url": "https://github.com/vixide/vix/blob/main/docs/launch/index.md",
+          "url": "docs/launch/index.md",
           "notes": "announcement drafts for 2.0 (never posted)"
         },
         {
           "title": "Remote editing",
-          "url": "https://github.com/vixide/vix/blob/main/docs/remote-editing/index.md",
+          "url": "docs/remote-editing/index.md",
           "notes": "open a folder over SSH (experimental) — search, git, language servers, terminal, remote agent"
         },
         {
           "title": "Cowork",
-          "url": "https://github.com/vixide/vix/blob/main/docs/cowork/index.md",
+          "url": "docs/cowork/index.md",
           "notes": "real-time co-editing, opt-in cowork build feature (not in the default build)"
         },
         {
           "title": "IM",
-          "url": "https://github.com/vixide/vix/blob/main/docs/im/index.md",
+          "url": "docs/im/index.md",
           "notes": "code-aware chat, threads anchored to lines, IRCv3"
         },
         {
           "title": "MCP server",
-          "url": "https://github.com/vixide/vix/blob/main/docs/mcp-server/index.md",
+          "url": "docs/mcp-server/index.md",
           "notes": "vix --mcp serves Vix's view of a workspace to an AI agent over the Model Context Protocol"
         },
         {
           "title": "AI agents",
-          "url": "https://github.com/vixide/vix/blob/main/docs/ai-agents/index.md",
+          "url": "docs/ai-agents/index.md",
           "notes": "run installed agent CLIs (Claude Code, Codex, Gemini CLI, ...) in Vix with diff review (opt-in ai-agents feature)"
         },
         {
           "title": "Jupyter",
-          "url": "https://github.com/vixide/vix/blob/main/docs/jupyter/index.md",
+          "url": "docs/jupyter/index.md",
           "notes": ".ipynb notebooks and Jupyter kernels (opt-in jupyter feature)"
         },
         {
           "title": "Large File Viewer",
-          "url": "https://github.com/vixide/vix/blob/main/docs/large-file-viewer/index.md",
+          "url": "docs/large-file-viewer/index.md",
           "notes": "read-only viewer for multi-gigabyte files"
         },
         {
           "title": "OC (containers)",
-          "url": "https://github.com/vixide/vix/blob/main/docs/oc/index.md",
+          "url": "docs/oc/index.md",
           "notes": "Docker, Podman and nerdctl"
         },
         {
           "title": "Database Workbench",
-          "url": "https://github.com/vixide/vix/blob/main/docs/db/index.md",
+          "url": "docs/db/index.md",
           "notes": "SQLite/PostgreSQL/MySQL — connections, schema tree, query editor, transactions, history, export"
         },
         {
           "title": "Org mode",
-          "url": "https://github.com/vixide/vix/blob/main/docs/org/index.md",
+          "url": "docs/org/index.md",
           "notes": "headlines, TODO cycling, table editor, Org-roam, export"
         },
         {
           "title": "Git Panel",
-          "url": "https://github.com/vixide/vix/blob/main/docs/git-panel/index.md",
+          "url": "docs/git-panel/index.md",
           "notes": "status, diff, blame, stage/unstage/revert per hunk"
         },
         {
           "title": "Branch review",
-          "url": "https://github.com/vixide/vix/blob/main/docs/branch-review/index.md",
+          "url": "docs/branch-review/index.md",
           "notes": "a branch or commit range as one diff, with saved line comments exported as Markdown"
         },
         {
           "title": "Change gutter base",
-          "url": "https://github.com/vixide/vix/blob/main/docs/gutter-base/index.md",
+          "url": "docs/gutter-base/index.md",
           "notes": "compare the change gutter with HEAD, the index, the saved file or a branch"
         },
         {
           "title": "Interactive rebase",
-          "url": "https://github.com/vixide/vix/blob/main/docs/interactive-rebase/index.md",
+          "url": "docs/interactive-rebase/index.md",
           "notes": "reorder, reword, squash, drop and cherry-pick without an external editor"
         },
         {
           "title": "Inline suggestions",
-          "url": "https://github.com/vixide/vix/blob/main/docs/ghost-text/index.md",
+          "url": "docs/ghost-text/index.md",
           "notes": "dimmed ghost-text completion from an LSP server or an AI provider (off by default)"
         },
         {
           "title": "Safe save",
-          "url": "https://github.com/vixide/vix/blob/main/docs/safe-save/index.md",
+          "url": "docs/safe-save/index.md",
           "notes": "atomic saves that keep hard links and ownership, and what an interrupted save leaves behind"
         },
         {
           "title": "Project environment",
-          "url": "https://github.com/vixide/vix/blob/main/docs/project-environment/index.md",
+          "url": "docs/project-environment/index.md",
           "notes": "direnv, mise and .venv applied to servers, tasks and terminals, gated by workspace trust"
         },
         {
           "title": "Terminal",
-          "url": "https://github.com/vixide/vix/blob/main/docs/terminal/index.md",
+          "url": "docs/terminal/index.md",
           "notes": "several shells, scrollback, Ctrl+click to open output paths, send selection, restart"
         },
         {
           "title": "Scripting",
-          "url": "https://github.com/vixide/vix/blob/main/docs/scripting/index.md",
+          "url": "docs/scripting/index.md",
           "notes": "Rhai .rhai scripts — new palette commands, key bindings, buffer transforms, no rebuild"
         },
         {
           "title": "Performance",
-          "url": "https://github.com/vixide/vix/blob/main/docs/performance/index.md",
+          "url": "docs/performance/index.md",
           "notes": "measured numbers, with the machine and method stated"
         }
       ]
@@ -212,72 +212,72 @@
       "links": [
         {
           "title": "CI/CD",
-          "url": "https://github.com/vixide/vix/blob/main/spec/ci/index.md",
+          "url": "spec/ci/index.md",
           "notes": "GitHub, GitLab, and Codeberg pipelines; the local parity gate (scripts/check)"
         },
         {
           "title": "Capability Cargo features",
-          "url": "https://github.com/vixide/vix/blob/main/spec/cargo-features/index.md",
+          "url": "spec/cargo-features/index.md",
           "notes": "which capabilities a build can leave out, and the opt-in cowork feature"
         },
         {
           "title": "Remote editing",
-          "url": "https://github.com/vixide/vix/blob/main/spec/remote-editing/index.md",
+          "url": "spec/remote-editing/index.md",
           "notes": ""
         },
         {
           "title": "Cowork",
-          "url": "https://github.com/vixide/vix/blob/main/spec/cowork/index.md",
+          "url": "spec/cowork/index.md",
           "notes": ""
         },
         {
           "title": "IM",
-          "url": "https://github.com/vixide/vix/blob/main/spec/instant-message/index.md",
+          "url": "spec/instant-message/index.md",
           "notes": ""
         },
         {
           "title": "MCP server",
-          "url": "https://github.com/vixide/vix/blob/main/spec/mcp-server/index.md",
+          "url": "spec/mcp-server/index.md",
           "notes": ""
         },
         {
           "title": "Jupyter",
-          "url": "https://github.com/vixide/vix/blob/main/spec/jupyter/index.md",
+          "url": "spec/jupyter/index.md",
           "notes": ""
         },
         {
           "title": "Overlay priority",
-          "url": "https://github.com/vixide/vix/blob/main/spec/overlay-priority/index.md",
+          "url": "spec/overlay-priority/index.md",
           "notes": "one table orders overlay drawing and key routing"
         },
         {
           "title": "Navigation",
-          "url": "https://github.com/vixide/vix/blob/main/spec/navigation/index.md",
+          "url": "spec/navigation/index.md",
           "notes": ""
         },
         {
           "title": "Tools menu",
-          "url": "https://github.com/vixide/vix/blob/main/spec/tools/index.md",
+          "url": "spec/tools/index.md",
           "notes": ""
         },
         {
           "title": "Comparisons",
-          "url": "https://github.com/vixide/vix/blob/main/spec/comparisons/index.md",
+          "url": "spec/comparisons/index.md",
           "notes": ""
         },
         {
           "title": "Test strategy",
-          "url": "https://github.com/vixide/vix/blob/main/spec/test/index.md",
+          "url": "spec/test/index.md",
           "notes": ""
         },
         {
           "title": "Test and local CI optimizations",
-          "url": "https://github.com/vixide/vix/blob/main/spec/tests/optimizations/index.md",
+          "url": "spec/tests/optimizations/index.md",
           "notes": "four gate tiers (smoke/fast/push/full), zero-Cargo docs smoke, nextest smoke profile, 4-mirror pre-push stamp dedup, measured timings"
         },
         {
           "title": "agents/share/crate-map.md",
-          "url": "https://github.com/vixide/vix/blob/main/agents/share/crate-map.md",
+          "url": "agents/share/crate-map.md",
           "notes": "every crate, module, and file"
         }
       ]
@@ -287,32 +287,32 @@
       "links": [
         {
           "title": "agents/conventions.md",
-          "url": "https://github.com/vixide/vix/blob/main/agents/conventions.md",
+          "url": "agents/conventions.md",
           "notes": "coding style and patterns"
         },
         {
           "title": "agents/workflow.md",
-          "url": "https://github.com/vixide/vix/blob/main/agents/workflow.md",
+          "url": "agents/workflow.md",
           "notes": "the spec-driven workflow in detail"
         },
         {
           "title": "agents/skills.md",
-          "url": "https://github.com/vixide/vix/blob/main/agents/skills.md",
+          "url": "agents/skills.md",
           "notes": "the agent skills index and its size budget"
         },
         {
           "title": "agents/share/glossary.md",
-          "url": "https://github.com/vixide/vix/blob/main/agents/share/glossary.md",
+          "url": "agents/share/glossary.md",
           "notes": "shared terminology"
         },
         {
           "title": "AI_STATEMENT.md",
-          "url": "https://github.com/vixide/vix/blob/main/AI_STATEMENT.md",
+          "url": "AI_STATEMENT.md",
           "notes": "how AI agents contribute to Vix"
         },
         {
           "title": "CHANGELOG.md",
-          "url": "https://github.com/vixide/vix/blob/main/CHANGELOG.md",
+          "url": "CHANGELOG.md",
           "notes": "notable changes, newest release first"
         }
       ]
@@ -322,22 +322,22 @@
       "links": [
         {
           "title": "tasks.md",
-          "url": "https://github.com/vixide/vix/blob/main/tasks.md",
+          "url": "tasks.md",
           "notes": "the improvement backlog and plan"
         },
         {
           "title": "plan.md",
-          "url": "https://github.com/vixide/vix/blob/main/plan.md",
+          "url": "plan.md",
           "notes": "the improvement backlog and plan"
         },
         {
           "title": "packaging/index.md",
-          "url": "https://github.com/vixide/vix/blob/main/packaging/index.md",
+          "url": "packaging/index.md",
           "notes": "install-channel templates (winget, Scoop, AUR, Nix, container image) — not yet published or verified"
         },
         {
           "title": "LICENSE.md",
-          "url": "https://github.com/vixide/vix/blob/main/LICENSE.md",
+          "url": "LICENSE.md",
           "notes": "Apache-2.0, BSD-3-Clause, MIT, GPL-2.0-only, GPL-3.0-only, OGL-UK-3.0 or CC-BY-SA-4.0, at your option"
         }
       ]

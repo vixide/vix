@@ -2,8 +2,20 @@
   const docs = 'https://vixide.github.io/vix/';
 
   // Every 3.x item is taken from the main repo's CHANGELOG.md ([3.0.0] to
-  // [3.4.0]); keep the two in agreement.
+  // [3.5.0]); keep the two in agreement.
   const highlights3 = [
+    {
+      title: 'Untrusted folders stay quiet',
+      tag: '3.5',
+      text: 'A repository can name programs for Git to run. In a workspace you have not trusted, Vix’s own Git runs now start none of them, so looking at a folder someone sent you cannot run its commands. Until you trust it, a file with a Git filter may be listed as modified. This is a security fix: update if you open folders from others.',
+      href: `${docs}threat-model.html`
+    },
+    {
+      title: 'Faster where it was slow',
+      tag: '3.5',
+      text: 'Restoring 50 files of 1 MiB takes 61 ms and 71 MiB of memory, down from 277 ms and 681 MiB. Org Column View over 5,000 headlines opens in 18 ms instead of 11.6 s, a health check over 8,000 notes takes about 50 ms instead of 17 s, and indenting thousands of lines no longer freezes the editor.',
+      href: `${docs}performance/index.html`
+    },
     {
       title: 'Undo a word at a time',
       tag: '3.4',
@@ -117,7 +129,7 @@
 <section class="section prose centered">
   <h1>What’s new in Vix</h1>
   <p>
-    Vix is at 3.4. Below are the highlights of the 3.x releases, newest
+    Vix is at 3.5. Below are the highlights of the 3.x releases, newest
     first, then what 2.0 brought. Everything listed is built and tested;
     where something needs a custom build or is partial, it says so. The full
     record is the

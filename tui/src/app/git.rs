@@ -32,19 +32,19 @@ use super::{AiDest, AiReplace};
 use super::{
     App, AppFlags, BranchChooser, Confirm, ConfirmKind, GitPanel, Prompt, PromptKind, gutter_sign,
 };
-use crate::editor::Tab;
-use crate::encoding::TextEncoding;
+use crate::git::{Filters, PathScope};
+use crate::{editor::Tab, encoding::TextEncoding};
 
 impl GitSnapshot {
     /// Read the git state of `root`: three `git` runs (repo?, branch,
     /// status) inside a working tree, one outside it. A status that takes
-    /// longer than `slow` adds one `git config` run, and one `git
-    /// rev-parse` when `core.fsmonitor` is unset (T800h).
-    pub(super) fn take(root: &Path, slow: std::time::Duration) -> Self {
+    /// longer than `slow` adds one or two more (T800h), and `filters` that
+    /// refuse one (T1087).
+    pub(super) fn take(root: &Path, slow: std::time::Duration, filters: Filters) -> Self {
         if crate::git::is_repo(root) {
             let branch = crate::git::branch(root);
             let started = std::time::Instant::now();
-            let status = crate::git::status(root);
+            let status = crate::git::status_with(root, &PathScope::Repository, filters);
             let took = started.elapsed();
             let slow_without_fsmonitor = if took > slow {
                 SlowStatus::check(root, took)
@@ -208,7 +208,7 @@ impl App {
     pub fn refresh_git(&mut self) {
         self.git_refresh_job = None;
         self.git_refresh_wanted = false;
-        let snapshot = GitSnapshot::take(&self.root, self.git_slow_status);
+        let snapshot = GitSnapshot::take(&self.root, self.git_slow_status, self.git_filters());
         self.apply_git_snapshot(snapshot);
     }
 
@@ -858,14 +858,14 @@ impl App {
     /// the scope catch up off the UI thread.
     fn refresh_git_panel(&mut self) {
         let scope = self.git_panel_scope.clone();
-        if scope == crate::git::PathScope::Repository {
+        if scope == PathScope::Repository {
             self.refresh_git();
             return;
         }
         if self.git_refresh_job.take().is_some() {
             self.request_git_refresh();
         }
-        let fresh = crate::git::status_in(&self.root, &scope);
+        let fresh = crate::git::status_with(&self.root, &scope, self.git_filters());
         crate::git::merge_scoped_status(&mut self.git_status, &scope, fresh);
         self.git_branch = crate::git::branch(&self.root);
         self.git_head_cache.clear();
@@ -877,13 +877,13 @@ impl App {
     /// whole repository, the workspace folder (only when the workspace root
     /// is below the repository's top level) and the active file's subproject
     /// (when it has one).
-    fn git_panel_scope_cycle(&mut self) -> Vec<crate::git::PathScope> {
-        let mut out = vec![crate::git::PathScope::Repository];
+    fn git_panel_scope_cycle(&mut self) -> Vec<PathScope> {
+        let mut out = vec![PathScope::Repository];
         if crate::git::workspace_prefix(&self.root).is_some_and(|p| !p.is_empty()) {
-            out.push(crate::git::PathScope::Workspace);
+            out.push(PathScope::Workspace);
         }
         if let Some(sub) = self.nearest_subproject_for_active_file() {
-            out.push(crate::git::PathScope::dir(&sub.relative_root));
+            out.push(PathScope::dir(&sub.relative_root));
         }
         out
     }

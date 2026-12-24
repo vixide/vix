@@ -7,8 +7,7 @@
 //! `vix_authority::container::ContainerAuthority`, T718) live in
 //! `vix-authority`; this file is only the user surface around them, for every
 //! remote name (`ssh://`, `docker://`, `podman://`, `nerdctl://`, `k8s://`,
-//! `wsl://`). See
-//! `spec/remote-editing` and `crates/vix-authority/spec/ssh`.
+//! `wsl://`). See `spec/remote-editing` and `crates/vix-authority/spec/ssh`.
 //!
 //! **Connecting from the dialog never prompts.** The TUI owns the terminal,
 //! so the dialog connects on a background thread with `ssh`'s `BatchMode`:
@@ -692,6 +691,7 @@ impl App {
         store.set_remote_trusted(&key, Some(trusted));
         self.store_session_quietly(&store);
         self.rebuild_lsp();
+        self.request_git_refresh();
         self.status = if trusted {
             t!("status.remote_trusted").to_string()
         } else {

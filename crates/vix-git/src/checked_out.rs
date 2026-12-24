@@ -8,7 +8,9 @@
 
 use std::path::Path;
 
-use crate::{GitError, git, git_command_env, git_output, git_stdin, git_stdout, repo_target};
+use crate::{
+    GitError, NO_LAZY_FETCH, git, git_command_env, git_output, git_stdin, git_stdout, repo_target,
+};
 
 /// Which stored version of a file [`checked_out_blob`] reads.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -38,13 +40,15 @@ impl BlobAt<'_> {
     }
 }
 
-/// Whether [`checked_out_blob`] may run a filter: its command comes from
-/// Git's configuration, which a copied repository brings along.
+/// Whether git may run the programs its configuration names, a filter above
+/// all ([`checked_out_blob`], [`crate::status_with`],
+/// [`crate::blame_line_with`]): a copied repository brings its own along.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Filters {
     /// Run it (a trusted workspace).
     Run,
-    /// Never run it: a file that has one is [`CheckedOut::Blocked`].
+    /// Never run one, nor fetch a partial clone's missing object: a file that
+    /// has a filter is [`CheckedOut::Blocked`].
     Refuse,
 }
 
@@ -143,7 +147,10 @@ fn is_lfs_pointer(bytes: &[u8]) -> bool {
 ///
 /// Git could not say.
 fn driver_of(cwd: &Path, path: &str) -> Result<Option<Driver>, GitError> {
-    let attrs = git(cwd, &["check-attr", "-z", "-a", "--", path])?;
+    // It may read `.gitattributes` from the index, which a partial clone
+    // would fetch.
+    let args = ["check-attr", "-z", "-a", "--", path];
+    let attrs = git_output(git_command_env(cwd, &args, &[NO_LAZY_FETCH])?)?;
     if !attrs.status.success() {
         return Err(GitError::from_output(&attrs));
     }
@@ -165,6 +172,7 @@ fn convert(
     cwd: &Path,
     object: &str,
     required: Option<&str>,
+    filters: Filters,
 ) -> std::io::Result<std::process::Output> {
     let setting = required.map(|name| format!("filter.{name}.required=true"));
     let mut args = Vec::new();
@@ -172,11 +180,11 @@ fn convert(
         args.extend(["-c", s]);
     }
     args.extend(["cat-file", "--filters", object]);
-    git_output(git_command_env(
-        cwd,
-        &args,
-        &[("GIT_LFS_SKIP_SMUDGE", "1")],
-    )?)
+    let mut env = vec![("GIT_LFS_SKIP_SMUDGE", "1")];
+    if filters == Filters::Refuse {
+        env.push(NO_LAZY_FETCH);
+    }
+    git_output(git_command_env(cwd, &args, &env)?)
 }
 
 /// The version `at` of `rel_path` (relative to `dir`) as a checkout would
@@ -212,7 +220,7 @@ pub fn checked_out_blob(
             Err(_) => return CheckedOut::Missing,
         }
     }
-    let Ok(out) = convert(&cwd, &object, None) else {
+    let Ok(out) = convert(&cwd, &object, None, filters) else {
         return CheckedOut::Missing;
     };
     let ok = out.status.success();
@@ -245,7 +253,7 @@ pub fn checked_out_blob(
         };
     }
     // A name with `=` cannot be given to `-c`; it stays a failure.
-    match convert(&cwd, &object, Some(&driver.name)) {
+    match convert(&cwd, &object, Some(&driver.name), filters) {
         Ok(strict) if strict.status.success() && !driver.name.contains('=') => {
             CheckedOut::Bytes(strict.stdout)
         }

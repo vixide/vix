@@ -65,8 +65,8 @@
     feature. The <a href={docs}>documentation</a> covers each one in detail.
   </p>
   <p>
-    This page describes Vix as of the current release, 3.4.0. The features
-    under <a href="#new3">New in 3.x</a> arrived in 3.0 to 3.4, those under
+    This page describes Vix as of the current release, 3.5.0. The features
+    under <a href="#new3">New in 3.x</a> arrived in 3.0 to 3.5, those under
     <a href="#new">New in 2.0</a> are new since 1.8, and anything marked as
     new in 3.3.0 arrived in that release; the
     <a href="https://github.com/vixide/vix/blob/main/CHANGELOG.md">changelog</a>
@@ -89,6 +89,7 @@
   </header>
   <div class="prose centered">
     <ul>
+      <li><strong><a href={`${docs}threat-model.html`}>Untrusted folders stay quiet</a></strong> (3.5) — in a workspace you have not trusted, Vix's own Git runs start no program the repository's configuration names.</li>
       <li><strong><a href={`${docs}undo-store/index.html`}>Undo a word at a time</a></strong> (3.4) — typed characters join one undo step until a space, a caret move, another kind of edit or a pause (<code>undo_pause_ms</code>, default 1000; <code>0</code> for one step per character), with several carets too; the Vi keymap keeps its own undo units.</li>
       <li><strong><a href={`${docs}mcp-server/index.html`}>MCP server, kept in check</a></strong> (3.4) — <code>vix --mcp</code> redacts credentials from the file text it returns and logs each request without contents; <code>--mcp-suggest</code> lets an agent queue an edit that opens in Vix's hunk-by-hunk review; plugins for Claude Code, Cursor, Gemini CLI and Claude Desktop run the <code>vix</code> you installed.</li>
       <li><strong><a href={`${docs}terminal/index.html`}>Terminal shell integration</a></strong> (3.4) — zsh, bash and fish mark each prompt as succeeded, failed or running, <kbd>Ctrl+Up</kbd> and <kbd>Ctrl+Down</kbd> step between commands, and <code>vix FILE</code> typed there opens in the Vix around it.</li>

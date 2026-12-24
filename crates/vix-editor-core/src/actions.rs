@@ -409,21 +409,17 @@ impl Action for ToggleComment {
 
         // 5. Apply changes (add or remove comment), bottom line first so the
         // character offsets of the lines still to do are not shifted.
-        let mut comments_added = 0usize;
-        let mut comments_removed = 0usize;
-
-        for &line_idx in lines_to_handle.iter().rev() {
-            let start = code.line_to_char(line_idx);
-            if all_have_comment {
-                // Every line in `lines_to_handle` was checked above to start with `comment_text`.
-                code.remove(start, add_or(start, comment_len, usize::MAX));
-                comments_removed = add_or(comments_removed, 1, usize::MAX);
-            } else {
-                // Add comment at start
-                code.insert(start, &comment_text);
-                comments_added = add_or(comments_added, 1, usize::MAX);
+        let (comments_added, comments_removed) = (lines_to_handle.len(), lines_to_handle.len());
+        code.batched(|code| {
+            for &line_idx in lines_to_handle.iter().rev() {
+                let start = code.line_to_char(line_idx);
+                if all_have_comment {
+                    code.remove(start, add_or(start, comment_len, usize::MAX));
+                } else {
+                    code.insert(start, &comment_text);
+                }
             }
-        }
+        });
 
         // 6. Update cursor and selection. For a forward selection the anchor
         // is on the first line, so it shifts by one marker, while the cursor on
@@ -522,12 +518,12 @@ impl Action for Indent {
         // 4. Insert indentation for each line (reverse to not shift indices).
         // Indent strings are ASCII (tab/spaces), so `len()` below equals the
         // character count.
-        let mut indents_added = 0;
-        for &line_idx in lines_to_handle.iter().rev() {
-            let line_start = code.line_to_char(line_idx);
-            code.insert(line_start, &indent_text);
-            indents_added = add_or(indents_added, 1, usize::MAX);
-        }
+        let indents_added = lines_to_handle.len();
+        code.batched(|code| {
+            for &line_idx in lines_to_handle.iter().rev() {
+                code.insert(code.line_to_char(line_idx), &indent_text);
+            }
+        });
 
         // 5. Update cursor and selection
         if let Some(sel) = &selection
@@ -609,16 +605,18 @@ impl Action for UnIndent {
 
         // 4. Remove indentation from each line
         let mut lines_untabbed = 0;
-        for &line_idx in lines_to_handle.iter().rev() {
-            if let Some(indent_cols) = code.find_indent_at_line_start(line_idx) {
-                let remove_count = indent_cols.min(indent_len);
-                if remove_count > 0 {
-                    let line_start = code.line_to_char(line_idx);
-                    code.remove(line_start, add_or(line_start, remove_count, usize::MAX));
-                    lines_untabbed = add_or(lines_untabbed, 1, usize::MAX);
+        code.batched(|code| {
+            for &line_idx in lines_to_handle.iter().rev() {
+                if let Some(indent_cols) = code.find_indent_at_line_start(line_idx) {
+                    let remove_count = indent_cols.min(indent_len);
+                    if remove_count > 0 {
+                        let line_start = code.line_to_char(line_idx);
+                        code.remove(line_start, add_or(line_start, remove_count, usize::MAX));
+                        lines_untabbed = add_or(lines_untabbed, 1, usize::MAX);
+                    }
                 }
             }
-        }
+        });
 
         // 5. Update cursor and selection
         if let Some(sel) = &selection

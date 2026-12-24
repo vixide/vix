@@ -33,6 +33,7 @@ use std::sync::mpsc::{self, TryRecvError};
 use std::time::{Duration, Instant};
 
 use super::App;
+use crate::git::Filters;
 
 /// How long the cursor rests on a line before its blame is run (T800e):
 /// long enough that a held `j` (a key every 30–50 ms) never starts one.
@@ -51,6 +52,8 @@ pub(crate) struct BlameAsk {
     pub(crate) line: usize,
     /// The buffer's text when it has unsaved edits (`git blame --contents -`).
     pub(crate) contents: Option<String>,
+    /// Whether the programs Git's configuration names may run (T1087).
+    pub(crate) filters: Filters,
 }
 
 /// What a blame found.
@@ -69,7 +72,13 @@ pub(crate) type BlameRunner = Arc<dyn Fn(&BlameAsk) -> BlameAnswer + Send + Sync
 fn git_runner() -> BlameRunner {
     Arc::new(|ask: &BlameAsk| BlameAnswer {
         head: crate::git::run(&ask.dir, &["rev-parse", "--verify", "-q", "HEAD"]).ok(),
-        blame: crate::git::blame_line(&ask.dir, &ask.name, ask.line, ask.contents.as_deref()),
+        blame: crate::git::blame_line_with(
+            &ask.dir,
+            &ask.name,
+            ask.line,
+            ask.contents.as_deref(),
+            ask.filters,
+        ),
     })
 }
 
@@ -240,6 +249,7 @@ impl App {
             name: name.to_string_lossy().into_owned(),
             line: spot.line,
             contents: self.active_unsaved_text(),
+            filters: self.git_filters(),
         };
         let runner = Arc::clone(&self.inline_blame.runner);
         let (tx, rx) = mpsc::channel();

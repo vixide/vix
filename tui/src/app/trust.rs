@@ -417,9 +417,11 @@ impl App {
         self.resolve_key_overrides();
         self.load_project_settings();
         self.add_builtin_lsp_servers();
-        // A file whose Git filter may run now has a base to compare with.
+        // A file whose Git filter may run now has a base to compare with, and
+        // a status git can tell.
         #[cfg(feature = "git")]
         self.forget_git_bases();
+        self.request_git_refresh();
         self.status = t!("status.scripts_trusted").to_string();
     }
 

@@ -18,10 +18,10 @@ export const homeDescription =
 
 /**
  * The latest released version and its date, from the main repo's
- * CHANGELOG.md ("## [3.4.0] - 2026-12-20"). Must equal the version the home
+ * CHANGELOG.md ("## [3.5.0] - 2026-12-24"). Must equal the version the home
  * page calls current; scripts/check-jsonld.js checks both.
  */
-export const currentRelease = { version: '3.4.0', date: '2026-12-20' } as const;
+export const currentRelease = { version: '3.5.0', date: '2026-12-24' } as const;
 
 /** The 15 languages the Vix interface is fully translated into. */
 export const uiLanguages = [

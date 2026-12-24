@@ -83,24 +83,29 @@ impl Code {
         self.steps.restored = self.history.carets_of(left).and_then(|c| c.before.clone());
         self.applying_history = false;
 
-        for edit in batch.edits.iter().rev() {
-            let len = self.len();
-            match edit.kind {
-                EditKind::Insert { offset, ref text } => {
-                    let start = offset.min(len);
-                    let end = add_or(start, text.chars().count(), usize::MAX).min(len);
-                    if end > start {
-                        self.remove(start, end);
+        self.batched(|code| {
+            for edit in batch.edits.iter().rev() {
+                match edit.kind {
+                    EditKind::Insert { offset, ref text } => code.remove_clamped(offset, text),
+                    EditKind::Remove { offset, ref text } => {
+                        code.insert(offset.min(code.len()), text);
                     }
                 }
-                EditKind::Remove { offset, ref text } => {
-                    self.insert(offset.min(len), text);
-                }
             }
-        }
+        });
 
         self.applying_history = true;
         Some(batch)
+    }
+
+    /// Remove `text`'s length of characters at `offset`, as far as there are any.
+    fn remove_clamped(&mut self, offset: usize, text: &str) {
+        let len = self.len();
+        let start = offset.min(len);
+        let end = add_or(start, text.chars().count(), usize::MAX).min(len);
+        if end > start {
+            self.remove(start, end);
+        }
     }
 
     /// Merge every undo state after `seq` into one, so one undo reverts
@@ -150,21 +155,16 @@ impl Code {
         self.steps.restored = self.history.carets_of(here).and_then(|c| c.after.clone());
         self.applying_history = false;
 
-        for edit in &batch.edits {
-            let len = self.len();
-            match edit.kind {
-                EditKind::Insert { offset, ref text } => {
-                    self.insert(offset.min(len), text);
-                }
-                EditKind::Remove { offset, ref text } => {
-                    let start = offset.min(len);
-                    let end = add_or(start, text.chars().count(), usize::MAX).min(len);
-                    if end > start {
-                        self.remove(start, end);
+        self.batched(|code| {
+            for edit in &batch.edits {
+                match edit.kind {
+                    EditKind::Insert { offset, ref text } => {
+                        code.insert(offset.min(code.len()), text);
                     }
+                    EditKind::Remove { offset, ref text } => code.remove_clamped(offset, text),
                 }
             }
-        }
+        });
 
         self.applying_history = true;
         Some(batch)

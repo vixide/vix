@@ -107,19 +107,17 @@
   // On main since the latest release, from CHANGELOG.md's [Unreleased]
   // section; labelled as not released (index.md, "Audience and content").
   // Empty this list when a release ships them.
-  const newIn34 = [
-    { title: 'Terminal file forwarding', text: 'vix FILE or vix FOLDER typed inside Vix’s own terminal opens in the owning Vix instead of starting a nested one, and --wait lets git commit and EDITOR wait until the tab closes.' },
-    { title: 'Scripted sessions', text: 'vix --script FILE replays keys, typed text, actions, waits and file assertions against a headless App, with --config-dir to keep user state untouched.' },
-    { title: 'Org settings as in Emacs', text: 'org_todo_keywords sets the TODO keywords of every file without a #+TODO: line, and org_log_done and org_log_into_drawer stamp CLOSED: and keep state changes in a :LOGBOOK: drawer; a file’s own lines still win.' },
-    { title: 'Agenda keys named', text: 'the Org agenda’s status line lists its keys: d, w and m for a day, week or month, f and b to move, . for today and t to change a task’s state.' },
-    { title: 'Sparse tree by tags', text: 'Org → Show/Hide → Sparse Tree by Tags… keeps only the headlines tagged as you ask, such as +work-boss, and folds the rest, as Org’s C-c / m does.' },
-    { title: 'Time zones up to date', text: 'the clock’s zones follow tzdata 2026f: Vancouver, Edmonton, Inuvik and Winnipeg keep daylight time all year from 1 November 2026, and Casablanca is on UTC+00:00.' },
-    { title: 'Undo a word, not a letter', text: 'characters typed in a row are one undo step until a space, a newline, a caret move or a pause (the undo_pause_ms setting, 1 s by default), with one caret or several; Backspace runs too.' },
-    { title: 'MCP clients suggest edits', text: 'vix --mcp --mcp-suggest lets an agent propose an edit that opens in Vix for review, hunk by hunk; nothing is written until you accept it.' },
-    { title: 'Orphaned review comments', text: 'a code review comment whose code is gone from the diff is listed and exported as orphaned, apart from one whose line only changed.' }
+  const newIn35 = [
+    { title: 'Untrusted folders stay quiet', text: 'opening a folder you have not trusted no longer runs a command its .git/config names: Vix’s own git status, inline blame and index refresh start no program the repository chose. A security fix: update if you open folders from others.' },
+    { title: 'Stage a hunk of a filtered file', text: 'Stage Hunk and Unstage Hunk are right for files under Git LFS, git-crypt or another Git filter, and for files that are not UTF-8; the staged copy used to be damaged.' },
+    { title: 'Sessions restore faster', text: 'each tab is parsed when it is first shown: 50 files of 1 MiB reach the first screen in 61 ms and 71 MiB of memory, down from 277 ms and 681 MiB.' },
+    { title: 'Large selections indent at once', text: 'indenting, outdenting or commenting thousands of lines, and undoing it, parses the file once instead of once per line, which froze Vix.' },
+    { title: 'Org views open faster', text: 'Column View over 5,000 headlines opens in 18 ms instead of 11.6 s, and the agenda over 500 files in about 95 ms instead of 336 ms.' },
+    { title: 'Notes check in milliseconds', text: 'the health check over 8,000 notes takes about 50 ms instead of 17 s, and the Org-roam graph builds in linear time.' },
+    { title: 'Database secrets stay out of errors', text: 'a failed connection no longer shows a password given in the URL’s query, and a remote production connection warns when TLS does not check the server’s name.' }
   ];
 
-  // On main since 3.4.0, from the changelog's [Unreleased] section.
+  // On main since 3.5.0, from the changelog's [Unreleased] section.
   const notReleased: { title: string; text: string }[] = [];
 
   // Their copy is in the message catalog (who.N.heading / who.N.text).
@@ -169,7 +167,7 @@
 </script>
 
 <section class="site-hero" aria-labelledby="hero-heading">
-  <p class="site-hero-kicker"><span>Free &amp; open source</span><span>3.4.0</span><span>macOS · Linux · Windows</span></p>
+  <p class="site-hero-kicker"><span>Free &amp; open source</span><span>3.5.0</span><span>macOS · Linux · Windows</span></p>
   <h1 id="hero-heading">{t('hero.title')}</h1>
   <p class="site-hero-tagline"><Rich text={t('hero.tagline')} /></p>
   <div class="site-hero-install">
@@ -287,26 +285,26 @@
   </header>
   <div class="prose centered">
     <p class="small-print">
-      The current release is 3.4.0. <a href="/whats-new/">What’s new in 3.x and 2.0</a>,
+      The current release is 3.5.0. <a href="/whats-new/">What’s new in 3.x and 2.0</a>,
       or <a href="/features/#new">the complete list</a>.
     </p>
-    {#if newIn34.length > 0}
-      <h3 id="new-in-34-heading">New in 3.4.0</h3>
-      <ul aria-labelledby="new-in-34-heading">
-        {#each newIn34.slice(0, 4) as item (item.title)}
+    {#if newIn35.length > 0}
+      <h3 id="new-in-35-heading">New in 3.5.0</h3>
+      <ul aria-labelledby="new-in-35-heading">
+        {#each newIn35.slice(0, 4) as item (item.title)}
           <li><strong>{item.title}</strong> — {item.text}</li>
         {/each}
       </ul>
       <details>
-        <summary>The other {newIn34.length - 4} changes in 3.4.0</summary>
+        <summary>The other {newIn35.length - 4} changes in 3.5.0</summary>
         <ul>
-          {#each newIn34.slice(4) as item (item.title)}
+          {#each newIn35.slice(4) as item (item.title)}
             <li><strong>{item.title}</strong> — {item.text}</li>
           {/each}
         </ul>
       </details>
       <p class="small-print">
-        3.4.0 is on crates.io (<code>cargo install vix</code>); the installers and
+        3.5.0 is on crates.io (<code>cargo install vix</code>); the installers and
         packages (Homebrew, npm, the installers) are still 3.1.0, the latest binary release.
         The <a href="https://github.com/vixide/vix/blob/main/CHANGELOG.md">changelog</a> lists every change.
       </p>
@@ -320,7 +318,7 @@
           {/each}
         </ul>
         <p class="small-print">
-          These are in the main branch and will ship in the next release; 3.4.0 does not have them.
+          These are in the main branch and will ship in the next release; 3.5.0 does not have them.
         </p>
       </details>
     {/if}

@@ -428,6 +428,47 @@ Tests: `git_spec`'s argument checks and `a_repo_configured_external_diff_never_r
 (a repository whose `diff.external` would leave a marker file: `diff`,
 `log -p` and `show` all work and the marker never appears).
 
+### The runs Vix makes unasked (T1087)
+
+Those switches do not cover what a trusted repository needs and a hostile one
+abuses. Reading a changed file runs its filter's `clean` command, and blame
+its `textconv`; writing an index runs `post-index-change` hooks; a missing
+object of a partial clone starts a fetch, whose command the configuration can
+name. So the runs Vix makes without being asked, the status behind the branch
+and the marks, its index refresh and the inline blame, take [`Filters`]
+([`status_with`], [`blame_line_with`]). The App passes [`Filters::Run`] only in
+a trusted workspace (`App::git_filters`, `tui/src/app/git_base.rs`), and reads
+the status again when one becomes trusted. [`status`], [`status_in`],
+[`is_dirty`], [`blame_line`] and [`refresh_racy_index`] always refuse.
+
+With [`Filters::Refuse`] (`crates/vix-git/src/guarded.rs`):
+
+- `git config --name-only --get-regexp` lists the configured filters and
+  hooks, and the run that follows switches each off by name with `-c` (empty
+  `clean`, `smudge` and `process`, `required=false`; `hook.<name>.enabled=false`)
+  and sets `core.hooksPath=/dev/null`. A name `-c` cannot carry (one with `=`,
+  or not UTF-8) means no run at all: no status, no blame.
+- The user's own global filters are off too: Git LFS, say, can be told by a
+  repository's configuration to run other commands.
+- The status gets `--ignore-submodules=dirty`, since a submodule has a
+  configuration of its own; blame gets `--no-textconv`.
+- `GIT_NO_LAZY_FETCH=1` (git 2.45) stops the fetch. It is set for the untrusted
+  gutter base too, and for every `rev-parse` and `rev-list`, which need only
+  commits.
+
+What a user sees: a file with a filter that git has to read (its time changed)
+is listed as modified until the workspace is trusted, and changes inside a
+submodule are not. Cost: one `git config` per status or blame, about 6 ms.
+
+A command the user chose (**Git → Blame Line**, **Log**, **Commit**, a pull)
+still runs git as it is configured; that remaining risk is recorded in
+[`spec/security`](../../../spec/security/index.md).
+
+Tests: `crates/vix-git/tests/guarded.rs` plants a command in each of these
+places and checks for the marker it leaves, with and without permission;
+`an_untrusted_repository_starts_nothing_by_itself` does the same through the
+App.
+
 ## When git state is read (T830, T800a)
 
 The App keeps a snapshot of the workspace's git state: whether it is a

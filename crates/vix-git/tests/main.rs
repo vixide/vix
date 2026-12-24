@@ -4,6 +4,7 @@
 
 mod checked_out;
 mod conflict_stages;
+mod guarded;
 mod index_refresh;
 mod rebase;
 mod runners_r3;

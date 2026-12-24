@@ -75,6 +75,12 @@ runs a query.
 
 ## Reparsing
 
+A command that makes many edits (indenting, commenting or removing the indent of a
+selection, an edit at several carets, a batch, Undo and Redo of one) reparses
+once, after its last edit (`Code::batched`, T1088); one parse per line used to
+freeze Vix on a few thousand lines. Test:
+`a_command_over_many_lines_parses_once`.
+
 Edits reparse incrementally: the tree is told what changed (`InputEdit`) and
 Tree-sitter reuses the untouched subtrees. Buffers at or above
 `ASYNC_PARSE_THRESHOLD` (50 KB) reparse on a background thread and install the
