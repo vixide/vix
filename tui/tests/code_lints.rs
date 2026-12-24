@@ -92,16 +92,16 @@ const SINKS: &[&str] = &[
 ];
 
 /// A source file with its comments and literal contents masked out.
-pub(super) struct Masked {
+pub(crate) struct Masked {
     /// The text with every comment byte and every byte inside a string or
     /// character literal replaced by a space (newlines kept), so offsets match
     /// the original and nothing in it is anything but code.
-    pub(super) code: Vec<u8>,
+    pub(crate) code: Vec<u8>,
     /// The byte ranges of string-literal contents in the original text.
     strings: Vec<Range<usize>>,
 }
 
-pub(super) fn is_ident(b: u8) -> bool {
+pub(crate) fn is_ident(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b == b'_'
 }
 
@@ -315,17 +315,17 @@ fn test_regions(code: &[u8], original: &str) -> (Vec<Range<usize>>, Vec<TestMod>
 }
 
 /// A scanned source file.
-pub(super) struct Source {
+pub(crate) struct Source {
     /// Repository-relative path with `/` separators.
-    pub(super) rel: String,
-    pub(super) text: String,
-    pub(super) masked: Masked,
+    pub(crate) rel: String,
+    pub(crate) text: String,
+    pub(crate) masked: Masked,
     tests: Vec<Range<usize>>,
 }
 
 impl Source {
     /// `text` as the scanned file `rel`.
-    pub(super) fn of_text(rel: &str, text: &str) -> Self {
+    pub(crate) fn of_text(rel: &str, text: &str) -> Self {
         let masked = mask(text);
         let (tests, _) = test_regions(&masked.code, text);
         Source {
@@ -336,7 +336,7 @@ impl Source {
         }
     }
 
-    pub(super) fn in_test(&self, at: usize) -> bool {
+    pub(crate) fn in_test(&self, at: usize) -> bool {
         self.tests.iter().any(|r| r.contains(&at))
     }
 }
@@ -365,7 +365,7 @@ fn child_dir(path: &Path) -> PathBuf {
 }
 
 /// Every non-test `.rs` file under `tui/src` and `crates/*/src`.
-pub(super) fn library_sources() -> Vec<Source> {
+pub(crate) fn library_sources() -> Vec<Source> {
     // Paths are repository-relative (this test's package lives in `tui/`).
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
@@ -618,7 +618,7 @@ fn open_tasks(tasks: &str) -> BTreeSet<String> {
         .collect()
 }
 
-pub(super) fn line_of(text: &str, at: usize) -> usize {
+pub(crate) fn line_of(text: &str, at: usize) -> usize {
     text.get(..at).map_or(0, |t| t.matches('\n').count()) + 1
 }
 
