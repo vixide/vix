@@ -2,8 +2,14 @@
   const docs = 'https://vixide.github.io/vix/';
 
   // Every 3.x item is taken from the main repo's CHANGELOG.md ([3.0.0] to
-  // [3.5.0]); keep the two in agreement.
+  // [3.5.1]); keep the two in agreement.
   const highlights3 = [
+    {
+      title: 'Your files are safer',
+      tag: '3.5.1',
+      text: 'Fixes for cases where Vix could overwrite a file or lose text. A typing error in config.toml no longer lets the defaults replace the file. Creating, linking to or renaming an Org note never replaces another file. Org captures go into the buffer you have open, and one that cannot be filed comes back. Update if you use Org notes or edit config.toml by hand.',
+      href: 'https://github.com/vixide/vix/blob/main/CHANGELOG.md'
+    },
     {
       title: 'Untrusted folders stay quiet',
       tag: '3.5',

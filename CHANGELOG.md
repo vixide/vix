@@ -6,6 +6,11 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [3.5.1] - 2026-12-24
+
+Update if you use Org notes or edit `config.toml` by hand: earlier versions
+could overwrite a file or lose text in the cases listed under "Fixed" below.
+
 - Fixed: a file that exists but cannot be read is no longer taken for an empty one and overwritten. An Org capture, a daily note or an archived subtree going into a file that is not UTF-8 replaced everything in it; saving a macro or a key binding replaced a `macros.toml` or `keybindings.toml` with a typing error in it; the CMake settings and the VS Code import did the same to `.vix/project.toml` and `.vix/run.toml`. Vix now says why and leaves the file alone (T1095).
 - Fixed: an Org capture that could not be filed was reported as captured and its text was gone. The text now comes back for another try, and a capture over a read-only or image tab goes into a new buffer (T1095).
 - Fixed: **Rename File by Title** could replace another note that already had the name, and dropped unsaved changes. It now works like **File → Rename**: a name that is taken is refused, unsaved text stays, and links are offered for update. Renaming a file only in letter case (`Note.org` to `note.org`) works on macOS and Windows (T1098).
@@ -28,7 +33,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Fixed: the change gutter against the file on disk marked every line of a file that is not UTF-8 as added (T1081).
 - Fixed: a copy of a file is no longer written through a dangling link that has the name of the copy (T1081).
 - Added (library): `vix_fileops::unique_copy_name_by` (T1081).
-- Security: the desktop app bundles, AppImages, Linux packages and minimal archives of the next release carry a build attestation too, checked with `gh attestation verify` (T1092).
+- Security: the desktop app bundles, AppImages, Linux packages and minimal archives carry a build attestation too, checked with `gh attestation verify` (T1092).
 - Contributors: `tui/tests/fs_sites.rs` fails for a new call that reads or writes this machine's disk directly instead of going through the workspace's authority (T1081).
 - Contributors: a release whose build plan GitHub withholds now fails instead of publishing a release with no files, and `scripts/check-docs` refuses release notes that GitHub would take for a secret, which is what emptied the first 3.5.0 release (T1089).
 - Contributors: `VIX_SEMVER_BASELINE_TAG=X.Y.Z scripts/check` compares the public API with that release tag instead of crates.io, for the two days in which cargo refuses our own new crates (T1093).

@@ -226,7 +226,7 @@ build) actually goes green:
 `gh run watch <id> --repo vixide/vixide.github.io --exit-status`, then spot
 check the live URL(s) with `curl -s -o /dev/null -w '%{http_code}'`.
 
-## Releasing (current version 3.5.0)
+## Releasing (current version 3.5.1)
 
 The workspace version lives in the root `Cargo.toml`; a release needs a
 `## [X.Y.Z]` section in `CHANGELOG.md`. The seven desktop GUIs are a separate

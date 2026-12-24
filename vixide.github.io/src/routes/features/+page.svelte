@@ -65,7 +65,7 @@
     feature. The <a href={docs}>documentation</a> covers each one in detail.
   </p>
   <p>
-    This page describes Vix as of the current release, 3.5.0. The features
+    This page describes Vix as of the current release, 3.5.1. The features
     under <a href="#new3">New in 3.x</a> arrived in 3.0 to 3.5, those under
     <a href="#new">New in 2.0</a> are new since 1.8, and anything marked as
     new in 3.3.0 arrived in that release; the
