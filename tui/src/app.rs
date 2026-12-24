@@ -38,6 +38,7 @@ mod confirm_kind;
 #[cfg(feature = "ai")]
 mod mcp_suggestions;
 mod org_repeat;
+mod quit;
 pub use confirm_kind::{Confirm, ConfirmKind};
 mod completion;
 mod context_menu;
@@ -9015,20 +9016,6 @@ impl App {
         self.unsaved_discarded.clear();
     }
 
-    /// Quit, prompting for each tab that has unsaved changes first.
-    fn request_quit(&mut self) {
-        self.forget_unsaved_walk();
-        if let Some(idx) = self.first_dirty_tab() {
-            self.editor.active = idx;
-            self.unsaved = Some(UnsavedPrompt {
-                mode: UnsavedMode::Quit,
-                name: self.active_tab_name(),
-            });
-        } else {
-            self.flags.insert(AppFlags::SHOULD_QUIT);
-        }
-    }
-
     /// Do `then`, which closes every tab, after asking about each dirty one
     /// as quitting does. Cancel leaves the tabs and the workspace as they are.
     fn ask_unsaved_before(&mut self, then: AfterUnsaved) {
@@ -9071,22 +9058,6 @@ impl App {
             Some(AfterUnsaved::SwitchWorkspace(path)) => self.switch_workspace(&path, &[]),
             Some(AfterUnsaved::OpenWorkspace(path)) => self.workspace_open(&path),
             Some(AfterUnsaved::EnterRemote(connected)) => self.enter_remote(*connected),
-        }
-    }
-
-    /// After a dirty tab is resolved during the walk, move on to the next one
-    /// (or, when none remain, quit or do what the walk was for).
-    fn advance_quit(&mut self) {
-        if let Some(idx) = self.first_dirty_tab() {
-            self.editor.active = idx;
-            let name = self.active_tab_name();
-            if let Some(u) = self.unsaved.as_mut() {
-                u.name = name;
-            }
-        } else {
-            self.unsaved = None;
-            let then = self.after_unsaved.take();
-            self.finish_unsaved_walk(then);
         }
     }
 
@@ -9191,6 +9162,7 @@ impl App {
             || self.jupyter_confirm_key(key)
             || self.hot_exit_confirm_key(key)
             || self.crash_confirm_key(key)
+            || self.quit_confirm_key(key)
             || self.emacs_lock_confirm_key(key)
             || self.save_as_confirm_key(key)
             || self.grid_export_confirm_key(key)

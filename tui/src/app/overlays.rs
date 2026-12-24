@@ -25,7 +25,7 @@ use vix_input::KeyEvent;
 use super::chooser::ChooserSlot;
 use super::edit_surface::EditSlot;
 use super::info_panel::InfoSlot;
-use super::{App, ConfirmKind, Visible};
+use super::{App, Visible};
 
 /// Which layer a row stands for. The discriminant is the row's index in
 /// [`OVERLAYS`] (checked by a test), so an id also names a stacking height.
@@ -222,6 +222,8 @@ pub(crate) enum OverlayId {
     Pomodoro,
     /// The `Welcome` layer.
     Welcome,
+    /// Quit while an agent works? Above all but the trust question (T1083).
+    QuitQuestion,
     /// The workspace-trust question, on top of everything (even the first-run
     /// welcome): what it guards must not start unseen.
     ScriptTrust,
@@ -422,14 +424,7 @@ pub(crate) const OVERLAYS: &[Overlay] = &[
     },
     Overlay {
         id: OverlayId::CoworkConfirm,
-        open: |a| {
-            a.confirm.as_ref().is_some_and(|c| {
-                matches!(
-                    c.kind,
-                    ConfirmKind::CoworkShareTerminal | ConfirmKind::CoworkTerminalInput
-                )
-            })
-        },
+        open: App::cowork_question_open,
         key: Key::Handler(App::raised_confirm_key),
     },
     Overlay {
@@ -527,6 +522,11 @@ pub(crate) const OVERLAYS: &[Overlay] = &[
         id: OverlayId::Welcome,
         open: |a| a.welcome.is_some(),
         key: Key::Handler(App::welcome_key),
+    },
+    Overlay {
+        id: OverlayId::QuitQuestion,
+        open: App::quit_question_open,
+        key: Key::Handler(App::raised_confirm_key),
     },
     unit!(ScriptTrust, script_trust, script_trust_key),
 ];
@@ -644,7 +644,7 @@ mod tests {
         a.confirm = Some(crate::app::Confirm {
             message: String::new(),
             paths: Vec::new(),
-            kind: ConfirmKind::StageAllAndCommit,
+            kind: crate::app::ConfirmKind::StageAllAndCommit,
         });
         let drawn: Vec<OverlayId> = a.open_overlays().map(|o| o.id).collect();
         assert_eq!(drawn, [OverlayId::GitPanel, OverlayId::Confirm]);

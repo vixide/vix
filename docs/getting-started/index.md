@@ -223,7 +223,7 @@ keymap.
    your active keymap. **Help** also has the welcome screen, license, and
    issue-reporting link.
 10. **Quit** — `Ctrl+Q` (**File → Quit**). Vix prompts before discarding any
-    unsaved buffer.
+    unsaved buffer, and before stopping an AI agent that is still working.
 
 ## Where to go next
 

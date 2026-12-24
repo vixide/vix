@@ -6,6 +6,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Added: quitting while an AI agent is working, or waiting for your answer, asks first and names the agent; staying is the default. A second `Ctrl+Q`, or closing the window again, quits (T1083).
 - Added: **Edit → Copy Location** copies where the selection is, as `src/main.rs:3-5`, and **Edit → Copy with Location** adds the selected text in a code block, ready for a chat, an issue or an assistant (T1084).
 - Contributors: a release whose build plan GitHub withholds now fails instead of publishing a release with no files, and `scripts/check-docs` refuses release notes that GitHub would take for a secret, which is what emptied the first 3.5.0 release (T1089).
 - Contributors: `scripts/test-one -p CRATE FILTER...` runs the matching tests and fails when there are none; `cargo test` calls that a pass (T1086).

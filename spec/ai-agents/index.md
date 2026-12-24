@@ -50,6 +50,30 @@ sees or stores an API key for them.
    the workspace and previews the exact text it would send; **Ctrl+Y**
    sends it ([handoffs](handoffs.md)).
 
+## Quitting while an agent works
+
+Quitting stops the agent, so `file.quit` asks first (T1083,
+`tui/src/app/quit.rs`):
+
+- An agent *works* when a conversation has a turn running (one waiting for an
+  approval included), or when an [ACP agent](../../crates/vix-acp/spec/index.md)
+  has a turn running or a request that waits for an answer. An idle agent asks
+  nothing.
+- Tabs with unsaved changes are asked about first. Then one question names
+  every working agent: the provider, or the ACP agent's program without its
+  folder and arguments.
+- **y** quits. **n**, **Esc** and **Enter** stay, so staying is the default;
+  any other key is ignored. Staying also keeps the text of tabs the user had
+  just chosen not to save.
+- A second quit while the question is open quits: the keymap's quit key when
+  that is one chord (`Ctrl+Q`), or closing a desktop window again. `:qa!` never
+  asks.
+- Every desktop window closes through `file.quit`, so it asks the same. The
+  question is drawn above all other panels except the workspace-trust question.
+- Tasks and terminals with a running program are not asked about.
+
+Tests: `tui/src/app/quit/tests.rs`.
+
 ## Keys in the conversation panel
 
 | Key | Action |

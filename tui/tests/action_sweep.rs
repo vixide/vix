@@ -424,6 +424,7 @@ const OPENED_BY_HAND: &[&str] = &[
     "QueryReplace",
     "Confirm",
     "GridQuestion",
+    "QuitQuestion",
     "ReplaceConfirm",
     "Unsaved",
     "SpellSuggest",

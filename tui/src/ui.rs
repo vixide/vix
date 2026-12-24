@@ -546,7 +546,7 @@ fn draw_overlay(app: &mut App, frame: &mut Frame, area: Rect, menu_bar: Rect, id
         OverlayId::Notebook => edit_surfaces::draw_notebook(app, frame, area),
         OverlayId::Prompt => draw_prompt(app, frame, area),
         OverlayId::QueryReplace => draw_query_replace(app, frame, area),
-        OverlayId::Confirm => draw_confirm(app, frame, area),
+        OverlayId::Confirm | OverlayId::QuitQuestion => draw_confirm(app, frame, area),
         OverlayId::ScriptTrust => draw_script_trust(app, frame, area),
         OverlayId::ReplaceConfirm => draw_replace_confirm(app, frame, area),
         OverlayId::Unsaved => draw_unsaved(app, frame, area),
