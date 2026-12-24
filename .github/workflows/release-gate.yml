@@ -18,7 +18,8 @@ name: Release gate
 on:
   workflow_call:
     inputs:
-      # Passed by dist to every local-artifacts job; unused here.
+      # Passed by dist to every local-artifacts job. Only checked for being
+      # there: see "the release plan arrived" below.
       plan:
         required: false
         type: string
@@ -38,6 +39,15 @@ jobs:
     name: release evidence (scripts/ci release-verify)
     runs-on: ubuntu-latest
     steps:
+      # GitHub drops a job output that looks like a secret, with only a
+      # warning. When that is dist's plan, every build is skipped and dist's
+      # `host` job, which accepts skipped builds, publishes a release with no
+      # files (3.5.0, T1089). Failing here stops `host`.
+      - name: the release plan arrived
+        if: github.workflow == 'Release' && inputs.plan == ''
+        run: |
+          echo "::error::dist's plan is empty: GitHub withheld the plan job's output as a possible secret. See docs/release, 'When the plan is withheld'."
+          exit 1
       - uses: actions/checkout@v7
         with:
           # The notes ref (and a dispatched run's tag) is fetched with the

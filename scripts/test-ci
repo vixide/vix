@@ -129,6 +129,9 @@ else bad "dist config runs the gate as a local-artifacts job (host needs it)"; f
 block_has "the shared gate workflow runs release-verify" $gh/release-gate.yml release-gate "scripts/ci release-verify"
 block_has "...with the signers from the secret" $gh/release-gate.yml release-gate "secrets.VIX_ALLOWED_SIGNERS"
 block_lacks "...and is never advisory" $gh/release-gate.yml release-gate "VIX_VERIFY_REQUIRED"
+block_has "...and refuses a release whose plan GitHub withheld (T1089)" $gh/release-gate.yml release-gate "if: github.workflow == 'Release' && inputs.plan == ''"
+if grep -qx 'name: Release' $gh/release.yml; then ok "release.yml: carries the name that guard tests for"; else bad "release.yml: carries the name that guard tests for"; fi
+block_has "release.yml: the gate gets dist's plan" $gh/release.yml custom-release-gate 'plan: ${{ needs.plan.outputs.val }}'
 block_has "release.yml: the gate job calls the shared workflow" $gh/release.yml custom-release-gate "uses: ./.github/workflows/release-gate.yml"
 block_has "release.yml: host (creates the Release) needs the gate" $gh/release.yml host "- custom-release-gate"
 block_has "release.yml: host refuses a failed gate" $gh/release.yml host "needs.custom-release-gate.result == 'success'"

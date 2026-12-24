@@ -6,6 +6,8 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Contributors: a release whose build plan GitHub withholds now fails instead of publishing a release with no files, and `scripts/check-docs` refuses release notes that GitHub would take for a secret, which is what emptied the first 3.5.0 release (T1089).
+
 ## [3.5.0] - 2026-12-24
 
 A security release: update if you open folders that came from someone else.
@@ -24,7 +26,7 @@ installing 3.3.0; 3.5.0 has everything listed under 3.4.0 as well.
 - Fixed: **Org → Roam → Graph** builds in linear time: each node's id was found by searching every node, so 4,000 nodes took 71 ms where they now take 8 ms.
 
 - Docs: the VS Code guide no longer says Move Line Up/Down has no key: `Alt+Up` and `Alt+Down` move the line in every keymap, the VS Code ones included, and the VS Code migration ledger now marks them the same as VS Code, with a test under both VS Code keymaps.
-- Fixed: database connect errors now redact secret URL query parameters (`?password=`, `?sslpassword=`, tokens, and percent-decoded forms) as well as authority passwords, `Session`'s `Debug` output omits its URL, and remote `production` `PostgreSQL`/`MySQL` connections warn when TLS does not verify the server hostname (`verify-full` / `VERIFY_IDENTITY`) without blocking local or SSH-tunneled workflows (T1076).
+- Fixed: database connect errors now redact secret URL query parameters (`password`, `sslpassword`, tokens, and percent-decoded forms) as well as authority passwords, `Session`'s `Debug` output omits its URL, and remote `production` `PostgreSQL`/`MySQL` connections warn when TLS does not verify the server hostname (`verify-full` / `VERIFY_IDENTITY`) without blocking local or SSH-tunneled workflows (T1076).
 
 - Fixed: **Tools → Notes → Notes Health Check** and **Note Backlinks** stay fast in a large notes folder: over 8,000 notes the check took about 17 s, now about 50 ms. Each link was resolved by searching every note's name, and the orphan check asked every note whether any other note linked to it; the notes are now indexed by name once.
 - Contributors: `scripts/check-shell` (`scripts/check` and `scripts/ci shellcheck` on all three forges) runs `shellcheck -x --severity=warning` across every shell script in `scripts/` and `bin/`, with seven warnings fixed and a self-test in `scripts/test-check-shell` (T1078).

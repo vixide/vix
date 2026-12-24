@@ -338,6 +338,13 @@ environment string (3.1.0's was 188 KB, and every custom job failed with
 plan in its environment: the publish jobs take only
 `fromJSON(inputs.plan).announcement_tag` (`PLAN_TAG`) and `sbom.yml` only the
 releases' artifact names (`PLANNED_ARTIFACTS`).
+The plan can also fail to arrive: GitHub withholds a job output that looks
+like a secret, and `dist`'s `host` job accepts the builds that are then
+skipped, so 3.5.0 was first published with no files. `release-gate.yml`
+therefore fails when the `Release` workflow calls it with an empty plan, which
+stops `host`, and `scripts/check-docs` refuses release notes with a
+credential look-alike. `docs/release` ("When the plan is withheld") has the
+recovery (T1089).
 `dist-workspace.toml`'s `cargo-cyclonedx = true` (T554, tasks.md) makes
 each release also generate and upload a CycloneDX SBOM for downstream
 consumers doing their own supply-chain compliance: one `<package>.cdx.xml`

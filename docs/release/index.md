@@ -60,6 +60,35 @@ GitHub Release is always the maintainer's decision** ([`AI_STATEMENT.md`](../../
    a minute), so publishing all of them takes a couple of hours. The run is
    resumable: skip every crate already at the version and carry on.
 
+## When the plan is withheld
+
+GitHub drops a job output that looks like a secret and prints only
+"Skip output 'val' since it may contain secret". `dist` passes its plan, release
+notes included, between jobs that way, so a credential look-alike in the notes
+(3.5.0 named a password query parameter) leaves every build skipped. The run
+used to end green with an empty release marked Latest. Now the release gate
+fails first ("the release plan arrived"), and `scripts/check-docs` refuses such
+notes before there is a tag (T1089).
+
+If it happens all the same, keep the tag and build its files again:
+
+1. If an empty release exists, take Latest off it at once, because the
+   `releases/latest/download` links break:
+   `gh release edit <previous version> --latest`.
+2. On a temporary branch, copy `release.yml` to a new workflow that runs on a
+   push to that branch, checks out the tag in every job, uses
+   `--tag=<version>`, passes the tag to the release gate, leaves the notes out
+   of the plan output
+   (`jq -c 'del(.announcement_changelog, .announcement_github_body)'`),
+   accepts no skipped build, and ends in `gh release upload <version>`
+   (`gh release create` first if there is no release yet).
+3. Compare the release's files with the plan's, then run `linux-packages.yml`,
+   `publish-homebrew.yml` and `publish-npm.yml` with `-f tag=<version>`, and
+   `packaging.yml` with `-f version=<version>`.
+4. Mark the release Latest (`gh release edit <version> --latest`) and delete the
+   branch. The build attestations name that branch, not the tag; the check
+   `gh attestation verify <file> --repo vixide/vix` still passes.
+
 ## The local alternative: `scripts/release-local`
 
 `scripts/release-local` (T766) builds the three Makefile release targets,

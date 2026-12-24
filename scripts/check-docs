@@ -76,6 +76,11 @@ development — so they are checked like code. This script fails on:
    "Decided by", and a test: a `<path>.rs::<name>` citation of a function
    marked `#[test]` in that file, or a `scripts/test-*` script that exists.
    A self-test with a planted ledger runs first.
+14. **Release notes GitHub would withhold (T1089).** The `[Unreleased]` and
+   newest released sections of `CHANGELOG.md` hold no URL-style credential
+   (`password=` after a `?` or `&`, or a user and password before a host).
+   GitHub takes one for a secret and drops the release plan that carries the
+   notes, so no installer is built. A self-test runs first.
 9. **Spelling.** CSpell (`cspell.json`, words in `project-words.txt`) finds no
    unknown word in any markdown file. A genuine term goes in
    `project-words.txt`; don't reword around it. When CSpell isn't installed the
@@ -1181,6 +1186,45 @@ def self_test_audit_ledger():
     return out
 
 
+# What GitHub Actions takes for a secret in a job output (T1089). Its rules are
+# not published; `?password=` is the one that hit, the rest are its neighbors.
+WITHHELD = re.compile(
+    r"[?&]\w*(?:password|passwd|pwd|secret|token|signature|sig|key)=|://[^\s/:@]+:[^\s/@]+@",
+    re.IGNORECASE,
+)
+
+
+def withheld_notes(changelog):
+    """`(line, text)` of each credential look-alike in the notes a release would
+    carry: `[Unreleased]` and the newest released section."""
+    found, released = [], 0
+    for number, line in enumerate(changelog.splitlines(), 1):
+        if line.startswith("## ["):
+            released += not line.startswith("## [Unreleased]")
+            if released > 1:
+                break
+        found += [(number, m.group(0)) for m in WITHHELD.finditer(line)]
+    return found
+
+
+def self_test_withheld_notes():
+    """Problems with `withheld_notes` itself: look-alikes it must and must not report."""
+    planted = "\n".join(
+        [
+            "# Changelog",
+            "## [Unreleased]",
+            "- hides `?password=` in a URL",
+            "- the `password=` form and a table with key = value",
+            "## [2.0.0] - 2026-01-02",
+            "- connects to db://user:hunter2@host and https://example.org:8080/a",
+            "## [1.0.0] - 2026-01-01",
+            "- an old `?token=` note",
+        ]
+    )
+    got = [number for number, _ in withheld_notes(planted)]
+    return [] if got == [3, 6] else [f"expected lines [3, 6], got {got}"]
+
+
 def main():
     failures = 0
 
@@ -1328,6 +1372,21 @@ def main():
             print(f"  {path}: {msg}")
     else:
         print(f"OK: every Traps section is a list of at most {TRAPS_MAX_LINES} lines, each trap with its source")
+
+    notes_self_test = self_test_withheld_notes()
+    withheld = withheld_notes(read_file("CHANGELOG.md") or "")
+    if notes_self_test:
+        failures += 1
+        print("FAIL: the release-notes check failed its self-test")
+        for msg in notes_self_test:
+            print(f"  {msg}")
+    elif withheld:
+        failures += 1
+        print("FAIL: release notes GitHub would take for a secret (docs/release, 'When the plan is withheld')")
+        for number, text in withheld:
+            print(f"  CHANGELOG.md:{number}: {text}")
+    else:
+        print("OK: the release notes hold nothing GitHub would take for a secret")
 
     markers = check_conflict_markers()
     if markers:
