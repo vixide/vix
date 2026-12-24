@@ -319,8 +319,12 @@ mod tests {
                         && install == "rustup component add rust-analyzer"
             )));
             assert!(lsp.servers.contains_key("rust") && lsp.failed.is_empty());
+            // RUSTUP_TOOLCHAIN is as Vix found it: unset, or set by the rustup
+            // proxy that `cargo` is when it runs this test.
+            let inherited = std::env::var("RUSTUP_TOOLCHAIN").unwrap_or_default();
+            let started = format!("stable toolchain=[{inherited}]");
             let start = Instant::now();
-            while !lsp.server_log(&file).contains("stable toolchain=[]") {
+            while !lsp.server_log(&file).contains(&started) {
                 assert!(
                     start.elapsed() < Duration::from_secs(20),
                     "{}",
