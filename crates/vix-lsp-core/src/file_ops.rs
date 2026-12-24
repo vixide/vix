@@ -8,6 +8,7 @@
 //! open.
 
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 use globset::{GlobBuilder, GlobMatcher};
 use serde_json::{Value, json};
@@ -458,7 +459,7 @@ pub fn file_operation_params(files: &[(String, Option<String>)]) -> Value {
 }
 
 /// Directories a watcher scan never enters.
-const SCAN_SKIP: [&str; 5] = [".git", ".hg", ".svn", "target", "node_modules"];
+pub const SCAN_SKIP: [&str; 5] = [".git", ".hg", ".svn", "target", "node_modules"];
 
 /// How many directory entries one [`scan_watched`] may visit.
 pub const SCAN_MAX_ENTRIES: usize = 10_000;
@@ -468,6 +469,11 @@ pub const SCAN_MAX_DEPTH: usize = 16;
 
 /// A file's `(mtime in nanoseconds since the epoch, length)`.
 type Stamp = (u128, u64);
+
+fn stamp(modified: Option<SystemTime>, len: u64) -> Stamp {
+    let since = modified.and_then(|m| m.duration_since(SystemTime::UNIX_EPOCH).ok());
+    (since.map_or(0, |d| d.as_nanos()), len)
+}
 
 /// The covered files found by one [`scan_watched`].
 #[derive(Clone, Debug, Default)]
@@ -480,6 +486,21 @@ pub struct WatchSnapshot {
 }
 
 impl WatchSnapshot {
+    /// A snapshot of covered files listed some other way than by
+    /// [`scan_watched`]: path, mtime and length. Not `complete` when files
+    /// may be missing, so that none is reported as deleted.
+    #[must_use]
+    pub fn from_files(
+        files: impl IntoIterator<Item = (PathBuf, Option<SystemTime>, u64)>,
+        complete: bool,
+    ) -> Self {
+        let files = files.into_iter().map(|(p, at, len)| (p, stamp(at, len)));
+        Self {
+            files: files.collect(),
+            complete,
+        }
+    }
+
     /// How many covered files were found.
     #[must_use]
     pub fn len(&self) -> usize {
@@ -543,12 +564,7 @@ pub fn scan_watched(
                 && covers(&path)
                 && let Ok(meta) = entry.metadata()
             {
-                let nanos = meta
-                    .modified()
-                    .ok()
-                    .and_then(|m| m.duration_since(std::time::UNIX_EPOCH).ok())
-                    .map_or(0, |d| d.as_nanos());
-                files.insert(path, (nanos, meta.len()));
+                files.insert(path, stamp(meta.modified().ok(), meta.len()));
             }
         }
         stack.extend(subdirs.into_iter().rev());

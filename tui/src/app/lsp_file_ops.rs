@@ -24,9 +24,10 @@
     )
 )]
 
+use crate::authority::{self, Authority, WalkOptions};
 use crate::geo::{Geo, later};
 use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
@@ -43,6 +44,19 @@ const FILE_OP_WAIT: Duration = Duration::from_secs(3);
 
 /// How long after one recursive watcher scan lands the next one starts.
 const SCAN_EVERY: Duration = Duration::from_secs(3);
+
+/// The same in a remote workspace, where a scan lists the tree over the
+/// connection (T1094).
+const REMOTE_SCAN_EVERY: Duration = Duration::from_secs(30);
+
+/// [`SCAN_EVERY`] or [`REMOTE_SCAN_EVERY`], for the workspace open now.
+fn scan_every() -> Duration {
+    if authority::current().is_local() {
+        SCAN_EVERY
+    } else {
+        REMOTE_SCAN_EVERY
+    }
+}
 
 /// How many subproject directories have their manifests stat'ed on each
 /// watched-files poll (T800g): the open files' subprojects first, then the
@@ -106,14 +120,52 @@ pub(crate) type ScanDone = (WatchSnapshot, Vec<(PathBuf, FileChangeType)>);
 /// Walk `matcher`'s roots for the files it covers and compare them with
 /// `old` (none: the first scan, which only records the baseline). What the
 /// worker thread runs; a free function so tests can run it on the spot.
-pub(crate) fn rescan(matcher: &WatchMatcher, old: Option<&WatchSnapshot>) -> ScanDone {
-    let new = file_ops::scan_watched(
-        matcher.roots(),
-        &|p| matcher.covers(p),
-        file_ops::SCAN_MAX_ENTRIES,
-    );
+pub(crate) fn rescan(
+    auth: &dyn Authority,
+    matcher: &WatchMatcher,
+    old: Option<&WatchSnapshot>,
+) -> ScanDone {
+    let new = if auth.is_local() {
+        file_ops::scan_watched(
+            matcher.roots(),
+            &|p| matcher.covers(p),
+            file_ops::SCAN_MAX_ENTRIES,
+        )
+    } else {
+        scan_remote(auth, matcher)
+    };
     let found = old.map_or_default(|old| diff_snapshots(old, &new));
     (new, found)
+}
+
+/// [`file_ops::scan_watched`] for a remote workspace (T1094): one listing per
+/// root and one batch of stats, not a round trip per directory. A walk that
+/// fails looks like an empty one, so a root without files, a listing cut at
+/// the limit or a stat that failed for any reason but the file being gone
+/// makes the snapshot incomplete, and nothing is reported as deleted.
+fn scan_remote(auth: &dyn Authority, matcher: &WatchMatcher) -> WatchSnapshot {
+    let mut opts = WalkOptions::file_index(file_ops::SCAN_MAX_ENTRIES);
+    opts.max_depth = Some(file_ops::SCAN_MAX_DEPTH);
+    opts.skip_hidden = false;
+    opts.honor_ignore_files = false;
+    opts.prune_dirs = file_ops::SCAN_SKIP.map(str::to_string).to_vec();
+    let mut complete = true;
+    let mut covered = Vec::new();
+    for root in matcher.roots() {
+        let listed = auth.walk_files(root, &opts);
+        complete &= !listed.is_empty() && listed.len() < opts.limit;
+        covered.extend(listed.into_iter().filter(|p| matcher.covers(p)));
+    }
+    let paths: Vec<&Path> = covered.iter().map(PathBuf::as_path).collect();
+    let stats = auth.metadata_batch(&paths);
+    let mut files = Vec::new();
+    for (path, stat) in covered.iter().zip(stats) {
+        match stat {
+            Ok(stat) => files.push((path.clone(), stat.modified, stat.len)),
+            Err(e) => complete &= e.kind() == std::io::ErrorKind::NotFound,
+        }
+    }
+    WatchSnapshot::from_files(files, complete)
 }
 
 impl WatchState {
@@ -256,7 +308,7 @@ impl App {
     /// Scan the workspace for files servers' registered watchers cover and add
     /// the created, changed and deleted ones to `events` (T623). The walk runs
     /// on a worker thread (T830): this call adds what the last finished scan
-    /// found and, when none is in flight and [`SCAN_EVERY`] has passed since
+    /// found and, when none is in flight and [`scan_every`] has passed since
     /// the last one landed, starts the next. Each scan visits at most
     /// [`file_ops::SCAN_MAX_ENTRIES`] directory entries, and the first only
     /// records the baseline.
@@ -277,7 +329,7 @@ impl App {
                 Ok((new, found)) => {
                     self.watch_scan.job = None;
                     self.watch_scan.snapshot = Some(new);
-                    self.watch_scan.next_scan = Some(later(now, SCAN_EVERY));
+                    self.watch_scan.next_scan = Some(later(now, scan_every()));
                     self.add_scan_changes(found, events);
                 }
                 Err(mpsc::TryRecvError::Empty) => {}
@@ -289,15 +341,16 @@ impl App {
         if self.watch_scan.next_scan.is_some_and(|t| now < t) {
             return;
         }
-        self.watch_scan.next_scan = Some(later(now, SCAN_EVERY));
+        self.watch_scan.next_scan = Some(later(now, scan_every()));
         if matcher.roots().is_empty() {
             return;
         }
         let old = self.watch_scan.snapshot.take();
         let (tx, rx) = mpsc::channel();
+        let auth = authority::current();
         std::thread::spawn(move || {
             // The App may have reset the scan meanwhile: nobody waits then.
-            let _ = tx.send(rescan(&matcher, old.as_ref()));
+            let _ = tx.send(rescan(&*auth, &matcher, old.as_ref()));
         });
         self.watch_scan.job = Some(rx);
     }
@@ -484,11 +537,54 @@ mod tests {
             "watchers": [{"globPattern": "**/*.cfg"}]
         }));
         let matcher = WatchMatcher::new(watchers, vec![dir.clone()]);
-        let (first, found) = rescan(&matcher, None);
+        let (first, found) = rescan(&authority::LocalAuthority, &matcher, None);
         assert_eq!(found, Vec::new());
         std::fs::write(dir.join("b.cfg"), "1").unwrap();
-        let (_, found) = rescan(&matcher, Some(&first));
+        let (_, found) = rescan(&authority::LocalAuthority, &matcher, Some(&first));
         assert_eq!(found, vec![(dir.join("b.cfg"), FileChangeType::Created)]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// In a remote workspace the scan lists the remote tree, in one listing
+    /// and one batch of stats, and a failed listing deletes nothing (T1094).
+    #[test]
+    fn a_remote_rescan_asks_the_authority_in_two_calls() {
+        let dir = crate::app::cov4::temp("watch-rescan-remote");
+        let fake = authority::FakeAuthority::new(&dir).unwrap();
+        let at = |p: &str| fake.backing().join("proj").join(p);
+        std::fs::create_dir_all(at("deep")).unwrap();
+        std::fs::create_dir_all(at("target")).unwrap();
+        for p in ["deep/a.cfg", "deep/a.txt", "gone.cfg", "target/x.cfg"] {
+            std::fs::write(at(p), "1").unwrap();
+        }
+        let watchers = file_ops::parse_watchers(&serde_json::json!({
+            "watchers": [{"globPattern": "**/*.cfg"}]
+        }));
+        let root = PathBuf::from("/proj");
+        let matcher = WatchMatcher::new(watchers, vec![root.clone()]);
+        let (first, found) = rescan(&fake, &matcher, None);
+        assert_eq!((first.len(), first.is_complete()), (2, true));
+        assert_eq!(found, Vec::new());
+        assert!(fake.calls().iter().all(|c| c.op != "read_dir"));
+
+        std::fs::write(at("deep/a.cfg"), "changed").unwrap();
+        std::fs::write(at("new.cfg"), "1").unwrap();
+        std::fs::remove_file(at("gone.cfg")).unwrap();
+        let (_, mut found) = rescan(&fake, &matcher, Some(&first));
+        found.sort_by(|a, b| a.0.cmp(&b.0));
+        assert_eq!(
+            found,
+            vec![
+                (root.join("deep/a.cfg"), FileChangeType::Changed),
+                (root.join("gone.cfg"), FileChangeType::Deleted),
+                (root.join("new.cfg"), FileChangeType::Created),
+            ]
+        );
+
+        std::fs::rename(at(""), dir.join("unreachable")).unwrap();
+        let (lost, found) = rescan(&fake, &matcher, Some(&first));
+        assert!(!lost.is_complete());
+        assert_eq!(found, Vec::new(), "nothing is deleted by a lost listing");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

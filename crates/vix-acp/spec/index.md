@@ -61,8 +61,13 @@ so a long line costs time linear in its length however it is split.
 Agents can write files and run commands, so:
 
 - **An agent is only ever spawned in a trusted workspace**
-  (`App::workspace_trusted`, T132/T627; a remote workspace also needs its own
-  trust). An untrusted workspace gets a status message and no process.
+  (`App::workspace_trusted`, T132/T627). An untrusted workspace gets a status
+  message and no process.
+- **An agent works in a local workspace only** (T1094). It is a process on this
+  machine, so in a remote workspace it would get the local folder of the same
+  path, if there is one: `status.acp_local_only` and no process. Opening another
+  folder or a remote workspace stops a running agent, since it works in the old
+  folder and its requests are checked against the open one.
 - The command comes only from the user's `ai_agents` setting. It is split on
   whitespace and executed as argv with no shell.
 - The spawn site (`process.rs`) is behind the `process` feature, which only

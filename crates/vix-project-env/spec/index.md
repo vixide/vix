@@ -98,7 +98,9 @@ the environment. The trust prompt is raised for a workspace that has an
 `.envrc`, a mise config, a `.venv`/`venv`, or `.vix/env.toml`
 (`ScriptTrustPrompt::env`), so such a workspace no longer stays untrusted
 silently. Commands that run on a remote authority are not given the local
-environment (local paths mean nothing there).
+environment (local paths mean nothing there), and none is looked for in a remote
+workspace, so the status bar names none (T1094). Opening another folder resolves
+its environment again, before its language servers start.
 
 ## Applying it
 

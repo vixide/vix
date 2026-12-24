@@ -105,7 +105,7 @@ const LOCAL: &[(&str, usize, &str)] = &[
     (
         "crates/vix-lsp-core/src/file_ops.rs",
         4,
-        "the watched-file scan; still to route (T1094)",
+        "the watched-file scan of a local workspace; a remote one is listed through the authority",
     ),
     (
         "crates/vix-lsp/src/lib.rs",
@@ -145,7 +145,7 @@ const LOCAL: &[(&str, usize, &str)] = &[
     (
         "crates/vix-project-env/src/lib.rs",
         8,
-        "the environment of local commands; still to skip when remote (T1094)",
+        "the environment of local commands; not looked for in a remote workspace",
     ),
     (
         "crates/vix-script/src/catalog.rs",
@@ -231,7 +231,7 @@ const LOCAL: &[(&str, usize, &str)] = &[
     (
         "tui/src/app/acp.rs",
         8,
-        "an ACP agent runs on this machine; still to decide for a remote workspace (T1094)",
+        "an ACP agent runs on this machine, and only in a local workspace",
     ),
     (
         "tui/src/app/crash_report.rs",

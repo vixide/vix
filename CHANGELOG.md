@@ -9,6 +9,9 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Added: quitting while an AI agent is working, or waiting for your answer, asks first and names the agent; staying is the default. A second `Ctrl+Q`, or closing the window again, quits (T1083).
 - Added: **Edit → Copy Location** copies where the selection is, as `src/main.rs:3-5`, and **Edit → Copy with Location** adds the selected text in a code block, ready for a chat, an issue or an assistant (T1084).
 - Fixed: in a remote workspace, cleaning up files before a commit could rewrite a file of the same path on your own computer instead of the remote one, and pasting a copy of a file into its own folder could overwrite an existing remote "copy". Both now look only at the remote side. So do the change gutter against the file on disk, the merge editor and an image saved beside an Org file (T1081).
+- Fixed: opening another project kept the previous project's environment (`.venv`, direnv, mise) active, and left a running agent working in the old folder. The environment is now resolved again and the agent stops (T1094).
+- Changed: in a remote workspace, coding agents (ACP) no longer start, since they would work on a local folder of the same path; no local project environment is shown; and language servers are told about files changed on the remote side, not on your computer (T1094).
+- Added (library): `vix_lsp_core::file_ops::WatchSnapshot::from_files`, and `SCAN_SKIP` is public (T1094).
 - Fixed: the change gutter against the file on disk marked every line of a file that is not UTF-8 as added (T1081).
 - Fixed: a copy of a file is no longer written through a dangling link that has the name of the copy (T1081).
 - Added (library): `vix_fileops::unique_copy_name_by` (T1081).

@@ -198,7 +198,8 @@ overwrite a remote file; the change gutter against the file on disk, the merge
 editor's fallback text, the folder flag sent to language servers with a rename,
 the project files that ask for an extra language server, and an image saved
 beside an Org file. Queued MCP suggestions are now left alone in a remote
-workspace. Still open: T1094.
+workspace, no ACP agent starts there, no project environment is looked for, and
+the files language servers watch are listed on the remote side (T1094).
 
 ### Not done (T710 follow-ups)
 

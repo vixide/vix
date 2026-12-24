@@ -264,6 +264,11 @@ This is the first phase ([`spec/remote-editing`](../../spec/remote-editing/index
   without `rg` reads every file, one round trip each; install `ripgrep`
   there for fast search. Workspace symbol search (`@@` in the
   palette), structural replace and the Org agenda still read every file.
+- Coding agents (**AI → Start Agent**) run on your machine, so they start only in a
+  local workspace. A project environment (`.venv`, direnv, mise) is not looked
+  for in a remote workspace either.
+- Language servers hear about files changed outside Vix that you don't have
+  open within about 30 seconds, instead of 3.
 - Moving a file to the trash needs `gio` or `trash-put` on the remote
   machine; without one, use delete (or set `explorer_delete = "hard"`).
 - Language servers, debug adapters and tasks see the `PATH` of a

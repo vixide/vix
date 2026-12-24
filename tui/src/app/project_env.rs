@@ -37,10 +37,16 @@ impl App {
 
     /// Resolve and publish the environment; returns what was blocked, if
     /// anything, so the caller can say so.
+    ///
+    /// A remote workspace has none (T1094): the detectors read this machine,
+    /// and commands on the remote side are not given an environment from here.
     fn resolve_project_env(&mut self) -> Option<vix_project_env::Source> {
         let user_file = Self::user_env_file();
-        let resolved =
-            vix_project_env::resolve(&self.root, self.workspace_trusted(), user_file.as_deref());
+        let resolved = if crate::authority::current().is_local() {
+            vix_project_env::resolve(&self.root, self.workspace_trusted(), user_file.as_deref())
+        } else {
+            vix_project_env::Resolved::default()
+        };
         self.project_env_source = resolved.env.as_ref().map(|e| e.source);
         self.project_env_extra = resolved
             .env
@@ -51,8 +57,7 @@ impl App {
         resolved.blocked
     }
 
-    /// Startup / trust-accepted variant: no status message unless something
-    /// was activated.
+    /// Startup, project-switch and trust-accepted variant: no status message.
     pub(crate) fn reload_project_env_quietly(&mut self) {
         self.resolve_project_env();
     }

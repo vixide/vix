@@ -393,10 +393,9 @@ impl App {
         if self.acp.is_some() {
             return;
         }
-        // Trust first: an untrusted workspace never gets a process, whatever
+        // Trust first: an untrusted (or remote) workspace never gets a process, whatever
         // else is wrong with the request.
-        if !self.workspace_trusted() {
-            self.status = t!("status.acp_untrusted").to_string();
+        if !self.acp_allowed() {
             return;
         }
         match self.settings.ai_agents.as_slice() {
@@ -441,8 +440,7 @@ impl App {
         if self.acp.is_some() {
             return;
         }
-        if !self.workspace_trusted() {
-            self.status = t!("status.acp_untrusted").to_string();
+        if !self.acp_allowed() {
             return;
         }
         let Some((command, session)) = self.acp_last_session.clone().or_else(|| {
@@ -468,8 +466,7 @@ impl App {
     /// Callers have already checked [`App::workspace_trusted`]; it is checked
     /// again here so no path can reach the spawn without it.
     fn acp_spawn(&mut self, command: &str, resume: Option<&str>) {
-        if !self.workspace_trusted() {
-            self.status = t!("status.acp_untrusted").to_string();
+        if !self.acp_allowed() {
             return;
         }
         let argv: Vec<String> = command.split_whitespace().map(str::to_string).collect();

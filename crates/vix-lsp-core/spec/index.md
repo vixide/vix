@@ -82,7 +82,9 @@ most `SCAN_MAX_ENTRIES` (10 000) directory entries, descends at most
 symlinks, skips `.git`, `.hg`, `.svn`, `target` and `node_modules`, and
 remembers only covered files (mtime and length). `diff_snapshots` yields
 created, changed and deleted files, reporting deletions only when the newer
-walk finished within its budget. Globs use `globset` with `*` not crossing
+walk finished within its budget. `WatchSnapshot::from_files` builds a snapshot
+from a listing made some other way, for the host's remote scan (T1094), which
+prunes `SCAN_SKIP` too. Globs use `globset` with `*` not crossing
 `/`. `initialize` declares all six `workspace.fileOperations` entries and
 `workspace.didChangeWatchedFiles.dynamicRegistration`.
 

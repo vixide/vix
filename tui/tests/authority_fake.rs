@@ -290,3 +290,37 @@ fn the_disk_gutter_compares_with_the_workspaces_file() {
         tab.editor.gutter_marks()
     );
 }
+
+/// An environment is looked for on this machine, so a remote workspace shows
+/// none, whatever the local folder of the same path holds (T1094).
+#[cfg(feature = "git")]
+#[test]
+fn a_remote_workspace_has_no_local_environment() {
+    let work = Twice::new("env", "a.txt", b"mine\n", b"theirs\n");
+    let bin = work.root.join(".venv/bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    std::fs::write(bin.join("python"), "").unwrap();
+    std::fs::write(work.root.join(".venv/pyvenv.cfg"), "").unwrap();
+    let mut app = work.app(Settings::default());
+    app.run_action("project.reload_env");
+    assert_eq!(app.status, "No project environment found");
+}
+
+/// An agent runs on this machine and can't reach remote files (T1094).
+#[cfg(all(feature = "git", feature = "ai"))]
+#[test]
+fn an_agent_does_not_start_in_a_remote_workspace() {
+    let work = Twice::new("agent", "a.txt", b"mine\n", b"theirs\n");
+    let mut settings = Settings::default();
+    settings.ai_agents = vec!["/nonexistent/agent".to_string()];
+    let mut app = work.app(settings);
+    for action in ["ai.agent_start", "ai.agent_resume"] {
+        app.status.clear();
+        app.run_action(action);
+        assert_eq!(
+            app.status, "Agents run on this machine. Open a local workspace to start one.",
+            "{action}"
+        );
+    }
+    assert!(!app.acp_running());
+}
