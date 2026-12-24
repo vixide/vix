@@ -60,8 +60,13 @@ it on), the commit prompt's Enter first cleans up the staged files, as the
    with an edit) and, unless Prettier formatted it, its formatting, one file
    at a time; the tab is written and staged again when they changed it. A step
    with no answer in 3 seconds is skipped (a formatter with nothing to change
-   sends no edits), and a second commit while this runs is refused. Files not
-   open in a tab get no language-server step.
+   sends no edits), and a second commit while this runs is refused. A file
+   that is **not open** gets the same steps (T946) when its language server is
+   already running and ready: Vix opens it in a tab for the steps
+   (`textDocument/didOpen`), writes and stages it as above, and closes the tab
+   again (`didClose`), leaving the active tab and the closed tabs as they were.
+   A commit does not start a server or wait for one that is still indexing, so
+   such a file is then committed with step 2 only.
 4. Messages lists the files the cleanup changed (or says nothing changed) and
    the skipped ones; then the commit runs as before.
 
@@ -73,6 +78,7 @@ runs with what was staged. Code: `tui/src/app/commit_cleanup.rs`
 `tui/src/app/commit_cleanup/tests.rs::organize_imports_then_formatting_land_before_the_commit`,
 `tui/src/app/commit_cleanup/tests.rs::a_server_that_does_not_answer_is_skipped_and_a_late_reply_changes_nothing`,
 `tui/src/app/commit_cleanup/tests.rs::a_file_with_unsaved_edits_is_skipped_and_its_clean_open_tab_is_reloaded`,
+`tui/src/app/commit_cleanup/tests.rs::a_staged_file_that_is_not_open_is_organized_and_formatted_by_a_running_server`,
 `crates/vix-git/src/lib.rs::cleanup_targets_skip_partly_staged_deleted_and_unstaged_files`.
 
 ## Changelists (T941)

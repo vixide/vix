@@ -5,10 +5,12 @@
 //!
 //! Each file gets Code Cleanup's whitespace pass (`vix_textops::cleanup`) and,
 //! when `save.prettier_languages` lists its language, Prettier, straight on
-//! disk. A file open in a clean tab whose language server is running then gets
-//! that server's organize imports (`source.organizeImports`) and, unless
+//! disk. A file open in a clean tab whose language server is configured then
+//! gets that server's organize imports (`source.organizeImports`) and, unless
 //! Prettier owns it, its formatting, one file at a time; a step that gets no
-//! answer within [`STEP_TIMEOUT`] is skipped. A staged file that also has
+//! answer within [`STEP_TIMEOUT`] is skipped. So does a file that is not open,
+//! in a tab opened for the cleanup and closed after it (T946), when its server
+//! is already running and ready. A staged file that also has
 //! unstaged changes is skipped whole (cleaning it would stage the unstaged
 //! hunks), and so is one with unsaved edits in a tab.
 //!
@@ -34,6 +36,7 @@ use vix_format_tool::prettier::{self, PrettierError};
 
 use super::App;
 use super::ide_parity::CodeActionIntent;
+use crate::geo::Geo as _;
 
 /// How long one language-server step (organize imports, formatting) may take
 /// before the cleanup moves on without it.
@@ -50,6 +53,8 @@ pub(crate) struct LspFile {
     before: String,
     /// Whether to ask the server to format it (Prettier did not).
     format: bool,
+    /// Not open in a tab: opened for its steps and closed after them (T946).
+    borrow: bool,
 }
 
 /// Which language-server step a file is in.
@@ -167,16 +172,58 @@ impl App {
                 cc.note_changed(rel);
             }
         }
-        if let Some(i) = tab
-            && let Some(tab_path) = self.editor.tabs.get(i).and_then(|t| t.path.clone())
-            && self.lsp.handles(&tab_path)
-        {
+        let tab_path = tab
+            .and_then(|i| self.editor.tabs.get(i))
+            .and_then(|t| t.path.clone());
+        // One that is not open is worth it only when its server can answer
+        // now: a commit does not start one, or wait for one to index.
+        let served = match &tab_path {
+            Some(p) => self.lsp.handles(p),
+            None => self.lsp.readiness(&path) == crate::lsp::Readiness::Ready,
+        };
+        if served {
             cc.queue.push_back(LspFile {
-                path: tab_path,
+                borrow: tab_path.is_none(),
+                path: tab_path.unwrap_or(path),
                 rel: rel.to_string(),
                 before: text,
                 format: !prettier_owned,
             });
+        }
+    }
+
+    /// The tab for `file`'s steps: its own, or one opened for them.
+    fn cleanup_tab(&mut self, file: &mut LspFile) -> Option<usize> {
+        if let Some(idx) = self.tab_for_path(&file.path) {
+            // Opened by the user since: not ours to close.
+            file.borrow = false;
+            return Some(idx);
+        }
+        if !file.borrow || self.editor.open(&file.path, false).is_err() {
+            return None;
+        }
+        // Edits come back under the tab's own (canonical) path.
+        file.path = self.editor.active_tab()?.path.clone()?;
+        Some(self.editor.active)
+    }
+
+    /// Close the tab [`App::cleanup_tab`] opened for `file`. It was never the
+    /// user's, so it does not join the closed tabs that can be reopened.
+    fn return_cleanup_tab(&mut self, file: &LspFile) {
+        if file.borrow
+            && let Some(idx) = self.tab_for_path(&file.path)
+        {
+            let active = std::mem::replace(&mut self.editor.active, idx);
+            if let Some(path) = self.editor.close_active() {
+                self.lsp_close(&path);
+            }
+            // Tabs after it moved down by one.
+            let active = if active > idx {
+                active.minus(1)
+            } else {
+                active
+            };
+            self.editor.active = active.min(self.editor.tabs.len().minus(1));
         }
     }
 
@@ -217,12 +264,12 @@ impl App {
             if cc.current.is_some() {
                 return;
             }
-            let Some(file) = cc.queue.pop_front() else {
+            let Some(mut file) = cc.queue.pop_front() else {
                 self.finish_commit_cleanup();
                 return;
             };
             // The tab may have closed, or been edited, while earlier files ran.
-            let Some(idx) = self.tab_for_path(&file.path) else {
+            let Some(idx) = self.cleanup_tab(&mut file) else {
                 continue;
             };
             let dirty = self.editor.tabs.get(idx).is_some_and(|t| t.dirty);
@@ -351,6 +398,7 @@ impl App {
                 cc.note_changed(&file.rel);
             }
         }
+        self.return_cleanup_tab(file);
         self.advance_commit_cleanup();
     }
 
