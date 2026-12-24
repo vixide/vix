@@ -6,6 +6,12 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Added: Rust help also works in a project whose pinned toolchain has no `rust-analyzer`: Vix then uses the one of the `stable` toolchain, says so, and still names the command that installs the matching one (T1101).
+- Changed: while you type, Vix no longer asks rust-analyzer for code lenses and diagnostics again at every key but once you pause, about half the requests in all, and it cancels a request that a newer one replaces (T1100).
+- Fixed: a code lens no longer disappears for a moment, moving the lines below it, each time the language server refreshes it (T1100).
+- Fixed: opening a Rust file with inlay hints on could show "Invalid offset" on the status line and no hints; "content modified" from a server is no longer shown as an error while you type (T1100).
+- Added (library): `LspEvent::ServerFromOtherToolchain` in `vix-lsp` (T1101).
+
 ## [3.5.1] - 2026-12-24
 
 Update if you use Org notes or edit `config.toml` by hand: earlier versions

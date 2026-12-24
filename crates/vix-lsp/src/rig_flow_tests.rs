@@ -213,8 +213,18 @@ fn the_servers_refresh_request_is_acknowledged_and_repulls_every_open_document()
     rig.lsp.did_open(&PathBuf::from("/proj/b.rs"), "b");
     rig.sent();
     rig.deliver(json!({"jsonrpc": "2.0", "id": 77, "method": "workspace/diagnostic/refresh"}));
+    rig.deliver(json!({"jsonrpc": "2.0", "id": 78, "method": "workspace/diagnostic/refresh"}));
+    // Two requests in a row (rust-analyzer sends one per keystroke) make one
+    // round of pulls, after the debounce.
+    assert_eq!(
+        rig.sent(),
+        [77, 78].map(|id| json!({"jsonrpc": "2.0", "id": id, "result": null}))
+    );
+    for due in rig.lsp.pull_due.values_mut() {
+        *due = Instant::now();
+    }
+    rig.lsp.poll();
     let sent = rig.sent();
-    assert_eq!(sent[0], json!({"jsonrpc": "2.0", "id": 77, "result": null}));
     let pulls: Vec<&Value> = sent
         .iter()
         .filter(|m| m["method"] == "textDocument/diagnostic")
@@ -224,6 +234,22 @@ fn the_servers_refresh_request_is_acknowledged_and_repulls_every_open_document()
         pulls[0]["params"]["textDocument"]["uri"].as_str()
             < pulls[1]["params"]["textDocument"]["uri"].as_str()
     );
+}
+
+#[test]
+fn a_pull_the_server_gave_up_is_sent_again_unless_it_says_not_to() {
+    for (data, again) in [
+        (json!(null), true),
+        (json!({"retriggerRequest": true}), true),
+        (json!({"retriggerRequest": false}), false),
+    ] {
+        let mut rig = started(&json!({"diagnosticProvider": {}}));
+        let id = *rig.server().pending.keys().next().expect("pull");
+        let error = json!({"code": -32802, "message": "server cancelled", "data": data});
+        let events = rig.deliver(json!({"jsonrpc": "2.0", "id": id, "error": error}));
+        assert!(events.is_empty());
+        assert_eq!(!rig.lsp.pull_due.is_empty(), again, "{data}");
+    }
 }
 
 #[test]
@@ -824,7 +850,12 @@ fn a_missing_rustup_component_is_reported_with_its_install_command() {
         "error: Unknown binary 'sleep' in official toolchain".into(),
     );
     rig.crash();
-    let events = rig.lsp.poll();
+    // T1101: rustup is asked for another toolchain's first.
+    let mut events = rig.lsp.poll();
+    while rig.lsp.busy() {
+        events.extend(rig.lsp.poll());
+        std::thread::yield_now();
+    }
     assert!(matches!(events.as_slice(),
         [LspEvent::ServerNotInstalled { language_id, install }]
             if language_id == LANG && install == "rustup component add sleep"));

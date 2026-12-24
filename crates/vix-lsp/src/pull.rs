@@ -8,7 +8,8 @@ use std::time::{Duration, Instant};
 use serde_json::Value;
 use vix_lsp_core::message::{self, DiagnosticReport};
 
-use crate::{Lsp, LspEvent, Pending, Target, canonical, report_items, uri_to_path};
+use crate::replace::{SERVER_CANCELLED, error_code};
+use crate::{Lsp, LspEvent, Pending, canonical, report_items, uri_to_path};
 
 /// How long after the last `didChange` to a document its pull is sent, so a
 /// burst of keystrokes sends one request.
@@ -23,22 +24,18 @@ impl Lsp {
         let Some(server) = self.servers.get_mut(lang) else {
             return;
         };
-        let Some(&version) = server.docs.get(uri) else {
+        if !server.docs.contains_key(uri) {
             return;
-        };
+        }
         let previous = server.diagnostic_result_ids.get(uri).map(String::as_str);
         let params = message::document_diagnostic_params(uri, previous);
-        let id = server.alloc_id();
-        server.pending.insert(id, Pending::DocumentDiagnostics);
-        server.targets.insert(
-            id,
-            Target {
-                path: uri_to_path(uri),
-                uri: uri.to_string(),
-                version,
-            },
+        server.ask(
+            Pending::DocumentDiagnostics,
+            "textDocument/diagnostic",
+            uri,
+            Some(&uri_to_path(uri)),
+            &params,
         );
-        server.send(message::request(id, "textDocument/diagnostic", &params));
     }
 
     /// Pull `uri`'s diagnostics from `lang` once [`PULL_DEBOUNCE`] has passed
@@ -53,20 +50,50 @@ impl Lsp {
             .insert((lang.to_string(), uri.to_string()), due);
     }
 
-    /// Pull every document open on `lang` (after `initialize`, and on
-    /// `workspace/diagnostic/refresh`).
+    /// Pull every document open on `lang` now (after `initialize`).
     pub(crate) fn pull_all_open(&mut self, lang: &str) {
-        let Some(server) = self.servers.get(lang) else {
-            return;
-        };
-        if !server.diagnostic_provider {
-            return;
-        }
-        let mut uris: Vec<String> = server.docs.keys().cloned().collect();
-        uris.sort();
-        for uri in uris {
+        for uri in self.pullable(lang) {
             self.pull_diagnostics(lang, &uri);
         }
+    }
+
+    /// Pull every document open on `lang` within [`PULL_DEBOUNCE`] (on
+    /// `workspace/diagnostic/refresh`). A pull already scheduled keeps its
+    /// time, so a server that asks at every keystroke (rust-analyzer does)
+    /// causes one pull per pause, and one that asks all the time still gets
+    /// its pulls.
+    pub(crate) fn schedule_all_open(&mut self, lang: &str) {
+        for uri in self.pullable(lang) {
+            self.schedule_pull_unless_due(lang, &uri);
+        }
+    }
+
+    /// The server gave up a pull of `uri` (`ServerCancelled`): ask again after
+    /// the debounce, unless it says not to (`retriggerRequest: false`).
+    pub(crate) fn pull_again_if_given_up(&mut self, lang: &str, uri: &str, msg: &Value) {
+        let again = msg.pointer("/error/data/retriggerRequest");
+        if error_code(msg) == Some(SERVER_CANCELLED) && again != Some(&Value::Bool(false)) {
+            self.schedule_pull_unless_due(lang, uri);
+        }
+    }
+
+    /// Schedule a pull of `uri` unless one is scheduled already.
+    fn schedule_pull_unless_due(&mut self, lang: &str, uri: &str) {
+        let key = (lang.to_string(), uri.to_string());
+        if !self.pull_due.contains_key(&key) {
+            self.schedule_pull(lang, uri);
+        }
+    }
+
+    /// The documents open on `lang`, in order, when it offers pulls.
+    fn pullable(&self, lang: &str) -> Vec<String> {
+        let mut uris: Vec<String> = self
+            .servers
+            .get(lang)
+            .filter(|server| server.diagnostic_provider)
+            .map_or_default(|server| server.docs.keys().cloned().collect());
+        uris.sort();
+        uris
     }
 
     /// Send every debounced pull whose time has come (called by [`Lsp::poll`]).

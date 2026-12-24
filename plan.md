@@ -1117,6 +1117,24 @@ exposed to the same fault. Full study:
 Not adopted: a 1:1 clone of VS Code, wide release of an untested platform, and
 benchmark times from a busy machine.
 
+## Lessons from c1ph3r-1337/rscode (assessed 2026-12-24)
+
+[c1ph3r-1337/rscode](https://github.com/c1ph3r-1337/rscode) is a small editor for
+Rust projects on GPUI, unrelated to the RSCode above. Vix does far more, but this
+project treats rust-analyzer better in two ways, and its quick first window raises
+a question about `vix-gpui`. Full study:
+[`spec/lessons/c1ph3r-1337/rscode`](spec/lessons/c1ph3r-1337/rscode/index.md).
+
+| Takeaway | Where it fits | Tasks |
+| --- | --- | --- |
+| Tell a language server to drop a request that a newer one replaces | `vix-lsp` | T1100 |
+| Use another toolchain's rust-analyzer when the pinned one has none | `vix-lsp`, `tui/src/app` | T1101 |
+| Find where `vix-gpui`'s first second goes | `gui/vix-gpui`, `docs/performance` | T1102 |
+
+Order: T1101 (small, and helps in the first hour), T1100, then T1102 on a quiet
+machine together with T951. Not adopted: reading a broken settings file as empty,
+saving straight over a file, and benchmark pictures without a script.
+
 ## Sequencing & dependencies
 
 - Phase 0 first, in full — it is cheap (~days) and everything else leans on

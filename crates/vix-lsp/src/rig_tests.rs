@@ -59,6 +59,7 @@ fn blank_server(wtx: Sender<Vec<u8>>, rx: Receiver<Incoming>, ready: bool) -> Se
         next_id: INITIALIZE_ID + 1,
         pending: HashMap::new(),
         targets: HashMap::new(),
+        latest: HashMap::new(),
         docs: HashMap::new(),
         texts: HashMap::new(),
         sync: SyncKind::Full,

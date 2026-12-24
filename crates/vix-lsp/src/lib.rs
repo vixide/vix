@@ -30,12 +30,14 @@ pub mod ghost;
 mod hierarchy;
 pub mod inline;
 mod pull;
+mod replace;
 #[cfg(test)]
 mod rig_flow_tests;
 #[cfg(test)]
 mod rig_requests_tests;
 #[cfg(test)]
 mod rig_tests;
+mod toolchain;
 
 pub use hierarchy::{HierarchyDirection, HierarchyItem};
 
@@ -61,7 +63,7 @@ use vix_settings::LspServer as ServerConfig;
 const INITIALIZE_ID: i64 = 1;
 
 /// What a pending request's response should drive once it arrives.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 enum Pending {
     /// `textDocument/hover`.
     Hover,
@@ -398,9 +400,19 @@ pub enum LspEvent {
     /// is dead until the next explicit `did_open` (e.g. closing and
     /// reopening a file).
     ServerCrashed(String),
+    /// The toolchain in use lacks this server, so the one of another
+    /// installed rustup toolchain was started instead (T1101).
+    ServerFromOtherToolchain {
+        /// The configured language id.
+        language_id: String,
+        /// The toolchain the running server belongs to, `stable`.
+        toolchain: String,
+        /// The command that installs the server for the toolchain in use.
+        install: String,
+    },
     /// A server's command exists but is not really installed: today, a
-    /// rustup proxy (`~/.cargo/bin/rust-analyzer`) for a component the
-    /// toolchain lacks, which exits at once saying so. It is not respawned;
+    /// rustup proxy (`~/.cargo/bin/rust-analyzer`) for a component neither
+    /// the toolchain nor `stable` has. It is not respawned;
     /// `install` is the command that installs it.
     ServerNotInstalled {
         /// The configured language id.
@@ -630,24 +642,6 @@ pub fn document_language_id(language_id: &str) -> &str {
         .map_or(language_id, |(language, _)| language)
 }
 
-/// The rustup component `program` names, if `stderr` shows `program` is a
-/// rustup proxy whose toolchain lacks it. rustup says either
-/// `error: Unknown binary 'rust-analyzer' in official toolchain '…'` or
-/// `error: 'rust-analyzer' is not installed for the toolchain '…'`; both
-/// quote the binary's name.
-fn missing_rustup_component<'a>(
-    stderr: impl IntoIterator<Item = &'a str>,
-    program: &str,
-) -> Option<String> {
-    let name = Path::new(program).file_stem()?.to_str()?;
-    let unknown = format!("Unknown binary '{name}'");
-    let missing = format!("'{name}' is not installed for the toolchain");
-    stderr
-        .into_iter()
-        .any(|line| line.contains(&unknown) || line.contains(&missing))
-        .then(|| name.to_string())
-}
-
 /// Ensure no language server subprocess is orphaned if a [`Server`] is dropped
 /// without an explicit [`Lsp::shutdown`].
 impl Drop for Server {
@@ -684,6 +678,8 @@ struct Server {
     /// For the in-flight edit-returning requests, the document and version
     /// each was made against (T652), keyed like `pending`.
     targets: HashMap<i64, Target>,
+    /// The last request sent of each replaceable kind, per document (T1100).
+    latest: HashMap<(Pending, String), i64>,
     /// Open documents, `uri` → last sent version.
     docs: HashMap<String, i64>,
     /// Open documents, `uri` → the text this server last received (T615),
@@ -825,6 +821,8 @@ pub struct Lsp {
     pull_due: HashMap<(String, String), Instant>,
     /// How many `will*Files` replies are still owed (T623).
     rename_waiting: usize,
+    /// Servers taken from another rustup toolchain (T1101).
+    fallback: toolchain::Fallback,
 }
 
 /// How many times [`Lsp::poll`] auto-respawns a crashed server, consecutively
@@ -857,6 +855,7 @@ impl Lsp {
             failed: HashSet::new(),
             pull_due: HashMap::new(),
             rename_waiting: 0,
+            fallback: toolchain::Fallback::default(),
         }
     }
 
@@ -942,6 +941,7 @@ impl Lsp {
             }
             let log = self.log_for(&lang);
             log_push(&log, "--- restarted ---".to_string());
+            self.fallback.forget(&lang);
             for per_lang in self.raw_diagnostics.values_mut() {
                 per_lang.remove(&config.language_id);
             }
@@ -1184,7 +1184,8 @@ impl Lsp {
     /// event loop should tick faster to deliver the response promptly.
     #[must_use]
     pub fn busy(&self) -> bool {
-        !self.pull_due.is_empty()
+        self.fallback.looking()
+            || !self.pull_due.is_empty()
             || self
                 .servers
                 .values()
@@ -1195,6 +1196,7 @@ impl Lsp {
     /// not be spawned.
     fn ensure_server(&mut self, config: &ServerConfig) -> Option<&mut Server> {
         if !self.servers.contains_key(&config.language_id) {
+            let config = &self.fallback.command_for(config)?;
             let log = self.log_for(&config.language_id);
             let Some(server) = spawn(config, &self.folder_pairs(), &log) else {
                 self.mark_failed(&config.language_id, ServerError::SpawnFailed);
@@ -1297,6 +1299,7 @@ impl Lsp {
                 server.texts.remove(&uri);
                 server.semantic_results.remove(&uri);
                 server.diagnostic_result_ids.remove(&uri);
+                server.latest.retain(|(_, u), _| *u != uri);
                 server.send(message::notification(
                     "textDocument/didClose",
                     &message::did_close_params(&uri),
@@ -1321,13 +1324,13 @@ impl Lsp {
             if !server.docs.contains_key(&uri) {
                 continue; // only query open documents
             }
-            let id = server.alloc_id();
-            server.pending.insert(id, kind);
-            server.send(message::request(
-                id,
+            server.ask(
+                kind,
                 method,
+                &uri,
+                None,
                 &message::position_params(&uri, line, character),
-            ));
+            );
         }
     }
 
@@ -1421,9 +1424,9 @@ impl Lsp {
             let Some(server) = self.servers.get_mut(&config.language_id) else {
                 continue;
             };
-            let Some(&version) = server.docs.get(&uri) else {
+            if !server.docs.contains_key(&uri) {
                 continue;
-            };
+            }
             if !server
                 .on_type_triggers
                 .iter()
@@ -1431,22 +1434,14 @@ impl Lsp {
             {
                 continue;
             }
-            let id = server.alloc_id();
-            server.pending.insert(id, Pending::Formatting);
-            server.targets.insert(
-                id,
-                Target {
-                    path: path.to_path_buf(),
-                    uri: uri.clone(),
-                    version,
-                },
-            );
             let params = message::on_type_formatting_params(&uri, line, character, ch, tab_size);
-            server.send(message::request(
-                id,
+            server.ask(
+                Pending::Formatting,
                 "textDocument/onTypeFormatting",
+                &uri,
+                Some(path),
                 &params,
-            ));
+            );
         }
     }
 
@@ -1508,13 +1503,13 @@ impl Lsp {
             if !server.docs.contains_key(&uri) {
                 continue;
             }
-            let id = server.alloc_id();
-            server.pending.insert(id, Pending::References);
-            server.send(message::request(
-                id,
+            server.ask(
+                Pending::References,
                 "textDocument/references",
+                &uri,
+                None,
                 &message::reference_params(&uri, line, character, true),
-            ));
+            );
         }
     }
 
@@ -1589,29 +1584,21 @@ impl Lsp {
             let Some(server) = self.servers.get_mut(&config.language_id) else {
                 continue;
             };
-            let Some(&version) = server.docs.get(&uri) else {
+            if !server.docs.contains_key(&uri) {
                 continue;
-            };
+            }
             // Before `initialize` finishes the capability is unknown; ask
             // anyway (queued) -- an unsupported request fails silently.
             if server.ready && server.code_lens == LensSupport::None {
                 continue;
             }
-            let id = server.alloc_id();
-            server.pending.insert(id, Pending::CodeLensAuto);
-            server.targets.insert(
-                id,
-                Target {
-                    path: path.to_path_buf(),
-                    uri: uri.clone(),
-                    version,
-                },
-            );
-            server.send(message::request(
-                id,
+            server.ask(
+                Pending::CodeLensAuto,
                 "textDocument/codeLens",
+                &uri,
+                Some(path),
                 &message::text_document_params(&uri),
-            ));
+            );
             sent = true;
         }
         sent
@@ -1629,9 +1616,9 @@ impl Lsp {
             let Some(server) = self.servers.get_mut(&config.language_id) else {
                 continue;
             };
-            let Some(&version) = server.docs.get(&uri) else {
+            if !server.docs.contains_key(&uri) {
                 continue;
-            };
+            }
             // Before `initialize` finishes the capabilities are unknown, so
             // nothing is asked (the host retries).
             if !server.ready {
@@ -1652,21 +1639,13 @@ impl Lsp {
                 if !server.capabilities.iter().any(|n| n == cap) {
                     continue;
                 }
-                let id = server.alloc_id();
-                server.pending.insert(id, kind);
-                server.targets.insert(
-                    id,
-                    Target {
-                        path: path.to_path_buf(),
-                        uri: uri.clone(),
-                        version,
-                    },
-                );
-                server.send(message::request(
-                    id,
+                server.ask(
+                    kind,
                     method,
+                    &uri,
+                    Some(path),
                     &message::text_document_params(&uri),
-                ));
+                );
                 sent = true;
             }
         }
@@ -1688,27 +1667,19 @@ impl Lsp {
             let Some(server) = self.servers.get_mut(&config.language_id) else {
                 continue;
             };
-            let Some(&version) = server.docs.get(&uri) else {
+            if !server.docs.contains_key(&uri) {
                 continue;
-            };
+            }
             if !server.ready || !server.capabilities.iter().any(|n| n == "color") {
                 continue;
             }
-            let id = server.alloc_id();
-            server.pending.insert(id, Pending::ColorPresentation);
-            server.targets.insert(
-                id,
-                Target {
-                    path: path.to_path_buf(),
-                    uri: uri.clone(),
-                    version,
-                },
-            );
-            server.send(message::request(
-                id,
+            server.ask(
+                Pending::ColorPresentation,
                 "textDocument/colorPresentation",
+                &uri,
+                Some(path),
                 &vix_lsp_core::document_extras::color_presentation_params(&uri, color),
-            ));
+            );
             return true;
         }
         false
@@ -1739,20 +1710,16 @@ impl Lsp {
             if server.code_lens != LensSupport::Resolve {
                 continue;
             }
-            let Some(&version) = server.docs.get(&uri) else {
+            if !server.docs.contains_key(&uri) {
                 continue;
-            };
-            let id = server.alloc_id();
-            server.pending.insert(id, Pending::CodeLensResolve);
-            server.targets.insert(
-                id,
-                Target {
-                    path: path.to_path_buf(),
-                    uri,
-                    version,
-                },
+            }
+            server.ask(
+                Pending::CodeLensResolve,
+                "codeLens/resolve",
+                &uri,
+                Some(path),
+                lens,
             );
-            server.send(message::request(id, "codeLens/resolve", lens));
             return true;
         }
         false
@@ -1863,27 +1830,19 @@ impl Lsp {
             let Some(server) = self.servers.get_mut(&config.language_id) else {
                 continue;
             };
-            let Some(&version) = server.docs.get(&uri) else {
+            if !server.docs.contains_key(&uri) {
                 continue;
-            };
+            }
             if !server.ready || !server.capabilities.iter().any(|n| n == "inlineCompletion") {
                 continue;
             }
-            let id = server.alloc_id();
-            server.pending.insert(id, Pending::InlineCompletion);
-            server.targets.insert(
-                id,
-                Target {
-                    path: path.to_path_buf(),
-                    uri: uri.clone(),
-                    version,
-                },
-            );
-            server.send(message::request(
-                id,
+            server.ask(
+                Pending::InlineCompletion,
                 "textDocument/inlineCompletion",
+                &uri,
+                Some(path),
                 &vix_lsp_core::inline_completion::params(&uri, line, character, automatic),
-            ));
+            );
         }
     }
 
@@ -2160,9 +2119,9 @@ impl Lsp {
             if server.semantic_tokens_legend.is_empty() {
                 continue;
             }
-            let Some(&version) = server.docs.get(&uri) else {
+            if !server.docs.contains_key(&uri) {
                 continue;
-            };
+            }
             let (method, kind, params) = match (visible, server.semantic_results.get(&uri)) {
                 (Some(range), _) if server.semantic_support.range => (
                     "textDocument/semanticTokens/range",
@@ -2180,17 +2139,7 @@ impl Lsp {
                     message::text_document_params(&uri),
                 ),
             };
-            let id = server.alloc_id();
-            server.pending.insert(id, kind);
-            server.targets.insert(
-                id,
-                Target {
-                    path: path.to_path_buf(),
-                    uri: uri.clone(),
-                    version,
-                },
-            );
-            server.send(message::request(id, method, &params));
+            server.ask(kind, method, &uri, Some(path), &params);
         }
     }
 
@@ -2296,9 +2245,7 @@ impl Lsp {
             if !server.docs.contains_key(&uri) {
                 continue;
             }
-            let id = server.alloc_id();
-            server.pending.insert(id, kind);
-            server.send(message::request(id, method, &params(&uri)));
+            server.ask(kind, method, &uri, None, &params(&uri));
         }
     }
 
@@ -2318,20 +2265,10 @@ impl Lsp {
             let Some(server) = self.servers.get_mut(&config.language_id) else {
                 continue;
             };
-            let Some(&version) = server.docs.get(&uri) else {
+            if !server.docs.contains_key(&uri) {
                 continue;
-            };
-            let id = server.alloc_id();
-            server.pending.insert(id, kind);
-            server.targets.insert(
-                id,
-                Target {
-                    path: path.to_path_buf(),
-                    uri: uri.clone(),
-                    version,
-                },
-            );
-            server.send(message::request(id, method, &params(&uri)));
+            }
+            server.ask(kind, method, &uri, Some(path), &params(&uri));
         }
     }
 
@@ -2359,6 +2296,7 @@ impl Lsp {
     pub fn poll(&mut self) -> Vec<LspEvent> {
         let mut events = Vec::new();
         self.send_due_pulls();
+        self.poll_fallback(&mut events);
         let langs: Vec<String> = self.servers.keys().cloned().collect();
         for lang in langs {
             // Drain this server's channel into owned messages first, so the
@@ -2435,12 +2373,7 @@ impl Lsp {
         if survived_a_while {
             self.restart_attempts.remove(lang);
         }
-        if let Some(install) = self.install_hint(lang) {
-            self.mark_failed(lang, ServerError::NotInstalled(install.clone()));
-            events.push(LspEvent::ServerNotInstalled {
-                language_id: lang.to_string(),
-                install,
-            });
+        if self.look_for_fallback(lang, open_docs) {
             return;
         }
         self.last_errors
@@ -2462,6 +2395,7 @@ impl Lsp {
             return;
         };
         let log = self.log_for(lang);
+        let config = self.fallback.command_for(&config).unwrap_or(config);
         let Some(new_server) = spawn(&config, &self.folder_pairs(), &log) else {
             self.mark_failed(lang, ServerError::SpawnFailed);
             events.push(LspEvent::ServerCrashed(lang.to_string()));
@@ -2491,12 +2425,13 @@ impl Lsp {
                 return;
             }
             if method == "workspace/diagnostic/refresh" {
-                // T619: acknowledge, then re-pull every open document.
+                // T619: acknowledge, then re-pull every open document after a
+                // pause: rust-analyzer sends one per keystroke (T1100).
                 if let Some(server) = self.servers.get_mut(lang) {
                     let id = msg.get("id").cloned().unwrap_or(Value::Null);
                     server.write_now(&json!({ "jsonrpc": "2.0", "id": id, "result": null }));
                 }
-                self.pull_all_open(lang);
+                self.schedule_all_open(lang);
                 return;
             }
             if method == "workspace/applyEdit" {
@@ -2594,7 +2529,7 @@ impl Lsp {
         // last use.
         let semantic_tokens_legend = server.semantic_tokens_legend.clone();
         let Some(result) = msg.get("result") else {
-            self.error_reply(lang, kind, msg, events);
+            self.error_reply(lang, kind, target.as_ref(), msg, events);
             return;
         };
         // `null` here is meaningful for `PrepareRename` (T134 audit): the
@@ -2707,7 +2642,14 @@ impl Lsp {
     /// `kind` from server `lang`: surfaced to the host, unless the request is
     /// optional or ambient. Split out of [`Lsp::handle_response`] to keep that
     /// within the line limit.
-    fn error_reply(&mut self, lang: &str, kind: Pending, msg: &Value, events: &mut Vec<LspEvent>) {
+    fn error_reply(
+        &mut self,
+        lang: &str,
+        kind: Pending,
+        target: Option<&(Target, bool)>,
+        msg: &Value,
+        events: &mut Vec<LspEvent>,
+    ) {
         // T123 audit: a JSON-RPC `error` object here used to be
         // silently dropped -- a failed rename/code-action/format/…
         // just appeared to do nothing. Surface the server's own
@@ -2736,7 +2678,11 @@ impl Lsp {
         // the baseline, so a server without support (or a transient
         // failure) shouldn't interrupt the user with an error.
         // T726: background lens refreshes and resolves are ambient too.
-        if kind.is_ambient() {
+        if let (Pending::DocumentDiagnostics, Some((t, true))) = (kind, target) {
+            self.pull_again_if_given_up(lang, &t.uri, msg);
+        }
+        // T1100: nor is a request that a newer one or an edit overtook an error.
+        if kind.is_ambient() || kind.overtaken(msg) {
             return;
         }
         if let Some(error) = msg.get("error") {
@@ -3081,25 +3027,6 @@ impl Lsp {
         server.write_now(&json!({ "jsonrpc": "2.0", "id": id, "result": result }));
     }
 
-    /// The install command for `lang`'s server if its stderr says its
-    /// command is a rustup proxy for a missing component
-    /// ([`missing_rustup_component`]).
-    fn install_hint(&self, lang: &str) -> Option<String> {
-        let program = self
-            .configs
-            .iter()
-            .find(|c| c.language_id == lang)?
-            .command
-            .first()?
-            .clone();
-        let log = self.logs.get(lang)?;
-        let lines = log
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        missing_rustup_component(lines.iter().map(String::as_str), &program)
-            .map(|component| format!("rustup component add {component}"))
-    }
-
     /// Record `error` for `lang` and mark it failed (it stays down until a
     /// restart or a later successful spawn).
     fn mark_failed(&mut self, lang: &str, error: ServerError) {
@@ -3332,6 +3259,7 @@ fn spawn(config: &ServerConfig, folders: &[(String, String)], log: &LogBuf) -> O
         next_id: INITIALIZE_ID + 1,
         pending: HashMap::new(),
         targets: HashMap::new(),
+        latest: HashMap::new(),
         docs: HashMap::new(),
         texts: HashMap::new(),
         sync: SyncKind::Full,
@@ -3824,37 +3752,6 @@ mod tests {
         assert_eq!(document_language_id("python:ruff"), "python");
         assert_eq!(document_language_id("python"), "python");
         assert_eq!(document_language_id("a:b:c"), "a");
-    }
-
-    #[test]
-    fn a_rustup_proxy_without_its_component_is_recognised() {
-        // rustup before 1.28 and after, verbatim.
-        let old = [
-            "error: Unknown binary 'rust-analyzer' in official toolchain 'stable-aarch64-apple-darwin'.",
-        ];
-        let new = [
-            "error: 'rust-analyzer' is not installed for the toolchain 'stable-x86_64-unknown-linux-gnu'.",
-            "To install, run `rustup component add rust-analyzer`",
-        ];
-        for log in [&old[..], &new[..]] {
-            assert_eq!(
-                missing_rustup_component(log.iter().copied(), "rust-analyzer"),
-                Some("rust-analyzer".into())
-            );
-            assert_eq!(
-                missing_rustup_component(log.iter().copied(), "/home/me/.cargo/bin/rust-analyzer"),
-                Some("rust-analyzer".into())
-            );
-        }
-        // Another program, or an ordinary crash, is not this.
-        assert_eq!(missing_rustup_component(old.iter().copied(), "gopls"), None);
-        assert_eq!(
-            missing_rustup_component(
-                ["thread 'main' panicked at src/main.rs:1:1"],
-                "rust-analyzer"
-            ),
-            None
-        );
     }
 
     #[test]

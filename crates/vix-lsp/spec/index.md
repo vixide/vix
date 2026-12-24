@@ -169,12 +169,12 @@ a keybinding, or an automatic trigger), not just present unused in
 | Find References | `lsp.references` (Tools → Language Server) | Every reference across the workspace, not just the current file. |
 | Rename | `lsp.rename` | Sends `textDocument/prepareRename` first (T134): a server-validated "not renameable here" shows a status message instead of opening a prompt that would only fail, and a server-supplied placeholder seeds the prompt when one is given. A server with no `prepareRename` support falls back to the pre-T134 behavior (host's own word-under-cursor guess) rather than erroring. Applies the resulting `workspace/applyEdit` across every affected file. |
 | Code Actions | `lsp.code_action` | Quick-fixes and refactors offered at the cursor/selection; a command-only action executes via `workspace/executeCommand`. `p` previews the edit as a diff with the edit pending behind it; see "Workspace edits (T819)". The client declares `codeActionLiteralSupport` (every kind Vix lists) and `isPreferredSupport`, and the request's `context.diagnostics` are the overlapping diagnostics exactly as the server sent them (`Lsp::diagnostic_context`: `code`, `source`, `data`, `tags` kept), rebuilt from the parsed ones only when none were kept (T902: without the first, rust-analyzer offered no actions and clangd sent its fixes as commands only it can run; without the second, gopls matched no diagnostic and offered no fix). |
-| Code Lens | automatic; `lsp.code_lens_run` runs the cursor line's lens, `lsp.code_lens` lists them all | T726. Drawn by the host as a dimmed virtual row above the line. `Lsp::refresh_code_lens` re-requests a file's lenses in the background (only from servers that advertise `codeLensProvider`; an error is silent) and the reply comes back as `LspEvent::CodeLensUpdate` naming the file, dropped if the document changed meanwhile. A lens sent without a command is resolved on demand with `Lsp::resolve_code_lens` (`codeLens/resolve`, when `resolveProvider` is set) as `LspEvent::CodeLensResolved`. The client declares `workspace.codeLens.refreshSupport`; a server's `workspace/codeLens/refresh` request is acknowledged and surfaced as `LspEvent::CodeLensRefresh`. `Lsp::executes_command` says whether a server advertised a command in `executeCommandProvider.commands`, so the host sends only those back as `workspace/executeCommand` and maps or refuses client-side ones (e.g. rust-analyzer's `runSingle`, and `debugSingle`, which builds the runnable and debugs its artifact, T821). |
+| Code Lens | automatic; `lsp.code_lens_run` runs the cursor line's lens, `lsp.code_lens` lists them all | T726. Drawn by the host as a dimmed virtual row above the line. `Lsp::refresh_code_lens` re-requests a file's lenses in the background (only from servers that advertise `codeLensProvider`; an error is silent) and the reply comes back as `LspEvent::CodeLensUpdate` naming the file, dropped if the document changed meanwhile. A lens sent without a command is resolved on demand with `Lsp::resolve_code_lens` (`codeLens/resolve`, when `resolveProvider` is set) as `LspEvent::CodeLensResolved`. The client declares `workspace.codeLens.refreshSupport`; a server's `workspace/codeLens/refresh` request is acknowledged and surfaced as `LspEvent::CodeLensRefresh`, and the host asks again 500 ms later at the latest (T1100). After a refresh, a line whose lens has to be resolved keeps its earlier lens until then, so the row does not blink away. `Lsp::executes_command` says whether a server advertised a command in `executeCommandProvider.commands`, so the host sends only those back as `workspace/executeCommand` and maps or refuses client-side ones (e.g. rust-analyzer's `runSingle`, and `debugSingle`, which builds the runnable and debugs its artifact, T821). |
 | On-type formatting (T624) | typing a trigger character, with `format_on_type` on | `textDocument/onTypeFormatting` after a character the server lists in `documentOnTypeFormattingProvider` (`firstTriggerCharacter` plus `moreTriggerCharacter`; Enter counts as `\n`). See § On-type formatting. |
 | Formatting / Range Formatting | `lsp.format`, and format-on-save | Whole-document when there's no selection, `textDocument/rangeFormatting` when there is. Unrelated to `vix-format-tool` (that's data-format normalization — JSON/YAML/TOML — not source-code style). |
 | Document Symbols / Workspace Symbols | `lsp.document_symbols` / `lsp.workspace_symbols` | Hierarchical (nested `children`) document symbols. Distinct from `vix-outline-panel`'s own Tree-sitter-based outline — the two are independent sources, not merged. |
 | Document Highlight | automatic, cursor-follow | Highlights every occurrence of the symbol under the cursor in the active file. |
-| Inlay Hints | automatic; toggled by the `view.inlay_hints` action (View menu) | Inline type/parameter-name annotations. |
+| Inlay Hints | automatic; toggled by the `view.inlay_hints` action (View menu) | Inline type/parameter-name annotations, asked for up to the last position of the file: rust-analyzer refuses a range that ends past it. |
 | Folding Ranges | automatic, on open | Feeds the editor's own code-folding. |
 | Selection Range | expand/shrink selection | Walks the server's `parent` chain of enclosing ranges around the cursor. |
 | Linked Editing Range | automatic | Ranges (e.g. an open/close tag pair) that should be edited together. |
@@ -279,7 +279,8 @@ asks each such server per document with `textDocument/diagnostic`:
 | The server's `initialize` reply offers `diagnosticProvider` | a pull for every document already open on it (the `didOpen`s queued during startup) |
 | `didOpen` on a ready server that offers it | a pull for that document |
 | `didChange` | a pull 250 ms after the last change to that document (`PULL_DEBOUNCE`), so a burst of keystrokes sends one request; `Lsp::poll` sends it once due, and `Lsp::busy` stays true meanwhile so the event loop ticks fast enough |
-| The server sends `workspace/diagnostic/refresh` | an acknowledgement (`null`), then a pull for every document open on that server |
+| The server sends `workspace/diagnostic/refresh` | an acknowledgement (`null`), then, within 250 ms, a pull for every document open on that server. A pull already scheduled keeps its time, so a server that asks at every keystroke (rust-analyzer does, T1100) causes one round per pause |
+| The server gives a pull up (`ServerCancelled`) | the pull again after 250 ms, unless the error says `retriggerRequest: false` or the document has changed (that change scheduled one) |
 
 Each pull carries the `resultId` of that server's last report for that
 document as `previousResultId` (none the first time; forgotten on
@@ -308,6 +309,26 @@ Tested by `message` unit tests (full, unchanged and related reports) and in
 `publishDiagnostics` at all): its report produces underlines in a live
 `App`, a second pull carries the first `resultId`, an `unchanged` reply
 keeps the diagnostics, and a refresh request re-pulls.
+
+## Replaced requests (T1100)
+
+Asking again for the same thing about the same document sends
+`$/cancelRequest` for the earlier request when it is still unanswered
+(`Server::ask`, `replace.rs`), so the server stops working on an answer nobody
+will read. A request still queued for a starting server is not sent at all.
+
+| Kind | Cancelled by a newer one |
+| ---- | ------------------------ |
+| Hover, completion, signature help, document highlight, inlay hints, background code lenses, semantic tokens (whole, delta and range count as one), ghost text, document colors, document links, document diagnostics | yes, per server and document |
+| Rename, formatting, code actions, linked editing, and everything else the user asked for (definitions, references, symbols, hierarchies) | never |
+| `completionItem/resolve`, `codeLens/resolve` | never: each is about another item |
+
+For the kinds in the first row, an error reply `RequestCancelled`,
+`ContentModified` or `ServerCancelled` is not shown, and what the last good
+answer put on screen stays. Any other error is still shown, and so are these
+three for a request that is never cancelled: the user is waiting for it.
+
+Tested in `replace.rs` with the scripted server.
 
 ## Call and type hierarchy (T620)
 
@@ -863,7 +884,16 @@ A server whose command is a rustup proxy for a component the toolchain lacks
 exits at once and says so on stderr — `error: Unknown binary 'rust-analyzer'
 in official toolchain …` (older rustup) or `error: 'rust-analyzer' is not
 installed for the toolchain …` (newer). When a crash's captured stderr names
-the server's own program that way, it is not respawned: it is marked failed
+the server's own program that way, it is not respawned. Vix asks the same
+rustup for the `stable` toolchain's server (T1101, `toolchain.rs`:
+`rustup which --toolchain stable <name>`, on its own thread, on the workspace's
+machine, at most 10 s) and starts that by its path. `RUSTUP_TOOLCHAIN` is not
+set, so the `cargo` the server runs is still the project's. The host gets
+`LspEvent::ServerFromOtherToolchain { language_id, toolchain, install }` and
+says so in Messages and on the status line (`msg.lsp_server_other_toolchain`),
+then `ServerRestarted` with the files that were open. The proxy is always tried
+first, also after a restart, so a toolchain with its own server uses that one.
+If `stable` has none either, the server is marked failed
 with `ServerError::NotInstalled(install)` and the host gets
 `LspEvent::ServerNotInstalled { language_id, install }`, where `install` is
 `rustup component add <name>`; the App shows that command in Messages
