@@ -44,7 +44,9 @@ fn rust_sources(root: &Path) -> Vec<PathBuf> {
                 // source included, inside the workspace this walks.
                 // `.claude` is skipped because agent worktrees live under
                 // `.claude/worktrees/`: other branches' checkouts, not this tree.
-                if name == "target"
+                // `target.semver` holds the last release's source, which the
+                // gate's API comparison leaves there.
+                if name.starts_with("target")
                     || name == ".git"
                     || name == "fuzz"
                     || name == ".cargo"
