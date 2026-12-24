@@ -158,6 +158,7 @@ fn lsp_pending(tag: &str) -> (std::path::PathBuf, App, std::path::PathBuf) {
         rel: "a.txt".to_string(),
         before: "use b;\nuse a;\nfn  x() {}\n".to_string(),
         format: true,
+        borrow: false,
     }]);
     app.commit_cleanup = Some(cc);
     app.advance_commit_cleanup();
@@ -250,4 +251,83 @@ fn a_tab_closed_while_waiting_is_skipped() {
     app.poll_commit_cleanup_at(later);
     assert!(app.commit_cleanup.is_none());
     assert_eq!(committed(&d, "a.txt"), "use b;\nuse a;\nfn  x() {}\n");
+}
+
+/// T946: staged files that are not open get the language-server steps too,
+/// once their server runs, in tabs that are gone afterwards.
+#[cfg(all(unix, feature = "lsp"))]
+#[test]
+fn a_staged_file_that_is_not_open_is_organized_and_formatted_by_a_running_server() {
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    if !std::env::split_paths(&path).any(|p| p.join("python3").is_file()) {
+        eprintln!("python3 not available; skipping");
+        return;
+    }
+    let (d, mut app) = app_with("cc-unopened", &[("open.mk", "x\n"), ("shut.mk", "x\n")]);
+    let messy = "use b;\nuse a;\nfn  x() {}\n";
+    let clean = "use a;\nuse b;\nfn x() {}\n";
+    std::fs::write(d.join("shut.mk"), messy).unwrap();
+    git(&d, &["add", "shut.mk"]);
+    let tools = crate::app::cov4::temp("cc-unopened-tools");
+    let (server, log) = (tools.join("mock.py"), tools.join("log.txt"));
+    std::fs::write(
+        &server,
+        include_str!("../../../tests/fixtures/mock_lsp_cleanup.py"),
+    )
+    .unwrap();
+    let config = crate::settings::LspServer {
+        language_id: "mk".to_string(),
+        extensions: vec!["mk".to_string()],
+        command: vec![
+            "python3".to_string(),
+            server.to_string_lossy().into_owned(),
+            log.to_string_lossy().into_owned(),
+        ],
+    };
+    app.lsp = crate::lsp::Lsp::new(true, vec![config], std::slice::from_ref(&d));
+    app.settings.commit.cleanup_on_commit = true;
+    app.editor.close_all();
+
+    // No server runs yet, and a commit does not start one.
+    app.git_commit("no server");
+    assert!(app.commit_cleanup.is_none());
+    assert_eq!(committed(&d, "shut.mk"), messy);
+    assert!(!log.exists());
+
+    app.open_initial(&d.join("open.mk"));
+    let wait = |app: &mut App, done: &dyn Fn(&App) -> bool| {
+        let until = Instant::now().checked_add(Duration::from_secs(30)).unwrap();
+        while !done(app) && Instant::now() < until {
+            app.poll_lsp();
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    };
+    let shut = d.join("shut.mk");
+    wait(&mut app, &|a| {
+        a.lsp.readiness(&shut) == crate::lsp::Readiness::Ready
+    });
+    std::fs::write(&shut, format!("{messy}// 2\n")).unwrap();
+    git(&d, &["add", "shut.mk"]);
+    let tabs = app.editor.tabs.len();
+    app.git_commit("with a server");
+    assert!(app.commit_cleanup_pending(), "{}", app.status);
+    wait(&mut app, &|a| a.commit_cleanup.is_none());
+
+    assert_eq!(committed(&d, "shut.mk"), format!("{clean}// 2\n"));
+    assert_eq!(
+        std::fs::read_to_string(&shut).unwrap(),
+        format!("{clean}// 2\n")
+    );
+    assert_eq!(app.editor.tabs.len(), tabs, "the borrowed tab is closed");
+    let active = app.editor.active_tab().unwrap().path.clone().unwrap();
+    assert!(active.ends_with("open.mk"), "{}", active.display());
+    assert!(app.closed_tabs.is_empty(), "nor offered for reopening");
+    wait(&mut app, &|_| {
+        std::fs::read_to_string(&log).is_ok_and(|l| l.contains("textDocument/didClose shut.mk"))
+    });
+    let log = std::fs::read_to_string(&log).unwrap();
+    assert!(log.contains("textDocument/didOpen shut.mk"), "{log}");
+    assert!(log.contains("textDocument/didClose shut.mk"), "{log}");
+    app.lsp.shutdown();
+    let _ = std::fs::remove_dir_all(&tools);
 }

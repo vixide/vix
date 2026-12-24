@@ -784,8 +784,8 @@ pub struct CommitSettings {
     /// Before Git → Commit, run Code Cleanup on every fully staged file
     /// (trailing whitespace, blank lines at the end, the final newline), then
     /// its formatter (Prettier when `prettier_languages` lists the language,
-    /// else the language server's for a file open in a tab) and the language
-    /// server's organize imports, and stage the result. A file with unstaged
+    /// else the language server's) and the language server's organize imports,
+    /// for an open file or a running server, and stage the result. A file with unstaged
     /// changes too is skipped, so its unstaged hunks are never touched. Off by
     /// default.
     pub cleanup_on_commit: bool,
