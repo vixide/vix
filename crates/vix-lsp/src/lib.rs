@@ -36,6 +36,7 @@ mod rig_flow_tests;
 mod rig_requests_tests;
 #[cfg(test)]
 mod rig_tests;
+mod toolchain;
 
 pub use hierarchy::{HierarchyDirection, HierarchyItem};
 
@@ -398,9 +399,19 @@ pub enum LspEvent {
     /// is dead until the next explicit `did_open` (e.g. closing and
     /// reopening a file).
     ServerCrashed(String),
+    /// The toolchain in use lacks this server, so the one of another
+    /// installed rustup toolchain was started instead (T1101).
+    ServerFromOtherToolchain {
+        /// The configured language id.
+        language_id: String,
+        /// The toolchain the running server belongs to, `stable`.
+        toolchain: String,
+        /// The command that installs the server for the toolchain in use.
+        install: String,
+    },
     /// A server's command exists but is not really installed: today, a
-    /// rustup proxy (`~/.cargo/bin/rust-analyzer`) for a component the
-    /// toolchain lacks, which exits at once saying so. It is not respawned;
+    /// rustup proxy (`~/.cargo/bin/rust-analyzer`) for a component neither
+    /// the toolchain nor `stable` has. It is not respawned;
     /// `install` is the command that installs it.
     ServerNotInstalled {
         /// The configured language id.
@@ -630,24 +641,6 @@ pub fn document_language_id(language_id: &str) -> &str {
         .map_or(language_id, |(language, _)| language)
 }
 
-/// The rustup component `program` names, if `stderr` shows `program` is a
-/// rustup proxy whose toolchain lacks it. rustup says either
-/// `error: Unknown binary 'rust-analyzer' in official toolchain '…'` or
-/// `error: 'rust-analyzer' is not installed for the toolchain '…'`; both
-/// quote the binary's name.
-fn missing_rustup_component<'a>(
-    stderr: impl IntoIterator<Item = &'a str>,
-    program: &str,
-) -> Option<String> {
-    let name = Path::new(program).file_stem()?.to_str()?;
-    let unknown = format!("Unknown binary '{name}'");
-    let missing = format!("'{name}' is not installed for the toolchain");
-    stderr
-        .into_iter()
-        .any(|line| line.contains(&unknown) || line.contains(&missing))
-        .then(|| name.to_string())
-}
-
 /// Ensure no language server subprocess is orphaned if a [`Server`] is dropped
 /// without an explicit [`Lsp::shutdown`].
 impl Drop for Server {
@@ -825,6 +818,8 @@ pub struct Lsp {
     pull_due: HashMap<(String, String), Instant>,
     /// How many `will*Files` replies are still owed (T623).
     rename_waiting: usize,
+    /// Servers taken from another rustup toolchain (T1101).
+    fallback: toolchain::Fallback,
 }
 
 /// How many times [`Lsp::poll`] auto-respawns a crashed server, consecutively
@@ -857,6 +852,7 @@ impl Lsp {
             failed: HashSet::new(),
             pull_due: HashMap::new(),
             rename_waiting: 0,
+            fallback: toolchain::Fallback::default(),
         }
     }
 
@@ -942,6 +938,7 @@ impl Lsp {
             }
             let log = self.log_for(&lang);
             log_push(&log, "--- restarted ---".to_string());
+            self.fallback.forget(&lang);
             for per_lang in self.raw_diagnostics.values_mut() {
                 per_lang.remove(&config.language_id);
             }
@@ -1184,7 +1181,8 @@ impl Lsp {
     /// event loop should tick faster to deliver the response promptly.
     #[must_use]
     pub fn busy(&self) -> bool {
-        !self.pull_due.is_empty()
+        self.fallback.looking()
+            || !self.pull_due.is_empty()
             || self
                 .servers
                 .values()
@@ -1195,6 +1193,7 @@ impl Lsp {
     /// not be spawned.
     fn ensure_server(&mut self, config: &ServerConfig) -> Option<&mut Server> {
         if !self.servers.contains_key(&config.language_id) {
+            let config = &self.fallback.command_for(config)?;
             let log = self.log_for(&config.language_id);
             let Some(server) = spawn(config, &self.folder_pairs(), &log) else {
                 self.mark_failed(&config.language_id, ServerError::SpawnFailed);
@@ -2359,6 +2358,7 @@ impl Lsp {
     pub fn poll(&mut self) -> Vec<LspEvent> {
         let mut events = Vec::new();
         self.send_due_pulls();
+        self.poll_fallback(&mut events);
         let langs: Vec<String> = self.servers.keys().cloned().collect();
         for lang in langs {
             // Drain this server's channel into owned messages first, so the
@@ -2435,12 +2435,7 @@ impl Lsp {
         if survived_a_while {
             self.restart_attempts.remove(lang);
         }
-        if let Some(install) = self.install_hint(lang) {
-            self.mark_failed(lang, ServerError::NotInstalled(install.clone()));
-            events.push(LspEvent::ServerNotInstalled {
-                language_id: lang.to_string(),
-                install,
-            });
+        if self.look_for_fallback(lang, open_docs) {
             return;
         }
         self.last_errors
@@ -2462,6 +2457,7 @@ impl Lsp {
             return;
         };
         let log = self.log_for(lang);
+        let config = self.fallback.command_for(&config).unwrap_or(config);
         let Some(new_server) = spawn(&config, &self.folder_pairs(), &log) else {
             self.mark_failed(lang, ServerError::SpawnFailed);
             events.push(LspEvent::ServerCrashed(lang.to_string()));
@@ -3079,25 +3075,6 @@ impl Lsp {
             Value::Null
         };
         server.write_now(&json!({ "jsonrpc": "2.0", "id": id, "result": result }));
-    }
-
-    /// The install command for `lang`'s server if its stderr says its
-    /// command is a rustup proxy for a missing component
-    /// ([`missing_rustup_component`]).
-    fn install_hint(&self, lang: &str) -> Option<String> {
-        let program = self
-            .configs
-            .iter()
-            .find(|c| c.language_id == lang)?
-            .command
-            .first()?
-            .clone();
-        let log = self.logs.get(lang)?;
-        let lines = log
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        missing_rustup_component(lines.iter().map(String::as_str), &program)
-            .map(|component| format!("rustup component add {component}"))
     }
 
     /// Record `error` for `lang` and mark it failed (it stays down until a
@@ -3824,37 +3801,6 @@ mod tests {
         assert_eq!(document_language_id("python:ruff"), "python");
         assert_eq!(document_language_id("python"), "python");
         assert_eq!(document_language_id("a:b:c"), "a");
-    }
-
-    #[test]
-    fn a_rustup_proxy_without_its_component_is_recognised() {
-        // rustup before 1.28 and after, verbatim.
-        let old = [
-            "error: Unknown binary 'rust-analyzer' in official toolchain 'stable-aarch64-apple-darwin'.",
-        ];
-        let new = [
-            "error: 'rust-analyzer' is not installed for the toolchain 'stable-x86_64-unknown-linux-gnu'.",
-            "To install, run `rustup component add rust-analyzer`",
-        ];
-        for log in [&old[..], &new[..]] {
-            assert_eq!(
-                missing_rustup_component(log.iter().copied(), "rust-analyzer"),
-                Some("rust-analyzer".into())
-            );
-            assert_eq!(
-                missing_rustup_component(log.iter().copied(), "/home/me/.cargo/bin/rust-analyzer"),
-                Some("rust-analyzer".into())
-            );
-        }
-        // Another program, or an ordinary crash, is not this.
-        assert_eq!(missing_rustup_component(old.iter().copied(), "gopls"), None);
-        assert_eq!(
-            missing_rustup_component(
-                ["thread 'main' panicked at src/main.rs:1:1"],
-                "rust-analyzer"
-            ),
-            None
-        );
     }
 
     #[test]

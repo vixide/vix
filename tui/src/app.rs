@@ -179,6 +179,7 @@ mod enclosing_symbol;
 mod forward;
 mod large_file;
 mod lsp_dap;
+mod lsp_down;
 mod lsp_file_ops;
 mod lsp_status;
 mod modal;
@@ -8496,37 +8497,6 @@ impl App {
         }
     }
 
-    /// Tell the user a language server is down for good: it crashed past
-    /// its respawn budget, or its command is not really installed (a rustup
-    /// proxy without its component), in which case the message says how to
-    /// install it.
-    fn report_lsp_server_down(&mut self, event: &crate::lsp::LspEvent) {
-        let text = match event {
-            crate::lsp::LspEvent::ServerNotInstalled {
-                language_id,
-                install,
-            } => t!(
-                "msg.lsp_server_not_installed",
-                language = language_id,
-                install = install
-            ),
-            crate::lsp::LspEvent::ServerCrashed(language_id) => {
-                t!("msg.lsp_server_crashed", language = language_id)
-            }
-            crate::lsp::LspEvent::ServerDropped { language_id, error } => t!(
-                "msg.lsp_server_dropped",
-                language = language_id,
-                reason = frame_error_text(error)
-            ),
-            _ => return,
-        };
-        // Also on the status line: the Messages dock is narrow, and this is
-        // the one message that says why hover, completion and diagnostics
-        // never arrive (and, for a rustup proxy, how to fix it).
-        self.status = text.to_string();
-        self.messages.error(text.to_string());
-    }
-
     /// Drain language-server messages and act on them (diagnostics, hover,
     /// definition jumps, completion). Called once per event-loop iteration.
     pub fn poll_lsp(&mut self) {
@@ -8645,6 +8615,7 @@ impl App {
             }
             event @ (crate::lsp::LspEvent::ServerCrashed(_)
             | crate::lsp::LspEvent::ServerNotInstalled { .. }
+            | crate::lsp::LspEvent::ServerFromOtherToolchain { .. }
             | crate::lsp::LspEvent::ServerDropped { .. }) => {
                 self.report_lsp_server_down(&event);
             }

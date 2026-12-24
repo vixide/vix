@@ -863,7 +863,16 @@ A server whose command is a rustup proxy for a component the toolchain lacks
 exits at once and says so on stderr — `error: Unknown binary 'rust-analyzer'
 in official toolchain …` (older rustup) or `error: 'rust-analyzer' is not
 installed for the toolchain …` (newer). When a crash's captured stderr names
-the server's own program that way, it is not respawned: it is marked failed
+the server's own program that way, it is not respawned. Vix asks the same
+rustup for the `stable` toolchain's server (T1101, `toolchain.rs`:
+`rustup which --toolchain stable <name>`, on its own thread, on the workspace's
+machine, at most 10 s) and starts that by its path. `RUSTUP_TOOLCHAIN` is not
+set, so the `cargo` the server runs is still the project's. The host gets
+`LspEvent::ServerFromOtherToolchain { language_id, toolchain, install }` and
+says so in Messages and on the status line (`msg.lsp_server_other_toolchain`),
+then `ServerRestarted` with the files that were open. The proxy is always tried
+first, also after a restart, so a toolchain with its own server uses that one.
+If `stable` has none either, the server is marked failed
 with `ServerError::NotInstalled(install)` and the host gets
 `LspEvent::ServerNotInstalled { language_id, install }`, where `install` is
 `rustup component add <name>`; the App shows that command in Messages

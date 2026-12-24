@@ -6,6 +6,9 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Added: Rust help also works in a project whose pinned toolchain has no `rust-analyzer`: Vix then uses the one of the `stable` toolchain, says so, and still names the command that installs the matching one (T1101).
+- Added (library): `LspEvent::ServerFromOtherToolchain` in `vix-lsp` (T1101).
+
 ## [3.5.1] - 2026-12-24
 
 Update if you use Org notes or edit `config.toml` by hand: earlier versions

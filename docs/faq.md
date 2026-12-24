@@ -275,7 +275,9 @@ a directory and set `dictionary_path` to it. Spell checking is off until you tur
    runs the project's build scripts. It starts only after **y**.
 2. **Check it is installed.** The program (`rust-analyzer`,
    `pyright-langserver`, `gopls`, …) must be on the `PATH` Vix was
-   started with.
+   started with. If a Rust project's toolchain has no `rust-analyzer`, Vix uses
+   the one of your `stable` toolchain and says so; with none there either, run
+   `rustup component add rust-analyzer` in the project.
 3. **Look at its state.** **View → LSP Status…** (`lsp.status`) shows
    each server's state (not started, starting, running or failed), its
    command and its last error, and

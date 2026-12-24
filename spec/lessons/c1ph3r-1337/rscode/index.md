@@ -64,7 +64,7 @@ languages. Vix covers far more; the lessons are in how it treats rust-analyzer.
 | # | Lesson | Vix today | Value | Effort | Task |
 | - | ------ | --------- | ----- | ------ | ---- |
 | 1 | Cancel a request that a newer one replaces | Never sends `$/cancelRequest`; late answers are dropped on arrival | High: less wasted server work while typing and scrolling in large projects | S–M | T1100 |
-| 2 | Fall back to another toolchain's rust-analyzer | Shows `rustup component add rust-analyzer` and stops | High for a first hour in a project with a pinned toolchain | S | T1101 |
+| 2 | Fall back to another toolchain's rust-analyzer | Done after 3.5.1; before, it showed `rustup component add rust-analyzer` and stopped | High for a first hour in a project with a pinned toolchain | S | T1101 |
 | 3 | Find out where `vix-gpui`'s first second goes | 969 ms to the first window; `vix-egui` takes 443 ms | Medium: it is the first thing its users see | S to measure | T1102 |
 
 Already in Vix: position-encoding negotiation, a size limit on server messages,

@@ -824,7 +824,12 @@ fn a_missing_rustup_component_is_reported_with_its_install_command() {
         "error: Unknown binary 'sleep' in official toolchain".into(),
     );
     rig.crash();
-    let events = rig.lsp.poll();
+    // T1101: rustup is asked for another toolchain's first.
+    let mut events = rig.lsp.poll();
+    while rig.lsp.busy() {
+        events.extend(rig.lsp.poll());
+        std::thread::yield_now();
+    }
     assert!(matches!(events.as_slice(),
         [LspEvent::ServerNotInstalled { language_id, install }]
             if language_id == LANG && install == "rustup component add sleep"));
