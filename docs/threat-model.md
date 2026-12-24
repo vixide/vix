@@ -51,8 +51,11 @@ code.
 - **Mitigations.** One persisted decision per workspace root
   (`tui/src/app/trust.rs`, stored as `scripts_trusted` in
   `crates/vix-session/src/lib.rs`; `Session::set_workspace` carries it across
-  a session save). The prompt needs an explicit `y` and ignores keys for
-  `SCRIPT_TRUST_KEY_GUARD` (250 ms, `tui/src/app.rs`), so a typed-ahead Enter
+  a session save). It holds for the project files as they were: their SHA-256 is
+  kept, and a changed or new one suspends the trust and asks again, naming it
+  (`tui/src/app/trust/files.rs`, T948). The prompt needs an explicit `y` and
+  ignores keys for `SCRIPT_TRUST_KEY_GUARD` (250 ms, `tui/src/app.rs`), so a
+  typed-ahead Enter
   cannot answer it. Project settings are read only when trusted
   (`tui/src/app/project_settings.rs`), as are project scripts
   (`tui/src/app/scripts.rs`) and the project's Prettier
@@ -67,8 +70,9 @@ code.
   through a prompt that shows the resolved command.
 - **Open risks.** Trust is all-or-nothing per root: trusting a workspace for
   its scripts also trusts its settings and language servers. A trusted
-  workspace that later pulls a hostile commit stays trusted (only plugins
-  are re-checked by hash; `.vix/settings.toml` and scripts are not). A Git
+  workspace that later pulls a hostile commit is asked about again only when the
+  commit changes `.vix/settings.toml`, `.vix/env.toml` or a script; its build
+  scripts, which a language server runs, are not checked. A Git
   command you choose from a menu runs git as the repository configures it,
   trusted or not.
 

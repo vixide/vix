@@ -556,13 +556,13 @@ impl App {
         self.add_builtin_lsp_servers();
         self.editor.close_all();
         self.refresh_git();
-        let key = self.session_key();
-        if let Some(ws) = self.load_session().workspace(&key).cloned() {
+        if let Some(ws) = self.load_session().workspace(&self.session_key()).cloned() {
             self.apply_session(&ws);
         }
         self.restore_bookmarks();
         self.restore_breakpoints();
         self.focus = Focus::Editor;
+        self.check_trusted_files();
     }
 
     /// Open the user's settings file in the editor. Saves the current settings

@@ -39,6 +39,19 @@ pub fn sha256_hex(text: &str) -> String {
     to_hex(&Sha256::digest(text.as_bytes()))
 }
 
+/// SHA-256 digest of `bytes` as a 64-character lowercase hex string.
+///
+/// # Examples
+///
+/// ```
+/// use vix_checksum_tool::{sha256_hex, sha256_hex_of_bytes};
+/// assert_eq!(sha256_hex_of_bytes(b"abc"), sha256_hex("abc"));
+/// ```
+#[must_use]
+pub fn sha256_hex_of_bytes(bytes: &[u8]) -> String {
+    to_hex(&Sha256::digest(bytes))
+}
+
 /// SHA-512 digest of `text` (UTF-8 bytes) as a 128-character lowercase hex string.
 #[must_use]
 pub fn sha512_hex(text: &str) -> String {

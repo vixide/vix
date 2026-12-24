@@ -280,7 +280,8 @@ scripts_trusted`) that loads `.vix/scripts/`. The trust prompt is asked
 once for a workspace that has project scripts **or** a project settings
 file, in every build (it no longer needs the `script` capability); trusting
 applies the file at once. An untrusted or undecided workspace ignores the
-file. A remote (SSH) workspace never reads one, since the file is on the
+file, and so does one whose file changed since it was trusted, until the user
+is asked again (T948, `crates/vix-script/spec`). A remote (SSH) workspace never reads one, since the file is on the
 remote machine and T714's remote trust covers only project commands.
 
 **Unknown keys.** `vix_settings::unknown_keys` lists the project file's

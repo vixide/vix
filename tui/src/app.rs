@@ -5105,11 +5105,11 @@ impl App {
         self.write_active_to_disk_with(false)
     }
 
-    /// [`App::write_active_to_disk`]; `overwrite` skips the save-conflict
+    /// The write of `App::write_active_to_disk_with`; `overwrite` skips the save-conflict
     /// check (the user chose to overwrite, T713). A conflict opens the
     /// overwrite / compare / cancel question; a lost remote connection
     /// refuses the save and keeps the buffer as it is.
-    fn write_active_to_disk_with(&mut self, overwrite: bool) -> bool {
+    fn write_active_now(&mut self, overwrite: bool) -> bool {
         if self.remote_save_blocked() || self.emacs_lock_asks() {
             return false;
         }

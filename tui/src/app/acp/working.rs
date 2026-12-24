@@ -26,6 +26,8 @@ impl App {
             return true;
         };
         self.status = refusal.to_string();
+        // Trusted once, and changed since (T948): ask now.
+        self.ask_about_changed_files();
         false
     }
 

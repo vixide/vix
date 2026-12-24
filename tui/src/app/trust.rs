@@ -22,8 +22,11 @@ use vix_input::{KeyCode, KeyEvent};
 
 use super::App;
 
+mod files;
+
 /// A pending "trust this workspace?" decision (T132, T627), shown once per
 /// untrusted workspace that has at least one project script or a project settings file.
+#[derive(Default)]
 #[non_exhaustive]
 pub struct ScriptTrustPrompt {
     /// How many `.rhai` files are waiting under `.vix/scripts/`, unloaded
@@ -41,11 +44,18 @@ pub struct ScriptTrustPrompt {
     /// The Git filter (its driver's name) that comparing or staging the
     /// active file would run, waiting until this prompt is answered (T1082).
     pub git_filter: Option<String>,
+    /// The project files that differ from what the user trusted before, or
+    /// are new since (T948); empty when the workspace was never trusted.
+    pub(crate) changed: Vec<String>,
+    /// The project files the question is about, as they were when it opened,
+    /// each with its SHA-256: what a yes trusts.
+    pub(crate) files: std::collections::BTreeMap<String, String>,
 }
 
 impl ScriptTrustPrompt {
     /// What the prompt says is waiting for the answer.
-    pub(crate) fn message(&self) -> String {
+    #[must_use]
+    pub fn message(&self) -> String {
         // T627: the same prompt covers `.vix/settings.toml`.
         let message = match (self.count > 0, self.settings) {
             (true, true) => format!(
@@ -76,10 +86,18 @@ impl ScriptTrustPrompt {
             None => message,
         };
         // The active file's Git filter (T1082).
-        match &self.git_filter {
+        let message = match &self.git_filter {
             Some(filter) => format!(
                 "{message} {}",
                 t!("ui.workspace_trust_filter_also", filter = filter)
+            ),
+            None => message,
+        };
+        // T948: what brings the question back.
+        match files::listed(&self.changed) {
+            Some(names) => format!(
+                "{} {message}",
+                t!("ui.workspace_trust_changed", files = names)
             ),
             None => message,
         }
@@ -89,19 +107,24 @@ impl ScriptTrustPrompt {
 impl App {
     /// Whether this workspace's project scripts and settings are trusted:
     /// the persisted decision from a prior [`App::accept_script_trust`]/
-    /// [`App::decline_script_trust`], or `false` if never yet asked.
+    /// [`App::decline_script_trust`], or `false` if never yet asked. A yes
+    /// holds for the project files as they were then: once one has changed,
+    /// nothing is trusted until the user is asked again (T948).
     pub(super) fn project_scripts_trusted(&self) -> bool {
+        self.trust_decision() == Some(true) && self.changed_trusted_files().is_empty()
+    }
+
+    /// The persisted answer for this workspace, whatever changed since.
+    fn trust_decision(&self) -> Option<bool> {
         self.load_session()
             .workspace(&self.session_key())
-            .is_some_and(|w| w.scripts_trusted == Some(true))
+            .and_then(|w| w.scripts_trusted)
     }
 
     /// Whether the user explicitly declined to trust this workspace (never
     /// asked is not declined). The VS Code import refuses to save then (T821).
     pub(super) fn project_trust_declined(&self) -> bool {
-        self.load_session()
-            .workspace(&self.session_key())
-            .is_some_and(|w| w.scripts_trusted == Some(false))
+        self.trust_decision() == Some(false)
     }
 
     /// Queue the trust prompt if this workspace has project scripts or a
@@ -113,14 +136,14 @@ impl App {
     /// even after a decline instead, so a user who changes their mind has a
     /// way to be asked again without every ordinary startup re-asking too. A
     /// no-op when there's nothing to ask about or the answer is already on
-    /// file (either way).
+    /// file (either way), unless a trusted project file has changed since
+    /// (T948). A workspace trusted before Vix recorded what it trusted is
+    /// taken as it is now.
     pub fn maybe_prompt_script_trust(&mut self) {
-        let decided = self
-            .load_session()
-            .workspace(&self.session_key())
-            .is_some_and(|w| w.scripts_trusted.is_some());
-        if !decided {
-            self.queue_script_trust_prompt_if_any();
+        match self.trust_decision() {
+            None => self.queue_script_trust_prompt_if_any(),
+            Some(true) => self.check_trusted_files(),
+            Some(false) => {}
         }
     }
 
@@ -144,17 +167,9 @@ impl App {
         if self.remote_host().is_some() {
             return;
         }
-        let count = self.project_script_count();
-        let settings = vix_settings::project_settings_path(&self.root).is_file();
-        let env = vix_project_env::needs_trust(&self.root, Self::user_env_file().as_deref());
-        if count > 0 || settings || env {
-            self.script_trust = Some(ScriptTrustPrompt {
-                count,
-                settings,
-                env,
-                language_server: None,
-                git_filter: None,
-            });
+        let prompt = self.trust_prompt(None, None);
+        if prompt.count > 0 || prompt.settings || prompt.env || !prompt.changed.is_empty() {
+            self.script_trust = Some(prompt);
             self.script_trust_opened_at = Some(std::time::Instant::now());
         }
     }
@@ -166,12 +181,15 @@ impl App {
         language_server: Option<String>,
         git_filter: Option<String>,
     ) -> ScriptTrustPrompt {
+        let files = files::present(&self.root);
         ScriptTrustPrompt {
             count: self.project_script_count(),
             settings: vix_settings::project_settings_path(&self.root).is_file(),
             env: vix_project_env::needs_trust(&self.root, Self::user_env_file().as_deref()),
             language_server,
             git_filter,
+            changed: self.changed_among(files.clone()),
+            files,
         }
     }
 
@@ -382,10 +400,11 @@ impl App {
         if self.script_trust.is_some()
             || !self.lsp_allowed()
             || self.remote_host().is_some()
-            || self
-                .load_session()
-                .workspace(&self.session_key())
-                .is_some_and(|w| w.scripts_trusted.is_some())
+            || match self.trust_decision() {
+                None => false,
+                Some(true) => self.changed_trusted_files().is_empty(),
+                Some(false) => true,
+            }
         {
             return;
         }
@@ -408,10 +427,15 @@ impl App {
     /// scripts and apply its project settings (both were skipped so far,
     /// since [`App::project_scripts_trusted`] was false until now).
     fn accept_script_trust(&mut self) {
-        if self.script_trust.take().is_none() {
+        let Some(prompt) = self.script_trust.take() else {
+            return;
+        };
+        self.set_scripts_trusted(Some(true));
+        self.record_trusted_files(&prompt.files);
+        // A file that changed while the question was open was not in it.
+        if self.ask_about_changed_files() {
             return;
         }
-        self.set_scripts_trusted(Some(true));
         self.reload_project_env_quietly();
         self.load_scripts();
         self.resolve_key_overrides();
