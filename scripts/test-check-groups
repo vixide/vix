@@ -20,7 +20,7 @@ src=$(cd "$(dirname "$0")" && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 # The gate may run this with its own knobs set; the scratch runs must not see them.
-unset VIX_PRIVATE_TARGET VIX_SCOPE VIX_PARALLEL VIX_NEXTEST VIX_SEMVER_TARGET VIX_CLEAN_ROOM VIX_HERMETIC_HOME XDG_CACHE_HOME XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME CARGO_TARGET_DIR
+unset VIX_PRIVATE_TARGET VIX_SCOPE VIX_PARALLEL VIX_NEXTEST VIX_SEMVER_TARGET VIX_SEMVER_BASELINE_TAG VIX_CLEAN_ROOM VIX_HERMETIC_HOME XDG_CACHE_HOME XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME CARGO_TARGET_DIR
 export HOME="$work/home"
 mkdir -p "$HOME" "$work/bin"
 
@@ -268,6 +268,19 @@ hasnt "the skipped each-feature check did not run" "$work/log.offline" "^hack .*
 st=$(run wide -- --tier full --scope all)
 [ "$st" = 0 ] || bad "wide run exit $st"
 has "--scope all covers the whole workspace" "$work/log.wide" "^doc .*--workspace"
+
+# A release tag as the semver baseline (T1093); anything else is refused.
+st=$(run semnotag VIX_SEMVER_BASELINE_TAG=1.2.3 -- --tier full --scope all)
+[ "$st" != 0 ] && ok "a missing baseline tag fails the run" || bad "a missing baseline tag exited 0"
+hasnt "nothing is compared without the tag" "$work/log.semnotag" "^semver-checks "
+git -C "$repo" tag --no-sign 1.2.3
+st=$(run semtag VIX_SEMVER_BASELINE_TAG=1.2.3 -- --tier full --scope all)
+[ "$st" = 0 ] && ok "a release tag as the baseline passes" || bad "tag baseline run exit $st"
+has "the tag is the baseline" "$work/log.semtag" "^semver-checks .*--baseline-rev refs/tags/1.2.3"
+has "the run says so" "$work/out.semtag" "the baseline is the Git tag 1.2.3"
+hasnt "the default baseline is crates.io" "$work/log.par" "^semver-checks .*--baseline-rev"
+st=$(run semhead VIX_SEMVER_BASELINE_TAG=HEAD -- --tier full --scope all)
+[ "$st" != 0 ] && ok "HEAD is refused as a baseline" || bad "HEAD was taken as a baseline"
 
 if [ "$fails" -ne 0 ]; then
 	echo "scripts/test-check-groups: $fails failed"

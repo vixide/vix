@@ -9,6 +9,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Added: quitting while an AI agent is working, or waiting for your answer, asks first and names the agent; staying is the default. A second `Ctrl+Q`, or closing the window again, quits (T1083).
 - Added: **Edit → Copy Location** copies where the selection is, as `src/main.rs:3-5`, and **Edit → Copy with Location** adds the selected text in a code block, ready for a chat, an issue or an assistant (T1084).
 - Contributors: a release whose build plan GitHub withholds now fails instead of publishing a release with no files, and `scripts/check-docs` refuses release notes that GitHub would take for a secret, which is what emptied the first 3.5.0 release (T1089).
+- Contributors: `VIX_SEMVER_BASELINE_TAG=X.Y.Z scripts/check` compares the public API with that release tag instead of crates.io, for the two days in which cargo refuses our own new crates (T1093).
 - Contributors: `scripts/test-one -p CRATE FILTER...` runs the matching tests and fails when there are none; `cargo test` calls that a pass (T1086).
 - Fixed: `scripts/verify-release` no longer refuses a genuine Linux package, app bundle or minimal build because it has no build attestation; it says so and goes on, as documented (T1091).
 

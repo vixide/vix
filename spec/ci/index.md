@@ -656,7 +656,13 @@ failed index query or download, a reset, refused or timed-out connection, a DNS
 or "address not available" error), waiting 20 seconds and then 40
 (`VIX_SEMVER_RETRY_DELAY` sets the first wait), so one bad request does not
 fail a long gate; a semver finding (`--- failure`) fails at once and is never
-retried. `scripts/test-check-groups` covers both. GitHub only for now: it needs network access to crates.io and
+retried. For the first days after a release cargo's minimum publish age refuses
+our own new crates, so the crates.io baseline cannot be built.
+`VIX_SEMVER_BASELINE_TAG=X.Y.Z scripts/check` then builds the baseline from that
+release tag in this repository instead: the same source, the same checks, and
+nothing newer than the age limit is downloaded. Only an existing `X.Y.Z` tag is
+accepted, and the run says which one it used (T1093). `scripts/test-check-groups`
+covers all of this. GitHub only for now: it needs network access to crates.io and
 nothing about it is forge-specific, so GitLab and Codeberg can add it later.
 
 ## GitLab
