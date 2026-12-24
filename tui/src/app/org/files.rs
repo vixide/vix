@@ -8,6 +8,16 @@ use std::path::Path;
 use super::super::App;
 
 impl App {
+    /// The index of the tab holding `path`, if one does.
+    pub(in crate::app) fn tab_for_path(&self, path: &Path) -> Option<usize> {
+        let canonical = crate::authority::current().canonicalize(path).ok();
+        self.editor.tabs.iter().position(|t| {
+            t.path
+                .as_deref()
+                .is_some_and(|p| p == path || canonical.as_deref() == Some(p))
+        })
+    }
+
     /// The tab holding `path` with unsaved changes, if there is one.
     fn org_unsaved_tab(&self, path: &Path) -> Option<usize> {
         let unsaved = |t: &crate::editor::Tab| t.dirty && t.path.is_some();

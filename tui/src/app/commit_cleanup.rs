@@ -227,16 +227,6 @@ impl App {
         }
     }
 
-    /// The index of the tab holding `path`, if one does.
-    pub(super) fn tab_for_path(&self, path: &Path) -> Option<usize> {
-        let canonical = crate::authority::current().canonicalize(path).ok();
-        self.editor.tabs.iter().position(|t| {
-            t.path
-                .as_deref()
-                .is_some_and(|p| p == path || canonical.as_deref() == Some(p))
-        })
-    }
-
     /// `git add` one cleaned file; reports a failure and returns `false`.
     fn restage(&mut self, rel: &str) -> bool {
         match crate::git::stage(&self.root, rel) {
