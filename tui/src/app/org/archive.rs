@@ -73,16 +73,19 @@ impl App {
         let mut archive = path.clone().into_os_string();
         archive.push("_archive");
         let archive = PathBuf::from(archive);
-        let written = crate::authority::current()
-            .read_to_string_if_exists(&archive)
-            .map(|old| archive_text(&old.unwrap_or_default(), &path, &entry))
-            .and_then(|text| Self::org_write(&archive, text.as_bytes()));
+        let written = self.org_read(&archive).and_then(|old| {
+            let text = archive_text(old.as_deref().unwrap_or_default(), &path, &entry);
+            self.org_replace(&archive, old.as_deref(), &text)
+        });
         if let Err(e) = written {
             self.messages
                 .error(t!("msg.save_failed", error = e).to_string());
             return;
         }
         let target = line.min(rest.split('\n').count().minus(1));
+        let Some(tab) = self.editor.active_tab_mut() else {
+            return;
+        };
         tab.editor.set_content(&rest);
         tab.editor.set_cursor_line(target);
         tab.dirty = true;

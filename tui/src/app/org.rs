@@ -1145,7 +1145,7 @@ impl App {
         };
         let mut out = Vec::new();
         for path in paths {
-            if let Ok(content) = crate::authority::current().read_to_string(&path) {
+            if let Ok(Some(content)) = self.org_read(&path) {
                 let name = path
                     .strip_prefix(&self.root)
                     .unwrap_or(&path)
@@ -1247,6 +1247,14 @@ impl App {
         self.agenda = Some(view);
     }
 
+    /// Whether the agenda's files changed since it was built.
+    fn agenda_is_stale(&self) -> bool {
+        self.agenda.as_ref().is_some_and(|old| {
+            let (_, new, _) = self.build_view(&old.kind);
+            new.rendered != old.rendered || new.items != old.items
+        })
+    }
+
     /// Org view-only keys handled before the read-only guard in the editor: a
     /// plain Tab folds/unfolds the headline subtree or drawer under the cursor,
     /// `S-Tab` folds or unfolds them all, and a plain `t` in an
@@ -1300,21 +1308,26 @@ impl App {
             self.status = t!("status.org_agenda_no_task").to_string();
             return true;
         };
-        let Ok(content) = crate::authority::current().read_to_string(&path) else {
+        let Ok(Some(content)) = self.org_read(&path) else {
             self.status = t!("status.org_agenda_error").to_string();
             return true;
         };
+        // Its line numbers are from when it was built: after an edit they may
+        // name another task (T1013).
+        if self.agenda_is_stale() {
+            self.rebuild_agenda(line);
+            self.status = t!("status.org_agenda_refreshed").to_string();
+            return true;
+        }
         let Some(new) = Self::cycle_todo_now(&content, src_line) else {
             self.status = t!("status.org_not_headline").to_string();
             return true;
         };
-        if let Err(e) = Self::org_write(&path, new.as_bytes()) {
+        if let Err(e) = self.org_replace(&path, Some(&content), &new) {
             self.messages.error(e.to_string());
             self.status = t!("status.org_agenda_error").to_string();
             return true;
         }
-        // Refresh any open, clean buffer for the edited file, then rebuild.
-        self.reload_clean_buffers();
         self.rebuild_agenda(line);
         self.status = t!("status.org_agenda_toggled").to_string();
         true
@@ -1545,6 +1558,7 @@ impl App {
 mod agenda_span;
 mod archive;
 mod capture;
+mod files;
 mod sparse_tags;
 mod startup;
 mod todo_keys;

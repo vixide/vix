@@ -228,7 +228,7 @@ impl App {
     }
 
     /// The index of the tab holding `path`, if one does.
-    fn tab_for_path(&self, path: &Path) -> Option<usize> {
+    pub(super) fn tab_for_path(&self, path: &Path) -> Option<usize> {
         let canonical = crate::authority::current().canonicalize(path).ok();
         self.editor.tabs.iter().position(|t| {
             t.path

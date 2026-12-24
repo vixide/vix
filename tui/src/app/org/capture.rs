@@ -273,8 +273,11 @@ impl App {
     /// it could not be read (it is then left as it is) or written.
     fn file_capture_write(&mut self, rel: &str, build: impl FnOnce(&str) -> String) -> bool {
         let path = self.root.join(rel);
-        match crate::authority::current().read_to_string_if_exists(&path) {
-            Ok(old) => self.roam_write_and_open(&path, &build(&old.unwrap_or_default())),
+        match self.org_read(&path) {
+            Ok(old) => {
+                let new = build(old.as_deref().unwrap_or_default());
+                self.org_replace_and_open(&path, old.as_deref(), &new)
+            }
             Err(e) => {
                 self.messages
                     .error(t!("msg.save_failed", error = e).to_string());
@@ -297,11 +300,11 @@ impl App {
             if path
                 .extension()
                 .is_some_and(|e| e.eq_ignore_ascii_case("org"))
-                && let Ok(content) = crate::authority::current().read_to_string(&path)
+                && let Ok(Some(content)) = self.org_read(&path)
                 && let Some(new) =
                     vix_org_capture::insert_under_id(&content, id, wrapped, prepend, empty_lines)
             {
-                return self.roam_write_and_open(&path, &new);
+                return self.org_replace_and_open(&path, Some(&content), &new);
             }
         }
         self.status = t!("status.org_capture_id_not_found", id = id).to_string();

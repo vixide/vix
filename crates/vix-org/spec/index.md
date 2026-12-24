@@ -784,9 +784,25 @@ archiving to `<file>_archive`, capture to a file, roam) write through
 `App::org_write`, which refuses a file Emacs has locked with
 `msg.org_write_locked`, naming the owner, and writes nothing
 (`tui/src/app/emacs_lock.rs::archiving_into_a_locked_archive_file_is_refused`,
-`tui/src/app/emacs_lock.rs::the_org_writer_refuses_a_locked_file`). They do
-not yet go through the file's open buffer when it has one, nor check that
-the file has not changed since they read it.
+`tui/src/app/emacs_lock.rs::the_org_writer_refuses_a_locked_file`).
+
+Those commands read with `App::org_read` and write with `App::org_replace`
+(`tui/src/app/org/files.rs`):
+
+- A file open with unsaved changes is read from its buffer and changed there, as
+  one undo step; the buffer stays unsaved. Nothing goes to disk behind it, where
+  the next save would have removed it again. A read-only buffer refuses.
+- Any other file is written on disk, if its text is still the text that was read
+  (`msg.org_write_changed` otherwise, and nothing is written); a buffer showing
+  it without changes is reloaded.
+- The agenda lists the text of unsaved buffers too. Its line numbers are from when
+  it was built, so `t` first checks that its files have not changed; if they
+  have, it refreshes the agenda (`status.org_agenda_refreshed`) and changes
+  nothing.
+- A new node's file (find, insert link, transclusion, extract subtree) is
+  `<slug>.org`, or `<slug>-2.org` and so on when a file of that name exists that
+  is not the node: it is never overwritten (T1097). Extracting writes the new
+  file before it removes the subtree.
 
 ## Sub-specs
 

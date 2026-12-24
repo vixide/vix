@@ -1215,10 +1215,10 @@ fn the_agenda_t_key_reports_a_task_that_is_no_longer_a_headline() {
         .unwrap();
     goto(&mut app, row);
     // The file was rewritten since the agenda was built: its lines are now
-    // plain prose, so there is no headline to cycle.
+    // plain prose, so the agenda is refreshed and nothing is cycled.
     std::fs::write(d.join("t.org"), "just prose\n".repeat(40)).unwrap();
     assert!(app.org_view_key(key(KeyCode::Char('t'))));
-    assert_eq!(app.status, t!("status.org_not_headline").to_string());
+    assert_eq!(app.status, t!("status.org_agenda_refreshed").to_string());
     assert_eq!(
         std::fs::read_to_string(d.join("t.org")).unwrap(),
         "just prose\n".repeat(40),
