@@ -7,6 +7,7 @@
 
 use super::*;
 use serde_json::json;
+#[cfg(unix)]
 use std::sync::mpsc::channel;
 
 #[test]
