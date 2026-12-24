@@ -78,7 +78,7 @@ operations:
 - **List Dead Links** (`node.dead_links`) — find `id:` links with no matching
   node.
 - **Rename File by Title** (`node.rename_by_title`) — rename a node's file to
-  match its `#+title:`.
+  match its `#+title:`, unless another file already has that name.
 - **Rebuild Cache** (`node.reset`) — the same rebuild as Sync Database, run
   from the Node menu.
 

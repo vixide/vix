@@ -33,14 +33,14 @@ const LOCAL: &[(&str, usize, &str)] = &[
         "the user's saved conversations",
     ),
     (
-        "crates/vix-db/src/compare/review.rs",
-        1,
+        "crates/vix-db/src/keys.rs",
+        3,
         "the DB workbench runs here, and so do its exports",
     ),
     (
         "crates/vix-db/src/panels.rs",
-        3,
-        "the DB workbench runs here: import, run file and export",
+        2,
+        "the DB workbench runs here: import and run file",
     ),
     (
         "crates/vix-db/src/table_export.rs",
@@ -284,6 +284,11 @@ const LOCAL: &[(&str, usize, &str)] = &[
         "tui/src/app/native_agents/worktree.rs",
         10,
         "native agents are refused in a remote workspace",
+    ),
+    (
+        "tui/src/app/note_links.rs",
+        1,
+        "`is_symlink()` of the authority's `FileStat`",
     ),
     (
         "tui/src/app/note_links/follow.rs",

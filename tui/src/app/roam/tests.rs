@@ -113,7 +113,8 @@ fn writing_a_node_reports_a_failure() {
     let before = app.messages.items.len();
     assert!(!app.roam_write_and_open(&d.join("taken.org"), "body"));
     assert_eq!(app.messages.items.len(), before + 1);
-    // Creating a node whose file path is blocked yields no id.
+    // Creating a node in a folder that cannot be made yields no id.
+    app.root = d.join("blocker");
     let before = app.messages.items.len();
     assert_eq!(app.roam_visit_or_create("taken"), None);
     assert_eq!(app.messages.items.len(), before + 1);
@@ -156,7 +157,8 @@ fn inserting_a_link_finds_or_creates_without_leaving_the_buffer() {
 #[test]
 fn a_node_that_cannot_be_written_still_links_by_file() {
     let (d, mut app) = app_with("insert-fail", &[("main.org", "x\n")]);
-    std::fs::create_dir(d.join("blocked.org")).unwrap();
+    // The notes folder is a file, so nothing can be written in it.
+    app.root = d.join("main.org");
     let before = app.messages.items.len();
     app.roam_insert_link("blocked");
     assert_eq!(app.messages.items.len(), before + 1);
@@ -187,7 +189,7 @@ fn transclusions_reference_a_found_or_created_node() {
     app.node_insert_transclusion("  ");
     assert_eq!(text(&app), before);
     // An unwritable new node inserts nothing.
-    std::fs::create_dir(d.join("nope.org")).unwrap();
+    app.root = d.join("main.org");
     app.node_insert_transclusion("nope");
     assert_eq!(text(&app), before);
 }
@@ -322,6 +324,40 @@ fn dailies_open_create_and_capture() {
     app.accept_roam_prompt(PromptKind::RoamDailyCapture, "via prompt");
     app.accept_roam_prompt(PromptKind::RoamDailyDate, "2031-04-05");
     assert!(d.join("daily").join("2031-04-05.org").exists());
+}
+
+/// T1097: a new node never takes the name of a file that is not that node.
+#[test]
+fn a_new_node_does_not_overwrite_a_file_of_its_name() {
+    let (d, mut app) = app_with(
+        "node-taken",
+        &[("n.org", "* Inbox\nbody\n"), ("inbox.org", "* my things\n")],
+    );
+    app.node_extract_subtree();
+    assert_eq!(app.active_path().unwrap(), d.join("inbox-2.org"));
+    assert!(text(&app).contains("body"));
+    // That file is the node "Inbox" now, so both of these name another one.
+    std::fs::write(d.join("other.org"), "* my things\n").unwrap();
+    app.roam_insert_link("Other");
+    assert!(d.join("other-2.org").is_file());
+    std::fs::write(d.join("third.org"), "* my things\n").unwrap();
+    assert!(app.roam_visit_or_create("Third").is_some());
+    assert_eq!(app.active_path().unwrap(), d.join("third-2.org"));
+    for name in ["inbox.org", "other.org", "third.org"] {
+        let kept = std::fs::read_to_string(d.join(name)).unwrap();
+        assert_eq!(kept, "* my things\n", "{name}");
+    }
+}
+
+/// T1097: a subtree whose new file cannot be written stays where it is.
+#[cfg(unix)]
+#[test]
+fn a_failed_extract_keeps_the_subtree() {
+    let (d, mut app) = app_with("extract-fails", &[("n.org", "* Part\nbody\n")]);
+    std::os::unix::fs::symlink("ann@box.1:2", d.join(".#part.org")).unwrap();
+    app.node_extract_subtree();
+    assert_eq!(text(&app), "* Part\nbody\n");
+    assert!(!d.join("part.org").exists());
 }
 
 /// T1095: a daily note that cannot be read as text is left as it is.
@@ -501,7 +537,7 @@ fn renaming_a_file_to_its_title_slug() {
     assert_eq!(app.active_path().unwrap(), target);
     assert_eq!(
         app.status,
-        t!("status.node_renamed", path = target.display()).to_string()
+        t!("status.renamed", path = target.display()).to_string()
     );
     // Already named by its title: nothing happens.
     app.status.clear();
@@ -522,13 +558,41 @@ fn renaming_a_file_to_its_title_slug() {
 }
 
 #[test]
-fn a_rename_onto_a_taken_name_fails_cleanly_or_overwrites_nothing() {
+fn a_rename_onto_a_taken_name_overwrites_nothing() {
     let (d, mut app) = app_with("rename-clash", &[("old.org", "#+title: Clash\n")]);
-    std::fs::create_dir(d.join("clash.org")).unwrap();
-    let before = app.messages.items.len();
+    let taken = d.join("clash.org");
+    std::fs::write(&taken, "mine\n").unwrap();
     app.roam_action("node.rename_by_title");
-    assert_eq!(app.messages.items.len(), before + 1);
+    assert_eq!(std::fs::read_to_string(&taken).unwrap(), "mine\n");
     assert!(d.join("old.org").exists());
+    let status = t!("status.rename_exists", name = taken.display());
+    assert_eq!(app.status, status.to_string());
+}
+
+/// T1098: the rename closed the tab and opened the renamed file again, which
+/// dropped what was not saved.
+#[test]
+fn a_rename_by_title_keeps_unsaved_text() {
+    let (d, mut app) = app_with("rename-dirty", &[("old.org", "body\n")]);
+    let area = app.layout.editor;
+    assert!(app.editor.insert_str("#+title: Fresh\n", area));
+    app.roam_action("node.rename_by_title");
+    assert_eq!(app.active_path().unwrap(), d.join("fresh.org"));
+    assert_eq!(text(&app), "#+title: Fresh\nbody\n");
+    assert!(app.editor.active_tab().unwrap().dirty);
+}
+
+/// T1098: where letter case does not matter, a name differing only in case is
+/// the file itself, not another one.
+#[test]
+fn a_rename_may_change_only_the_letter_case() {
+    let (d, mut app) = app_with("rename-case", &[("Note.org", "#+title: Note\n")]);
+    app.roam_action("node.rename_by_title");
+    let names: Vec<String> = std::fs::read_dir(&d)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(names, ["note.org"]);
 }
 
 #[test]

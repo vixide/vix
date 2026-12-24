@@ -466,17 +466,9 @@ impl Browser {
             self.view = View::Workbench;
             return;
         }
-        let path = self.export_path.trim();
-        if path.is_empty() {
-            self.message = Some(t!("msg.db_name_required").to_string());
-            return;
-        }
-        match std::fs::write(path, text) {
-            Ok(()) => {
-                self.message = Some(t!("msg.db_exported", path = path).to_string());
-                self.view = View::Workbench;
-            }
-            Err(e) => self.message = Some(e.to_string()),
+        let path = self.export_path.trim().to_string();
+        if self.save_text(&path, &text) {
+            self.view = View::Workbench;
         }
     }
 
@@ -944,7 +936,7 @@ mod tests {
         press(&mut b, KeyCode::Backspace);
         b.export_path.clear();
         press(&mut b, KeyCode::Enter);
-        assert_eq!(b.message, Some(t!("msg.db_name_required").to_string()));
+        assert_eq!(b.message, Some(t!("msg.db_path_required").to_string()));
         assert_eq!(b.view, View::Export);
         b.export_path = "/no/such/dir/out.csv".into();
         press(&mut b, KeyCode::Enter);

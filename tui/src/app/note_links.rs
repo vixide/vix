@@ -132,7 +132,13 @@ impl App {
             return;
         }
         let auth = crate::authority::current();
-        if auth.exists(&new_path) {
+        // A change of letter case names the same file on macOS and Windows.
+        let link = auth
+            .symlink_metadata(&new_path)
+            .is_ok_and(|m| m.is_symlink());
+        let real = |p: &Path| auth.canonicalize(p).ok();
+        let same = !link && real(&new_path).is_some_and(|p| Some(p) == real(&cur));
+        if !same && (link || auth.exists(&new_path)) {
             self.status = t!("status.rename_exists", name = new_path.display()).to_string();
             return;
         }
@@ -202,9 +208,11 @@ impl App {
             vec![FileOpItem::renamed(cur, new_path, is_dir)],
         )]);
         self.status = t!("status.renamed", path = new_path.display()).to_string();
+        self.build_file_index();
         self.explorer.rebuild();
         self.request_git_refresh();
     }
+
     /// Remember that the explorer moved `from` to `to` (both canonical), so
     /// the links to the notes it moved can be offered for update once the
     /// paste ends.

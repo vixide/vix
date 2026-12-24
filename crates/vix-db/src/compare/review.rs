@@ -718,16 +718,11 @@ impl Browser {
             }
             KeyCode::Esc => c.screen = Screen::Review,
             KeyCode::Enter => {
-                let path = c.path.trim().to_string();
-                if path.is_empty() {
-                    return;
-                }
-                match std::fs::write(&path, c.script()) {
-                    Ok(()) => {
-                        c.screen = Screen::Review;
-                        self.message = Some(t!("msg.db_exported", path = path).to_string());
-                    }
-                    Err(e) => self.message = Some(e.to_string()),
+                let (path, script) = (c.path.trim().to_string(), c.script());
+                if self.save_text(&path, &script)
+                    && let Some(c) = self.compare.as_mut()
+                {
+                    c.screen = Screen::Review;
                 }
             }
             _ => {}

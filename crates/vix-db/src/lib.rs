@@ -87,6 +87,7 @@ pub mod export;
 pub mod format;
 pub mod highlight;
 pub mod import;
+mod keys;
 mod lifecycle;
 pub mod mcp_share;
 mod panels;
@@ -492,6 +493,8 @@ pub struct Browser {
     pub export_path: String,
     /// Whether the export goes to the clipboard instead of a file.
     pub export_clipboard: bool,
+    /// The existing file the next Enter may replace; see `keys::may_write`.
+    overwrite: Option<String>,
     /// The table behind the last preview, naming SQL-INSERT exports.
     last_table: Option<String>,
     /// Whether writes are allowed this session. Starts from the connection's
@@ -651,6 +654,7 @@ impl Browser {
             export_format: 0,
             export_path: String::new(),
             export_clipboard: false,
+            overwrite: None,
             last_table: None,
             write_enabled: false,
             log: store::Log::default(),
@@ -869,36 +873,6 @@ impl Browser {
             Some(self.connections.clone())
         } else {
             None
-        }
-    }
-
-    /// Route a key to the current view.
-    ///
-    /// Clears the one-line [`Browser::message`] first, so a message lives
-    /// exactly until the next key press. `pages` are the pane heights from
-    /// the latest layout (see [`Pages`]).
-    pub fn handle_key(&mut self, key: KeyEvent, pages: Pages) -> Outcome {
-        self.message = None;
-        if self.compare.is_some() {
-            return self.key_compare(key, pages.results);
-        }
-        match self.view {
-            View::Connections => self.key_connections(key),
-            View::Form => self.key_form(key),
-            View::Password => self.key_password(key),
-            View::Workbench if self.row_filter.open => self.key_row_filter(key),
-            View::Workbench => self.key_workbench(key, pages),
-            View::History | View::Saved => self.key_query_list(key),
-            View::SaveName => self.key_save_name(key),
-            View::Confirm => self.key_confirm(key),
-            View::Cell => self.key_cell(key),
-            View::Export => self.key_export(key),
-            View::Log => self.key_log(key),
-            View::Erd => self.key_erd(key),
-            View::Ask => self.key_ask(key),
-            View::Params => self.key_params(key),
-            View::Import => self.key_import(key),
-            View::CellEdit => self.key_cell_edit(key),
         }
     }
 

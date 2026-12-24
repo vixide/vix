@@ -167,6 +167,15 @@ impl App {
     /// Write `content` to `path`, then open it and refresh the file index. Reports
     /// failures on the message line. Returns whether the write succeeded.
     pub(super) fn roam_write_and_open(&mut self, path: &Path, content: &str) -> bool {
+        let written = self.roam_write(path, content);
+        if written {
+            self.show_written_file(path);
+        }
+        written
+    }
+
+    /// The writing half of [`App::roam_write_and_open`].
+    fn roam_write(&mut self, path: &Path, content: &str) -> bool {
         if let Some(parent) = path.parent()
             && let Err(e) = crate::authority::current().create_dir_all(parent)
         {
@@ -179,10 +188,29 @@ impl App {
                 .error(t!("msg.save_failed", error = e).to_string());
             return false;
         }
+        true
+    }
+
+    /// Open `path`, just written, and show it in the file index and explorer.
+    pub(super) fn show_written_file(&mut self, path: &Path) {
         self.build_file_index();
         self.explorer.rebuild();
         self.open_path(path, false);
-        true
+    }
+
+    /// The path for a new node called `title`: `<slug>.org`, or `<slug>-2.org`
+    /// and so on when that name is taken by a file that is not the node, which
+    /// must not be overwritten (T1097).
+    fn roam_new_path(&self, title: &str) -> PathBuf {
+        let slug = crate::roam::slugify(title);
+        let auth = crate::authority::current();
+        let mut path = self.root.join(format!("{slug}.org"));
+        let mut n: usize = 2;
+        while auth.symlink_metadata(&path).is_ok() {
+            path = self.root.join(format!("{slug}-{n}.org"));
+            n = n.plus(1);
+        }
+        path
     }
 
     /// Find a node by title and open it, or create a new node file for it.
@@ -201,9 +229,7 @@ impl App {
             return id;
         }
         let id = crate::uuid_tool::v4();
-        let path = self
-            .root
-            .join(format!("{}.org", crate::roam::slugify(title)));
+        let path = self.roam_new_path(title);
         let body = crate::roam::new_node(title, &id);
         if self.roam_write_and_open(&path, &body) {
             self.status = t!("status.roam_created", title = title).to_string();
@@ -228,25 +254,14 @@ impl App {
                 .and_then(|c| crate::roam::node_id(&c));
         }
         let id = crate::uuid_tool::v4();
-        let path = self
-            .root
-            .join(format!("{}.org", crate::roam::slugify(title)));
+        let path = self.roam_new_path(title);
         let body = crate::roam::new_node(title, &id);
-        if let Some(parent) = path.parent() {
-            let _ = crate::authority::current().create_dir_all(parent);
+        if !self.roam_write(&path, &body) {
+            return None;
         }
-        match crate::authority::current().write(&path, body.as_bytes()) {
-            Ok(()) => {
-                self.build_file_index();
-                self.explorer.rebuild();
-                Some(id)
-            }
-            Err(e) => {
-                self.messages
-                    .error(t!("msg.save_failed", error = e).to_string());
-                None
-            }
-        }
+        self.build_file_index();
+        self.explorer.rebuild();
+        Some(id)
     }
 
     /// Org-roam: insert a link to a node (found or created) at the cursor. Unlike
@@ -347,20 +362,22 @@ impl App {
         let path = self.root.join(crate::roam::DAILIES_DIR).join(filename);
         let time = jiff::ZonedDateTime::now().strftime("%H:%M").to_string();
         let entry = crate::roam::daily_entry(&time, text);
-        let mut content = match crate::authority::current().read_to_string_if_exists(&path) {
-            Ok(Some(text)) => text,
-            Ok(None) => crate::roam::daily_template(&date, &crate::uuid_tool::v4()),
+        let old = match self.org_read(&path) {
+            Ok(old) => old,
             Err(e) => {
                 self.messages
                     .error(t!("msg.save_failed", error = e).to_string());
                 return;
             }
         };
+        let mut content = old
+            .clone()
+            .unwrap_or_else(|| crate::roam::daily_template(&date, &crate::uuid_tool::v4()));
         if !content.ends_with('\n') {
             content.push('\n');
         }
         content.push_str(&entry);
-        if self.roam_write_and_open(&path, &content) {
+        if self.org_replace_and_open(&path, old.as_deref(), &content) {
             self.status = t!("status.roam_daily_captured").to_string();
         }
     }
@@ -467,15 +484,17 @@ impl App {
             .collect::<Vec<_>>()
             .join("\n");
         let id = crate::uuid_tool::v4();
-        let path = self
-            .root
-            .join(format!("{}.org", crate::roam::slugify(&heading)));
+        let path = self.roam_new_path(&heading);
         let mut file_body = crate::roam::new_node(&heading, &id);
         if !body.trim().is_empty() {
             file_body.push_str(&body);
             if !file_body.ends_with('\n') {
                 file_body.push('\n');
             }
+        }
+        // The node first: if it cannot be written the subtree stays here.
+        if !self.roam_write(&path, &file_body) {
+            return;
         }
         // Replace the subtree in the current buffer with a link to the new node.
         let mut kept: Vec<&str> = Vec::with_capacity(lines.len());
@@ -493,9 +512,8 @@ impl App {
             tab.editor.set_cursor_line(start);
             tab.dirty = true;
         }
-        if self.roam_write_and_open(&path, &file_body) {
-            self.status = t!("status.node_extracted", title = heading).to_string();
-        }
+        self.show_written_file(&path);
+        self.status = t!("status.node_extracted", title = heading).to_string();
     }
 
     /// Org-node: insert a `#+transclude:` directive for a node (found or created),
@@ -524,22 +542,8 @@ impl App {
             return;
         };
         let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("org");
-        let target = path.with_file_name(format!("{}.{ext}", crate::roam::slugify(&title)));
-        if target == path {
-            return;
-        }
-        match crate::authority::current().rename(&path, &target) {
-            Ok(()) => {
-                self.editor.close_active();
-                self.build_file_index();
-                self.explorer.rebuild();
-                self.open_path(&target, false);
-                self.status = t!("status.node_renamed", path = target.display()).to_string();
-            }
-            Err(e) => self
-                .messages
-                .error(t!("msg.save_failed", error = e).to_string()),
-        }
+        // As File → Rename does: never onto another file, unsaved text kept.
+        self.rename_file(&format!("{}.{ext}", crate::roam::slugify(&title)));
     }
 
     /// Org-node: report `id:` links whose target node no longer exists.
