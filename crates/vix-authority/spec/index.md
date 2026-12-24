@@ -174,63 +174,31 @@ App reads through it and hands them the result.
 
 ## What stays local, and why
 
-These call sites keep using `std::fs`/`std::process` on purpose. They are
-about the person at the keyboard, not the workspace, so they must stay on the
-machine running the UI even when the workspace is remote.
+Some calls keep using this machine's disk on purpose. They are about the
+person at the keyboard, not the workspace, so they stay on the machine running
+the UI even when the workspace is remote: configuration and per-user data,
+the state Vix keeps about a session, temporary files and credentials, clients
+that connect from here (the DB workbench, the OC engine, Jupyter kernels),
+diagnostics, and features that are refused in a remote workspace.
 
-- **Configuration and per-user data**: settings (`vix-settings`),
-  keybindings (`vix-keybindings` user bindings), macros (`vix-macros`),
-  snippets (`vix-snippets`), themes and the theme editor's **Save As**
-  (`vix-theme-model`, `picker_panels`), the personal dictionary and Hunspell
-  dictionaries (`vix-spellcheck`, App `load_user_words`/`persist_user_word`),
-  the settings bundle export/import (`vix-settings-bundle`), script discovery
-  under the config directory (`vix-script`), AI/FHIR/HL7 profile and secret
-  files.
-- **Personal data in configured directories**: the contacts browser and
-  vCard view (`contacts_dir`, which falls back to the workspace root — a
-  remote workspace will want the per-path routing below).
-- **State Vix keeps about the session**: session save/restore storage
-  (`vix-session`), the undo store and Local History (`vix-undo-store`), IM
-  logs, drafts and attachments (`tui/src/app/im.rs`; these are the user's
-  chat history, not workspace files), the DB workbench's
-  query history and saved queries.
-- **Temp files and credentials**: `write_private_temp` and the files AI and
-  git hand to a local CLI (`ai.rs` removes its prompt temp file), the
-  tutorial's scratch copies under the temp directory (`tutor.rs`),
-  `password_command`/keyring helpers (`vix-ai-core`, `vix-db`), Azure AD
-  token commands (`vix-http-client` `aad`), the DB SSH tunnel (it *is* an
-  ssh client), `gpg-agent.conf` in the user's GnuPG home (`vix-git`'s
-  signing diagnosis), `vix-git`'s own `PATH` lookup for `git` (cached once).
-- **Local clients**: the DB workbench (`vix-db`) connects from this machine,
-  so its CSV import/export paths are this machine's; the MCP server
-  (`vix-mcp-server`, `vix --mcp`) is a separate process an AI agent starts
-  next to the files it serves and opens SQLite with an in-process library, so
-  on a remote host it runs there (T717) rather than through an authority.
-- **Diagnostics and integrations with their own transport**: `vix --doctor`
-  (checks the local install), the OCI engine CLI's own runner and engine
-  lookup (`vix-oci`, `oc.rs`'s `which_on_path`; the OC panel manages the
-  engine from this machine, and a container *workspace* goes through
-  `ContainerAuthority`, T718), the `devcontainer` CLI (it builds on this
-  machine's engine), the
-  integrated terminal's PTY itself (always local; what runs on it comes from
-  `Authority::terminal`, T716), Hunspell as an external checker.
-- **Implementation and tooling**: `vix-fileops` (the local implementation's
-  engine), `vix-authority` itself, and the action catalog's source scan
-  (`vix-action-catalog` `dispatch_scan`, used by tests and the docs
-  generator).
-- **Tests and examples**: every `#[cfg(test)]` module, `tests/`, `benches/`,
-  `examples/`, which set up their own temp trees.
+**The list is a test.** `tui/tests/fs_sites.rs` (T1081) scans `tui/src` and
+`crates/*/src` outside test code for `std::fs` calls, `File` and
+`OpenOptions`, the `Path` probes (`exists`, `is_file`, `is_dir`,
+`metadata`, `canonicalize`, `read_dir` and the like) and the disk functions of
+`vix-fileops`. Each file that has any needs a row in its `LOCAL` table with
+the number of calls and the reason they are local; one call more, or a file
+without a row, fails. Only this crate and `vix-fileops`, the local disk
+themselves, are exempt. So a new call goes through `current()`, or its row says
+why not. Programs are listed the same way in `tui/tests/spawn_sites.rs`.
 
-Measured on 2026-10-29 (`\bfs::name(` call expressions outside comments and
-`#[cfg(test)] mod tests`, in `tui/src` and `crates/*/src`): **146** call sites
-in **37** files before T710 (the spec's earlier 428/38 counted test code), plus
-**16** `Command::new` in **13** files. After T710, **60** call sites in **21**
-files remain outside `vix-fileops`, `vix-authority` and test helpers, every
-one in the list above; the only non-test `Command::new` left are the
-credential helpers, the DB tunnel, `--doctor`, Azure AD, OCI and Hunspell.
-Workspace `Path::{exists, is_file, is_dir, canonicalize, symlink_metadata}`
-probes in the App were routed too (they are filesystem calls that the
-`fs::` count misses).
+The first scan (2026-12-24) found these on the wrong side, all fixed: Cleanup
+before commit read and rewrote the *local* file of the same path; pasting a
+file into its own folder looked here for a free "copy" name, and so could
+overwrite a remote file; the change gutter against the file on disk, the merge
+editor's fallback text, the folder flag sent to language servers with a rename,
+the project files that ask for an extra language server, and an image saved
+beside an Org file. Queued MCP suggestions are now left alone in a remote
+workspace. Still open: T1094.
 
 ### Not done (T710 follow-ups)
 

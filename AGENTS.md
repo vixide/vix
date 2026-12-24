@@ -173,6 +173,7 @@ bins, tests, benches, examples and build scripts (T599). Therefore:
 | ------------------------------------ | ------------------------------------------------------------ |
 | Add or reorder a modal overlay       | the `OVERLAYS` table in `tui/src/app/overlays.rs` (+ `ui::draw_overlay`); see `spec/overlay-priority/index.md` |
 | Return an error from a library fn    | a small `#[non_exhaustive]` error enum, not `Result<_, String>` (`agents/conventions.md`, T610) |
+| Read or write a workspace file       | go through `vix_authority::current()`; a call that must stay on this machine gets a row in `tui/tests/fs_sites.rs` (T1081) |
 | Spawn a child process                | list the site in `tui/tests/spawn_sites.rs` (T595) and gate it behind a capability feature |
 | Open a network connection            | list the site in `tui/tests/network_sites.rs` (T891) with the user action that starts it; nothing connects unprompted |
 | Print to stdout/stderr               | don't, in library code: use the message drawer; a real CLI channel goes in `tui/tests/code_lints.rs` (T833) |

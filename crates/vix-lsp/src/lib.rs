@@ -2037,13 +2037,13 @@ impl Lsp {
 
     /// [`Lsp::will_file_operations`] for one rename of `old` to `new`.
     pub fn will_rename_files(&mut self, old: &Path, new: &Path) -> bool {
-        let item = FileOpItem::renamed(old, new, old.is_dir());
+        let item = FileOpItem::renamed(old, new, vix_authority::current().is_dir(old));
         self.will_file_operations(&[(FileOp::Rename, vec![item])])
     }
 
     /// [`Lsp::did_file_operations`] for one rename of `old` to `new`.
     pub fn did_rename_files(&mut self, old: &Path, new: &Path) {
-        let item = FileOpItem::renamed(old, new, new.is_dir());
+        let item = FileOpItem::renamed(old, new, vix_authority::current().is_dir(new));
         self.did_file_operations(&[(FileOp::Rename, vec![item])]);
     }
 

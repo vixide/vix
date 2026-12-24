@@ -155,6 +155,24 @@ impl App {
         }
     }
 
+    /// The file at `path` as the workspace holds it now, read through the
+    /// authority and decoded as its buffer is (T1081). A file that is gone, or
+    /// too large to open, is empty.
+    pub(super) fn base_on_disk(&self, path: &Path) -> GitBase {
+        let buffer = self
+            .editor
+            .tabs
+            .iter()
+            .find(|t| t.path.as_deref() == Some(path))
+            .map(|t| t.encoding);
+        crate::authority::current()
+            .read_limited(path, vix_fileops::HARD_MAX_TEXT_BYTES)
+            .map_or_else(
+                |_| GitBase::utf8(""),
+                |bytes| GitBase::Text(BaseText::decode(&bytes, buffer)),
+            )
+    }
+
     /// Say why a file has nothing to compare with. When trusting the
     /// workspace would help, ask: the user just asked for something that runs
     /// the filter, even if they said no to something else before. A remote

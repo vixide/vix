@@ -108,7 +108,7 @@ impl App {
             let text = self
                 .merge_tab(&abs)
                 .map(crate::editor::Tab::text)
-                .or_else(|| std::fs::read_to_string(&abs).ok())
+                .or_else(|| crate::authority::current().read_to_string(&abs).ok())
                 .unwrap_or_default();
             let chunks = merge::from_markers(&text);
             if chunks.is_empty() {

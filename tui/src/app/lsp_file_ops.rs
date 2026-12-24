@@ -341,7 +341,7 @@ pub(super) fn group_ops(
 /// The item for `path`, noting now whether it is a folder (a delete removes
 /// that knowledge).
 pub(super) fn item(path: &std::path::Path) -> FileOpItem {
-    FileOpItem::single(path, path.is_dir())
+    FileOpItem::single(path, crate::authority::current().is_dir(path))
 }
 
 #[cfg(test)]

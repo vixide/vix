@@ -140,7 +140,7 @@ impl App {
         // happens once they answer (or `RENAME_WAIT` runs out).
         let groups = [(
             LspFileOp::Rename,
-            vec![FileOpItem::renamed(&cur, &new_path, cur.is_dir())],
+            vec![FileOpItem::renamed(&cur, &new_path, auth.is_dir(&cur))],
         )];
         if self.ask_servers_before(&groups) {
             self.hold_file_op(lsp_file_ops::FileOpCont::Rename {
@@ -196,9 +196,10 @@ impl App {
     fn after_rename(&mut self, cur: &Path, new_path: &Path) {
         self.lsp.did_close(cur);
         self.lsp_synced.remove(cur);
+        let is_dir = crate::authority::current().is_dir(new_path);
         self.announce_file_ops(&[(
             LspFileOp::Rename,
-            vec![FileOpItem::renamed(cur, new_path, new_path.is_dir())],
+            vec![FileOpItem::renamed(cur, new_path, is_dir)],
         )]);
         self.status = t!("status.renamed", path = new_path.display()).to_string();
         self.explorer.rebuild();

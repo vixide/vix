@@ -8798,7 +8798,7 @@ impl App {
                 .filter(|src| src.parent() != Some(target.as_path()))
                 .map(|src| {
                     let dest = target.join(src.file_name().unwrap_or_default());
-                    FileOpItem::renamed(src, &dest, src.is_dir())
+                    FileOpItem::renamed(src, &dest, crate::authority::current().is_dir(src))
                 })
                 .collect()
         } else {
@@ -8849,7 +8849,9 @@ impl App {
             // Copying into the same directory can't overwrite the source, so it
             // gets an auto-incremented "name copy" instead of a conflict prompt.
             if !op.cut && same_dir {
-                let Some(free) = crate::fileops::unique_copy_name(&op.target, &src) else {
+                let taken = |p: &Path| auth.symlink_metadata(p).is_ok();
+                let Some(free) = crate::fileops::unique_copy_name_by(&op.target, &src, taken)
+                else {
                     self.messages
                         .error(t!("msg.command_failed", error = "no free copy name").to_string());
                     op.queue.pop_front();
@@ -8882,7 +8884,7 @@ impl App {
         // Capture the canonical source before moving (it won't exist after).
         let auth = crate::authority::current();
         let src_canon = auth.canonicalize(src).unwrap_or_else(|_| src.to_path_buf());
-        let is_dir = src.is_dir();
+        let is_dir = auth.is_dir(src);
         let res = if cut {
             auth.move_path(src, dest)
         } else {

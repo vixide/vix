@@ -19,7 +19,9 @@ impl App {
     /// Open the oldest queued MCP suggestion for review, unless a review is
     /// already open or the queue is empty.
     pub(super) fn mcp_take_suggestion(&mut self) {
-        if self.ai_diff.is_some() {
+        // The queue is written beside the files, by a server on their machine.
+        // A folder of the same path here is another workspace's (T1081).
+        if self.ai_diff.is_some() || !crate::authority::current().is_local() {
             return;
         }
         let dir = self.root.join(crate::mcp::suggest::QUEUE_DIR);
