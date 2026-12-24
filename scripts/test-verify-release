@@ -250,6 +250,7 @@ case "$1 $2" in
 	case "$GH_MODE" in
 	attested) echo "Verification succeeded!" ;;
 	missing) echo "Error: no attestations found for subject" >&2; exit 1 ;;
+	missing-404) echo "Error: HTTP 404: Not Found (https://api.github.com/repos/vixide/vix/attestations/sha256:00?per_page=30)" >&2; exit 1 ;;
 	*) echo "Error: verifying with issuer: certificate does not match" >&2; exit 1 ;;
 	esac ;;
 *) exit 2 ;;
@@ -279,6 +280,9 @@ expect_msg "attested by vixide/vix"
 gh_case "a file with no attestation passes, noted" missing 0
 expect_msg "no attestation in vixide/vix"
 gh_case "...and fails with --require-attestation" missing 1 --require-attestation
+gh_case "gh's HTTP 404 for a file with none is noted too (3.5.0's packages)" missing-404 0
+expect_msg "no attestation in vixide/vix"
+gh_case "...and fails with --require-attestation" missing-404 1 --require-attestation
 gh_case "a failed attestation fails" bad 1
 expect_msg "fails its attestation check"
 gh_case "--no-attestation leaves gh alone" bad 0 --no-attestation
