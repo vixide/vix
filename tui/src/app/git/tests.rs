@@ -53,6 +53,9 @@ pub(crate) fn app_at(dir: &Path) -> App {
         .join(format!("vix-gt-sess-{}-{n}.toml", std::process::id()));
     let mut app = App::new(dir.to_path_buf(), Settings::default()).with_session_path(session);
     app.layout.editor = Rect::new(0, 0, 80, 24);
+    // On a busy machine the slow-status hint would land among the messages
+    // a test looks at.
+    app.git_slow_status = std::time::Duration::MAX;
     app.refresh_git();
     app
 }
