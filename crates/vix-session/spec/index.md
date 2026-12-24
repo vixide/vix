@@ -134,6 +134,17 @@ that workspace's session just to flip this one.
 them unset, so saving a session on exit never forgets a trust decision
 (fixed 2026-10-30, T714: it used to reset `scripts_trusted`).
 
+**What was trusted (T948).** The top-level key `trusted_files`
+(`TRUSTED_FILES_KEY`) keeps, per workspace `root`, a table of the project files
+covered by that yes: path below the root to SHA-256. It sits beside the sessions
+like the bookmarks, since `WorkspaceSession`'s fields are fixed by the published
+3.x API. `Session::trusted_files(root)` / `trusted_files_from(path, root)` return
+`None` when nothing was recorded (a workspace trusted by an older Vix), which is
+not the same as an empty table; `record_trusted_files` /
+`record_trusted_files_to` replace a workspace's. Which files, and what a change
+means, is the host's (`tui/src/app/trust/files.rs`). Test:
+`crates/vix-session/src/trust.rs::trusted_files_round_trip_per_workspace_and_survive_other_writes`.
+
 ## Jupyter evaluation trust (T734f)
 
 `WorkspaceSession::jupyter_trusted: Option<bool>` records the answer "always

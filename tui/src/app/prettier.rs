@@ -39,14 +39,10 @@ pub(super) enum PrettierOutcome {
 
 impl App {
     /// Whether this workspace's project-local tools are trusted (the
-    /// persisted script-trust decision, T132).
+    /// persisted script-trust decision, T132, for the files it was about, T948).
     pub(super) fn workspace_trusted(&self) -> bool {
         // A remote workspace also needs its own trust (T714).
-        !self.remote_untrusted()
-            && self
-                .load_session()
-                .workspace(&self.session_key())
-                .is_some_and(|w| w.scripts_trusted == Some(true))
+        !self.remote_untrusted() && self.project_scripts_trusted()
     }
 
     /// The configured Prettier path for `path`, or why there is none.

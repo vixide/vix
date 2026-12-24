@@ -240,7 +240,9 @@ any other value replaces yours whole.
 - **Trust first.** A project file can change which commands Vix runs, so it
   applies only after you trust the workspace, at the same prompt that asks
   about `.vix/scripts/` ("Trust Workspace?"). Until then, or after **N**, it
-  is ignored. A remote (SSH) workspace's project file is never read.
+  is ignored. If the file later changes other than by saving it in Vix (a
+  `git pull`, say), Vix asks again before it applies. A remote (SSH)
+  workspace's project file is never read.
 - **Per-language keys** are the ones about a single buffer: `indent_style`,
   `tab_width`, `wrap_column`, `trim_trailing_whitespace`,
   `ensure_final_newline`, `format_on_save`, `soft_wrap`, `show_whitespace`,

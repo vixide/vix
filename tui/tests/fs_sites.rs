@@ -309,8 +309,13 @@ const LOCAL: &[(&str, usize, &str)] = &[
     ),
     (
         "tui/src/app/trust.rs",
-        3,
+        2,
         "project settings of a local workspace (T714); a language server's program here",
+    ),
+    (
+        "tui/src/app/trust/files.rs",
+        5,
+        "the project files trust covers, in a local workspace, as their loaders read them (T948)",
     ),
     (
         "tui/src/app/tutor.rs",

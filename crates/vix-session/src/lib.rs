@@ -37,8 +37,10 @@
 use serde::{Deserialize, Serialize};
 
 mod grid_widths;
+mod trust;
 
 pub use grid_widths::{GRID_WIDTHS_KEY, GridWidthsRecord};
+pub use trust::TRUSTED_FILES_KEY;
 
 /// Application name used by [`confy`] to locate the config directory (matches
 /// [`Settings`](crate::settings::Settings)).
@@ -191,6 +193,8 @@ struct Extras {
     changelists: Vec<StoredChangelist>,
     /// See [`GRID_WIDTHS_KEY`].
     grid_widths: Vec<grid_widths::StoredGridWidths>,
+    /// See [`TRUSTED_FILES_KEY`].
+    trusted_files: Vec<trust::StoredTrustedFiles>,
 }
 
 impl Extras {
@@ -221,6 +225,9 @@ struct Stored<'a> {
     /// See [`GRID_WIDTHS_KEY`]; left out when there are none.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     grid_widths: Vec<grid_widths::StoredGridWidths>,
+    /// See [`TRUSTED_FILES_KEY`]; left out when there are none.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    trusted_files: Vec<trust::StoredTrustedFiles>,
 }
 
 /// One workspace's restorable editor state.
@@ -497,6 +504,7 @@ impl Session {
             bookmarks: extras.bookmarks,
             changelists: extras.changelists,
             grid_widths: extras.grid_widths,
+            trusted_files: extras.trusted_files,
         };
         confy::store_path(path, stored)?;
         vix_fileops::restrict_to_owner(path);
@@ -545,6 +553,7 @@ impl Session {
             bookmarks: extras.bookmarks,
             changelists: extras.changelists,
             grid_widths: extras.grid_widths,
+            trusted_files: extras.trusted_files,
         };
         confy::store_path(path, stored)?;
         vix_fileops::restrict_to_owner(path);
@@ -616,6 +625,7 @@ impl Session {
             bookmarks,
             changelists: extras.changelists,
             grid_widths: extras.grid_widths,
+            trusted_files: extras.trusted_files,
         };
         confy::store_path(path, stored)?;
         vix_fileops::restrict_to_owner(path);
@@ -695,6 +705,7 @@ impl Session {
             bookmarks: extras.bookmarks,
             changelists,
             grid_widths: extras.grid_widths,
+            trusted_files: extras.trusted_files,
         };
         confy::store_path(path, stored)?;
         vix_fileops::restrict_to_owner(path);
@@ -705,30 +716,6 @@ impl Session {
     #[must_use]
     pub fn workspace(&self, root: &str) -> Option<&WorkspaceSession> {
         self.workspaces.iter().find(|w| w.root == root)
-    }
-
-    /// Record `root`'s script-trust decision (T132) — `None` for "not yet
-    /// asked", `Some(true)`/`Some(false)` for trusted/declined — creating a
-    /// minimal entry if `root` has no saved session yet (the trust prompt
-    /// can fire before the first real `set_workspace` save, e.g. a brand
-    /// new workspace opened with a file argument). Deliberately **not**
-    /// [`Self::set_workspace`]: that also bumps `visits` (this isn't an
-    /// "open" event) and this narrow field-set shouldn't disturb anything
-    /// else already saved for `root` (open files, project history, …).
-    pub fn set_scripts_trusted(&mut self, root: &str, trusted: Option<bool>) {
-        if let Some(ws) = self.workspaces.iter_mut().find(|w| w.root == root) {
-            ws.scripts_trusted = trusted;
-        } else {
-            self.workspaces.insert(
-                0,
-                WorkspaceSession {
-                    root: root.to_string(),
-                    scripts_trusted: trusted,
-                    ..Default::default()
-                },
-            );
-            self.workspaces.truncate(MAX_WORKSPACES);
-        }
     }
 
     /// Record a remote workspace's trust decision (T714): `None` for "not

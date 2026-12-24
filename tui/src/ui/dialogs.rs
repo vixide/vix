@@ -525,6 +525,7 @@ mod tests {
             env,
             language_server: lsp.map(str::to_string),
             git_filter: None,
+            ..ScriptTrustPrompt::default()
         };
         p.count = count;
         a.script_trust = Some(p);

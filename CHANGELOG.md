@@ -6,6 +6,8 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Security: trusting a workspace now covers its project files as they are. When `.vix/settings.toml`, `.vix/env.toml` or a script in `.vix/scripts/` is changed or added by something other than Vix, such as a `git pull`, Vix names it and asks again before anything from it runs (T948).
+- Added (library): `Session::trusted_files`, `Session::record_trusted_files` and `TRUSTED_FILES_KEY` in `vix-session`, `vix_checksum_tool::sha256_hex_of_bytes` (T948).
 - Added: quitting while an AI agent is working, or waiting for your answer, asks first and names the agent; staying is the default. A second `Ctrl+Q`, or closing the window again, quits (T1083).
 - Added: **Edit → Copy Location** copies where the selection is, as `src/main.rs:3-5`, and **Edit → Copy with Location** adds the selected text in a code block, ready for a chat, an issue or an assistant (T1084).
 - Fixed: in a remote workspace, cleaning up files before a commit could rewrite a file of the same path on your own computer instead of the remote one, and pasting a copy of a file into its own folder could overwrite an existing remote "copy". Both now look only at the remote side. So do the change gutter against the file on disk, the merge editor and an image saved beside an Org file (T1081).

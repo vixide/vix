@@ -16,8 +16,10 @@ in a git repository can be installed as a **plugin** (§ Plugins below).
 A project's scripts load only after you trust the workspace: the first time
 a workspace with `.vix/scripts/` (or `.vix/settings.toml`, or a project
 environment) opens, Vix asks "Trust this workspace and run them?", and only
-**y** trusts it. The answer is remembered for that workspace. Global scripts
-always load.
+**y** trusts it. The answer is remembered for that workspace, until one of these
+files changes: after a `git pull` that adds or edits a script, Vix names the
+changed files and asks again before running anything from them. Saving a script in
+Vix itself doesn't ask. Global scripts always load.
 
 Both are optional and **not** searched recursively. A project script shadows
 a global script with the same file stem entirely — the global one simply

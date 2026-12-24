@@ -496,6 +496,14 @@ fn script_reload_re_resolves_key_overrides() {
     )
     .unwrap();
     app.run_action("script.reload");
+    // Something other than Vix changed a trusted script: asked first (T948).
+    let asked = app
+        .script_trust
+        .as_ref()
+        .map(vix::app::ScriptTrustPrompt::message);
+    assert!(asked.is_some_and(|m| m.contains(".vix/scripts/greet.rhai")));
+    arm_script_trust(&mut app);
+    app.on_key(KeyEvent::new(KeyCode::Char('y'), KeyModifiers::NONE));
     app.on_key(KeyEvent::new(KeyCode::F(9), KeyModifiers::NONE));
     assert_eq!(app.editor.active_tab().unwrap().text(), "v2");
     fs::remove_dir_all(&dir).ok();

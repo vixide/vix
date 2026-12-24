@@ -90,6 +90,22 @@ runs first. Quitting approves nothing, so the 250 ms guard does not apply to it
 The same prompt and decision also gate a workspace's `.vix/settings.toml`
 (T627, `crates/vix-settings/spec`), so the prompt lives in
 `tui/src/app/trust.rs` and exists in every build, `script` capability or not.
+**A yes covers the files as they were (T948).** Accepting records the SHA-256 of
+`.vix/settings.toml`, `.vix/env.toml` and every `.vix/scripts/*.rhai`, taken when
+the question opened. While one of them differs, or is new, the workspace is not
+trusted for anything: no project script, settings file, environment, built-in
+language server, Git filter, Prettier or agent runs from it. The prompt opens
+again and names what changed, at startup, on switching to the project, on `script.reload`, on starting an
+agent, and on opening a file whose language server waits for trust. A file that
+is gone asks nothing. Saving one of these files in Vix keeps the workspace
+trusted, if it was just before the save; an edit made by any other program asks.
+A workspace trusted before 3.6 is taken as it is at its next start. direnv and
+mise keep a record of their own, and the commands in `.vix/project.toml` or
+`.vix/run.toml` run only when chosen, so those are not covered; neither is a
+script's translation file, which holds text only. Vix does not watch the files:
+what is already loaded stays loaded until one of the moments above. Tests:
+`tui/src/app/trust/files.rs`.
+
 This crate's own `discover`/`load_all` know nothing about trust at all —
 gating which directories get passed in is host wiring (`App::load_scripts`),
 the same "resolving real paths is the host's job" split this section

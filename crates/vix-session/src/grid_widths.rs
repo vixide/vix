@@ -114,6 +114,7 @@ impl Session {
             bookmarks: extras.bookmarks,
             changelists: extras.changelists,
             grid_widths,
+            trusted_files: extras.trusted_files,
         };
         confy::store_path(path, stored)?;
         vix_fileops::restrict_to_owner(path);
