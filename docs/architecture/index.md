@@ -154,7 +154,8 @@ A rule is added here only when the current graph already keeps it. The full
 graph, every crate with its layer, direct workspace dependencies and number
 of dependents, is the generated [Crate Layers](../reference/crate-layers.md)
 reference (`cargo run --example list_commands -- --write`; `scripts/check`
-fails when it is stale).
+fails when it is stale). It links each crate to its API documentation on
+docs.rs.
 
 ## Workspace Structure
 

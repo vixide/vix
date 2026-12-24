@@ -31,7 +31,7 @@ const PLANTED: &str = "# Tasks\n\n\
     \x20 - [x] **T2a — a subtask.**\n\
     \x20 - [x] **(b) not a task id.**\n\
     ## Run B | pipes\n\n\
-    - [~] **T3 — started.**\n\
+    - [ ] **T3 — started.**\n\
     - [x] **T4 — done.**\n\
     ```text\n- [ ] **T5 — in a fence, not a task.**\n```\n";
 
@@ -49,21 +49,18 @@ fn the_counter_reads_states_subtasks_and_headings() {
             ("T1", State::Ticked, "Run A"),
             ("T2", State::Open, "Run A"),
             ("T2a", State::Ticked, "Run A"),
-            ("T3", State::Partial, "Run B | pipes"),
+            ("T3", State::Open, "Run B | pipes"),
             ("T4", State::Ticked, "Run B | pipes"),
         ]
     );
     let block = render(&found);
+    assert!(block.contains("**5 tasks: 3 ticked, 2 open.**"), "{block}");
+    assert!(block.contains("| Run A | 2 | 1 | T2 |"), "{block}");
     assert!(
-        block.contains("**5 tasks: 3 ticked, 1 partial, 1 open.**"),
+        block.contains("| Run B \\| pipes | 1 | 1 | T3 |"),
         "{block}"
     );
-    assert!(block.contains("| Run A | 2 | 0 | 1 | T2 |"), "{block}");
-    assert!(
-        block.contains("| Run B \\| pipes | 1 | 1 | 0 | T3 (partial) |"),
-        "{block}"
-    );
-    assert!(block.contains("| **All** | 3 | 1 | 1 | |"), "{block}");
+    assert!(block.contains("| **All** | 3 | 2 | |"), "{block}");
 }
 
 #[test]
@@ -76,14 +73,15 @@ fn ticking_a_box_without_regenerating_is_stale() {
     let ticked = current.replacen("- [ ] **T2", "- [x] **T2", 1);
     let regenerated = with_status(&ticked).expect("markers");
     assert_ne!(ticked, regenerated, "a tick changes the block");
-    assert!(regenerated.contains("**5 tasks: 4 ticked, 1 partial, 0 open.**"));
+    assert!(regenerated.contains("**5 tasks: 4 ticked, 1 open.**"));
 }
 
 #[test]
 fn an_unknown_checkbox_is_a_problem_and_no_markers_is_none() {
-    let (found, problems) = tasks("## Run\n- [X] **T9 — capital.**\n");
+    let (found, problems) = tasks("## Run\n- [X] **T9 — capital.**\n- [~] **T8 — partial.**\n");
     assert_eq!(found.len(), 0, "{found:?}");
-    assert_eq!(problems.len(), 1, "{problems:?}");
+    assert_eq!(problems.len(), 2, "{problems:?}");
     assert!(problems[0].contains("T9"), "{problems:?}");
+    assert!(problems[1].contains("T8"), "{problems:?}");
     assert_eq!(with_status("- [x] **T1 — no markers.**\n"), None);
 }

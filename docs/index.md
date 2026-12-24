@@ -135,7 +135,11 @@ Specs are **per crate**: each member crate owns `crates/<crate>/spec/index.md`
 
 ## Code documentation
 
-The crates are documented inline (the build denies missing docs). Browse it with:
+The crates are documented inline (the build denies missing docs). The latest
+release's documentation is on docs.rs, for example
+[vix-editor-core](https://docs.rs/vix-editor-core);
+[Crate Layers](reference/crate-layers.md) links every crate. For the source you
+have checked out:
 
 ```sh
 cargo doc --workspace --no-deps --open

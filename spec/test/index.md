@@ -1070,7 +1070,8 @@ the whole chain). A unit test feeds each rule a small broken graph so the
 messages stay right. The same module writes
 `docs/reference/crate-layers.md` from `cargo run --example list_commands --
 --write`, so the gate's "generated reference docs current?" step keeps it in
-step with the workspace.
+step with the workspace. Each crate's name there links to its docs.rs page, the
+hosted API documentation (T953).
 
 ### Quality metrics (T833)
 
@@ -1153,10 +1154,10 @@ generated, not written by hand (lesson 3 of
 `<!-- status:start -->` and `<!-- status:end -->` (each a line of its own; a
 marker quoted in a sentence does not count), `cargo run --example
 list_commands -p vix-tui -- --write` writes the total of tasks and how many
-are ticked, partial and open, then a table with the same counts per `## `
-heading and the ids of the tasks left under it. A task is a line `- [x] **T<n>`
-(ticked), `- [~] **T<n>` (partial: started, some of it done, what is left said
-in the task) or `- [ ] **T<n>` (open), indented subtasks (`T718b`) included;
+are ticked and open, then a table with the same counts per `## ` heading and
+the ids of the tasks left under it. A task is a line `- [x] **T<n>` (ticked) or
+`- [ ] **T<n>` (open; one that is started says in its text what is done and
+what is left, T945), indented subtasks (`T718b`) included;
 lines in a fenced block and checkboxes without a task id (`**(a)**`) are not
 tasks. The counter is `tui/tests/support/task_status.rs`, shared by the
 example and the test.
@@ -1164,10 +1165,10 @@ example and the test.
 `tui/tests/task_status_block.rs` runs in every gate tier that runs the
 `vix-tui` tests: `the_tasks_md_status_block_is_current` fails when the block
 differs from what the command would write, with the command to run, and when a
-task line has another checkbox (`[X]`); the other tests plant a small file to
+task line has another checkbox (`[X]`, `[~]`); the other tests plant a small file to
 check the states, subtasks, headings, a fence, a quoted marker and that a tick
-without regenerating is stale. A flaky-test quarantine (see "Flaky tests") may
-name a partial task as well as an open one.
+without regenerating is stale. A flaky-test quarantine (see "Flaky tests")
+names an open task.
 
 ### Secret scanning (T832)
 

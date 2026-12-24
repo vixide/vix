@@ -22,9 +22,8 @@ merged `--no-ff`, branch deleted.
 
 Task IDs are stable — reference them in branch names (e.g. `feat/T101-ci`).
 
-A task's checkbox is `- [x]` (done), `- [~]` (partial: started, some of it
-done, what is left written in the task) or `- [ ]` (open). After changing one,
-run `cargo run --example list_commands -p vix-tui -- --write` to regenerate the
+A task's checkbox is `- [x]` (done) or `- [ ]` (open; one that is started says
+in its text what is done and what is left). After changing one, run `cargo run --example list_commands -p vix-tui -- --write` to regenerate the
 counts in "Suggested execution order" (T888); the gate fails until you do.
 
 ---
@@ -8968,7 +8967,7 @@ so, and the first task of each plan re-checks the facts it depends on.
     agents are never cleaned up; no request timeout once connected; not
     yet run against the real-`sshd` CI job (T719's script runs the shell
     path only).
-- [~] **T718 — Other authorities.** Dev containers, `docker exec`/`podman`
+- [ ] **T718 — Other authorities.** Dev containers, `docker exec`/`podman`
   (with OC), Kubernetes, WSL. **Large; later.**
   - **Progress 2026-10-30** (`feat/t718-container-authorities`): containers
     and dev containers are done; Kubernetes and WSL are implemented but only
@@ -10951,7 +10950,7 @@ awareness, not capability. Items marked (stale?) may already exist.
   custom themes, extending with new crates); hands-on labs and role-based
   learning paths (Rust, Python, data science, DevOps, writers); ADRs in
   `docs/adr/` (why Rust, ratatui, no unsafe, crate layout, feature flags);
-  patterns library (`docs/patterns/`); a hosted `cargo doc` API site; 20+ new
+  patterns library (`docs/patterns/`); (the hosted API site is docs.rs, T953); 20+ new
   cookbook recipes; 10+ new `tui/examples/` with READMEs; a personalized
   cheat-sheet generator by keymap; FAQ/troubleshooting; screenshot and theme
   galleries with a theme-submission guide and Rhai API docs; optional
@@ -11024,9 +11023,8 @@ awareness, not capability. Items marked (stale?) may already exist.
   § The gate). New examples index `tui/examples/index.md` (`README.md`
   symlink) lists every example with its API and whether the gate runs it,
   linked from `index.md`, `docs/development.md` and the crate map. Left:
-  labs and role-based learning paths, a hosted `cargo doc` site (needs the
-  maintainer to choose where it is published), screenshot and theme
-  galleries, quizzes, more patterns.
+  labs and role-based learning paths, screenshot and theme galleries,
+  quizzes, more patterns. (The API site is docs.rs, T953.)
 - [ ] **T829 — Packaging channels.** Prepared in `packaging/` but not
   published: AUR, winget, Scoop, Nix flake, mise; public Docker/ghcr.io image;
   official Homebrew cask (instead of the custom tap); also Chocolatey,
@@ -11141,7 +11139,7 @@ awareness, not capability. Items marked (stale?) may already exist.
   of a core in a 10,000-file tree, reports within milliseconds, lifts the
   10,000-entry budget; a new dependency with a backend per platform that a
   remote workspace cannot use).)
-- [~] **T831 — Test infrastructure.** (Started: wider proptest use — undo/redo and `History::squash_since` (`vix-editor-core/tests/undo_props.rs`), literal `:s` parse/plan/apply against a naive replace (`vix-find-panel/tests/substitute_props.rs`), Vi motions str vs rope vs the pre-T843 oracle over generated Unicode (`vix-modal`), SQL split/round-trip/format (`vix-edit-sql/tests/props.rs`, which found and fixed a `to_text` comment-swallows-`;` bug); second slice: fuzz targets `sql_split`, `edit_value`, `settings_toml` and `substitute` (the `.http` parser and JSON/YAML/TOML converters already had `http_request`/`structured_convert`) with committed `fuzz/corpus/<target>/seed-*` inputs, in the weekly `fuzz.yml` matrix; `sql_split` found and fixed a `;`-per-save bug for unclosed strings/comments, `edit_value` found YAML key collisions on save (spec'd as a known limitation); third slice: `cargo mutants` weekly on the five core crates in `mutants.yml` (`core-plan` counts each crate's mutants in the last 7 days' diff, `core` runs `--in-diff` shards of ≤200 mutants, ≤16 per crate, per-crate `--timeout`; dispatch `since` ref or `full`; report-only until a full pass is triaged, then fail on missed mutants in the diff; all mutants ≈5,900, one week ≈1,800; spec/ci, spec/test); fourth slice: flaky-test detection and quarantine — `scripts/flaky-hunt` runs a test target or filter N times, optionally under busy-loop or second-build load, and lists each failed test with its runs (tested by `scripts/test-flaky-hunt` with a stub `cargo`, in the `push` tier); quarantine is `#[ignore = "flaky: T<n>, <reason>"]` naming an open task, and `tui/tests/code_lints.rs` now fails on a bare `#[ignore]` or a malformed or stale quarantine; no automatic no automatic retries anywhere: nextest's `retries` went from 1 locally and 2 in CI to 0, approved by the maintainer 2026-11-27 (spec/test "Flaky tests", spec/local-ci); fifth slice: proptest for buffer ops and three more parsers — `vix-editor-core/tests/buffer_props.rs` (insert/remove vs a `String` model, char/byte/line/point conversions, slices, insert/remove round trips, edit-log replay, `changed_since` coverage, non-overlapping `edit_selections` in any order), `vix-editorconfig/tests/props.rs` (`.editorconfig` resolve vs a naive model, modeline bounds and Vim/Emacs round trips), `vix-palette/tests/path_target_props.rs` (`path:line[:col]`, Windows drives) and `vix-tasks/tests/locate_props.rs` (problem-matcher locations in every built-in format); no bugs found; sixth slice: test-impact analysis — `scripts/test-impact` lists the crates changed since the merge base with `main` (or `--base`) plus every crate depending on them (normal, build or dev), as `-p` flags, names or a Markdown report with each crate's reason; root/lock/toolchain/lint/`.cargo/` changes or no base mean the whole workspace; `scripts/check` now uses it for both its changed set and its closure, and the `fast` tier tests the dependents too (clippy stays on the changed crates); a GitHub pull request's `plan` job writes the report to the run summary via `scripts/ci test-impact` (advisory, GitHub only); tested by `scripts/test-test-impact` against a throwaway four-crate workspace and real `cargo metadata` (`push` tier, CI `scripts-tests`) and by `scripts/test-check-groups` (spec/test "Test impact", spec/local-ci, spec/ci); seventh slice: coverage ≥90% on the five core crates, measured per crate with `cargo llvm-cov -p <crate> --all-features` (the crate's own tests only, `src/` lines, tests/benches/examples excluded) on 2026-12-02; all five were already over 90% after the 2026-11 coverage push, so the new tests went to the logic still unreached; before → after: `vix-editor-core` 99.28% (84 of 11,742 lines missed) → 99.28%, `vix-fileops` 98.32% (46 of 2,737) → 97.93% (57 of 2,748; not touched, the difference is between two runs of the same code), `vix-git` 97.32% (65 of 2,429) → 98.56% (35), `vix-lsp` 99.43% (16 of 2,830) → 99.43%, `vix-db` 99.45% (113 of 20,376) → 99.54% (93 of 20,396); new `vix-git/tests/scope_status.rs` (`status_in` for a subdirectory workspace, a named directory and outside a repository; `workspace_prefix`, `repo_toplevel` and `is_partial_clone` against real repository config; `CodeOwners::is_empty`) and a `vix-db` store test (history and saved queries round-trip through the isolated config directory and are owner-only on Unix, T133); no bugs found; what is left uncovered is live servers (Postgres/MySQL, `ssh` tunnels), the OS keyring, release-only `cfg` branches, fault-injection-only error arms and one `vix_git::hunks` merge arm that Myers with the replace hook never reaches (no adjacent non-equal ops over every pair of texts up to four lines of three letters). eighth slice (2026-12-04): visual regression for the TUI — `styles_*` snapshots in `tui/tests/snapshots.rs` (`render_styles`: a legend of each cell style, foreground, background and modifiers, then the screen as a grid of style symbols) of an opened Rust file in truecolor, 256 and 16 colors, the File menu, and Nord; the process-wide theme is held under one lock (`DefaultTheme::hold`) by every test that changes or depends on it; planted: one unit of the default comment color in `tui/themes/dark.json` failed the truecolor style snapshot while the text snapshots passed; chaos/stress — `chaos_monkey --churn 1` changes the workspace from outside before about one event in 25 (generated contents: empty, CRLF, BOM, a 10,000+ character line, thousands of lines, invalid UTF-8 with a NUL, no final newline, random Unicode; append, delete, rename, file replaced by a directory, directory deleted; distinct modification times) and calls the new `App::check_file_changes` (the poll without its throttle), on its own generator so a seed's input stream is unchanged; a third pass in `chaos.yml`, a two-iteration smoke in `scripts/check` and `scripts/ci examples`; planted: a panic in the clean-reload branch of `check_file_changes` made the churn smoke exit 1 (PANIC, seed 2) while the plain smoke stayed clean; 200 iterations × 600 events with churn in release found nothing (spec/test "Visual regression", spec/ci, spec/local-ci). Audited against what other tasks built since: the e2e framework is `tui/tests/e2e_tmux.rs` on the frame signal (T928); the performance suite with baselines is T886 (budgets that fail), T929 (`scripts/bench-baseline`) and T900 (`scripts/bench-compare`); the integration suites exist for editor+LSP (`integration/lsp.rs` mock servers, `scripts/language-smoke` real ones, T902/T903), editor+Git (`integration/git.rs`), DB+SQLite (`integration/db.rs`, `db_smoke.rs`) and remote+SSH (`authority_ssh.rs` on a fake `ssh`, `scripts/test-ssh-local` against a real sshd in `ssh.yml`). Left, each needing the maintainer: a DB suite against live Postgres and MySQL (a CI service container, more minutes); a first full core mutants pass (≈5,900 mutants, a `full` dispatch of `mutants.yml`) and its triage, then making the diff run fail; pixel screenshots of the GUIs (which GUIs, and a runner with a display); the platform matrix beyond Linux, macOS ARM and Windows MSVC (MinGW, macOS Intel, FreeBSD, more distros: runner minutes or self-hosted runners); what shared data generators are wanted beyond per-test fixtures, the churn's contents and `large_file_bench generate`; a test-level impact map and running only the impacted crates in PR CI, if wanted.) Coverage ≥90% on `vix-editor-core`,
+- [ ] **T831 — Test infrastructure.** (Started: wider proptest use — undo/redo and `History::squash_since` (`vix-editor-core/tests/undo_props.rs`), literal `:s` parse/plan/apply against a naive replace (`vix-find-panel/tests/substitute_props.rs`), Vi motions str vs rope vs the pre-T843 oracle over generated Unicode (`vix-modal`), SQL split/round-trip/format (`vix-edit-sql/tests/props.rs`, which found and fixed a `to_text` comment-swallows-`;` bug); second slice: fuzz targets `sql_split`, `edit_value`, `settings_toml` and `substitute` (the `.http` parser and JSON/YAML/TOML converters already had `http_request`/`structured_convert`) with committed `fuzz/corpus/<target>/seed-*` inputs, in the weekly `fuzz.yml` matrix; `sql_split` found and fixed a `;`-per-save bug for unclosed strings/comments, `edit_value` found YAML key collisions on save (spec'd as a known limitation); third slice: `cargo mutants` weekly on the five core crates in `mutants.yml` (`core-plan` counts each crate's mutants in the last 7 days' diff, `core` runs `--in-diff` shards of ≤200 mutants, ≤16 per crate, per-crate `--timeout`; dispatch `since` ref or `full`; report-only until a full pass is triaged, then fail on missed mutants in the diff; all mutants ≈5,900, one week ≈1,800; spec/ci, spec/test); fourth slice: flaky-test detection and quarantine — `scripts/flaky-hunt` runs a test target or filter N times, optionally under busy-loop or second-build load, and lists each failed test with its runs (tested by `scripts/test-flaky-hunt` with a stub `cargo`, in the `push` tier); quarantine is `#[ignore = "flaky: T<n>, <reason>"]` naming an open task, and `tui/tests/code_lints.rs` now fails on a bare `#[ignore]` or a malformed or stale quarantine; no automatic no automatic retries anywhere: nextest's `retries` went from 1 locally and 2 in CI to 0, approved by the maintainer 2026-11-27 (spec/test "Flaky tests", spec/local-ci); fifth slice: proptest for buffer ops and three more parsers — `vix-editor-core/tests/buffer_props.rs` (insert/remove vs a `String` model, char/byte/line/point conversions, slices, insert/remove round trips, edit-log replay, `changed_since` coverage, non-overlapping `edit_selections` in any order), `vix-editorconfig/tests/props.rs` (`.editorconfig` resolve vs a naive model, modeline bounds and Vim/Emacs round trips), `vix-palette/tests/path_target_props.rs` (`path:line[:col]`, Windows drives) and `vix-tasks/tests/locate_props.rs` (problem-matcher locations in every built-in format); no bugs found; sixth slice: test-impact analysis — `scripts/test-impact` lists the crates changed since the merge base with `main` (or `--base`) plus every crate depending on them (normal, build or dev), as `-p` flags, names or a Markdown report with each crate's reason; root/lock/toolchain/lint/`.cargo/` changes or no base mean the whole workspace; `scripts/check` now uses it for both its changed set and its closure, and the `fast` tier tests the dependents too (clippy stays on the changed crates); a GitHub pull request's `plan` job writes the report to the run summary via `scripts/ci test-impact` (advisory, GitHub only); tested by `scripts/test-test-impact` against a throwaway four-crate workspace and real `cargo metadata` (`push` tier, CI `scripts-tests`) and by `scripts/test-check-groups` (spec/test "Test impact", spec/local-ci, spec/ci); seventh slice: coverage ≥90% on the five core crates, measured per crate with `cargo llvm-cov -p <crate> --all-features` (the crate's own tests only, `src/` lines, tests/benches/examples excluded) on 2026-12-02; all five were already over 90% after the 2026-11 coverage push, so the new tests went to the logic still unreached; before → after: `vix-editor-core` 99.28% (84 of 11,742 lines missed) → 99.28%, `vix-fileops` 98.32% (46 of 2,737) → 97.93% (57 of 2,748; not touched, the difference is between two runs of the same code), `vix-git` 97.32% (65 of 2,429) → 98.56% (35), `vix-lsp` 99.43% (16 of 2,830) → 99.43%, `vix-db` 99.45% (113 of 20,376) → 99.54% (93 of 20,396); new `vix-git/tests/scope_status.rs` (`status_in` for a subdirectory workspace, a named directory and outside a repository; `workspace_prefix`, `repo_toplevel` and `is_partial_clone` against real repository config; `CodeOwners::is_empty`) and a `vix-db` store test (history and saved queries round-trip through the isolated config directory and are owner-only on Unix, T133); no bugs found; what is left uncovered is live servers (Postgres/MySQL, `ssh` tunnels), the OS keyring, release-only `cfg` branches, fault-injection-only error arms and one `vix_git::hunks` merge arm that Myers with the replace hook never reaches (no adjacent non-equal ops over every pair of texts up to four lines of three letters). eighth slice (2026-12-04): visual regression for the TUI — `styles_*` snapshots in `tui/tests/snapshots.rs` (`render_styles`: a legend of each cell style, foreground, background and modifiers, then the screen as a grid of style symbols) of an opened Rust file in truecolor, 256 and 16 colors, the File menu, and Nord; the process-wide theme is held under one lock (`DefaultTheme::hold`) by every test that changes or depends on it; planted: one unit of the default comment color in `tui/themes/dark.json` failed the truecolor style snapshot while the text snapshots passed; chaos/stress — `chaos_monkey --churn 1` changes the workspace from outside before about one event in 25 (generated contents: empty, CRLF, BOM, a 10,000+ character line, thousands of lines, invalid UTF-8 with a NUL, no final newline, random Unicode; append, delete, rename, file replaced by a directory, directory deleted; distinct modification times) and calls the new `App::check_file_changes` (the poll without its throttle), on its own generator so a seed's input stream is unchanged; a third pass in `chaos.yml`, a two-iteration smoke in `scripts/check` and `scripts/ci examples`; planted: a panic in the clean-reload branch of `check_file_changes` made the churn smoke exit 1 (PANIC, seed 2) while the plain smoke stayed clean; 200 iterations × 600 events with churn in release found nothing (spec/test "Visual regression", spec/ci, spec/local-ci). Audited against what other tasks built since: the e2e framework is `tui/tests/e2e_tmux.rs` on the frame signal (T928); the performance suite with baselines is T886 (budgets that fail), T929 (`scripts/bench-baseline`) and T900 (`scripts/bench-compare`); the integration suites exist for editor+LSP (`integration/lsp.rs` mock servers, `scripts/language-smoke` real ones, T902/T903), editor+Git (`integration/git.rs`), DB+SQLite (`integration/db.rs`, `db_smoke.rs`) and remote+SSH (`authority_ssh.rs` on a fake `ssh`, `scripts/test-ssh-local` against a real sshd in `ssh.yml`). Left, each needing the maintainer: a DB suite against live Postgres and MySQL (a CI service container, more minutes); a first full core mutants pass (≈5,900 mutants, a `full` dispatch of `mutants.yml`) and its triage, then making the diff run fail; pixel screenshots of the GUIs (which GUIs, and a runner with a display); the platform matrix beyond Linux, macOS ARM and Windows MSVC (MinGW, macOS Intel, FreeBSD, more distros: runner minutes or self-hosted runners); what shared data generators are wanted beyond per-test fixtures, the churn's contents and `large_file_bench generate`; a test-level impact map and running only the impacted crates in PR CI, if wanted.) Coverage ≥90% on `vix-editor-core`,
   `vix-fileops`, `vix-git`, `vix-lsp`, `vix-db` (cargo-llvm-cov; see the coverage
   push); more integration tests for editor+LSP, editor+Git, DB+SQLite/Postgres,
   remote+SSH; wider proptest use (parsers, search/replace, undo/redo, buffer
@@ -11152,7 +11150,7 @@ awareness, not capability. Items marked (stale?) may already exist.
   with baseline comparison reports; flaky-test detection/quarantine; test
   data generators; test-impact analysis for PRs; chaos/stress testing building
   on `chaos.yml`.
-- [~] **T832 — Security follow-ups.** (Started: `docs/threat-model.md` covers each trust boundary with assets, entry points, mitigations by file and open risks, and ends with a new-feature checklist linked from both PR templates and `agents/conventions.md`; `tui/tests/secret_scan.rs` scans tracked files for private key headers and AWS/GitHub/Slack/Anthropic/OpenAI-style keys, empty allowlist, ~0.45 s. Second slice: the input-validation and file-system (TOCTOU, canonicalization) audit is a table in `docs/threat-model.md` ("File-system audit (T832)"), 12 areas; fixed: `copy_recursive` and the SSH copy write through a destination symlink, a dangling link at a paste destination skipped the conflict prompt, `write_atomic` followed another user's link in a sticky `/tmp` (`fs.protected_symlinks` rule added), ACP `contain_on_disk` accepted a dangling link to outside, `is_secret` compared `.git`/`.ssh` case-sensitively. Left open then: ACP check-at-request vs save-later gap, nested destination links in the no-agent SSH `cp -R`; both closed: T857 re-checks ACP containment at save time and removes the source-named links inside an existing destination tree before the SSH `cp -R`, and the T832 follow-up closes the last window between that check and the write: `vix_fileops::write_atomic_within` (through `Authority::write_atomic_within` and `Editor::save_active_within`) walks from the workspace root with `openat(O_NOFOLLOW | O_DIRECTORY)`, refuses a symlink at the name, and `renameat`s the temp into the held directory, tests swapping a file and a directory for a link between check and write through a `fault-injection` hook; the SSH copy rechecked (links at any depth, directory links included). Third slice: `docs/incident-response.md` (linked from `SECURITY.md`, `spec/security`, `docs/release`, the book), report to draft advisory to private fork to patch release to GHSA/RustSec/CHANGELOG to `cargo yank`, outward steps maintainer-only; SBOM: `cargo-cyclonedx = true` (T554) only ever wrote `vix-tui.cdx.xml` (dist runs it in the root workspace; the four planned GUI SBOMs were missing), now `.github/workflows/sbom.yml` as a dist `global-artifacts-jobs` entry, same cargo-cyclonedx 0.5.5; checked with `dist plan` and the job's script locally, a real release still to confirm; `cargo-auditable` left off (spec/ci). Left: GitHub security advisories (process now in the playbook), release signing (T813), sandboxing study (the three open risks were closed by T848). Fourth slice: Dependabot groups minor+patch per entry, majors separate, new `/gui` and `/matrix` entries with the root's ignore list (kept identical by a `code_lints.rs` test), `fuzz/` still excluded (spec/dependabot); `scripts/secret-scan-history` runs `scripts/secret-patterns` over every added line of `git log -p -U0 -M --cc` (all refs, or a range), never prints the secret, exit 1 on a hit; the pre-push hook runs it over the pushed commits; `scripts/test-secret-scan-history` in the push tier; a full-history run found nothing (2,672 commits); quarterly audit checklist and log in `docs/threat-model.md`, linked from `SECURITY.md`. Fifth slice (2026-12-03): `scripts/ci secret-history` runs `scripts/secret-scan-history` over the whole fetched history in a `secret-history` job of each forge's security workflow (GitHub, Codeberg, GitLab; push to main, pull requests, weekly) and refuses a shallow clone, so a push from a clone without the hooks is found after the push; `scripts/test-ci` checks the three jobs and runs the job in a throwaway repository (clean passes, a secret added then deleted fails, shallow clone and non-repository refused), each check seen to fail with its guard planted out; crash reports also replace the working directory with `<cwd>` (test `report_text_hides_the_working_directory`, failed first); the sandboxing study is the "Sandboxing study (T832)" section of `docs/threat-model.md` (what Vix starts by kind, Landlock, seccomp, Seatbelt, App Sandbox, Job objects and AppContainer, and why `unsafe_code = "forbid"` means a re-exec helper), nothing built. Left, each needing the maintainer: enabling GitHub private vulnerability reporting and publishing advisories (outward; process in `docs/incident-response.md`); release signing (T813); whether to build the study's recommendation (opt-in confinement of text filters, Windows kill-on-close Job objects) and its two sub-choices; the three open questions of the 2026-12-01 audit log; re-checking a trusted workspace's `.vix/settings.toml` and scripts by hash (a behavior change to trust); off Unix, and where a save cannot rename, the ACP save still writes by path.) Quarterly audits with a checklist for new
+- [ ] **T832 — Security follow-ups.** (Started: `docs/threat-model.md` covers each trust boundary with assets, entry points, mitigations by file and open risks, and ends with a new-feature checklist linked from both PR templates and `agents/conventions.md`; `tui/tests/secret_scan.rs` scans tracked files for private key headers and AWS/GitHub/Slack/Anthropic/OpenAI-style keys, empty allowlist, ~0.45 s. Second slice: the input-validation and file-system (TOCTOU, canonicalization) audit is a table in `docs/threat-model.md` ("File-system audit (T832)"), 12 areas; fixed: `copy_recursive` and the SSH copy write through a destination symlink, a dangling link at a paste destination skipped the conflict prompt, `write_atomic` followed another user's link in a sticky `/tmp` (`fs.protected_symlinks` rule added), ACP `contain_on_disk` accepted a dangling link to outside, `is_secret` compared `.git`/`.ssh` case-sensitively. Left open then: ACP check-at-request vs save-later gap, nested destination links in the no-agent SSH `cp -R`; both closed: T857 re-checks ACP containment at save time and removes the source-named links inside an existing destination tree before the SSH `cp -R`, and the T832 follow-up closes the last window between that check and the write: `vix_fileops::write_atomic_within` (through `Authority::write_atomic_within` and `Editor::save_active_within`) walks from the workspace root with `openat(O_NOFOLLOW | O_DIRECTORY)`, refuses a symlink at the name, and `renameat`s the temp into the held directory, tests swapping a file and a directory for a link between check and write through a `fault-injection` hook; the SSH copy rechecked (links at any depth, directory links included). Third slice: `docs/incident-response.md` (linked from `SECURITY.md`, `spec/security`, `docs/release`, the book), report to draft advisory to private fork to patch release to GHSA/RustSec/CHANGELOG to `cargo yank`, outward steps maintainer-only; SBOM: `cargo-cyclonedx = true` (T554) only ever wrote `vix-tui.cdx.xml` (dist runs it in the root workspace; the four planned GUI SBOMs were missing), now `.github/workflows/sbom.yml` as a dist `global-artifacts-jobs` entry, same cargo-cyclonedx 0.5.5; checked with `dist plan` and the job's script locally, a real release still to confirm; `cargo-auditable` left off (spec/ci). Left: GitHub security advisories (process now in the playbook), release signing (T813), sandboxing study (the three open risks were closed by T848). Fourth slice: Dependabot groups minor+patch per entry, majors separate, new `/gui` and `/matrix` entries with the root's ignore list (kept identical by a `code_lints.rs` test), `fuzz/` still excluded (spec/dependabot); `scripts/secret-scan-history` runs `scripts/secret-patterns` over every added line of `git log -p -U0 -M --cc` (all refs, or a range), never prints the secret, exit 1 on a hit; the pre-push hook runs it over the pushed commits; `scripts/test-secret-scan-history` in the push tier; a full-history run found nothing (2,672 commits); quarterly audit checklist and log in `docs/threat-model.md`, linked from `SECURITY.md`. Fifth slice (2026-12-03): `scripts/ci secret-history` runs `scripts/secret-scan-history` over the whole fetched history in a `secret-history` job of each forge's security workflow (GitHub, Codeberg, GitLab; push to main, pull requests, weekly) and refuses a shallow clone, so a push from a clone without the hooks is found after the push; `scripts/test-ci` checks the three jobs and runs the job in a throwaway repository (clean passes, a secret added then deleted fails, shallow clone and non-repository refused), each check seen to fail with its guard planted out; crash reports also replace the working directory with `<cwd>` (test `report_text_hides_the_working_directory`, failed first); the sandboxing study is the "Sandboxing study (T832)" section of `docs/threat-model.md` (what Vix starts by kind, Landlock, seccomp, Seatbelt, App Sandbox, Job objects and AppContainer, and why `unsafe_code = "forbid"` means a re-exec helper), nothing built. Left, each needing the maintainer: enabling GitHub private vulnerability reporting and publishing advisories (outward; process in `docs/incident-response.md`); release signing (T813); whether to build the study's recommendation (opt-in confinement of text filters, Windows kill-on-close Job objects) and its two sub-choices; the three open questions of the 2026-12-01 audit log; re-checking a trusted workspace's `.vix/settings.toml` and scripts by hash (a behavior change to trust); off Unix, and where a save cannot rename, the ACP save still writes by path.) Quarterly audits with a checklist for new
   features and a threat-model document; GitHub security advisories; SBOM per
   release; Dependabot or equivalent grouping; secret scanning (gitleaks) in
   hooks/CI; incident-response playbook from `SECURITY.md`; code signing of
@@ -12220,7 +12218,8 @@ recovery offer's quit key), 3 (the agent-skill description limit) and 6
   no Vix binding in that keymap conflicts and the terminal can send the key;
   update the [upstream table](crates/vix-keymap-model/spec/upstream/index.md)
   rows and the generated coverage figure.
-- [ ] **T945 — Drop the `[~]` partial checkbox.** Decision 5: no. Go back to
+- [x] **T945 — Drop the `[~]` partial checkbox.** (Done 2026-12-24, for the
+  tasks marked since as well.) Decision 5: no. Go back to
   `[ ]` and `[x]` only: revert T718, T831 and T832 to `[ ]` (their notes
   keep saying what is done), remove the partial state from the T888
   generator, its test and spec (`spec/test` "Generated run status") and
@@ -12265,11 +12264,16 @@ recovery offer's quit key), 3 (the agent-skill description limit) and 6
   refused again); Screen Recording was granted to the terminal on
   2026-12-04, so window titles can now be checked. Tighten the time budgets
   from that run.
-- [ ] **T952 — Publish `vix-edit-plan`.** Decision 11: yes. Publish the new
+- [x] **T952 — Publish `vix-edit-plan`.** (Done: on crates.io since 3.3.0;
+  the exclusions were dropped on 2026-12-18.) Decision 11: yes. Publish the new
   crate (T923) with the next release, in dependency order, then remove its
   exclusion from the semver step in `scripts/check` and the GitHub
   `semver` job.
-- [ ] **T953 — docs.rs is the hosted API documentation.** Decision 12:
+- [x] **T953 — docs.rs is the hosted API documentation.** (Done 2026-12-24:
+  linked from README, the documentation index and, per crate, the generated
+  [Crate Layers](docs/reference/crate-layers.md); docs.rs built 3.5.0 of all
+  151 workspace crates and the seven GUIs, so none needs extra metadata. `vix`
+  has no library, so docs.rs builds no page for it.) Decision 12:
   <https://docs.rs/>. Link each published crate's docs.rs page from the
   docs (README, development guide, crate map), add
   `[package.metadata.docs.rs]` where a crate needs features or targets to
@@ -12702,7 +12706,7 @@ the maintainer.
   record the registers; a `--check` run compares the recordings with the pinned
   editor without writing; extend T844's Vim runner rather than add a second
   one, and record from the same Vim it pins.
-- [~] **T997 — One contract for every outside program.** (Partly done:
+- [ ] **T997 — One contract for every outside program.** (Partly done:
   [`spec/external-programs`](spec/external-programs/index.md) states the
   six rules and has 21 rows, one per family plus plumbing and test
   harnesses, each with how the program is found, its missing-program key, its
@@ -12754,7 +12758,7 @@ the maintainer.
   `perf` is present; budgets in `scripts/bench-editors-budgets.json` with the
   T886 noise rules; [`docs/performance`](docs/performance/index.md) publishes
   the table with the losses. Timing stays out of `scripts/check`.
-- [~] **T999 — Slope probes: cost that grows with size or history fails.**
+- [ ] **T999 — Slope probes: cost that grows with size or history fails.**
   (Started: `tui/tests/slope/` with `check(name, class, n, setup)`
   (fastest of 7 runs at N and 8N interleaved, bounds 3 constant and 24
   linear, no result above load 10 as in T886), the planted
@@ -12812,7 +12816,7 @@ the maintainer.
   stale compile-time paths, PTY tests under load, the minimum publish age,
   `kache` and C builds) into their owning specs; T894's check covers the
   paths a trap cites.
-- [~] **T1001 — Branches do not edit shared files (maintainer decision).**
+- [ ] **T1001 — Branches do not edit shared files (maintainer decision).**
   Romacs's rule: branches never edit shared counters, ledgers or baselines;
   they add fragments, and generated files are made where they are used.
   Every Vix branch edits `tasks.md` (the tick and the generated status
@@ -12840,7 +12844,7 @@ the maintainer.
   both sides' added lines), and `quality-metrics.md` regenerated rather
   than merged, which would have avoided about 80 of the 85.)
 
-- [~] **T1002 — Name a missing program everywhere (rule 3 of
+- [ ] **T1002 — Name a missing program everywhere (rule 3 of
   [`spec/external-programs`](spec/external-programs/index.md)).** These
   families are silent or show a generic or raw error when their program is
   not installed: jj and tasks (`msg.command_failed`), the remote
@@ -12872,7 +12876,7 @@ the maintainer.
   program is missing, once, in a trusted local workspace
   (`msg.lsp_configured_missing`, `a_missing_configured_server_is_named`).
   Left: the rest of the list.)
-- [~] **T1003 — A deadline or a stop for every outside program (rule 4).**
+- [ ] **T1003 — A deadline or a stop for every outside program (rule 4).**
   No deadline and no stop today: the git runners, language-server and
   debug-adapter requests, ACP requests and terminals, container-engine runs
   and `devcontainer up`, the keyring helpers, `az`, Hunspell's `-D`, the
@@ -12970,7 +12974,7 @@ and T1015; then T1016–T1018; T1019 needs the maintainer.
   TODO cycle near the end copies no more than the edited line (count bytes
   inserted and removed, not time); the vix-org spec states the rule.
 
-- [~] **T1009 — Emacs-generated Org goldens with a checked differences
+- [ ] **T1009 — Emacs-generated Org goldens with a checked differences
   list.** Org Mode Zero runs 600 cases through Emacs 30.2 and lists each
   deliberate difference. Acceptance: an opt-in recorder (not in
   `scripts/check`; shared with Run RX's T996 so there is one harness) runs
@@ -12998,7 +13002,7 @@ and T1015; then T1016–T1018; T1019 needs the maintainer.
   (fixed from `[x]`), tags are aligned to column 77 in Org, and again on every headline rewrite (fixed), planning keywords and `CLOSED:` lead an existing planning line (fixed), a paste or refile at the end of a file left a blank line (fixed), the archive file lacked Org's `ARCHIVE_*` context and header (fixed), a table sort misaligned the table and Blank Field realigned it (fixed), table alignment now keeps indentation, honours `<l>`/`<r>`/`<c>`, uses
   Org's number rule and display widths (fixed), a priority starts below the lowest in Org (kept,
   listed). Left: sharing the harness with T996, and areas Vix adds later.)
-- [~] **T1010 — TODO keyword sets and state-change logging.** Vix cycles none
+- [ ] **T1010 — TODO keyword sets and state-change logging.** Vix cycles none
   → `TODO` → `DONE` → none with a fixed list. Acceptance: keyword sets come
   from a setting (`org_todo_keywords`, Org's syntax: `TODO NEXT | DONE
   CANCELLED`, `(t!)`/`(w@/!)` markers) and from `#+TODO:`, `#+SEQ_TODO:`
@@ -13028,7 +13032,7 @@ and T1015; then T1016–T1018; T1019 needs the maintainer.
   `org_log_done` and `org_log_into_drawer` settings are the defaults for a
   file whose `#+STARTUP:` does not say, `vix_org::set_default_logging`.)
 
-- [~] **T1011 — Repeating tasks.** (Started: `vix_org::cycle_todo_at`
+- [ ] **T1011 — Repeating tasks.** (Started: `vix_org::cycle_todo_at`
   repeats a task marked done whose planning line has a `+`, `++` or `.+`
   repeater in hours, days, weeks, months or years: dates move on (Emacs's
   month and year roll-over, so Jan 31 plus a month is Mar 2 or 3), times,
@@ -13053,7 +13057,7 @@ and T1015; then T1016–T1018; T1019 needs the maintainer.
   at least 50 T1009 goldens including month ends and leap days; dates are
   computed with `jiff` and checked arithmetic; spec updated.
 
-- [~] **T1012 — Agenda dates as Org computes them.** (Started:
+- [ ] **T1012 — Agenda dates as Org computes them.** (Started:
   `vix_org::agenda_view` lays out a day, week or N-day agenda exactly as
   Org 9.8.7's `org-agenda-list` does with no time grid: deadline warnings
   and cookies, overdue and past-scheduled carry-over, repeaters, ranges,
@@ -13074,7 +13078,7 @@ and T1015; then T1016–T1018; T1019 needs the maintainer.
   spec's Agenda views section updated; the menu item's `which-key` hints list
   the span keys by action name (T994's rule).
 
-- [~] **T1013 — Coexist with Emacs on one folder.** (Started: saving a
+- [ ] **T1013 — Coexist with Emacs on one folder.** (Started: saving a
   local file with a `.#name` lock beside it asks first, naming the owner
   (`y` save anyway, `n` cancel); a yes covers one save; an automatic save
   is skipped quietly; Vix never creates or removes a lock; any lock asks, a
@@ -13111,7 +13115,7 @@ and T1015; then T1016–T1018; T1019 needs the maintainer.
   `C-u C-c C-w` jumps to a target instead of moving; T1009 goldens for the
   in-file cases; spec updated.
 
-- [~] **T1015 — Narrow to subtree, `#+STARTUP`, remembered folds.**
+- [ ] **T1015 — Narrow to subtree, `#+STARTUP`, remembered folds.**
   (Started: opening an `.org` file applies `#+STARTUP: overview | content
   | showall | showeverything` (`fold`, `nofold`) through
   `vix_org::startup_folds` and `tui/src/app/org/startup.rs`; nothing is
@@ -13137,7 +13141,7 @@ and T1015; then T1016–T1018; T1019 needs the maintainer.
   codes documented; the user docs show binding it to a desktop shortcut;
   spec in [`crates/vix-org-capture/spec`](crates/vix-org-capture/spec/index.md).
 
-- [~] **T1017 — Writing stats with word goals.** (Started: `vix_org::prose_count`
+- [ ] **T1017 — Writing stats with word goals.** (Started: `vix_org::prose_count`
   counts prose as below, with a test per excluded element, and
   `file_word_goal` / `heading_word_goal` read the goals; vix-org spec
   "Writing statistics". The File Information panel shows them for
@@ -14283,7 +14287,7 @@ and T1086.
   lifting the age limit; anything but an existing `X.Y.Z` tag is refused; the
   output says which baseline was used; the default is unchanged; tests.
 
-- [~] **T1092 — Attest the files added after the build.** (Started: done in the
+- [ ] **T1092 — Attest the files added after the build.** (Started: done in the
   workflows 2026-12-24, with a `scripts/test-ci` rule; what is left is the proof
   on the next release.) The Linux packages, the
   `.app` zips, the AppImages and the minimal archives reach the release from
@@ -14577,71 +14581,71 @@ scratch each time they come up.
 
 <!-- status:start -->
 
-Generated by `cargo run --example list_commands -p vix-tui -- --write` (T888) from the checkboxes in this file, subtasks included: `- [x]` ticked, `- [~]` partial (started, some of it done), `- [ ]` open. A test fails when this block is stale.
+Generated by `cargo run --example list_commands -p vix-tui -- --write` (T888) from the checkboxes in this file, subtasks included: `- [x]` ticked, `- [ ]` open. A test fails when this block is stale.
 
-**663 tasks: 586 ticked, 16 partial, 61 open.**
+**663 tasks: 589 ticked, 74 open.**
 
-| Heading | Ticked | Partial | Open | Partial and open tasks |
-|---|---:|---:|---:|---|
-| Phase 0 — Safety net | 10 | 0 | 0 | — |
-| Phase 1 — Capabilities | 49 | 0 | 0 | — |
-| Phase 2 — Functionality | 11 | 0 | 0 | — |
-| Phase 3 — Documentation | 8 | 0 | 0 | — |
-| Phase 4 — Tutorials | 6 | 0 | 0 | — |
-| Phase 5 — Examples | 5 | 0 | 0 | — |
-| Run G (self-audit findings, 2026-09-19) | 12 | 0 | 0 | — |
-| Run H (second self-audit pass, 2026-09-19) | 35 | 0 | 0 | — |
-| Run I (promoted from the Ideas backlog, 2026-09-22) | 5 | 0 | 0 | — |
-| Run J (third self-audit pass, 2026-09-22) | 11 | 0 | 0 | — |
-| Run K (comparator scan: ttt, 2026-10-09) | 13 | 0 | 0 | — |
-| Run L (capability Cargo features, researched 2026-10-09) | 13 | 0 | 0 | — |
-| Run M (new capabilities + code quality, researched 2026-10-21) | 55 | 0 | 0 | — |
-| Run N (comparator scan: ttt v1.8.0–v1.9.0, 2026-10-25) | 9 | 0 | 0 | — |
-| Run O (comparator scan: Fresh, 2026-10-25) | 9 | 0 | 0 | — |
-| Linux packaging (2026-10-25) | 7 | 0 | 1 | T669 |
-| Run Q (user-requested features and research, 2026-10-28) | 42 | 1 | 1 | T718 (partial), T718b |
-| Run R (research: improvements and promotion, 2026-10-29) | 21 | 0 | 3 | T742, T743, T746 |
-| Run S (IM — instant messaging, 2026-10-29) | 10 | 0 | 1 | T757 |
-| Run T — local-first CI and CD (proposed 2026-11-04) | 8 | 0 | 1 | T763 |
-| Run V — 2.0.1 release repair (2026-11-06) | 7 | 0 | 2 | T788, T791 |
-| Run W — database workbench, from dbjoy (2026-11-07) | 14 | 0 | 0 | — |
-| Run U — another GUI front end (2026-11-06) | 1 | 0 | 0 | — |
-| Run X — worldwide editing | 4 | 0 | 0 | — |
-| Run Y — user feedback (2026-11-24) | 16 | 0 | 0 | — |
-| Run Z — audit follow-ups (2026-11-25) | 72 | 2 | 7 | T816, T824, T825, T828, T829, T831 (partial), T832 (partial), T834, T835 |
-| Run AA — lessons from VSRustium (2026-12-02) | 9 | 0 | 1 | T895 |
-| Run AB — lessons from OpenIDEA (2026-12-02) | 7 | 0 | 1 | T906 |
-| Run IJ — lessons from IntelliJ Community (2026-12-02) | 10 | 0 | 0 | — |
-| Run SEC — maintainer security rules (2026-12-02) | 2 | 0 | 0 | — |
-| Run BENCH — findings from T900 | 3 | 0 | 0 | — |
-| Run FLAKE — gate flakes (2026-12-03) | 4 | 0 | 1 | T983 |
-| Run PARITY: partial rows of the IDE parity ledger (T905) | 5 | 0 | 0 | — |
-| Run DOCS: bugs found while writing docs (T828) | 2 | 0 | 0 | — |
-| Run DEC: maintainer decisions (2026-12-04) | 1 | 0 | 9 | T944, T945, T946, T947, T949, T950, T951, T952, T953 |
-| Run PQC: post-quantum key exchange (2026-12-04) | 2 | 0 | 1 | T955 |
-| Run AUDIT: the 2026-11-25 and 2026-12-03 audits | 26 | 0 | 0 | — |
-| Run AUDIT-2: the 2026-12-07 audits | 7 | 0 | 2 | T992, T993 |
-| Run RX — lessons from Romacs (2026-12-09) | 4 | 5 | 2 | T996, T997 (partial), T998, T999 (partial), T1001 (partial), T1002 (partial), T1003 (partial) |
-| Run OMZ — lessons from Org Mode Zero (2026-12-11) | 2 | 7 | 4 | T1008, T1009 (partial), T1010 (partial), T1011 (partial), T1012 (partial), T1013 (partial), T1014, T1015 (partial), T1016, T1017 (partial), T1019 |
-| Run TX — lessons from Texist (2026-12-14) | 1 | 0 | 4 | T1021, T1058, T1023, T1024 |
-| Run TD — lessons from text-document (2026-12-14) | 3 | 0 | 0 | — |
-| Run GRID — vix-data-grid (2026-12-14) | 9 | 0 | 1 | T1035 |
-| Run KU — lessons from Kuana (2026-12-14) | 3 | 0 | 3 | T1037, T1039, T1040 |
-| Run LODE — lessons from Lode (2026-12-15) | 6 | 0 | 0 | — |
-| Run TTT — lessons from TTT (2026-12-15) | 2 | 0 | 1 | T1050 |
-| Run AND — lessons from Andesine (2026-12-16) | 2 | 0 | 1 | T1053 |
-| Run OSI — lessons from Osiris (2026-12-20) | 1 | 0 | 3 | T1059, T1060, T1062 |
-| Run SZ — lessons from SozoIDE (2026-12-20) | 4 | 0 | 3 | T1066, T1068, T1069 |
-| Run QT — a Qt front end (2026-12-20) | 0 | 0 | 4 | T1070, T1071, T1072, T1073 |
-| Run OEMR — lessons from openemr-rust (2026-12-21) | 4 | 0 | 3 | T1074, T1075, T1080 |
-| Run WINC — lessons from Winc (2026-12-23) | 2 | 0 | 0 | — |
-| Run GUARD — Git in an untrusted repository (2026-12-23) | 1 | 0 | 0 | — |
-| Run CHAOS — the random-input run of 2026-12-23 | 1 | 0 | 0 | — |
-| Run SHIP — what the 3.5.0 release showed (2026-12-24) | 4 | 1 | 0 | T1092 (partial) |
-| Run WU — lessons from Wu (2026-12-23) | 3 | 0 | 0 | — |
-| Run RSC — lessons from RSCode (2026-12-23) | 1 | 0 | 1 | T1085 |
-| Run ALLOC — jemalloc for the MUSL build (2026-12-10) | 2 | 0 | 0 | — |
-| **All** | 586 | 16 | 61 | |
+| Heading | Ticked | Open | Open tasks |
+|---|---:|---:|---|
+| Phase 0 — Safety net | 10 | 0 | — |
+| Phase 1 — Capabilities | 49 | 0 | — |
+| Phase 2 — Functionality | 11 | 0 | — |
+| Phase 3 — Documentation | 8 | 0 | — |
+| Phase 4 — Tutorials | 6 | 0 | — |
+| Phase 5 — Examples | 5 | 0 | — |
+| Run G (self-audit findings, 2026-09-19) | 12 | 0 | — |
+| Run H (second self-audit pass, 2026-09-19) | 35 | 0 | — |
+| Run I (promoted from the Ideas backlog, 2026-09-22) | 5 | 0 | — |
+| Run J (third self-audit pass, 2026-09-22) | 11 | 0 | — |
+| Run K (comparator scan: ttt, 2026-10-09) | 13 | 0 | — |
+| Run L (capability Cargo features, researched 2026-10-09) | 13 | 0 | — |
+| Run M (new capabilities + code quality, researched 2026-10-21) | 55 | 0 | — |
+| Run N (comparator scan: ttt v1.8.0–v1.9.0, 2026-10-25) | 9 | 0 | — |
+| Run O (comparator scan: Fresh, 2026-10-25) | 9 | 0 | — |
+| Linux packaging (2026-10-25) | 7 | 1 | T669 |
+| Run Q (user-requested features and research, 2026-10-28) | 42 | 2 | T718, T718b |
+| Run R (research: improvements and promotion, 2026-10-29) | 21 | 3 | T742, T743, T746 |
+| Run S (IM — instant messaging, 2026-10-29) | 10 | 1 | T757 |
+| Run T — local-first CI and CD (proposed 2026-11-04) | 8 | 1 | T763 |
+| Run V — 2.0.1 release repair (2026-11-06) | 7 | 2 | T788, T791 |
+| Run W — database workbench, from dbjoy (2026-11-07) | 14 | 0 | — |
+| Run U — another GUI front end (2026-11-06) | 1 | 0 | — |
+| Run X — worldwide editing | 4 | 0 | — |
+| Run Y — user feedback (2026-11-24) | 16 | 0 | — |
+| Run Z — audit follow-ups (2026-11-25) | 72 | 9 | T816, T824, T825, T828, T829, T831, T832, T834, T835 |
+| Run AA — lessons from VSRustium (2026-12-02) | 9 | 1 | T895 |
+| Run AB — lessons from OpenIDEA (2026-12-02) | 7 | 1 | T906 |
+| Run IJ — lessons from IntelliJ Community (2026-12-02) | 10 | 0 | — |
+| Run SEC — maintainer security rules (2026-12-02) | 2 | 0 | — |
+| Run BENCH — findings from T900 | 3 | 0 | — |
+| Run FLAKE — gate flakes (2026-12-03) | 4 | 1 | T983 |
+| Run PARITY: partial rows of the IDE parity ledger (T905) | 5 | 0 | — |
+| Run DOCS: bugs found while writing docs (T828) | 2 | 0 | — |
+| Run DEC: maintainer decisions (2026-12-04) | 4 | 6 | T944, T946, T947, T949, T950, T951 |
+| Run PQC: post-quantum key exchange (2026-12-04) | 2 | 1 | T955 |
+| Run AUDIT: the 2026-11-25 and 2026-12-03 audits | 26 | 0 | — |
+| Run AUDIT-2: the 2026-12-07 audits | 7 | 2 | T992, T993 |
+| Run RX — lessons from Romacs (2026-12-09) | 4 | 7 | T996, T997, T998, T999, T1001, T1002, T1003 |
+| Run OMZ — lessons from Org Mode Zero (2026-12-11) | 2 | 11 | T1008, T1009, T1010, T1011, T1012, T1013, T1014, T1015, T1016, T1017, T1019 |
+| Run TX — lessons from Texist (2026-12-14) | 1 | 4 | T1021, T1058, T1023, T1024 |
+| Run TD — lessons from text-document (2026-12-14) | 3 | 0 | — |
+| Run GRID — vix-data-grid (2026-12-14) | 9 | 1 | T1035 |
+| Run KU — lessons from Kuana (2026-12-14) | 3 | 3 | T1037, T1039, T1040 |
+| Run LODE — lessons from Lode (2026-12-15) | 6 | 0 | — |
+| Run TTT — lessons from TTT (2026-12-15) | 2 | 1 | T1050 |
+| Run AND — lessons from Andesine (2026-12-16) | 2 | 1 | T1053 |
+| Run OSI — lessons from Osiris (2026-12-20) | 1 | 3 | T1059, T1060, T1062 |
+| Run SZ — lessons from SozoIDE (2026-12-20) | 4 | 3 | T1066, T1068, T1069 |
+| Run QT — a Qt front end (2026-12-20) | 0 | 4 | T1070, T1071, T1072, T1073 |
+| Run OEMR — lessons from openemr-rust (2026-12-21) | 4 | 3 | T1074, T1075, T1080 |
+| Run WINC — lessons from Winc (2026-12-23) | 2 | 0 | — |
+| Run GUARD — Git in an untrusted repository (2026-12-23) | 1 | 0 | — |
+| Run CHAOS — the random-input run of 2026-12-23 | 1 | 0 | — |
+| Run SHIP — what the 3.5.0 release showed (2026-12-24) | 4 | 1 | T1092 |
+| Run WU — lessons from Wu (2026-12-23) | 3 | 0 | — |
+| Run RSC — lessons from RSCode (2026-12-23) | 1 | 1 | T1085 |
+| Run ALLOC — jemalloc for the MUSL build (2026-12-10) | 2 | 0 | — |
+| **All** | 589 | 74 | |
 
 <!-- status:end -->
 
