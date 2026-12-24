@@ -2,6 +2,9 @@
 
 use std::path::{Path, PathBuf};
 
+mod keep_broken;
+pub use keep_broken::keep_broken;
+
 /// A name in `dir` derived from `original` that doesn't yet exist, appending
 /// " copy", " copy 2", … before the extension. Used for same-directory copies.
 ///

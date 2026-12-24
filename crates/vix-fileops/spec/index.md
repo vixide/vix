@@ -237,6 +237,10 @@ symlink rather than following it into some other file:
   per-process stand-in home, so tests never write the real one) and deletes
   the copy once the new data is synced. See "When a save fails" and
   "Interrupted saves" below.
+- `keep_broken(path, parses)` — before a configuration file is replaced: when it
+  exists and `parses` refuses it (or it is not UTF-8), copies it unchanged beside
+  itself under `unique_copy_name`'s name, owner-only, and returns that name; a copy
+  with the same bytes is used again (T1096).
 - `write_atomic_private(path, data)` — same mechanics, but a **new** file
   is always created owner-only (0600 on Unix) regardless of umask (T133).
   For persisted files whose content is inherently sensitive even though

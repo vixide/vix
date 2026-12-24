@@ -28,6 +28,13 @@ connections, and a final save on exit. Load is forgiving: a missing file, a pars
 failure, or any other error falls back to the built-in defaults rather than
 refusing to start.
 
+A file that did not load is never lost to that (T1096): before a save replaces a
+`config.toml` that does not parse, the file is kept as it is beside it, as
+`config copy.toml` (then `config copy 2.toml`, …), readable by its owner only.
+`Settings::save_keeping_broken` returns the copy and the host names it in a
+warning, on standard error too when quitting. If the copy cannot be made, nothing
+is saved. A `config.toml` that loads gets no copy.
+
 `Settings::load_from(path)` / `Settings::save_to(path)` are the same operations
 against an explicit file rather than the user's config directory. The host holds
 the choice in `App::settings_path` (`None` = the user's config file, set via

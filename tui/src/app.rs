@@ -211,6 +211,7 @@ mod scripts;
 mod scripts_off;
 mod semantic_tokens;
 mod session;
+mod settings_store;
 mod snippet_vars;
 mod structural_replace;
 #[cfg(test)]
@@ -14938,16 +14939,15 @@ impl App {
         self.close_native_agents();
         if let Err(e) = self.save_session() {
             // This used to be `let _ = self.save_session();`, silently
-            // discarding the error while the identically-shaped
-            // `store_settings` two lines below was already handled properly.
+            // discarding the error.
             let msg = t!("msg.session_save_failed", error = e).to_string();
             eprintln!("{msg}");
             self.messages.push(Level::Warn, msg);
         }
-        if let Err(e) = self.store_settings() {
-            let msg = t!("msg.settings_save_failed", error = e).to_string();
-            eprintln!("{msg}");
-            self.messages.push(Level::Warn, msg);
+        let before = self.messages.items.len();
+        self.store_settings_or_warn();
+        for message in self.messages.items.iter().skip(before) {
+            eprintln!("{}", message.text);
         }
     }
 }

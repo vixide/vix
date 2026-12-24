@@ -85,6 +85,9 @@ missing or unreadable file is an empty session. The read-only `vix --mcp`
 server ([`spec/mcp-server`](../../../spec/mcp-server/index.md)) uses it to
 list the files Vix last had open in a workspace.
 
+Every write goes through `Session::save_to`, which first keeps a file that does
+not load in a copy beside it, `session copy.toml` (T1096).
+
 ## Release notes seen (T826)
 
 The top-level key `last_seen_version` (a string, e.g. `"3.0.0"`) records the

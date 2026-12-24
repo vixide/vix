@@ -37,6 +37,7 @@
 use serde::{Deserialize, Serialize};
 
 mod grid_widths;
+mod store;
 mod trust;
 
 pub use grid_widths::{GRID_WIDTHS_KEY, GridWidthsRecord};
@@ -485,30 +486,6 @@ impl Session {
         vix_fileops::user_dirs::config_file(APP_NAME, SESSION_NAME).ok_or_else(|| {
             confy::ConfyError::BadConfigDirectory("no configuration directory".to_string())
         })
-    }
-
-    /// Persist sessions to an explicit file (the counterpart of
-    /// [`Session::load_from`]); parent directories are created as needed.
-    /// Narrowed to owner-only on Unix, same as [`Session::save`].
-    ///
-    /// # Errors
-    /// Returns a [`confy::ConfyError`] if the file cannot be written or
-    /// serialized.
-    pub fn save_to(&self, path: &std::path::Path) -> Result<(), confy::ConfyError> {
-        // The extra keys (T826, T936, T941) are kept from the file being
-        // replaced.
-        let extras = Extras::read(path);
-        let stored = Stored {
-            last_seen_version: extras.last_seen_version,
-            session: self,
-            bookmarks: extras.bookmarks,
-            changelists: extras.changelists,
-            grid_widths: extras.grid_widths,
-            trusted_files: extras.trusted_files,
-        };
-        confy::store_path(path, stored)?;
-        vix_fileops::restrict_to_owner(path);
-        Ok(())
     }
 
     /// The version whose release notes were last seen, from the user's

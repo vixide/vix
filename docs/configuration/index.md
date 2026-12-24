@@ -11,7 +11,10 @@ file in the platform configuration directory, under the application name `vix`.
 
 The exact location follows `confy`'s platform conventions. The file is created
 with default values on first save (e.g. on quit) and missing keys fall back to
-their defaults, so it is safe to delete or hand-edit.
+their defaults, so it is safe to delete or hand-edit. If a typing error keeps the
+file from loading, Vix starts with the defaults, says so, and keeps your file as
+`config copy.toml` in the same folder before it saves settings again: repair the
+copy and put it back.
 
 ## Settings
 

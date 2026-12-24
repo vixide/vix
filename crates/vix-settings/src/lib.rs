@@ -37,6 +37,7 @@ use serde::{Deserialize, Serialize};
 
 mod layers;
 mod model;
+mod store;
 mod toggles;
 pub use layers::{
     LANGUAGE_KEYS, LayerError, deep_merge, language_key_problems, merge_layer,
@@ -1313,40 +1314,6 @@ impl Settings {
         } else {
             format!("{out} < {quoted_file}")
         }
-    }
-
-    /// Persist settings to the user's config directory. `config.toml` can
-    /// carry sensitive content (e.g. a custom `ai_command` template with an
-    /// embedded API key), so on Unix it's narrowed to owner-only after each
-    /// save (T133) — best-effort, and not perfectly race-free at creation
-    /// time (`confy` gives no hook to choose the mode as the file is made,
-    /// only after), but this is a single-user local desktop config
-    /// directory, not a shared or network-exposed one.
-    ///
-    /// # Errors
-    ///
-    /// Returns a [`confy::ConfyError`] if the config directory cannot be
-    /// created or the file cannot be written/serialized.
-    pub fn save(&self) -> Result<(), confy::ConfyError> {
-        vix_fileops::user_dirs::store(APP_NAME, CONFIG_NAME, self)?;
-        if let Some(path) = Self::config_path() {
-            vix_fileops::restrict_to_owner(&path);
-        }
-        Ok(())
-    }
-
-    /// Persist settings to an explicit file (the counterpart of
-    /// [`Settings::load_from`]); parent directories are created as needed.
-    /// Narrowed to owner-only on Unix, same as [`Settings::save`].
-    ///
-    /// # Errors
-    ///
-    /// Returns a [`confy::ConfyError`] if the file cannot be written or
-    /// serialized.
-    pub fn save_to(&self, path: &std::path::Path) -> Result<(), confy::ConfyError> {
-        confy::store_path(path, self)?;
-        vix_fileops::restrict_to_owner(path);
-        Ok(())
     }
 
     /// The on-disk settings file path (e.g. `~/.config/vix/config.toml`), or
