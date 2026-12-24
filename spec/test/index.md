@@ -862,6 +862,17 @@ in a worktree agent's brief
 ([`agents/workflow.md`](../../agents/workflow.md#briefing-a-worktree-agent)).
 `scripts/test-notes` tests it in a scratch repository.
 
+### A filter that matches nothing fails (T1086)
+
+`cargo test -p x typo` ends with success and 0 tests, which reads as a pass,
+above all to an agent. `scripts/test-one [cargo flags] FILTER...` runs the tests
+whose names contain any of the filters, prints compile errors, failures and one
+summary line, and exits with `cargo`'s status when it fails, with 1 when no test
+ran (ignored tests do not count) and with 2 without a filter. The closest-check
+table and the agent brief in [`agents/workflow.md`](../../agents/workflow.md) use
+it, and `scripts/check-docs` checks the filters written there as it does for
+`cargo test`. `scripts/test-test-one` tests it on canned output.
+
 ### Every test a spec names exists (T920)
 
 A spec that names a test promises the test exists; a renamed or deleted test

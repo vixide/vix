@@ -91,13 +91,17 @@ checks that every command in the last column exists: each `scripts/` file is
 there and executable (or run with `sh` or `python3`), each `-p` names a workspace package, each `--test`,
 `--example` and test-module filter names one that package has.
 
+`scripts/test-one -p <crate> [--lib | --test main] <filter>…` runs the tests whose
+names contain a filter and fails when there are none. Plain `cargo test` calls a
+mistyped filter a pass (T1086).
+
 | Kind of change | Where to start | Closest check |
 | --- | --- | --- |
 | A crate's logic | `crates/<crate>/spec/index.md`, then its `src/`; `scripts/notes <paths>` prints the traps | `cargo test -p <crate>`, `cargo clippy -p <crate> --all-targets -- -D warnings` |
-| The App shell (`tui/src/`) | `spec/index.md` and the topic spec in the map below; new App code goes in a module under `tui/src/app/` | `cargo test -p vix-tui --lib <module>`, `cargo clippy -p vix-tui --all-targets -- -D warnings`, `scripts/smell-ratchet` |
-| An action and its menu | `crates/vix-menu/spec/index.md`, `crates/vix-action-catalog/spec/index.md`, then the one `run_action` arm | `cargo test -p vix-tui --test main action_catalog::`, `cargo test -p vix-tui --lib integration::menu`, `cargo test -p vix-tui --lib integration::palette`, `cargo run -q --example list_commands -p vix-tui -- --write` (then read the diff under docs/reference) |
-| A key binding, keymap or setting | `crates/vix-keymap-model/spec/index.md` | `cargo test -p vix-tui --lib integration::keybindings`, `cargo test -p vix-tui --test main keymaps_reference::`, `cargo run -q --example list_commands -p vix-tui -- --write` |
-| User-facing text (i18n) | the right `crates/vix-i18n/locales/*.yml` file, rendered with `t!` | `cargo test -p vix-tui --test main i18n_keys::`, `cargo test -p vix-tui --test main menu_bar_locale::` |
+| The App shell (`tui/src/`) | `spec/index.md` and the topic spec in the map below; new App code goes in a module under `tui/src/app/` | `scripts/test-one -p vix-tui --lib <module>`, `cargo clippy -p vix-tui --all-targets -- -D warnings`, `scripts/smell-ratchet` |
+| An action and its menu | `crates/vix-menu/spec/index.md`, `crates/vix-action-catalog/spec/index.md`, then the one `run_action` arm | `scripts/test-one -p vix-tui --test main action_catalog::`, `scripts/test-one -p vix-tui --lib integration::menu`, `scripts/test-one -p vix-tui --lib integration::palette`, `cargo run -q --example list_commands -p vix-tui -- --write` (then read the diff under docs/reference) |
+| A key binding, keymap or setting | `crates/vix-keymap-model/spec/index.md` | `scripts/test-one -p vix-tui --lib integration::keybindings`, `scripts/test-one -p vix-tui --test main keymaps_reference::`, `cargo run -q --example list_commands -p vix-tui -- --write` |
+| User-facing text (i18n) | the right `crates/vix-i18n/locales/*.yml` file, rendered with `t!` | `scripts/test-one -p vix-tui --test main i18n_keys::`, `scripts/test-one -p vix-tui --test main menu_bar_locale::` |
 | A desktop GUI | `gui/spec/index.md`, then `gui/<front end>/` | `scripts/check-gui` |
 | A fuzz target or seed (`fuzz/`) | `spec/test/index.md`, `fuzz/README.md` | `sh scripts/check-fuzz`, `sh scripts/test-check-fuzz` |
 | Docs, specs and agent guides | the page itself; `docs/SUMMARY.md` for the book | `scripts/check-docs`, `scripts/identifier-scan` |
@@ -156,7 +160,8 @@ task needs, so the merges stay clean. Never use git stash. Commit in small
 signed commits ending with the Co-Authored-By trailer; do not push, merge or
 open a pull request. Tick the task in tasks.md with its (Done: …) note and
 add the CHANGELOG line in the commit that finishes it. Done when every
-acceptance item above passes its check and the full scripts/check gate ends
+acceptance item above passes its check (run single tests with
+scripts/test-one, which fails when nothing matches) and the full scripts/check gate ends
 with exit 0 on a clean worktree, or when an item is written back to tasks.md
 with why it stays open. Final answer: per acceptance item, the command you
 ran and its real result, or open and why; then the gate's last lines, the

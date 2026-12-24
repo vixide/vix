@@ -898,6 +898,10 @@ if in_tier push; then
 	sh "$(dirname "$0")/test-notes"
 	step_end
 
+	step_begin "scripts/test-test-one (T1086)" test-test-one
+	sh "$(dirname "$0")/test-test-one"
+	step_end
+
 	step_begin "scripts/test-publish (T971)" test-publish
 	sh "$(dirname "$0")/test-publish"
 	step_end

@@ -60,7 +60,8 @@ development — so they are checked like code. This script fails on:
    column must exist: a `scripts/` file is there and executable (or exists,
    when run with `sh` or `python3`); a cargo command names a workspace
    package with `-p`, and any `--test` target, `--example` and test-module
-   filter (`--test main x::`, `--lib integration::x`) that package has. A
+   filter (`--test main x::`, `--lib integration::x`) that package has;
+   `scripts/test-one` is read as the `cargo test` it runs. A
    `<placeholder>` stands for any value; any other command fails, so the
    table cannot name a check nobody can run. A self-test with wrong entries
    runs first.
@@ -874,8 +875,12 @@ def command_problems(command, packages, read, is_script):
         # Run through its interpreter, so it need not be executable.
         found = read(os.path.join(ROOT, words[1])) is not None
         return [] if found else [f"{words[1]}: no such script"]
-    if head.startswith("scripts/"):
+    if head == "scripts/test-one" and is_script(head):
+        # `cargo test` with the same flags and filters (T1086).
+        words = ["cargo", "test", *words[1:]]
+    elif head.startswith("scripts/"):
         return [] if is_script(head) else [f"{head}: no such executable script"]
+    head = words[0]
     if head != "cargo":
         return [f"{head}: not a scripts/ command or cargo, so it cannot be checked"]
     if len(words) < 2 or words[1] not in ("test", "clippy", "run", "build", "check", "doc", "bench"):
@@ -914,8 +919,9 @@ def command_problems(command, packages, read, is_script):
     if example is not None and "<" not in example:
         if read(os.path.join(pkg_dir, "examples", example + ".rs")) is None:
             bad.append(f"--example {example}: {package} has no examples/{example}.rs")
-    module = positional[0] if positional else None
-    if module and "<" not in module:
+    for module in positional:
+        if "<" in module:
+            continue
         # A test-module filter: `--test main x::` is a `mod x;` of
         # tests/main.rs; `--lib integration::x` is tests/integration/x.rs.
         if test is not None:
@@ -971,7 +977,7 @@ def self_test_closest_checks():
         os.path.join(ROOT, "scripts/plain-sh"): "",
     }
     packages = {"vix-tui": "/w/tui"}
-    scripts = {"scripts/check-docs"}
+    scripts = {"scripts/check-docs", "scripts/test-one"}
 
     def table(cell):
         return (
@@ -999,6 +1005,9 @@ def self_test_closest_checks():
         (table(tick + "cargo test -p vix-tui --test main gone::" + tick), 1),
         (table(tick + "cargo test -p vix-tui --lib integration::gone" + tick), 1),
         (table(tick + "cargo run --example gone -p vix-tui" + tick), 1),
+        (table(tick + "scripts/test-one -p vix-tui --lib integration::menu" + tick), 0),
+        (table(tick + "scripts/test-one -p vix-tui --lib integration::menu integration::gone" + tick), 1),
+        (table(tick + "scripts/test-one -p vix-nothing x" + tick), 1),
         (table(tick + "make lint" + tick), 1),
         (table(tick + "sh scripts/no-such-test" + tick), 1),
         (table("run the tests"), 1),
