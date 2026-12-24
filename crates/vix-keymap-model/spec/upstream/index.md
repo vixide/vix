@@ -40,7 +40,8 @@ the key rows of the [VS Code migration ledger](../../../../spec/vscode-migration
 into Vix's key notation (`meta` and `control` are both `C-`, since a
 terminal folds `Cmd` into `Ctrl`; `alt` is `A-`, `shift` is `S-`), then
 fails when the Vix key does not run the Vix action in that keymap (its own
-table, then the keys every keymap shares), when a `same` row's upstream key
+table, then the keys every keymap shares, then `Alt+Up` and `Alt+Down`, which
+move a line while the editor has the focus), when a `same` row's upstream key
 is not the Vix key, when another row's upstream key does run the action (the
 row should say `same`), or when a row other than `same` has no reason. It
 also fails when a binding in Vix's IntelliJ tables has no row here and is not
@@ -87,7 +88,7 @@ newer commit by hand and update the commit above.
 | `intellij-macos` | `CommentByLineComment` | `meta SLASH` | `C-/` | `edit.toggle_comment` | same |  |
 | `intellij-windows` | `ReformatCode` | `control alt L` | `C-A-l` | `lsp.format` | same |  |
 | `intellij-macos` | `ReformatCode` | `meta alt L` | `C-A-l` | `lsp.format` | same |  |
-| `intellij-windows` | `ShowSettings` | `control alt S` | — | `vix.settings` | not bound | Not bound in the Windows table; **Settings…** is a menu item and a palette command. |
+| `intellij-windows` | `ShowSettings` | `control alt S` | `C-A-s` | `vix.settings` | same |  |
 | `intellij-macos` | `ShowSettings` | `meta COMMA` | `C-,` | `vix.settings` | same |  |
 | `intellij-windows` | `SaveAll` | `control S` | — | `file.save_all` | not bound | `Ctrl+S` saves the active file (`file.save`), as in every Vix keymap; Save All is a File menu item. |
 | `intellij-macos` | `SaveAll` | `meta S` | — | `file.save_all` | not bound | `Ctrl+S` saves the active file (`file.save`), as in every Vix keymap; Save All is a File menu item. |
@@ -102,8 +103,8 @@ newer commit by hand and update the commit above.
 | `intellij-windows` | `Stop` | `control F2` | `C-F2` | `run.stop` | same |  |
 | `intellij-macos` | `Stop` | `meta F2` | `C-F2` | `run.stop` | same |  |
 | `intellij-windows` | `EditorDeleteLine` | `control Y` | `C-y` | `delete_line` | same |  |
-| `intellij-macos` | `EditorDeleteLine` | `meta BACK_SPACE` | — | `delete_line` | not bound | Not bound in the macOS table. |
-| `intellij-windows` | `NewElement` | `alt INSERT` | — | `file.new` | not bound | Windows: `Ctrl+N` is Go to Class (GotoClass), and `Alt+Insert` is not bound. On macOS Vix's New makes a file; IntelliJ's asks what to make. |
+| `intellij-macos` | `EditorDeleteLine` | `meta BACK_SPACE` | — | `delete_line` | not bound | Many terminals send `Cmd+Backspace` as another key or keep it; `Ctrl+K` deletes the line in the editor. |
+| `intellij-windows` | `NewElement` | `alt INSERT` | `A-Insert` | `file.new` | same |  |
 | `intellij-macos` | `NewElement` | `meta N` | `C-n` | `file.new` | same |  |
 | `intellij-windows` | `CodeCompletion` | `control SPACE` | `C-Space` | `lsp.complete` | same |  |
 | `intellij-macos` | `CodeCompletion` | `control SPACE` | `C-Space` | `lsp.complete` | same |  |
@@ -113,66 +114,66 @@ newer commit by hand and update the commit above.
 | `intellij-macos` | `Back` | `meta OPEN_BRACKET` | `A-Left` | `nav.back` | different key | Vix goes back with `Alt+Left` in every keymap. |
 | `intellij-windows` | `Forward` | `control alt RIGHT` | `A-Right` | `nav.forward` | different key | Vix goes forward with `Alt+Right` in every keymap. |
 | `intellij-macos` | `Forward` | `meta CLOSE_BRACKET` | `A-Right` | `nav.forward` | different key | Vix goes forward with `Alt+Right` in every keymap. |
-| `intellij-windows` | `ShowIntentionActions` | `alt ENTER` | — | `lsp.code_action` | not bound | Not bound; **Code Action…** is a menu item and a palette command. |
-| `intellij-macos` | `ShowIntentionActions` | `alt ENTER` | — | `lsp.code_action` | not bound | Not bound; **Code Action…** is a menu item and a palette command. |
-| `intellij-windows` | `FindUsages` | `alt F7` | — | `lsp.references` | not bound | Not bound; **Go to References** is a menu item and a palette command. |
-| `intellij-macos` | `FindUsages` | `alt F7` | — | `lsp.references` | not bound | Not bound; **Go to References** is a menu item and a palette command. |
-| `intellij-windows` | `ToggleLineBreakpoint` | `control F8` | — | `run.toggle_breakpoint` | not bound | Not bound; **Toggle Breakpoint** is a Run menu item. |
-| `intellij-macos` | `ToggleLineBreakpoint` | `meta F8` | — | `run.toggle_breakpoint` | not bound | Not bound; **Toggle Breakpoint** is a Run menu item. |
-| `intellij-windows` | `StepOver` | `F8` | — | `run.step_over` | not bound | Not bound; a Run menu item. |
-| `intellij-macos` | `StepOver` | `F8` | — | `run.step_over` | not bound | Not bound; a Run menu item. |
-| `intellij-windows` | `StepInto` | `F7` | — | `run.step_into` | not bound | Not bound; a Run menu item. |
-| `intellij-macos` | `StepInto` | `F7` | — | `run.step_into` | not bound | Not bound; a Run menu item. |
-| `intellij-windows` | `StepOut` | `shift F8` | — | `run.step_out` | not bound | Not bound; a Run menu item. |
-| `intellij-macos` | `StepOut` | `shift F8` | — | `run.step_out` | not bound | Not bound; a Run menu item. |
-| `intellij-windows` | `RecentFiles` | `control E` | — | `file.open_recent` | not bound | Not bound; **Open Recent…** is a File menu item. |
-| `intellij-macos` | `RecentFiles` | `meta E` | — | `file.open_recent` | not bound | Not bound; **Open Recent…** is a File menu item. |
-| `intellij-windows` | `ActivateTerminalToolWindow` | `alt F12` | — | `tools.terminal` | not bound | Not bound in the IntelliJ keymaps. |
-| `intellij-macos` | `ActivateTerminalToolWindow` | `alt F12` | — | `tools.terminal` | not bound | Not bound in the IntelliJ keymaps. |
-| `intellij-windows` | `Run` | `shift F10` | — | `run.start` | not bound | Not bound in the IntelliJ keymaps; run it from the command palette. |
+| `intellij-windows` | `ShowIntentionActions` | `alt ENTER` | `A-Enter` | `lsp.code_action` | same |  |
+| `intellij-macos` | `ShowIntentionActions` | `alt ENTER` | `A-Enter` | `lsp.code_action` | same |  |
+| `intellij-windows` | `FindUsages` | `alt F7` | `A-F7` | `lsp.references` | same |  |
+| `intellij-macos` | `FindUsages` | `alt F7` | `A-F7` | `lsp.references` | same |  |
+| `intellij-windows` | `ToggleLineBreakpoint` | `control F8` | `C-F8` | `run.toggle_breakpoint` | same |  |
+| `intellij-macos` | `ToggleLineBreakpoint` | `meta F8` | `C-F8` | `run.toggle_breakpoint` | same |  |
+| `intellij-windows` | `StepOver` | `F8` | `F8` | `run.step_over` | same |  |
+| `intellij-macos` | `StepOver` | `F8` | `F8` | `run.step_over` | same |  |
+| `intellij-windows` | `StepInto` | `F7` | `F7` | `run.step_into` | same |  |
+| `intellij-macos` | `StepInto` | `F7` | `F7` | `run.step_into` | same |  |
+| `intellij-windows` | `StepOut` | `shift F8` | `S-F8` | `run.step_out` | same |  |
+| `intellij-macos` | `StepOut` | `shift F8` | `S-F8` | `run.step_out` | same |  |
+| `intellij-windows` | `RecentFiles` | `control E` | `C-e` | `file.open_recent` | same |  |
+| `intellij-macos` | `RecentFiles` | `meta E` | `C-e` | `file.open_recent` | same |  |
+| `intellij-windows` | `ActivateTerminalToolWindow` | `alt F12` | `A-F12` | `tools.terminal` | same |  |
+| `intellij-macos` | `ActivateTerminalToolWindow` | `alt F12` | `A-F12` | `tools.terminal` | same |  |
+| `intellij-windows` | `Run` | `shift F10` | `S-F10` | `run.start` | same |  |
 | `intellij-macos` | `Run` | `control R` | — | `run.start` | not bound | In a terminal `Ctrl+R` (Run on macOS) and `Cmd+R` (Replace) arrive as one key, and Vix keeps Replace there; run it from the command palette. |
-| `intellij-windows` | `GotoImplementation` | `control alt B` | — | `nav.goto_implementation` | not bound | Not bound in the IntelliJ keymaps; run it from the command palette. |
-| `intellij-macos` | `GotoImplementation` | `meta alt B` | — | `nav.goto_implementation` | not bound | Not bound in the IntelliJ keymaps; run it from the command palette. |
-| `intellij-windows` | `GotoTypeDeclaration` | `control shift B` | — | `nav.goto_type_definition` | not bound | Not bound in the IntelliJ keymaps; run it from the command palette. |
-| `intellij-macos` | `GotoTypeDeclaration` | `meta shift B` | — | `nav.goto_type_definition` | not bound | Not bound in the IntelliJ keymaps; run it from the command palette. |
+| `intellij-windows` | `GotoImplementation` | `control alt B` | `C-A-b` | `nav.goto_implementation` | same |  |
+| `intellij-macos` | `GotoImplementation` | `meta alt B` | `C-A-b` | `nav.goto_implementation` | same |  |
+| `intellij-windows` | `GotoTypeDeclaration` | `control shift B` | `C-S-b` | `nav.goto_type_definition` | same |  |
+| `intellij-macos` | `GotoTypeDeclaration` | `meta shift B` | `C-S-b` | `nav.goto_type_definition` | same |  |
 | `intellij-windows` | `QuickJavaDoc` | `control Q` | — | `lsp.hover` | not bound | Many terminals keep `Ctrl+Q` for flow control (XON); run Hover from the command palette. |
 | `intellij-macos` | `QuickJavaDoc` | `F1` | — | `lsp.hover` | not bound | `F1` opens Keyboard Shortcuts in every Vix keymap; run Hover from the command palette. |
-| `intellij-windows` | `ParameterInfo` | `control P` | — | `lsp.signature_help` | not bound | Not bound in the IntelliJ keymaps; run it from the command palette. |
-| `intellij-macos` | `ParameterInfo` | `meta P` | — | `lsp.signature_help` | not bound | Not bound in the IntelliJ keymaps; run it from the command palette. |
+| `intellij-windows` | `ParameterInfo` | `control P` | `C-p` | `lsp.signature_help` | same |  |
+| `intellij-macos` | `ParameterInfo` | `meta P` | `C-p` | `lsp.signature_help` | same |  |
 | `intellij-windows` | `EditorSelectWord` | `control W` | — | `edit.expand_selection` | not bound | `Ctrl+W` closes the tab in every Vix keymap (the CloseContent row); run Expand Selection from the command palette. |
-| `intellij-macos` | `EditorSelectWord` | `alt UP` | — | `edit.expand_selection` | not bound | Not bound in the IntelliJ keymaps; run it from the command palette. |
+| `intellij-macos` | `EditorSelectWord` | `alt UP` | — | `edit.expand_selection` | not bound | `Alt+Up` moves the line up in every Vix keymap (the MoveLineUp row); run Expand Selection from the command palette. |
 | `intellij-windows` | `EditorUnSelectWord` | `control shift W` | — | `edit.shrink_selection` | not bound | `Ctrl+Shift+W` closes every tab in Vix; run Shrink Selection from the command palette. |
-| `intellij-macos` | `EditorUnSelectWord` | `alt DOWN` | — | `edit.shrink_selection` | not bound | Not bound in the IntelliJ keymaps; run it from the command palette. |
-| `intellij-windows` | `MoveLineUp` | `alt shift UP` | — | `edit.move_line_up` | not bound | Not bound in the IntelliJ keymaps; an Edit menu item. |
-| `intellij-macos` | `MoveLineUp` | `alt shift UP` | — | `edit.move_line_up` | not bound | Not bound in the IntelliJ keymaps; an Edit menu item. |
-| `intellij-windows` | `MoveLineDown` | `alt shift DOWN` | — | `edit.move_line_down` | not bound | Not bound in the IntelliJ keymaps; an Edit menu item. |
-| `intellij-macos` | `MoveLineDown` | `alt shift DOWN` | — | `edit.move_line_down` | not bound | Not bound in the IntelliJ keymaps; an Edit menu item. |
+| `intellij-macos` | `EditorUnSelectWord` | `alt DOWN` | — | `edit.shrink_selection` | not bound | `Alt+Down` moves the line down in every Vix keymap (the MoveLineDown row); run Shrink Selection from the command palette. |
+| `intellij-windows` | `MoveLineUp` | `alt shift UP` | `A-Up` | `edit.move_line_up` | different key | `Alt+Shift+Up` extends a column selection in every Vix keymap; `Alt+Up` moves the line. |
+| `intellij-macos` | `MoveLineUp` | `alt shift UP` | `A-Up` | `edit.move_line_up` | different key | `Alt+Shift+Up` extends a column selection in every Vix keymap; `Alt+Up` moves the line. |
+| `intellij-windows` | `MoveLineDown` | `alt shift DOWN` | `A-Down` | `edit.move_line_down` | different key | `Alt+Shift+Down` extends a column selection in every Vix keymap; `Alt+Down` moves the line. |
+| `intellij-macos` | `MoveLineDown` | `alt shift DOWN` | `A-Down` | `edit.move_line_down` | different key | `Alt+Shift+Down` extends a column selection in every Vix keymap; `Alt+Down` moves the line. |
 | `intellij-windows` | `OptimizeImports` | `control alt O` | — | `lsp.organize_imports` | not bound | `Ctrl+Alt+O` is Go to Symbol in Workspace in Vix (the GotoSymbol row); run Organize Imports from the command palette. |
 | `intellij-macos` | `OptimizeImports` | `control alt O` | — | `lsp.organize_imports` | not bound | `Ctrl+Alt+O` is Go to Symbol in Workspace in Vix (the GotoSymbol row); run Organize Imports from the command palette. |
 | `intellij-windows` | `GotoNextError` | `F2` | — | `go.next_error` | not bound | `F2` renames in every Vix keymap (the RenameElement row); run Next Error from the command palette. |
 | `intellij-macos` | `GotoNextError` | `F2` | — | `go.next_error` | not bound | `F2` renames in every Vix keymap (the RenameElement row); run Next Error from the command palette. |
-| `intellij-windows` | `GotoPreviousError` | `shift F2` | — | `go.prev_error` | not bound | Not bound in the IntelliJ keymaps; run it from the command palette. |
-| `intellij-macos` | `GotoPreviousError` | `shift F2` | — | `go.prev_error` | not bound | Not bound in the IntelliJ keymaps; run it from the command palette. |
-| `intellij-windows` | `FileStructurePopup` | `control F12` | — | `lsp.document_symbols` | not bound | Not bound in the IntelliJ keymaps; run it from the command palette. |
-| `intellij-macos` | `FileStructurePopup` | `meta F12` | — | `lsp.document_symbols` | not bound | Not bound in the IntelliJ keymaps; run it from the command palette. |
-| `intellij-windows` | `CallHierarchy` | `control alt H` | — | `lsp.call_hierarchy` | not bound | Not bound in the IntelliJ keymaps; run it from the command palette. |
-| `intellij-macos` | `CallHierarchy` | `control alt H` | — | `lsp.call_hierarchy` | not bound | Not bound in the IntelliJ keymaps; run it from the command palette. |
-| `intellij-windows` | `ShowUsages` | `control alt F7` | — | `lsp.references` | not bound | Not bound; **Go to References** is a menu item and a palette command. |
-| `intellij-macos` | `ShowUsages` | `meta alt F7` | — | `lsp.references` | not bound | Not bound; **Go to References** is a menu item and a palette command. |
+| `intellij-windows` | `GotoPreviousError` | `shift F2` | `S-F2` | `go.prev_error` | same |  |
+| `intellij-macos` | `GotoPreviousError` | `shift F2` | `S-F2` | `go.prev_error` | same |  |
+| `intellij-windows` | `FileStructurePopup` | `control F12` | `C-F12` | `lsp.document_symbols` | same |  |
+| `intellij-macos` | `FileStructurePopup` | `meta F12` | `C-F12` | `lsp.document_symbols` | same |  |
+| `intellij-windows` | `CallHierarchy` | `control alt H` | `C-A-h` | `lsp.call_hierarchy` | same |  |
+| `intellij-macos` | `CallHierarchy` | `control alt H` | `C-A-h` | `lsp.call_hierarchy` | same |  |
+| `intellij-windows` | `ShowUsages` | `control alt F7` | `C-A-F7` | `lsp.references` | same |  |
+| `intellij-macos` | `ShowUsages` | `meta alt F7` | `C-A-F7` | `lsp.references` | same |  |
 | `intellij-windows` | `NextTab` | `alt RIGHT` | `C-Tab` | `tab.next` | different key | `Alt+Right` goes forward in every Vix keymap (the Forward row); Vix moves to the next tab with `Ctrl+Tab`. |
 | `intellij-macos` | `NextTab` | `meta shift CLOSE_BRACKET` | `C-Tab` | `tab.next` | different key | Vix moves to the next tab with `Ctrl+Tab` in every keymap; many terminals cannot send `Cmd+Shift+]`. |
 | `intellij-windows` | `PreviousTab` | `alt LEFT` | `C-BackTab` | `tab.prev` | different key | `Alt+Left` goes back in every Vix keymap (the Back row); Vix moves to the previous tab with `Ctrl+Shift+Tab`. |
 | `intellij-macos` | `PreviousTab` | `meta shift OPEN_BRACKET` | `C-BackTab` | `tab.prev` | different key | Vix moves to the previous tab with `Ctrl+Shift+Tab` in every keymap; many terminals cannot send `Cmd+Shift+[`. |
-| `intellij-windows` | `EditorJoinLines` | `control shift J` | — | `edit.join_lines` | not bound | Not bound in the IntelliJ keymaps; run it from the command palette. |
-| `intellij-macos` | `EditorJoinLines` | `control shift J` | — | `edit.join_lines` | not bound | Not bound in the IntelliJ keymaps; run it from the command palette. |
+| `intellij-windows` | `EditorJoinLines` | `control shift J` | `C-S-j` | `edit.join_lines` | same |  |
+| `intellij-macos` | `EditorJoinLines` | `control shift J` | `C-S-j` | `edit.join_lines` | same |  |
 | `intellij-windows` | `CollapseRegion` | `control MINUS` | — | `editor.fold` | not bound | Not bound in the IntelliJ keymaps; run it from the command palette. Many terminals cannot send `Ctrl+-`. |
 | `intellij-macos` | `CollapseRegion` | `meta MINUS` | — | `editor.fold` | not bound | Not bound in the IntelliJ keymaps; run it from the command palette. Many terminals cannot send `Ctrl+-`. |
 | `intellij-windows` | `ExpandRegion` | `control EQUALS` | — | `editor.unfold` | not bound | Not bound in the IntelliJ keymaps; run it from the command palette. Many terminals cannot send `Ctrl+=`. |
 | `intellij-macos` | `ExpandRegion` | `meta EQUALS` | — | `editor.unfold` | not bound | Not bound in the IntelliJ keymaps; run it from the command palette. Many terminals cannot send `Ctrl+=`. |
-| `intellij-windows` | `SelectAllOccurrences` | `control alt shift J` | — | `edit.select_all_occurrences` | not bound | Not bound in the IntelliJ keymaps; run it from the command palette. |
+| `intellij-windows` | `SelectAllOccurrences` | `control alt shift J` | `C-A-S-j` | `edit.select_all_occurrences` | same |  |
 | `intellij-macos` | `SelectAllOccurrences` | `meta control G` | — | `edit.select_all_occurrences` | not bound | `Cmd+Ctrl+G` reaches a terminal as `Ctrl+G`, which is Find Next in Vix (the FindNext row); run it from the command palette. |
-| `intellij-windows` | `ActivateProjectToolWindow` | `alt 1` | — | `view.toggle_explorer_focus` | not bound | Not bound in the IntelliJ keymaps; run it from the command palette. |
-| `intellij-macos` | `ActivateProjectToolWindow` | `meta 1` | — | `view.toggle_explorer_focus` | not bound | Many terminals cannot send `Cmd+1` or `Ctrl+1`; run it from the command palette. |
+| `intellij-windows` | `ActivateProjectToolWindow` | `alt 1` | `A-1` | `view.toggle_explorer_focus` | same |  |
+| `intellij-macos` | `ActivateProjectToolWindow` | `meta 1` | — | `view.toggle_explorer_focus` | not bound | `Cmd+1` reaches a terminal as `Ctrl+1`, which goes to bookmark 1 in Vix (the GotoBookmark1 row); run it from the command palette. |
 | `intellij-windows` | `ToggleBookmark` | `F11` | `F11` | `bookmark.toggle` | same |  |
 | `intellij-macos` | `ToggleBookmark` | `F3` | — | `bookmark.toggle` | not bound | `F3` is Find Next in every Vix keymap; run Toggle Bookmark from the command palette or with `Ctrl+Shift+<digit>`. |
 | `intellij-windows` | `ShowBookmarks` | `shift F11` | `S-F11` | `bookmark.list` | same |  |

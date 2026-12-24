@@ -47,8 +47,11 @@ symbol. The platforms differ on a few: **macOS** uses `Ctrl+O`/`Ctrl+Shift+O` (g
 to class/file), `Ctrl+L` (go to line), `Ctrl+,` (settings); **Windows** uses
 `Ctrl+N`/`Ctrl+Shift+N` (go to class/file), `Ctrl+G` (go to line), `Ctrl+Y`
 (delete line). Both debug with JetBrains' keys: `Shift+F9` starts or
-continues, `F9` resumes and `Ctrl+F2` stops (no `F5`). Editing chords
-(`Ctrl+Z/X/C/V/A`) are the editor's own.
+continues, `F8`/`F7`/`Shift+F8` step over, into and out, `F9` resumes and
+`Ctrl+F2` stops (no `F5`). Also in both: `Alt+Enter` code actions, `Alt+F7` find
+usages, `Ctrl+P` parameter info, `Ctrl+E` recent files and `Alt+F12` terminal.
+Editing chords (`Ctrl+Z/X/C/V/A`) are the editor's own. A few keys, such as
+`Ctrl+Shift+J` (join lines), need a terminal with the kitty keyboard protocol.
 
 ## Eclipse
 

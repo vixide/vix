@@ -69,7 +69,17 @@ const ALIASES: &[(&str, &str, &str, &str)] = &[
 /// The action `token` runs in `keymap`: its own top-level table, then the
 /// keys every keymap shares.
 fn effective(keymap: &str, token: &str) -> Option<&'static str> {
-    lookup(keymap, "", token).or_else(|| lookup_shared(token))
+    lookup(keymap, "", token)
+        .or_else(|| lookup_shared(token))
+        .or(match token {
+            // Shared too, but only while the editor has the focus, so in
+            // `App::global_shared_key` rather than a table.
+            "A-Up" => Some("edit.move_line_up"),
+            "A-Down" => Some("edit.move_line_down"),
+            "A-S-Up" => Some("edit.column_select_up"),
+            "A-S-Down" => Some("edit.column_select_down"),
+            _ => None,
+        })
 }
 
 /// Vix's name for a key, from its upstream name (`a`, `F3`, `SLASH`,

@@ -30,6 +30,8 @@ use vix_input::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use super::{App, AppFlags, Focus, Keymap, display_key, menu_index_for_alt};
 use crate::editor_core::actions::Copy as CopyAction;
 
+mod intellij;
+
 impl App {
     // ----- top-level event entry -----------------------------------------
 
@@ -782,34 +784,6 @@ impl App {
             return false;
         };
         if let Some(action) = vix_keybindings::lookup(&self.settings.keymap, "", &token) {
-            self.run_action(action);
-            return true;
-        }
-        false
-    }
-
-    // ----- keymap: IntelliJ (macOS / Windows) -----------------------
-
-    /// `IntelliJ` IDEA keymap dispatch (`Ctrl` stands in for `Cmd` on
-    /// macOS), looked up in `vix-keybindings`' `"intellij-macos"`/
-    /// `"intellij-windows"` tables (T104d — two genuinely different
-    /// tables this time, unlike VS Code's shared one; see
-    /// `crates/vix-keybindings/src/intellij.rs`). Editing chords (undo/
-    /// cut/copy/paste/select-all) fall through to the editor widget.
-    /// Returns true if consumed.
-    fn intellij_key(&mut self, key: KeyEvent, win: bool) -> bool {
-        // `Ctrl+Alt+L`/`Ctrl+Alt+O` are a single keystroke's modifier
-        // combination, not a chord prefix, so `encode_alt: true` folds
-        // them into this same lookup rather than a separate context.
-        let Some(token) = Self::ctrl_token(&key, true) else {
-            return false;
-        };
-        let keymap_id = if win {
-            "intellij-windows"
-        } else {
-            "intellij-macos"
-        };
-        if let Some(action) = vix_keybindings::lookup(keymap_id, "", &token) {
             self.run_action(action);
             return true;
         }
