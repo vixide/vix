@@ -211,7 +211,8 @@ pub fn render_layers_report(graph: &BTreeMap<String, BTreeSet<String>>) -> Strin
          dependencies on other workspace members (dev-dependencies do not count);\n\
          *dependents* is how many members depend on the crate directly. The rules this\n\
          graph must keep are in the [architecture overview](../architecture/index.md#layering-rules),\n\
-         enforced by `tui/tests/crate_layering.rs`.\n\n\
+         enforced by `tui/tests/crate_layering.rs`. Each crate's name links to the API\n\
+         documentation of its latest release on docs.rs.\n\n\
          | Layer | Crates |\n\
          |---|---|\n",
     );
@@ -240,7 +241,7 @@ pub fn render_layers_report(graph: &BTreeMap<String, BTreeSet<String>>) -> Strin
             };
             let _ = writeln!(
                 out,
-                "| `{name}` | {n} | {deps} | {} |",
+                "| [`{name}`](https://docs.rs/{name}) | {n} | {deps} | {} |",
                 dependents.get(name).copied().unwrap_or(0)
             );
         }

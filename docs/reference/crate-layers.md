@@ -9,7 +9,8 @@ only on crates in lower layers. Dependencies are the direct normal and build
 dependencies on other workspace members (dev-dependencies do not count);
 *dependents* is how many members depend on the crate directly. The rules this
 graph must keep are in the [architecture overview](../architecture/index.md#layering-rules),
-enforced by `tui/tests/crate_layering.rs`.
+enforced by `tui/tests/crate_layering.rs`. Each crate's name links to the API
+documentation of its latest release on docs.rs.
 
 | Layer | Crates |
 |---|---|
@@ -24,179 +25,179 @@ enforced by `tui/tests/crate_layering.rs`.
 
 | Crate | Layer | Direct workspace dependencies | Dependents |
 |---|---|---|---|
-| `vix-tui` | 5 | `vix-acp`, `vix-action-catalog`, `vix-affix`, `vix-ai-agents`, `vix-ai-core`, `vix-ai-diff`, `vix-ai-panel`, `vix-align`, `vix-ascii-character-picker`, `vix-authority`, `vix-base-tool`, `vix-base16`, `vix-base64-tool`, `vix-bottom-dock`, `vix-byte-size`, `vix-calculator-tool`, `vix-calendar-panel`, `vix-case`, `vix-checksum-tool`, `vix-choice-list`, `vix-civil-date`, `vix-clipboard`, `vix-clock-panel`, `vix-color-converter-tool`, `vix-column-view`, `vix-conflict-tool`, `vix-contact-panel`, `vix-convert-from-csv-into-json-tool`, `vix-convert-from-csv-into-tsv-tool`, `vix-convert-from-html-into-markdown-tool`, `vix-convert-from-json-into-csv-tool`, `vix-convert-from-json-into-toml-tool`, `vix-convert-from-json-into-tsv-tool`, `vix-convert-from-json-into-yaml-tool`, `vix-convert-from-markdown-into-html-tool`, `vix-convert-from-toml-into-json-tool`, `vix-convert-from-tsv-into-csv-tool`, `vix-convert-from-tsv-into-json-tool`, `vix-convert-from-yaml-into-json-tool`, `vix-convert-tabular`, `vix-coverage`, `vix-cowork`, `vix-cowork-net`, `vix-dap`, `vix-data-grid`, `vix-db`, `vix-diff-view`, `vix-doctor`, `vix-edit-bytes`, `vix-edit-outline`, `vix-edit-plan`, `vix-edit-sql`, `vix-edit-table`, `vix-edit-value`, `vix-editor`, `vix-editor-core`, `vix-editorconfig`, `vix-emmet`, `vix-encoding`, `vix-fhir`, `vix-file-browser-panel`, `vix-file-information-panel`, `vix-fileops`, `vix-find-panel`, `vix-format-tool`, `vix-git`, `vix-git-graph`, `vix-hl7`, `vix-html-character-picker`, `vix-http-client`, `vix-i18n`, `vix-im`, `vix-im-irc`, `vix-im-panel`, `vix-input`, `vix-jupyter`, `vix-jupyter-core`, `vix-jwt-tool`, `vix-keybinding-editor-panel`, `vix-keybindings`, `vix-keyboard-shortcut-panel`, `vix-keymap-model`, `vix-large-file`, `vix-left-dock`, `vix-list-state`, `vix-locale-model`, `vix-lorem`, `vix-lsp`, `vix-lsp-core`, `vix-macros`, `vix-markdown-preview`, `vix-matrix-protocol`, `vix-mcp-server`, `vix-media-type`, `vix-menu`, `vix-modal`, `vix-nerd-font-picker`, `vix-oci`, `vix-oci-panel`, `vix-org`, `vix-org-capture`, `vix-org-contacts`, `vix-org-table`, `vix-outline-panel`, `vix-palette`, `vix-pomodoro-tool`, `vix-project-env`, `vix-qr-tool`, `vix-regex-tool`, `vix-review`, `vix-right-dock`, `vix-roam`, `vix-script`, `vix-session`, `vix-settings`, `vix-settings-bundle`, `vix-snippet-tool`, `vix-snippets`, `vix-spellcheck`, `vix-status-bar-panel`, `vix-structural-replace`, `vix-system-information-panel`, `vix-tags`, `vix-tasks`, `vix-terminal`, `vix-test-runner`, `vix-text-information-panel`, `vix-textops`, `vix-theme`, `vix-theme-editor-panel`, `vix-theme-model`, `vix-time-zone-model`, `vix-todo-tree`, `vix-tutor`, `vix-undo-store`, `vix-undo-tree-panel`, `vix-unit-converter-tool`, `vix-url-tool`, `vix-uuid-tool`, `vix-vcard-panel`, `vix-vcard-parser`, `vix-welcome-panel`, `vix-workspace`, `vix-workspace-dashboard-panel`, `vix-workspace-search`, `vix-x11-color-picker`, `vix-zid-tool` | 0 |
+| [`vix-tui`](https://docs.rs/vix-tui) | 5 | `vix-acp`, `vix-action-catalog`, `vix-affix`, `vix-ai-agents`, `vix-ai-core`, `vix-ai-diff`, `vix-ai-panel`, `vix-align`, `vix-ascii-character-picker`, `vix-authority`, `vix-base-tool`, `vix-base16`, `vix-base64-tool`, `vix-bottom-dock`, `vix-byte-size`, `vix-calculator-tool`, `vix-calendar-panel`, `vix-case`, `vix-checksum-tool`, `vix-choice-list`, `vix-civil-date`, `vix-clipboard`, `vix-clock-panel`, `vix-color-converter-tool`, `vix-column-view`, `vix-conflict-tool`, `vix-contact-panel`, `vix-convert-from-csv-into-json-tool`, `vix-convert-from-csv-into-tsv-tool`, `vix-convert-from-html-into-markdown-tool`, `vix-convert-from-json-into-csv-tool`, `vix-convert-from-json-into-toml-tool`, `vix-convert-from-json-into-tsv-tool`, `vix-convert-from-json-into-yaml-tool`, `vix-convert-from-markdown-into-html-tool`, `vix-convert-from-toml-into-json-tool`, `vix-convert-from-tsv-into-csv-tool`, `vix-convert-from-tsv-into-json-tool`, `vix-convert-from-yaml-into-json-tool`, `vix-convert-tabular`, `vix-coverage`, `vix-cowork`, `vix-cowork-net`, `vix-dap`, `vix-data-grid`, `vix-db`, `vix-diff-view`, `vix-doctor`, `vix-edit-bytes`, `vix-edit-outline`, `vix-edit-plan`, `vix-edit-sql`, `vix-edit-table`, `vix-edit-value`, `vix-editor`, `vix-editor-core`, `vix-editorconfig`, `vix-emmet`, `vix-encoding`, `vix-fhir`, `vix-file-browser-panel`, `vix-file-information-panel`, `vix-fileops`, `vix-find-panel`, `vix-format-tool`, `vix-git`, `vix-git-graph`, `vix-hl7`, `vix-html-character-picker`, `vix-http-client`, `vix-i18n`, `vix-im`, `vix-im-irc`, `vix-im-panel`, `vix-input`, `vix-jupyter`, `vix-jupyter-core`, `vix-jwt-tool`, `vix-keybinding-editor-panel`, `vix-keybindings`, `vix-keyboard-shortcut-panel`, `vix-keymap-model`, `vix-large-file`, `vix-left-dock`, `vix-list-state`, `vix-locale-model`, `vix-lorem`, `vix-lsp`, `vix-lsp-core`, `vix-macros`, `vix-markdown-preview`, `vix-matrix-protocol`, `vix-mcp-server`, `vix-media-type`, `vix-menu`, `vix-modal`, `vix-nerd-font-picker`, `vix-oci`, `vix-oci-panel`, `vix-org`, `vix-org-capture`, `vix-org-contacts`, `vix-org-table`, `vix-outline-panel`, `vix-palette`, `vix-pomodoro-tool`, `vix-project-env`, `vix-qr-tool`, `vix-regex-tool`, `vix-review`, `vix-right-dock`, `vix-roam`, `vix-script`, `vix-session`, `vix-settings`, `vix-settings-bundle`, `vix-snippet-tool`, `vix-snippets`, `vix-spellcheck`, `vix-status-bar-panel`, `vix-structural-replace`, `vix-system-information-panel`, `vix-tags`, `vix-tasks`, `vix-terminal`, `vix-test-runner`, `vix-text-information-panel`, `vix-textops`, `vix-theme`, `vix-theme-editor-panel`, `vix-theme-model`, `vix-time-zone-model`, `vix-todo-tree`, `vix-tutor`, `vix-undo-store`, `vix-undo-tree-panel`, `vix-unit-converter-tool`, `vix-url-tool`, `vix-uuid-tool`, `vix-vcard-panel`, `vix-vcard-parser`, `vix-welcome-panel`, `vix-workspace`, `vix-workspace-dashboard-panel`, `vix-workspace-search`, `vix-x11-color-picker`, `vix-zid-tool` | 0 |
 
 ## Layer 4 (2 crates)
 
 | Crate | Layer | Direct workspace dependencies | Dependents |
 |---|---|---|---|
-| `vix-fhir` | 4 | `vix-http-client`, `vix-list-state` | 1 |
-| `vix-script` | 4 | `vix-git`, `vix-macros` | 1 |
+| [`vix-fhir`](https://docs.rs/vix-fhir) | 4 | `vix-http-client`, `vix-list-state` | 1 |
+| [`vix-script`](https://docs.rs/vix-script) | 4 | `vix-git`, `vix-macros` | 1 |
 
 ## Layer 3 (19 crates)
 
 | Crate | Layer | Direct workspace dependencies | Dependents |
 |---|---|---|---|
-| `vix-coverage` | 3 | `vix-authority` | 1 |
-| `vix-dap` | 3 | `vix-authority`, `vix-lsp-core`, `vix-settings` | 1 |
-| `vix-db` | 3 | `vix-clipboard`, `vix-data-grid`, `vix-fileops`, `vix-i18n`, `vix-input`, `vix-list-state`, `vix-settings`, `vix-theme` | 1 |
-| `vix-doctor` | 3 | `vix-i18n`, `vix-settings`, `vix-spellcheck` | 1 |
-| `vix-editor` | 3 | `vix-authority`, `vix-editor-core`, `vix-encoding`, `vix-fileops`, `vix-i18n`, `vix-textops`, `vix-theme` | 1 |
-| `vix-editorconfig` | 3 | `vix-authority` | 1 |
-| `vix-file-browser-panel` | 3 | `vix-authority`, `vix-list-state`, `vix-palette` | 1 |
-| `vix-format-tool` | 3 | `vix-authority` | 1 |
-| `vix-git` | 3 | `vix-authority`, `vix-civil-date`, `vix-list-state` | 2 |
-| `vix-git-graph` | 3 | `vix-authority`, `vix-list-state` | 1 |
-| `vix-http-client` | 3 | `vix-authority` | 2 |
-| `vix-left-dock` | 3 | `vix-authority`, `vix-list-state` | 1 |
-| `vix-lsp` | 3 | `vix-authority`, `vix-lsp-core`, `vix-project-env`, `vix-settings` | 1 |
-| `vix-org-capture` | 3 | `vix-settings` | 1 |
-| `vix-settings-bundle` | 3 | `vix-settings`, `vix-theme-model` | 1 |
-| `vix-snippets` | 3 | `vix-list-state`, `vix-settings`, `vix-snippet-tool` | 1 |
-| `vix-tasks` | 3 | `vix-authority` | 1 |
-| `vix-undo-store` | 3 | `vix-editor-core`, `vix-fileops`, `vix-settings` | 1 |
-| `vix-workspace` | 3 | `vix-authority` | 1 |
+| [`vix-coverage`](https://docs.rs/vix-coverage) | 3 | `vix-authority` | 1 |
+| [`vix-dap`](https://docs.rs/vix-dap) | 3 | `vix-authority`, `vix-lsp-core`, `vix-settings` | 1 |
+| [`vix-db`](https://docs.rs/vix-db) | 3 | `vix-clipboard`, `vix-data-grid`, `vix-fileops`, `vix-i18n`, `vix-input`, `vix-list-state`, `vix-settings`, `vix-theme` | 1 |
+| [`vix-doctor`](https://docs.rs/vix-doctor) | 3 | `vix-i18n`, `vix-settings`, `vix-spellcheck` | 1 |
+| [`vix-editor`](https://docs.rs/vix-editor) | 3 | `vix-authority`, `vix-editor-core`, `vix-encoding`, `vix-fileops`, `vix-i18n`, `vix-textops`, `vix-theme` | 1 |
+| [`vix-editorconfig`](https://docs.rs/vix-editorconfig) | 3 | `vix-authority` | 1 |
+| [`vix-file-browser-panel`](https://docs.rs/vix-file-browser-panel) | 3 | `vix-authority`, `vix-list-state`, `vix-palette` | 1 |
+| [`vix-format-tool`](https://docs.rs/vix-format-tool) | 3 | `vix-authority` | 1 |
+| [`vix-git`](https://docs.rs/vix-git) | 3 | `vix-authority`, `vix-civil-date`, `vix-list-state` | 2 |
+| [`vix-git-graph`](https://docs.rs/vix-git-graph) | 3 | `vix-authority`, `vix-list-state` | 1 |
+| [`vix-http-client`](https://docs.rs/vix-http-client) | 3 | `vix-authority` | 2 |
+| [`vix-left-dock`](https://docs.rs/vix-left-dock) | 3 | `vix-authority`, `vix-list-state` | 1 |
+| [`vix-lsp`](https://docs.rs/vix-lsp) | 3 | `vix-authority`, `vix-lsp-core`, `vix-project-env`, `vix-settings` | 1 |
+| [`vix-org-capture`](https://docs.rs/vix-org-capture) | 3 | `vix-settings` | 1 |
+| [`vix-settings-bundle`](https://docs.rs/vix-settings-bundle) | 3 | `vix-settings`, `vix-theme-model` | 1 |
+| [`vix-snippets`](https://docs.rs/vix-snippets) | 3 | `vix-list-state`, `vix-settings`, `vix-snippet-tool` | 1 |
+| [`vix-tasks`](https://docs.rs/vix-tasks) | 3 | `vix-authority` | 1 |
+| [`vix-undo-store`](https://docs.rs/vix-undo-store) | 3 | `vix-editor-core`, `vix-fileops`, `vix-settings` | 1 |
+| [`vix-workspace`](https://docs.rs/vix-workspace) | 3 | `vix-authority` | 1 |
 
 ## Layer 2 (10 crates)
 
 | Crate | Layer | Direct workspace dependencies | Dependents |
 |---|---|---|---|
-| `vix-ai-agents` | 2 | `vix-fileops` | 1 |
-| `vix-authority` | 2 | `vix-fileops` | 14 |
-| `vix-column-view` | 2 | `vix-data-grid`, `vix-input`, `vix-org` | 1 |
-| `vix-edit-table` | 2 | `vix-capped-stack`, `vix-convert-tabular`, `vix-data-grid`, `vix-input` | 1 |
-| `vix-macros` | 2 | `vix-fileops`, `vix-input` | 2 |
-| `vix-markdown-preview` | 2 | `vix-outline-panel` | 1 |
-| `vix-mcp-server` | 2 | `vix-conflict-tool`, `vix-lsp-core`, `vix-org`, `vix-textops` | 1 |
-| `vix-oci-panel` | 2 | `vix-input`, `vix-list-state`, `vix-oci` | 1 |
-| `vix-session` | 2 | `vix-fileops` | 1 |
-| `vix-settings` | 2 | `vix-fileops` | 9 |
+| [`vix-ai-agents`](https://docs.rs/vix-ai-agents) | 2 | `vix-fileops` | 1 |
+| [`vix-authority`](https://docs.rs/vix-authority) | 2 | `vix-fileops` | 14 |
+| [`vix-column-view`](https://docs.rs/vix-column-view) | 2 | `vix-data-grid`, `vix-input`, `vix-org` | 1 |
+| [`vix-edit-table`](https://docs.rs/vix-edit-table) | 2 | `vix-capped-stack`, `vix-convert-tabular`, `vix-data-grid`, `vix-input` | 1 |
+| [`vix-macros`](https://docs.rs/vix-macros) | 2 | `vix-fileops`, `vix-input` | 2 |
+| [`vix-markdown-preview`](https://docs.rs/vix-markdown-preview) | 2 | `vix-outline-panel` | 1 |
+| [`vix-mcp-server`](https://docs.rs/vix-mcp-server) | 2 | `vix-conflict-tool`, `vix-lsp-core`, `vix-org`, `vix-textops` | 1 |
+| [`vix-oci-panel`](https://docs.rs/vix-oci-panel) | 2 | `vix-input`, `vix-list-state`, `vix-oci` | 1 |
+| [`vix-session`](https://docs.rs/vix-session) | 2 | `vix-fileops` | 1 |
+| [`vix-settings`](https://docs.rs/vix-settings) | 2 | `vix-fileops` | 9 |
 
 ## Layer 1 (54 crates)
 
 | Crate | Layer | Direct workspace dependencies | Dependents |
 |---|---|---|---|
-| `vix-ai-panel` | 1 | `vix-greedy-wrap` | 1 |
-| `vix-ascii-character-picker` | 1 | `vix-list-state` | 1 |
-| `vix-base16` | 1 | `vix-hex-rgb`, `vix-theme-model` | 1 |
-| `vix-calendar-panel` | 1 | `vix-i18n` | 1 |
-| `vix-choice-list` | 1 | `vix-list-state` | 1 |
-| `vix-clock-panel` | 1 | `vix-time-zone-model` | 1 |
-| `vix-conflict-tool` | 1 | `vix-list-state` | 2 |
-| `vix-contact-panel` | 1 | `vix-list-state` | 1 |
-| `vix-convert-from-csv-into-json-tool` | 1 | `vix-convert-tabular` | 1 |
-| `vix-convert-from-csv-into-tsv-tool` | 1 | `vix-convert-tabular` | 1 |
-| `vix-convert-from-html-into-markdown-tool` | 1 | `vix-convert-tabular` | 1 |
-| `vix-convert-from-json-into-csv-tool` | 1 | `vix-convert-tabular` | 1 |
-| `vix-convert-from-json-into-toml-tool` | 1 | `vix-convert-tabular` | 1 |
-| `vix-convert-from-json-into-tsv-tool` | 1 | `vix-convert-tabular` | 1 |
-| `vix-convert-from-json-into-yaml-tool` | 1 | `vix-convert-tabular` | 1 |
-| `vix-convert-from-markdown-into-html-tool` | 1 | `vix-convert-tabular` | 1 |
-| `vix-convert-from-toml-into-json-tool` | 1 | `vix-convert-tabular` | 1 |
-| `vix-convert-from-tsv-into-csv-tool` | 1 | `vix-convert-tabular` | 1 |
-| `vix-convert-from-tsv-into-json-tool` | 1 | `vix-convert-tabular` | 1 |
-| `vix-convert-from-yaml-into-json-tool` | 1 | `vix-convert-tabular` | 1 |
-| `vix-cowork-net` | 1 | `vix-cowork` | 1 |
-| `vix-data-grid` | 1 | `vix-i18n`, `vix-input` | 4 |
-| `vix-edit-bytes` | 1 | `vix-capped-stack`, `vix-input`, `vix-list-state` | 1 |
-| `vix-edit-outline` | 1 | `vix-capped-stack`, `vix-input`, `vix-list-state` | 1 |
-| `vix-edit-sql` | 1 | `vix-capped-stack`, `vix-input`, `vix-list-state` | 1 |
-| `vix-edit-value` | 1 | `vix-capped-stack`, `vix-input`, `vix-list-state` | 1 |
-| `vix-editor-core` | 1 | `vix-clipboard`, `vix-hex-rgb`, `vix-input` | 3 |
-| `vix-file-information-panel` | 1 | `vix-byte-size`, `vix-civil-date`, `vix-i18n`, `vix-list-state` | 1 |
-| `vix-fileops` | 1 | `vix-encoding` | 9 |
-| `vix-hl7` | 1 | `vix-list-state` | 1 |
-| `vix-html-character-picker` | 1 | `vix-list-state` | 1 |
-| `vix-im-irc` | 1 | `vix-civil-date` | 1 |
-| `vix-im-panel` | 1 | `vix-im`, `vix-input`, `vix-list-state` | 1 |
-| `vix-jupyter` | 1 | `vix-jupyter-core` | 1 |
-| `vix-large-file` | 1 | `vix-input` | 1 |
-| `vix-media-type` | 1 | `vix-list-state` | 1 |
-| `vix-menu` | 1 | `vix-i18n`, `vix-locale-model`, `vix-time-zone-model` | 1 |
-| `vix-modal` | 1 | `vix-textops` | 1 |
-| `vix-oci` | 1 | `vix-civil-date` | 2 |
-| `vix-org` | 1 | `vix-civil-date` | 3 |
-| `vix-outline-panel` | 1 | `vix-list-state` | 2 |
-| `vix-palette` | 1 | `vix-i18n`, `vix-textops` | 2 |
-| `vix-review` | 1 | `vix-diff-view` | 1 |
-| `vix-system-information-panel` | 1 | `vix-byte-size`, `vix-i18n`, `vix-list-state` | 1 |
-| `vix-terminal` | 1 | `vix-input`, `vix-project-env` | 1 |
-| `vix-text-information-panel` | 1 | `vix-i18n` | 1 |
-| `vix-theme` | 1 | `vix-theme-model` | 3 |
-| `vix-theme-editor-panel` | 1 | `vix-list-state`, `vix-theme-model` | 1 |
-| `vix-todo-tree` | 1 | `vix-list-state`, `vix-textops` | 1 |
-| `vix-undo-tree-panel` | 1 | `vix-list-state` | 1 |
-| `vix-vcard-panel` | 1 | `vix-list-state`, `vix-vcard-parser` | 1 |
-| `vix-welcome-panel` | 1 | `vix-greedy-wrap` | 1 |
-| `vix-workspace-search` | 1 | `vix-find-panel`, `vix-i18n` | 1 |
-| `vix-x11-color-picker` | 1 | `vix-list-state` | 1 |
+| [`vix-ai-panel`](https://docs.rs/vix-ai-panel) | 1 | `vix-greedy-wrap` | 1 |
+| [`vix-ascii-character-picker`](https://docs.rs/vix-ascii-character-picker) | 1 | `vix-list-state` | 1 |
+| [`vix-base16`](https://docs.rs/vix-base16) | 1 | `vix-hex-rgb`, `vix-theme-model` | 1 |
+| [`vix-calendar-panel`](https://docs.rs/vix-calendar-panel) | 1 | `vix-i18n` | 1 |
+| [`vix-choice-list`](https://docs.rs/vix-choice-list) | 1 | `vix-list-state` | 1 |
+| [`vix-clock-panel`](https://docs.rs/vix-clock-panel) | 1 | `vix-time-zone-model` | 1 |
+| [`vix-conflict-tool`](https://docs.rs/vix-conflict-tool) | 1 | `vix-list-state` | 2 |
+| [`vix-contact-panel`](https://docs.rs/vix-contact-panel) | 1 | `vix-list-state` | 1 |
+| [`vix-convert-from-csv-into-json-tool`](https://docs.rs/vix-convert-from-csv-into-json-tool) | 1 | `vix-convert-tabular` | 1 |
+| [`vix-convert-from-csv-into-tsv-tool`](https://docs.rs/vix-convert-from-csv-into-tsv-tool) | 1 | `vix-convert-tabular` | 1 |
+| [`vix-convert-from-html-into-markdown-tool`](https://docs.rs/vix-convert-from-html-into-markdown-tool) | 1 | `vix-convert-tabular` | 1 |
+| [`vix-convert-from-json-into-csv-tool`](https://docs.rs/vix-convert-from-json-into-csv-tool) | 1 | `vix-convert-tabular` | 1 |
+| [`vix-convert-from-json-into-toml-tool`](https://docs.rs/vix-convert-from-json-into-toml-tool) | 1 | `vix-convert-tabular` | 1 |
+| [`vix-convert-from-json-into-tsv-tool`](https://docs.rs/vix-convert-from-json-into-tsv-tool) | 1 | `vix-convert-tabular` | 1 |
+| [`vix-convert-from-json-into-yaml-tool`](https://docs.rs/vix-convert-from-json-into-yaml-tool) | 1 | `vix-convert-tabular` | 1 |
+| [`vix-convert-from-markdown-into-html-tool`](https://docs.rs/vix-convert-from-markdown-into-html-tool) | 1 | `vix-convert-tabular` | 1 |
+| [`vix-convert-from-toml-into-json-tool`](https://docs.rs/vix-convert-from-toml-into-json-tool) | 1 | `vix-convert-tabular` | 1 |
+| [`vix-convert-from-tsv-into-csv-tool`](https://docs.rs/vix-convert-from-tsv-into-csv-tool) | 1 | `vix-convert-tabular` | 1 |
+| [`vix-convert-from-tsv-into-json-tool`](https://docs.rs/vix-convert-from-tsv-into-json-tool) | 1 | `vix-convert-tabular` | 1 |
+| [`vix-convert-from-yaml-into-json-tool`](https://docs.rs/vix-convert-from-yaml-into-json-tool) | 1 | `vix-convert-tabular` | 1 |
+| [`vix-cowork-net`](https://docs.rs/vix-cowork-net) | 1 | `vix-cowork` | 1 |
+| [`vix-data-grid`](https://docs.rs/vix-data-grid) | 1 | `vix-i18n`, `vix-input` | 4 |
+| [`vix-edit-bytes`](https://docs.rs/vix-edit-bytes) | 1 | `vix-capped-stack`, `vix-input`, `vix-list-state` | 1 |
+| [`vix-edit-outline`](https://docs.rs/vix-edit-outline) | 1 | `vix-capped-stack`, `vix-input`, `vix-list-state` | 1 |
+| [`vix-edit-sql`](https://docs.rs/vix-edit-sql) | 1 | `vix-capped-stack`, `vix-input`, `vix-list-state` | 1 |
+| [`vix-edit-value`](https://docs.rs/vix-edit-value) | 1 | `vix-capped-stack`, `vix-input`, `vix-list-state` | 1 |
+| [`vix-editor-core`](https://docs.rs/vix-editor-core) | 1 | `vix-clipboard`, `vix-hex-rgb`, `vix-input` | 3 |
+| [`vix-file-information-panel`](https://docs.rs/vix-file-information-panel) | 1 | `vix-byte-size`, `vix-civil-date`, `vix-i18n`, `vix-list-state` | 1 |
+| [`vix-fileops`](https://docs.rs/vix-fileops) | 1 | `vix-encoding` | 9 |
+| [`vix-hl7`](https://docs.rs/vix-hl7) | 1 | `vix-list-state` | 1 |
+| [`vix-html-character-picker`](https://docs.rs/vix-html-character-picker) | 1 | `vix-list-state` | 1 |
+| [`vix-im-irc`](https://docs.rs/vix-im-irc) | 1 | `vix-civil-date` | 1 |
+| [`vix-im-panel`](https://docs.rs/vix-im-panel) | 1 | `vix-im`, `vix-input`, `vix-list-state` | 1 |
+| [`vix-jupyter`](https://docs.rs/vix-jupyter) | 1 | `vix-jupyter-core` | 1 |
+| [`vix-large-file`](https://docs.rs/vix-large-file) | 1 | `vix-input` | 1 |
+| [`vix-media-type`](https://docs.rs/vix-media-type) | 1 | `vix-list-state` | 1 |
+| [`vix-menu`](https://docs.rs/vix-menu) | 1 | `vix-i18n`, `vix-locale-model`, `vix-time-zone-model` | 1 |
+| [`vix-modal`](https://docs.rs/vix-modal) | 1 | `vix-textops` | 1 |
+| [`vix-oci`](https://docs.rs/vix-oci) | 1 | `vix-civil-date` | 2 |
+| [`vix-org`](https://docs.rs/vix-org) | 1 | `vix-civil-date` | 3 |
+| [`vix-outline-panel`](https://docs.rs/vix-outline-panel) | 1 | `vix-list-state` | 2 |
+| [`vix-palette`](https://docs.rs/vix-palette) | 1 | `vix-i18n`, `vix-textops` | 2 |
+| [`vix-review`](https://docs.rs/vix-review) | 1 | `vix-diff-view` | 1 |
+| [`vix-system-information-panel`](https://docs.rs/vix-system-information-panel) | 1 | `vix-byte-size`, `vix-i18n`, `vix-list-state` | 1 |
+| [`vix-terminal`](https://docs.rs/vix-terminal) | 1 | `vix-input`, `vix-project-env` | 1 |
+| [`vix-text-information-panel`](https://docs.rs/vix-text-information-panel) | 1 | `vix-i18n` | 1 |
+| [`vix-theme`](https://docs.rs/vix-theme) | 1 | `vix-theme-model` | 3 |
+| [`vix-theme-editor-panel`](https://docs.rs/vix-theme-editor-panel) | 1 | `vix-list-state`, `vix-theme-model` | 1 |
+| [`vix-todo-tree`](https://docs.rs/vix-todo-tree) | 1 | `vix-list-state`, `vix-textops` | 1 |
+| [`vix-undo-tree-panel`](https://docs.rs/vix-undo-tree-panel) | 1 | `vix-list-state` | 1 |
+| [`vix-vcard-panel`](https://docs.rs/vix-vcard-panel) | 1 | `vix-list-state`, `vix-vcard-parser` | 1 |
+| [`vix-welcome-panel`](https://docs.rs/vix-welcome-panel) | 1 | `vix-greedy-wrap` | 1 |
+| [`vix-workspace-search`](https://docs.rs/vix-workspace-search) | 1 | `vix-find-panel`, `vix-i18n` | 1 |
+| [`vix-x11-color-picker`](https://docs.rs/vix-x11-color-picker) | 1 | `vix-list-state` | 1 |
 
 ## Layer 0 (65 crates)
 
 | Crate | Layer | Direct workspace dependencies | Dependents |
 |---|---|---|---|
-| `vix-acp` | 0 | none | 1 |
-| `vix-action-catalog` | 0 | none | 1 |
-| `vix-affix` | 0 | none | 1 |
-| `vix-ai-core` | 0 | none | 1 |
-| `vix-ai-diff` | 0 | none | 1 |
-| `vix-align` | 0 | none | 1 |
-| `vix-base-tool` | 0 | none | 1 |
-| `vix-base64-tool` | 0 | none | 1 |
-| `vix-bottom-dock` | 0 | none | 1 |
-| `vix-byte-size` | 0 | none | 3 |
-| `vix-calculator-tool` | 0 | none | 1 |
-| `vix-capped-stack` | 0 | none | 5 |
-| `vix-case` | 0 | none | 1 |
-| `vix-checksum-tool` | 0 | none | 1 |
-| `vix-civil-date` | 0 | none | 6 |
-| `vix-clipboard` | 0 | none | 3 |
-| `vix-color-converter-tool` | 0 | none | 1 |
-| `vix-convert-tabular` | 0 | none | 14 |
-| `vix-cowork` | 0 | none | 2 |
-| `vix-diff-view` | 0 | none | 2 |
-| `vix-edit-plan` | 0 | none | 1 |
-| `vix-emmet` | 0 | none | 1 |
-| `vix-encoding` | 0 | none | 3 |
-| `vix-find-panel` | 0 | none | 2 |
-| `vix-greedy-wrap` | 0 | none | 2 |
-| `vix-hex-rgb` | 0 | none | 2 |
-| `vix-i18n` | 0 | none | 12 |
-| `vix-im` | 0 | none | 2 |
-| `vix-input` | 0 | none | 15 |
-| `vix-jupyter-core` | 0 | none | 2 |
-| `vix-jwt-tool` | 0 | none | 1 |
-| `vix-keybinding-editor-panel` | 0 | none | 1 |
-| `vix-keybindings` | 0 | none | 1 |
-| `vix-keyboard-shortcut-panel` | 0 | none | 1 |
-| `vix-keymap-model` | 0 | none | 1 |
-| `vix-list-state` | 0 | none | 29 |
-| `vix-locale-model` | 0 | none | 2 |
-| `vix-lorem` | 0 | none | 1 |
-| `vix-lsp-core` | 0 | none | 4 |
-| `vix-matrix-protocol` | 0 | none | 1 |
-| `vix-nerd-font-picker` | 0 | none | 1 |
-| `vix-org-contacts` | 0 | none | 1 |
-| `vix-org-table` | 0 | none | 1 |
-| `vix-pomodoro-tool` | 0 | none | 1 |
-| `vix-project-env` | 0 | none | 3 |
-| `vix-qr-tool` | 0 | none | 1 |
-| `vix-regex-tool` | 0 | none | 1 |
-| `vix-right-dock` | 0 | none | 1 |
-| `vix-roam` | 0 | none | 1 |
-| `vix-snippet-tool` | 0 | none | 2 |
-| `vix-spellcheck` | 0 | none | 2 |
-| `vix-status-bar-panel` | 0 | none | 1 |
-| `vix-structural-replace` | 0 | none | 1 |
-| `vix-tags` | 0 | none | 1 |
-| `vix-test-runner` | 0 | none | 1 |
-| `vix-textops` | 0 | none | 6 |
-| `vix-theme-model` | 0 | none | 5 |
-| `vix-time-zone-model` | 0 | none | 3 |
-| `vix-tutor` | 0 | none | 1 |
-| `vix-unit-converter-tool` | 0 | none | 1 |
-| `vix-url-tool` | 0 | none | 1 |
-| `vix-uuid-tool` | 0 | none | 1 |
-| `vix-vcard-parser` | 0 | none | 2 |
-| `vix-workspace-dashboard-panel` | 0 | none | 1 |
-| `vix-zid-tool` | 0 | none | 1 |
+| [`vix-acp`](https://docs.rs/vix-acp) | 0 | none | 1 |
+| [`vix-action-catalog`](https://docs.rs/vix-action-catalog) | 0 | none | 1 |
+| [`vix-affix`](https://docs.rs/vix-affix) | 0 | none | 1 |
+| [`vix-ai-core`](https://docs.rs/vix-ai-core) | 0 | none | 1 |
+| [`vix-ai-diff`](https://docs.rs/vix-ai-diff) | 0 | none | 1 |
+| [`vix-align`](https://docs.rs/vix-align) | 0 | none | 1 |
+| [`vix-base-tool`](https://docs.rs/vix-base-tool) | 0 | none | 1 |
+| [`vix-base64-tool`](https://docs.rs/vix-base64-tool) | 0 | none | 1 |
+| [`vix-bottom-dock`](https://docs.rs/vix-bottom-dock) | 0 | none | 1 |
+| [`vix-byte-size`](https://docs.rs/vix-byte-size) | 0 | none | 3 |
+| [`vix-calculator-tool`](https://docs.rs/vix-calculator-tool) | 0 | none | 1 |
+| [`vix-capped-stack`](https://docs.rs/vix-capped-stack) | 0 | none | 5 |
+| [`vix-case`](https://docs.rs/vix-case) | 0 | none | 1 |
+| [`vix-checksum-tool`](https://docs.rs/vix-checksum-tool) | 0 | none | 1 |
+| [`vix-civil-date`](https://docs.rs/vix-civil-date) | 0 | none | 6 |
+| [`vix-clipboard`](https://docs.rs/vix-clipboard) | 0 | none | 3 |
+| [`vix-color-converter-tool`](https://docs.rs/vix-color-converter-tool) | 0 | none | 1 |
+| [`vix-convert-tabular`](https://docs.rs/vix-convert-tabular) | 0 | none | 14 |
+| [`vix-cowork`](https://docs.rs/vix-cowork) | 0 | none | 2 |
+| [`vix-diff-view`](https://docs.rs/vix-diff-view) | 0 | none | 2 |
+| [`vix-edit-plan`](https://docs.rs/vix-edit-plan) | 0 | none | 1 |
+| [`vix-emmet`](https://docs.rs/vix-emmet) | 0 | none | 1 |
+| [`vix-encoding`](https://docs.rs/vix-encoding) | 0 | none | 3 |
+| [`vix-find-panel`](https://docs.rs/vix-find-panel) | 0 | none | 2 |
+| [`vix-greedy-wrap`](https://docs.rs/vix-greedy-wrap) | 0 | none | 2 |
+| [`vix-hex-rgb`](https://docs.rs/vix-hex-rgb) | 0 | none | 2 |
+| [`vix-i18n`](https://docs.rs/vix-i18n) | 0 | none | 12 |
+| [`vix-im`](https://docs.rs/vix-im) | 0 | none | 2 |
+| [`vix-input`](https://docs.rs/vix-input) | 0 | none | 15 |
+| [`vix-jupyter-core`](https://docs.rs/vix-jupyter-core) | 0 | none | 2 |
+| [`vix-jwt-tool`](https://docs.rs/vix-jwt-tool) | 0 | none | 1 |
+| [`vix-keybinding-editor-panel`](https://docs.rs/vix-keybinding-editor-panel) | 0 | none | 1 |
+| [`vix-keybindings`](https://docs.rs/vix-keybindings) | 0 | none | 1 |
+| [`vix-keyboard-shortcut-panel`](https://docs.rs/vix-keyboard-shortcut-panel) | 0 | none | 1 |
+| [`vix-keymap-model`](https://docs.rs/vix-keymap-model) | 0 | none | 1 |
+| [`vix-list-state`](https://docs.rs/vix-list-state) | 0 | none | 29 |
+| [`vix-locale-model`](https://docs.rs/vix-locale-model) | 0 | none | 2 |
+| [`vix-lorem`](https://docs.rs/vix-lorem) | 0 | none | 1 |
+| [`vix-lsp-core`](https://docs.rs/vix-lsp-core) | 0 | none | 4 |
+| [`vix-matrix-protocol`](https://docs.rs/vix-matrix-protocol) | 0 | none | 1 |
+| [`vix-nerd-font-picker`](https://docs.rs/vix-nerd-font-picker) | 0 | none | 1 |
+| [`vix-org-contacts`](https://docs.rs/vix-org-contacts) | 0 | none | 1 |
+| [`vix-org-table`](https://docs.rs/vix-org-table) | 0 | none | 1 |
+| [`vix-pomodoro-tool`](https://docs.rs/vix-pomodoro-tool) | 0 | none | 1 |
+| [`vix-project-env`](https://docs.rs/vix-project-env) | 0 | none | 3 |
+| [`vix-qr-tool`](https://docs.rs/vix-qr-tool) | 0 | none | 1 |
+| [`vix-regex-tool`](https://docs.rs/vix-regex-tool) | 0 | none | 1 |
+| [`vix-right-dock`](https://docs.rs/vix-right-dock) | 0 | none | 1 |
+| [`vix-roam`](https://docs.rs/vix-roam) | 0 | none | 1 |
+| [`vix-snippet-tool`](https://docs.rs/vix-snippet-tool) | 0 | none | 2 |
+| [`vix-spellcheck`](https://docs.rs/vix-spellcheck) | 0 | none | 2 |
+| [`vix-status-bar-panel`](https://docs.rs/vix-status-bar-panel) | 0 | none | 1 |
+| [`vix-structural-replace`](https://docs.rs/vix-structural-replace) | 0 | none | 1 |
+| [`vix-tags`](https://docs.rs/vix-tags) | 0 | none | 1 |
+| [`vix-test-runner`](https://docs.rs/vix-test-runner) | 0 | none | 1 |
+| [`vix-textops`](https://docs.rs/vix-textops) | 0 | none | 6 |
+| [`vix-theme-model`](https://docs.rs/vix-theme-model) | 0 | none | 5 |
+| [`vix-time-zone-model`](https://docs.rs/vix-time-zone-model) | 0 | none | 3 |
+| [`vix-tutor`](https://docs.rs/vix-tutor) | 0 | none | 1 |
+| [`vix-unit-converter-tool`](https://docs.rs/vix-unit-converter-tool) | 0 | none | 1 |
+| [`vix-url-tool`](https://docs.rs/vix-url-tool) | 0 | none | 1 |
+| [`vix-uuid-tool`](https://docs.rs/vix-uuid-tool) | 0 | none | 1 |
+| [`vix-vcard-parser`](https://docs.rs/vix-vcard-parser) | 0 | none | 2 |
+| [`vix-workspace-dashboard-panel`](https://docs.rs/vix-workspace-dashboard-panel) | 0 | none | 1 |
+| [`vix-zid-tool`](https://docs.rs/vix-zid-tool) | 0 | none | 1 |
