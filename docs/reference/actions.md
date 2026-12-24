@@ -119,6 +119,8 @@ A handful of ids are dynamically suffixed (`view.theme:Dark`, `script:my_script`
 | `edit.column_select_up` | Column Select Up | Menu |
 | `edit.comment_banner` | Comment Banner | Menu |
 | `edit.copy` | Copy | Menu |
+| `edit.copy_location` | Copy Location | Menu |
+| `edit.copy_with_location` | Copy with Location | Menu |
 | `edit.cut` | Cut | Menu |
 | `edit.decrement_number` | Decrement Number | Menu |
 | `edit.delete.character` | Character | Menu |
@@ -1077,4 +1079,4 @@ A handful of ids are dynamically suffixed (`view.theme:Dark`, `script:my_script`
 | `workspace.open` | Open Workspace from File… | Menu |
 | `workspace.save` | Save Workspace into File… | Menu |
 
-**1070 actions.**
+**1072 actions.**

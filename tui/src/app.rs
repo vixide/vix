@@ -41,6 +41,7 @@ mod org_repeat;
 pub use confirm_kind::{Confirm, ConfirmKind};
 mod completion;
 mod context_menu;
+mod copy_location;
 mod coverage;
 #[cfg(feature = "cowork")]
 mod cowork;
@@ -233,8 +234,7 @@ use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 
 use crate::editor_core::actions::{
-    Copy as CopyAction, Cut as CutAction, Paste as PasteAction, Redo as RedoAction, ToggleComment,
-    Undo as UndoAction,
+    Cut as CutAction, Paste as PasteAction, Redo as RedoAction, ToggleComment, Undo as UndoAction,
 };
 use crate::editor_core::selection::Selection;
 use vix_input::{KeyCode, KeyEvent, MouseButton, MouseEvent, MouseEventKind};
@@ -4194,16 +4194,9 @@ impl App {
                 }
                 self.record_clipboard(killed);
             }
-            "edit.copy" => {
-                let copied = self
-                    .editor
-                    .active_tab_mut()
-                    .and_then(|t| t.editor.get_selection_text());
-                if let Some(t) = self.editor.active_tab_mut() {
-                    t.editor.apply(CopyAction {});
-                }
-                self.record_clipboard(copied);
-            }
+            "edit.copy" => self.copy_selection(),
+            "edit.copy_location" => self.copy_location(false),
+            "edit.copy_with_location" => self.copy_location(true),
             "edit.paste" => {
                 if let Some(t) = self.editor.active_tab_mut() {
                     t.editor.apply(PasteAction {});
@@ -15007,6 +15000,8 @@ impl App {
         // Anything not listed is treated as mutating (default-deny).
         const READ_ONLY_SAFE: &[&str] = &[
             "edit.copy",
+            "edit.copy_location",
+            "edit.copy_with_location",
             "edit.find",
             "edit.find_next",
             "edit.find_prev",
