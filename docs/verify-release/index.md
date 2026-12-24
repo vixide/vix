@@ -57,9 +57,10 @@ gh attestation verify vix-tui-x86_64-unknown-linux-gnu.tar.xz --repo vixide/vix
 ```
 
 It needs the GitHub CLI (`gh auth login`) and asks GitHub, so it is not
-offline. The files the release's own jobs add later (the desktop apps' macOS
-`.app` zips and AppImages, the Linux packages, and the minimal build) are not attested yet (T1092); their checksums
-are. `scripts/verify-release` runs this check on each file it verifies when
+offline. In 3.5.0 and earlier, the files the release's own jobs add later (the
+desktop apps' macOS `.app` zips and AppImages, the Linux packages, and the
+minimal build) are not attested, but their checksums are; from the next release
+on they are attested too (T1092). `scripts/verify-release` runs this check on each file it verifies when
 `gh` is signed in, notes a file that has none (an older release, or one of those
 later files), and says
 so when it skips; `--require-attestation` makes a missing attestation fail, and

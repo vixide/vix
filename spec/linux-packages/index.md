@@ -111,7 +111,9 @@ installers (T668), so Linux users can install with their own package manager:
      dependencies, `vix --version` runs, and every GUI package built is
      installed and its `ldd` has no "not found". The static `.apk` is
      tested on `alpine:3` and the `vix-tui` `.rpm` also on Rocky 8 and 9;
-  5. uploads the packages and `linux-packages.sha256` to the release;
+  5. attests the packages and `linux-packages.sha256` as built by this
+     workflow (T1092) and uploads them to the release. The job holds an
+     identity token for that, and compiles nothing;
   6. fails the run if any of the seven packages has no `.deb` for either
      architecture, or `gui-archives` failed. This comes after the upload,
      so a failed `vix-bui` or `vix-zgui` build leaves only that package

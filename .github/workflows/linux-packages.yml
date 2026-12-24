@@ -114,6 +114,12 @@ jobs:
     # after a failed gui-archives, whose missing packages fail the last step.
     if: ${{ !cancelled() && needs.release-gate.result != 'failure' }}
     runs-on: ubuntu-latest
+    # Attests the packages before it uploads them (T1092). This job repackages
+    # and compiles nothing: gui-archives, which does, only reads.
+    permissions:
+      attestations: write
+      contents: write
+      id-token: write
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
     env:
@@ -202,6 +208,11 @@ jobs:
       - name: Checksums
         working-directory: packages
         run: sha256sum -- * > linux-packages.sha256
+      - name: Attest
+        uses: actions/attest@v4
+        with:
+          subject-path: |
+            packages/*
       - name: Upload to the release
         env:
           TAG: ${{ steps.tag.outputs.tag }}

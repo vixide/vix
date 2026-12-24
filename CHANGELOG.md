@@ -15,6 +15,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Fixed: the change gutter against the file on disk marked every line of a file that is not UTF-8 as added (T1081).
 - Fixed: a copy of a file is no longer written through a dangling link that has the name of the copy (T1081).
 - Added (library): `vix_fileops::unique_copy_name_by` (T1081).
+- Security: the desktop app bundles, AppImages, Linux packages and minimal archives of the next release carry a build attestation too, checked with `gh attestation verify` (T1092).
 - Contributors: `tui/tests/fs_sites.rs` fails for a new call that reads or writes this machine's disk directly instead of going through the workspace's authority (T1081).
 - Contributors: a release whose build plan GitHub withholds now fails instead of publishing a release with no files, and `scripts/check-docs` refuses release notes that GitHub would take for a secret, which is what emptied the first 3.5.0 release (T1089).
 - Contributors: `VIX_SEMVER_BASELINE_TAG=X.Y.Z scripts/check` compares the public API with that release tag instead of crates.io, for the two days in which cargo refuses our own new crates (T1093).

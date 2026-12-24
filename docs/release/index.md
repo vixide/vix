@@ -134,9 +134,10 @@ distribution route, signed or not, is in
 
 The tag-driven release also attests every file `dist` uploads
 (`github-attestations = true`, phase `host`, in `dist-workspace.toml`; T1065),
-so a downloader can run `gh attestation verify <file> --repo vixide/vix`. After
-the first such release, check one file that way and note the result in
-`tasks.md` (T1065).
+so a downloader can run `gh attestation verify <file> --repo vixide/vix`. The
+jobs that add files later (the desktop apps, the Linux packages, the minimal
+build) attest theirs before they upload them (T1092). After the next release,
+check one file of each kind that way and note the result in `tasks.md` (T1092).
 
 ## Packaging handoff
 
