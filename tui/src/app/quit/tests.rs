@@ -141,6 +141,7 @@ fn a_running_native_turn_asks_over_its_own_panel() {
         .as_ref()
         .unwrap()
         .conversation
+        .transcript
         .provider
         .name();
     let expected = t!("confirm.quit_while_agent_works", agent = name).to_string();

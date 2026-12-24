@@ -64,7 +64,7 @@ impl App {
                 .native_panel
                 .as_ref()
                 .filter(|n| n.panel.busy)
-                .map(|n| n.conversation.provider.name().to_string());
+                .map(|n| n.conversation.transcript.provider.name().to_string());
         }
         #[cfg(not(feature = "ai-agents"))]
         {
