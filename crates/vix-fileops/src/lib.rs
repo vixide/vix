@@ -16,7 +16,7 @@
 )]
 
 mod copy_name;
-pub use copy_name::{unique_copy_name, unique_copy_name_by};
+pub use copy_name::{keep_broken, unique_copy_name, unique_copy_name_by};
 pub mod dir_edit;
 /// Save-failure injection for tests (T865): see the `fault-injection` feature.
 #[cfg(any(test, feature = "fault-injection"))]
