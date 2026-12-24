@@ -324,6 +324,21 @@ fn dailies_open_create_and_capture() {
     assert!(d.join("daily").join("2031-04-05.org").exists());
 }
 
+/// T1095: a daily note that cannot be read as text is left as it is.
+#[test]
+fn daily_capture_never_overwrites_a_note_it_cannot_read() {
+    let (d, mut app) = app_with("daily-unreadable", &[]);
+    let name = crate::roam::daily_filename(&App::roam_today()).unwrap();
+    let path = d.join(crate::roam::DAILIES_DIR).join(name);
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let latin1: &[u8] = b"* caf\xe9\n";
+    std::fs::write(&path, latin1).unwrap();
+    let before = app.messages.items.len();
+    app.roam_daily_capture("added");
+    assert_eq!(std::fs::read(&path).unwrap(), latin1);
+    assert_eq!(app.messages.items.len(), before + 1);
+}
+
 #[test]
 fn daily_capture_into_a_file_without_trailing_newline_keeps_entries_apart() {
     let (d, mut app) = app_with("daily-nl", &[("a.org", "x\n")]);

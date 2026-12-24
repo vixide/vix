@@ -15,7 +15,8 @@ replayed in later sessions.
 - **Edit → Macro → Save…** (`macro.save`) prompts for a name and writes the recorded
   key sequence to `macros.toml` in the config directory (`Settings::macros_path`).
   No-ops with a status note when nothing has been recorded; re-using a name
-  replaces that macro.
+  replaces that macro. A `macros.toml` that cannot be read or parsed is left as
+  it is and the save reports why (T1095); until it is repaired it shows no macros.
 - **Edit → Macro → Play Saved…** (`macro.play_saved`) opens a chooser of saved
   macros; choosing one loads its keys into the active macro buffer and plays it.
 

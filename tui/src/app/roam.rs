@@ -347,9 +347,15 @@ impl App {
         let path = self.root.join(crate::roam::DAILIES_DIR).join(filename);
         let time = jiff::ZonedDateTime::now().strftime("%H:%M").to_string();
         let entry = crate::roam::daily_entry(&time, text);
-        let mut content = crate::authority::current()
-            .read_to_string(&path)
-            .unwrap_or_else(|_| crate::roam::daily_template(&date, &crate::uuid_tool::v4()));
+        let mut content = match crate::authority::current().read_to_string_if_exists(&path) {
+            Ok(Some(text)) => text,
+            Ok(None) => crate::roam::daily_template(&date, &crate::uuid_tool::v4()),
+            Err(e) => {
+                self.messages
+                    .error(t!("msg.save_failed", error = e).to_string());
+                return;
+            }
+        };
         if !content.ends_with('\n') {
             content.push('\n');
         }

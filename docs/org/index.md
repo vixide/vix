@@ -288,7 +288,9 @@ Each `%^{…}` field is asked in turn, and the prompt shows a live preview of
 the whole entry: answered fields filled in, the current one marked `‹Label›`,
 later ones as `[Label]`. Unless the template finishes immediately, the
 expanded text then opens in a review buffer (*"Review capture: … (Alt+Enter =
-newline)"*); Enter files it and the status line says *"Captured: …"*.
+newline)"*); Enter files it and the status line says *"Captured: …"*. If the
+target file cannot be read or written, Vix says why, leaves the file alone and
+gives you the text back to try again.
 
 ### Your own templates
 

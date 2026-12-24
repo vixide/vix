@@ -531,16 +531,18 @@ impl App {
     fn cmake_edit_settings(&mut self) {
         let path = cmake::project_file(&self.root);
         let auth = crate::authority::current();
-        let old = auth.read_to_string(&path).unwrap_or_default();
-        if !old.contains("[cmake") {
-            let made = auth
-                .create_dir_all(&self.root.join(".vix"))
-                .and_then(|()| auth.write(&path, format!("{old}{SETTINGS_TEMPLATE}").as_bytes()));
-            if let Err(e) = made {
-                self.messages
-                    .error(t!("msg.command_failed", error = e).to_string());
-                return;
+        let made = auth.read_to_string_if_exists(&path).and_then(|old| {
+            let old = old.unwrap_or_default();
+            if old.contains("[cmake") {
+                return Ok(());
             }
+            auth.create_dir_all(&self.root.join(".vix"))?;
+            auth.write(&path, format!("{old}{SETTINGS_TEMPLATE}").as_bytes())
+        });
+        if let Err(e) = made {
+            self.messages
+                .error(t!("msg.command_failed", error = e).to_string());
+            return;
         }
         self.open_path(&path, false);
         self.focus = super::Focus::Editor;
@@ -767,14 +769,12 @@ mod tests {
             .to_string()
         );
 
-        // Edit settings (creates starter, then re-opens existing).
         assert!(app.run_cmake_action("project.cmake.edit_settings"));
         assert!(dir.join(".vix/project.toml").is_file());
     }
 
     #[test]
     fn l1_cmake_blocked_settings_and_live_dap_start() {
-        // Error branches when `.vix` and `build` are regular files.
         let blocked = temp("cmake-blocked");
         std::fs::write(blocked.join("CMakeLists.txt"), "").unwrap();
         std::fs::write(blocked.join(".vix"), "file-not-dir").unwrap();
