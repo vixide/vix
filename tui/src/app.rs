@@ -177,6 +177,7 @@ mod cov6;
 mod enclosing_symbol;
 #[cfg(feature = "terminal")]
 mod forward;
+mod inlay_hints;
 mod large_file;
 mod lsp_dap;
 mod lsp_down;

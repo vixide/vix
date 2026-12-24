@@ -63,7 +63,7 @@ languages. Vix covers far more; the lessons are in how it treats rust-analyzer.
 
 | # | Lesson | Vix today | Value | Effort | Task |
 | - | ------ | --------- | ----- | ------ | ---- |
-| 1 | Cancel a request that a newer one replaces | Never sends `$/cancelRequest`; late answers are dropped on arrival | High: less wasted server work while typing and scrolling in large projects | S–M | T1100 |
+| 1 | Cancel a request that a newer one replaces | Done after 3.5.1 (before, late answers were only dropped on arrival) | Smaller than expected: few requests are replaced unless the server is busy. Counting them found the larger waste, a refresh of lenses and diagnostics at every key, now fixed | S–M | T1100 |
 | 2 | Fall back to another toolchain's rust-analyzer | Done after 3.5.1; before, it showed `rustup component add rust-analyzer` and stopped | High for a first hour in a project with a pinned toolchain | S | T1101 |
 | 3 | Find out where `vix-gpui`'s first second goes | 969 ms to the first window; `vix-egui` takes 443 ms | Medium: it is the first thing its users see | S to measure | T1102 |
 

@@ -92,7 +92,7 @@ impl LspRowOrigin {
 
 /// A 0-based LSP line or column as an index; a value past `usize` cannot occur
 /// and would name a position past the end of any buffer.
-fn lsp_index(n: u32) -> usize {
+pub(super) fn lsp_index(n: u32) -> usize {
     usize::try_from(n).unwrap_or(usize::MAX)
 }
 
@@ -145,50 +145,6 @@ impl App {
         true
     }
 
-    /// Request inlay hints for the whole document `path` (when display is on).
-    fn request_inlay_hints(&mut self, path: &Path) {
-        if !self.visible.contains(crate::app::Visible::INLAY_HINTS) || !self.lsp.handles(path) {
-            return;
-        }
-        let lines = self
-            .editor
-            .active_tab()
-            .map_or(0, |t| t.editor.code_ref().len_lines());
-        let end = u32::try_from(lines).unwrap_or(u32::MAX);
-        self.lsp.request_inlay_hint(path, (0, 0), (end, 0));
-    }
-
-    /// Store inlay hints on the active buffer, converting each LSP `character`
-    /// (encoding units) to a char column within its line.
-    pub(super) fn apply_inlay_hints(&mut self, hints: &[(u32, u32, String)]) {
-        if !self.visible.contains(crate::app::Visible::INLAY_HINTS) {
-            return;
-        }
-        let Some(t) = self.editor.active_tab_mut() else {
-            return;
-        };
-        let Some(path) = t.path.as_deref() else {
-            return;
-        };
-        let enc = self.lsp.encoding_for(path);
-        let converted: Vec<(usize, usize, String)> = {
-            let code = t.editor.code_ref();
-            hints
-                .iter()
-                .filter_map(|&(line, character, ref label)| {
-                    let line_idx = lsp_index(line);
-                    if line_idx >= code.len_lines() {
-                        return None;
-                    }
-                    let abs = lsp_pos_to_char(code, line, character, enc);
-                    let col = abs.minus(code.line_to_char(line_idx));
-                    Some((line_idx, col, label.clone()))
-                })
-                .collect()
-        };
-        t.editor.set_inlay_hints(converted);
-    }
-
     /// Store LSP semantic tokens on the active buffer as a second highlight
     /// layer over Tree-sitter's purely syntactic one (T123a): each token's
     /// `(line, character, length)` converts to an absolute `(start char, end
@@ -225,22 +181,6 @@ impl App {
                 .collect()
         };
         t.editor.set_semantic_tokens(converted);
-    }
-
-    /// Toggle inlay-hint display: clear them when turning off, refetch when on.
-    pub(super) fn toggle_inlay_hints(&mut self) {
-        self.visible.toggle(crate::app::Visible::INLAY_HINTS);
-        if self.visible.contains(crate::app::Visible::INLAY_HINTS) {
-            if let Some(path) = self.active_path() {
-                self.request_inlay_hints(&path);
-            }
-            self.status = t!("status.inlay_on").to_string();
-        } else {
-            if let Some(t) = self.editor.active_tab_mut() {
-                t.editor.set_inlay_hints(Vec::new());
-            }
-            self.status = t!("status.inlay_off").to_string();
-        }
     }
 
     /// Highlight the document-highlight occurrences in the active buffer (reuses

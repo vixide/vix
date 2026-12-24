@@ -142,8 +142,21 @@ fn server_events_replace_resolve_and_refresh_lenses() {
         range,
     });
     assert!(!app.code_lenses.contains_key(Path::new("/unknown.rs")));
-    // A server-side refresh makes every tracked buffer due.
+    // A server-side refresh makes every tracked buffer due after a pause, and
+    // a second one (rust-analyzer sends one per keystroke) keeps that time.
+    let _ = app
+        .code_lenses
+        .get_mut(&path)
+        .unwrap()
+        .refresh
+        .take(later(Instant::now(), LENS_DEBOUNCE.saturating_mul(2)));
     app.on_code_lens_event(crate::lsp::LspEvent::CodeLensRefresh);
+    let first = app.code_lenses[&path].refresh;
+    app.on_code_lens_event(crate::lsp::LspEvent::CodeLensRefresh);
+    let st = app.code_lenses.get_mut(&path).unwrap();
+    assert_eq!(st.refresh, first);
+    assert!(!st.refresh.take(Instant::now()));
+    assert!(st.refresh.take(later(Instant::now(), LENS_DEBOUNCE)));
     // Any other event is not this module's business.
     app.on_code_lens_event(crate::lsp::LspEvent::Hover("text".to_string()));
     // Updates apply nothing to the tab when lenses are switched off.
