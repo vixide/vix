@@ -196,24 +196,37 @@ pub fn decode(tokens: &[String]) -> Vec<KeyEvent> {
 /// Load all saved macros from `path` (empty when missing or unparseable).
 ///
 /// Errors are swallowed deliberately: a corrupt `macros.toml` just shows no
-/// macros. Note that a later [`upsert`] then rewrites the file from that empty
-/// list, discarding the unparseable content.
+/// macros. [`upsert`] does not rewrite such a file.
 #[must_use]
 pub fn load(path: &Path) -> Vec<Macro> {
-    std::fs::read_to_string(path)
-        .ok()
-        .and_then(|text| toml::from_str::<MacrosFile>(&text).ok())
-        .map_or_default(|f| f.macros)
+    read(path).unwrap_or_default()
+}
+
+/// The macros in `path`: empty when there is no such file, an error when it
+/// cannot be read or parsed.
+fn read(path: &Path) -> std::io::Result<Vec<Macro>> {
+    let text = match std::fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(e) => return Err(e),
+    };
+    toml::from_str::<MacrosFile>(&text)
+        .map(|f| f.macros)
+        .map_err(|e| {
+            let text = format!("{}: {e}", path.display());
+            std::io::Error::new(std::io::ErrorKind::InvalidData, text)
+        })
 }
 
 /// Insert or replace `mac` (by name) in `path`, creating the file if needed.
 ///
 /// # Errors
-/// Returns an error if the file cannot be written or serialized.
+/// Returns an error if the file cannot be written or serialized, or if it
+/// exists and cannot be read or parsed; it is then left as it is (T1095).
 pub fn upsert(path: &Path, mac: Macro) -> std::io::Result<()> {
     // Read-modify-write: replace by name so re-recording a macro under the
     // same name updates it in place (keeping its position in the list).
-    let mut macros = load(path);
+    let mut macros = read(path)?;
     if let Some(existing) = macros.iter_mut().find(|m| m.name == mac.name) {
         *existing = mac;
     } else {
@@ -292,6 +305,24 @@ mod tests {
         assert_eq!(macros.len(), 2);
         let m = macros.iter().find(|m| m.name == "m").unwrap();
         assert_eq!(m.keys, vec!["x".to_string(), "y".to_string()]);
+        std::fs::remove_file(&path).ok();
+    }
+
+    /// T1095: a typing error in a hand-edited file must not cost its macros.
+    #[test]
+    fn upsert_leaves_a_file_it_cannot_parse_alone() {
+        let path = std::env::temp_dir().join(format!("vix-macros-bad-{}.toml", std::process::id()));
+        let broken = "[[macro]]\nname = \"kept\nkeys = [\"a\"]\n";
+        std::fs::write(&path, broken).unwrap();
+        let mac = Macro {
+            name: "new".into(),
+            keys: vec!["b".into()],
+        };
+        let e = upsert(&path, mac).unwrap_err();
+        assert_eq!(e.kind(), std::io::ErrorKind::InvalidData);
+        assert!(e.to_string().contains("vix-macros-bad"), "{e}");
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), broken);
+        assert_eq!(load(&path), []);
         std::fs::remove_file(&path).ok();
     }
 

@@ -73,11 +73,11 @@ impl App {
         let mut archive = path.clone().into_os_string();
         archive.push("_archive");
         let archive = PathBuf::from(archive);
-        let existing = crate::authority::current()
-            .read_to_string(&archive)
-            .unwrap_or_default();
-        let written = archive_text(&existing, &path, &entry);
-        if let Err(e) = Self::org_write(&archive, written.as_bytes()) {
+        let written = crate::authority::current()
+            .read_to_string_if_exists(&archive)
+            .map(|old| archive_text(&old.unwrap_or_default(), &path, &entry))
+            .and_then(|text| Self::org_write(&archive, text.as_bytes()));
+        if let Err(e) = written {
             self.messages
                 .error(t!("msg.save_failed", error = e).to_string());
             return;

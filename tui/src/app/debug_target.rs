@@ -396,7 +396,14 @@ impl App {
         let auth = crate::authority::current();
         let dir = self.root.join(".vix");
         let path = dir.join("run.toml");
-        let existing = auth.read_to_string(&path).unwrap_or_default();
+        let existing = match auth.read_to_string_if_exists(&path) {
+            Ok(text) => text.unwrap_or_default(),
+            Err(e) => {
+                self.messages
+                    .error(t!("msg.command_failed", error = e).to_string());
+                return;
+            }
+        };
         let combined = if existing.trim().is_empty() {
             text.to_string()
         } else if existing.ends_with('\n') {
@@ -468,6 +475,7 @@ fn issue_row(issue: &Issue) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::tasks::cmake::{CmakeSettings, save_settings};
     use crate::test_scratch::Scratch;
 
     fn pending(program: PendingProgram) -> PendingDebugLaunch {
@@ -480,6 +488,29 @@ mod tests {
             ),
             program,
             extra: Map::new(),
+        }
+    }
+
+    /// T1095: a project file that cannot be read as text is left as it is by
+    /// the VS Code import and by both CMake writers.
+    #[test]
+    fn project_files_that_cannot_be_read_are_not_overwritten() {
+        let s = Scratch::new("t1095-project-files");
+        let latin1: &[u8] = b"# caf\xe9\n";
+        std::fs::create_dir_all(s.path().join(".vix")).unwrap();
+        for name in ["run.toml", "project.toml"] {
+            std::fs::write(s.path().join(".vix").join(name), latin1).unwrap();
+        }
+        let mut app = crate::app::cov4::app_at(s.path());
+        let before = app.messages.items.len();
+        app.save_vscode_import("# imported\n", 1, 0);
+        assert_eq!(app.messages.items.len(), before + 1);
+        app.run_action("project.cmake.edit_settings");
+        assert_eq!(app.messages.items.len(), before + 2);
+        assert!(save_settings(s.path(), &CmakeSettings::default()).is_err());
+        for name in ["run.toml", "project.toml"] {
+            let kept = std::fs::read(s.path().join(".vix").join(name)).unwrap();
+            assert_eq!(kept, latin1, "{name}");
         }
     }
 

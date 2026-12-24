@@ -503,11 +503,11 @@ pub fn load_settings(root: &Path) -> CmakeSettings {
 /// # Errors
 ///
 /// [`CmakeError::ProjectFile`] for an existing file that does not parse,
-/// [`CmakeError::Io`] when writing fails.
+/// [`CmakeError::Io`] when reading or writing fails.
 pub fn save_settings(root: &Path, settings: &CmakeSettings) -> Result<(), CmakeError> {
     let auth = vix_authority::current();
     let path = project_file(root);
-    let old = auth.read_to_string(&path).unwrap_or_default();
+    let old = auth.read_to_string_if_exists(&path)?.unwrap_or_default();
     let new = settings.store_in_project_toml(&old)?;
     auth.create_dir_all(&root.join(".vix"))?;
     auth.write(&path, new.as_bytes())?;

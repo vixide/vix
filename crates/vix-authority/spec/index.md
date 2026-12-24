@@ -27,7 +27,9 @@ the same dialog, and the OC menu.
   encoding detection), `stream_text_guarded` (the same, handing plain UTF-8
   to a sink block by block so opening a large file needs no file-sized copy,
   T749; the default reads the whole file and returns `TextStream::Whole`,
-  and only `LocalAuthority` streams), `read_to_string_guarded`, `write` (plain, truncating),
+  and only `LocalAuthority` streams), `read_to_string_guarded`,
+  `read_to_string_if_exists` (`None` only for a missing file; used before a file is
+  rewritten, so an unreadable one is not taken for empty, T1095), `write` (plain, truncating),
   `write_atomic`, `write_text_in_file_encoding`, `metadata`,
   `symlink_metadata`, `exists`/`is_dir`/`is_file`, `canonicalize`,
   `read_dir`, `read_dir_limited` (at most `limit` entries and whether there

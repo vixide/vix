@@ -41,22 +41,37 @@ struct KeyBindingsFile {
 }
 
 /// Load all saved key binding overrides from `path` (empty when missing
-/// or unparseable).
+/// or unparseable; [`upsert`] and [`remove`] do not rewrite an unparseable
+/// file).
 #[must_use]
 pub fn load(path: &Path) -> Vec<UserBinding> {
-    std::fs::read_to_string(path)
-        .ok()
-        .and_then(|text| toml::from_str::<KeyBindingsFile>(&text).ok())
-        .map_or_default(|f| f.bindings)
+    read(path).unwrap_or_default()
+}
+
+/// The overrides in `path`: empty when there is no such file, an error when
+/// it cannot be read or parsed.
+fn read(path: &Path) -> std::io::Result<Vec<UserBinding>> {
+    let text = match std::fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(e) => return Err(e),
+    };
+    toml::from_str::<KeyBindingsFile>(&text)
+        .map(|f| f.bindings)
+        .map_err(|e| {
+            let text = format!("{}: {e}", path.display());
+            std::io::Error::new(std::io::ErrorKind::InvalidData, text)
+        })
 }
 
 /// Insert or replace `binding` (by `key_token`) in `path`, creating the
 /// file if needed.
 ///
 /// # Errors
-/// Returns an error if the file cannot be written or serialized.
+/// Returns an error if the file cannot be written or serialized, or if it
+/// exists and cannot be read or parsed; it is then left as it is (T1095).
 pub fn upsert(path: &Path, binding: UserBinding) -> std::io::Result<()> {
-    let mut bindings = load(path);
+    let mut bindings = read(path)?;
     if let Some(existing) = bindings
         .iter_mut()
         .find(|b| b.key_token == binding.key_token)
@@ -79,10 +94,10 @@ pub fn upsert(path: &Path, binding: UserBinding) -> std::io::Result<()> {
 /// remove.
 ///
 /// # Errors
-/// Returns an error if the file exists but cannot be written or
-/// serialized.
+/// Returns an error if the file exists but cannot be read, parsed, written
+/// or serialized.
 pub fn remove(path: &Path, key_token: &str) -> std::io::Result<()> {
-    let mut bindings = load(path);
+    let mut bindings = read(path)?;
     let before = bindings.len();
     bindings.retain(|b| b.key_token != key_token);
     if bindings.len() == before {
@@ -96,6 +111,26 @@ pub fn remove(path: &Path, key_token: &str) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// T1095: a typing error in a hand-edited file must not cost its bindings.
+    #[test]
+    fn a_file_that_does_not_parse_is_left_alone() {
+        let name = format!("vix-keybindings-bad-{}.toml", std::process::id());
+        let path = std::env::temp_dir().join(name);
+        let broken = "[[binding]]\nkey_token = \"C-k\naction_id = \"file.save\"\n";
+        std::fs::write(&path, broken).unwrap();
+        let binding = UserBinding {
+            key_token: "F5".into(),
+            action_id: "file.open".into(),
+        };
+        let e = upsert(&path, binding).unwrap_err();
+        assert_eq!(e.kind(), std::io::ErrorKind::InvalidData);
+        assert!(e.to_string().contains("vix-keybindings-bad"), "{e}");
+        assert!(remove(&path, "C-k").is_err());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), broken);
+        assert_eq!(load(&path), []);
+        std::fs::remove_file(&path).ok();
+    }
 
     #[test]
     fn load_of_a_missing_file_is_empty() {

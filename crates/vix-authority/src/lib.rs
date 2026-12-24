@@ -112,6 +112,21 @@ pub trait Authority: Send + Sync + std::fmt::Debug {
     /// The underlying I/O error, or `InvalidData` for non-UTF-8 content.
     fn read_to_string(&self, path: &Path) -> io::Result<String>;
 
+    /// [`Authority::read_to_string`] for a file about to be rewritten:
+    /// `None` only when there is no such file. Any other failure is an
+    /// error, so a file that could not be read is not taken for an empty one
+    /// and overwritten (T1095).
+    ///
+    /// # Errors
+    /// As [`Authority::read_to_string`], except `NotFound`.
+    fn read_to_string_if_exists(&self, path: &Path) -> io::Result<Option<String>> {
+        match self.read_to_string(path) {
+            Ok(text) => Ok(Some(text)),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(e),
+        }
+    }
+
     /// Read a text file through the T571 guards: refuse a non-regular,
     /// oversized (over `max_bytes`) or binary file, and detect the encoding
     /// (`vix_fileops::read_text_guarded`).

@@ -182,6 +182,13 @@ template (`App::start_capture`):
    text in a multiline review buffer (`PromptKind::OrgCaptureReview`) the user
    can edit before filing (`App::file_capture`).
 
+When an entry cannot be filed, its text is not lost (T1095). A target file that
+exists but cannot be read (not UTF-8, no permission) is reported and left as it
+is, never taken for an empty file; an unwritable or locked file and an unknown
+`id:` are reported too. The text then comes back in the review buffer: Enter
+tries again, Esc drops it. At the `cursor`, a tab that takes no text (an image, a
+read-only buffer, no tab) sends the entry to a new buffer.
+
 ## Decisions
 
 1. **Scope.** Full system in one pass: placeholder engine, all proposed

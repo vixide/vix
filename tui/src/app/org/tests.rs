@@ -27,7 +27,7 @@ fn app_at(dir: &Path) -> App {
 }
 
 /// An app in a fresh dir with `files` written; the first is opened.
-fn app_with(tag: &str, files: &[(&str, &str)]) -> (PathBuf, App) {
+pub(super) fn app_with(tag: &str, files: &[(&str, &str)]) -> (PathBuf, App) {
     let d = temp(tag);
     for (name, body) in files {
         std::fs::write(d.join(name), body).unwrap();
@@ -47,7 +47,7 @@ fn scratch(text: &str) -> App {
     app
 }
 
-fn text(app: &App) -> String {
+pub(super) fn text(app: &App) -> String {
     app.editor.active_tab().unwrap().text()
 }
 
@@ -63,7 +63,7 @@ fn goto(app: &mut App, l: usize) {
         .set_cursor_line(l);
 }
 
-fn key(code: KeyCode) -> KeyEvent {
+pub(super) fn key(code: KeyCode) -> KeyEvent {
     KeyEvent::new(code, KeyModifiers::NONE)
 }
 
@@ -768,7 +768,7 @@ fn tab_folds_drawers_and_shift_tab_cycles_globally() {
 
 // ----- capture -------------------------------------------------------------------------------
 
-fn template(key: &str, target: &str, body: &str) -> vix_org_capture::CaptureTemplate {
+pub(super) fn template(key: &str, target: &str, body: &str) -> vix_org_capture::CaptureTemplate {
     vix_org_capture::CaptureTemplate {
         key: key.into(),
         description: format!("desc {key}"),
@@ -940,6 +940,7 @@ fn captures_file_into_files_headlines_datetrees_and_ids() {
         app.status,
         t!("status.org_capture_id_not_found", id = "no-such-id").to_string()
     );
+    assert_eq!(app.prompt.as_ref().unwrap().input, "** lost");
 }
 
 #[test]
