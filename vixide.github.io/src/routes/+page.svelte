@@ -107,17 +107,19 @@
   // On main since the latest release, from CHANGELOG.md's [Unreleased]
   // section; labelled as not released (index.md, "Audience and content").
   // Empty this list when a release ships them.
-  const newIn35 = [
-    { title: 'Untrusted folders stay quiet', text: 'opening a folder you have not trusted no longer runs a command its .git/config names: Vix’s own git status, inline blame and index refresh start no program the repository chose. A security fix: update if you open folders from others.' },
-    { title: 'Stage a hunk of a filtered file', text: 'Stage Hunk and Unstage Hunk are right for files under Git LFS, git-crypt or another Git filter, and for files that are not UTF-8; the staged copy used to be damaged.' },
-    { title: 'Sessions restore faster', text: 'each tab is parsed when it is first shown: 50 files of 1 MiB reach the first screen in 61 ms and 71 MiB of memory, down from 277 ms and 681 MiB.' },
-    { title: 'Large selections indent at once', text: 'indenting, outdenting or commenting thousands of lines, and undoing it, parses the file once instead of once per line, which froze Vix.' },
-    { title: 'Org views open faster', text: 'Column View over 5,000 headlines opens in 18 ms instead of 11.6 s, and the agenda over 500 files in about 95 ms instead of 336 ms.' },
-    { title: 'Notes check in milliseconds', text: 'the health check over 8,000 notes takes about 50 ms instead of 17 s, and the Org-roam graph builds in linear time.' },
-    { title: 'Database secrets stay out of errors', text: 'a failed connection no longer shows a password given in the URL’s query, and a remote production connection warns when TLS does not check the server’s name.' }
+  const newIn351 = [
+    { title: 'Your settings survive a typing error', text: 'a mistake in config.toml no longer costs you the file: Vix keeps it as “config copy.toml” and says so, instead of writing the defaults over it at the next quit. Macros, key bindings and project settings with a mistake in them are left alone too.' },
+    { title: 'Notes are never written over', text: 'creating, linking to, extracting or renaming an Org note never replaces a file that already has the name, and a rename keeps what you have not saved.' },
+    { title: 'Org captures stay', text: 'a capture, archive or daily note goes into the file as you have it open, unsaved changes included; one that cannot be filed comes back for another try.' },
+    { title: 'Trust covers what you saw', text: 'when something other than Vix, such as a git pull, changes a trusted folder’s settings, environment or scripts, Vix names the file and asks again before anything in it runs.' },
+    { title: 'Exports ask first', text: 'a database export or migration script replaces an existing file only after a second Enter.' },
+    { title: 'Copy Location', text: 'copies where the selection is, as src/main.rs:3-5; Copy with Location adds the text in a code block, ready for a chat, an issue or an assistant.' },
+    { title: 'Quit asks about a working agent', text: 'quitting while an AI agent is working, or waiting for your answer, asks first.' },
+    { title: 'More IntelliJ keys', text: 'Alt+Enter, Alt+F7, Ctrl+E, Ctrl+F12, the F7 and F8 stepping keys and others do what IntelliJ users expect.' },
+    { title: 'Remote folders stay remote', text: 'cleaning up before a commit, pasting a copy of a file and the change gutter use the files on the remote side only.' }
   ];
 
-  // On main since 3.5.0, from the changelog's [Unreleased] section.
+  // On main since 3.5.1, from the changelog's [Unreleased] section.
   const notReleased: { title: string; text: string }[] = [];
 
   // Their copy is in the message catalog (who.N.heading / who.N.text).
@@ -167,7 +169,7 @@
 </script>
 
 <section class="site-hero" aria-labelledby="hero-heading">
-  <p class="site-hero-kicker"><span>Free &amp; open source</span><span>3.5.0</span><span>macOS · Linux · Windows</span></p>
+  <p class="site-hero-kicker"><span>Free &amp; open source</span><span>3.5.1</span><span>macOS · Linux · Windows</span></p>
   <h1 id="hero-heading">{t('hero.title')}</h1>
   <p class="site-hero-tagline"><Rich text={t('hero.tagline')} /></p>
   <div class="site-hero-install">
@@ -285,26 +287,26 @@
   </header>
   <div class="prose centered">
     <p class="small-print">
-      The current release is 3.5.0. <a href="/whats-new/">What’s new in 3.x and 2.0</a>,
+      The current release is 3.5.1. <a href="/whats-new/">What’s new in 3.x and 2.0</a>,
       or <a href="/features/#new">the complete list</a>.
     </p>
-    {#if newIn35.length > 0}
-      <h3 id="new-in-35-heading">New in 3.5.0</h3>
-      <ul aria-labelledby="new-in-35-heading">
-        {#each newIn35.slice(0, 4) as item (item.title)}
+    {#if newIn351.length > 0}
+      <h3 id="new-in-351-heading">New in 3.5.1</h3>
+      <ul aria-labelledby="new-in-351-heading">
+        {#each newIn351.slice(0, 4) as item (item.title)}
           <li><strong>{item.title}</strong> — {item.text}</li>
         {/each}
       </ul>
       <details>
-        <summary>The other {newIn35.length - 4} changes in 3.5.0</summary>
+        <summary>The other {newIn351.length - 4} changes in 3.5.1</summary>
         <ul>
-          {#each newIn35.slice(4) as item (item.title)}
+          {#each newIn351.slice(4) as item (item.title)}
             <li><strong>{item.title}</strong> — {item.text}</li>
           {/each}
         </ul>
       </details>
       <p class="small-print">
-        3.5.0 is out everywhere: the installers, Homebrew, npm, Linux packages and
+        3.5.1 is out everywhere: the installers, Homebrew, npm, Linux packages and
         crates.io (<code>cargo install vix</code>).
         The <a href="https://github.com/vixide/vix/blob/main/CHANGELOG.md">changelog</a> lists every change.
       </p>
@@ -318,7 +320,7 @@
           {/each}
         </ul>
         <p class="small-print">
-          These are in the main branch and will ship in the next release; 3.5.0 does not have them.
+          These are in the main branch and will ship in the next release; 3.5.1 does not have them.
         </p>
       </details>
     {/if}
