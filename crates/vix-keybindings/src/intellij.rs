@@ -12,10 +12,9 @@
 //! duplicated across them, plain data, not worth a shared-slice
 //! indirection for this few).
 //!
-//! No chords, all-Ctrl (plus one Ctrl+Alt pair, `Ctrl+Alt+L`/`Ctrl+Alt+O`
-//! — a single keystroke's modifier combination, not a chord prefix, so it
-//! lives in the same `""` context as everything else), so one context per
-//! table, exactly like VS Code. Every token that needs `Shift` encodes it
+//! No chords: `Ctrl`, `Ctrl+Alt` and (T944) `Alt` with a digit or a named key
+//! are each a single keystroke's modifier combination, not a chord prefix, so
+//! there is one context per table, exactly like VS Code. Every token that needs `Shift` encodes it
 //! explicitly (T104c's subtlety applies here too — the original dispatch
 //! checks the Shift modifier bit, not letter case).
 //!
@@ -143,6 +142,72 @@ const MACOS: &[Binding] = &[
     Binding {
         key_token: "C-F2",
         action_id: "run.stop",
+    },
+    // IntelliJ's own keys where no Vix binding has them (T944); what is left
+    // out, and why, is in `crates/vix-keymap-model/spec/upstream/index.md`.
+    Binding {
+        key_token: "C-A-b",
+        action_id: "nav.goto_implementation",
+    },
+    Binding {
+        key_token: "C-S-b",
+        action_id: "nav.goto_type_definition",
+    },
+    Binding {
+        key_token: "C-p",
+        action_id: "lsp.signature_help",
+    },
+    Binding {
+        key_token: "C-e",
+        action_id: "file.open_recent",
+    },
+    Binding {
+        key_token: "C-S-j",
+        action_id: "edit.join_lines",
+    },
+    Binding {
+        key_token: "C-A-h",
+        action_id: "lsp.call_hierarchy",
+    },
+    Binding {
+        key_token: "C-F12",
+        action_id: "lsp.document_symbols",
+    },
+    Binding {
+        key_token: "A-Enter",
+        action_id: "lsp.code_action",
+    },
+    Binding {
+        key_token: "A-F7",
+        action_id: "lsp.references",
+    },
+    Binding {
+        key_token: "C-A-F7",
+        action_id: "lsp.references",
+    },
+    Binding {
+        key_token: "S-F2",
+        action_id: "go.prev_error",
+    },
+    Binding {
+        key_token: "C-F8",
+        action_id: "run.toggle_breakpoint",
+    },
+    Binding {
+        key_token: "F8",
+        action_id: "run.step_over",
+    },
+    Binding {
+        key_token: "F7",
+        action_id: "run.step_into",
+    },
+    Binding {
+        key_token: "S-F8",
+        action_id: "run.step_out",
+    },
+    Binding {
+        key_token: "A-F12",
+        action_id: "tools.terminal",
     },
     // Bookmarks (T936): Option+F3 and Cmd+F3 (F3 itself is Find Next in
     // every Vix keymap), and Go to / Toggle Bookmark <digit> on
@@ -332,6 +397,92 @@ const WINDOWS: &[Binding] = &[
     Binding {
         key_token: "C-F2",
         action_id: "run.stop",
+    },
+    // IntelliJ's own keys where no Vix binding has them (T944); what is left
+    // out, and why, is in `crates/vix-keymap-model/spec/upstream/index.md`.
+    Binding {
+        key_token: "C-A-b",
+        action_id: "nav.goto_implementation",
+    },
+    Binding {
+        key_token: "C-S-b",
+        action_id: "nav.goto_type_definition",
+    },
+    Binding {
+        key_token: "C-p",
+        action_id: "lsp.signature_help",
+    },
+    Binding {
+        key_token: "C-e",
+        action_id: "file.open_recent",
+    },
+    Binding {
+        key_token: "C-S-j",
+        action_id: "edit.join_lines",
+    },
+    Binding {
+        key_token: "C-A-h",
+        action_id: "lsp.call_hierarchy",
+    },
+    Binding {
+        key_token: "C-F12",
+        action_id: "lsp.document_symbols",
+    },
+    Binding {
+        key_token: "A-Enter",
+        action_id: "lsp.code_action",
+    },
+    Binding {
+        key_token: "A-F7",
+        action_id: "lsp.references",
+    },
+    Binding {
+        key_token: "C-A-F7",
+        action_id: "lsp.references",
+    },
+    Binding {
+        key_token: "S-F2",
+        action_id: "go.prev_error",
+    },
+    Binding {
+        key_token: "C-F8",
+        action_id: "run.toggle_breakpoint",
+    },
+    Binding {
+        key_token: "F8",
+        action_id: "run.step_over",
+    },
+    Binding {
+        key_token: "F7",
+        action_id: "run.step_into",
+    },
+    Binding {
+        key_token: "S-F8",
+        action_id: "run.step_out",
+    },
+    Binding {
+        key_token: "A-F12",
+        action_id: "tools.terminal",
+    },
+    Binding {
+        key_token: "C-A-s",
+        action_id: "vix.settings",
+    },
+    Binding {
+        key_token: "A-Insert",
+        action_id: "file.new",
+    },
+    Binding {
+        key_token: "S-F10",
+        action_id: "run.start",
+    },
+    Binding {
+        key_token: "C-A-S-j",
+        action_id: "edit.select_all_occurrences",
+    },
+    Binding {
+        key_token: "A-1",
+        action_id: "view.toggle_explorer_focus",
     },
     // Bookmarks (T936): IntelliJ's F11 family, and Go to / Toggle Bookmark
     // <digit> on Ctrl+<digit> / Ctrl+Shift+<digit>. Not 7: Ctrl+7 is what

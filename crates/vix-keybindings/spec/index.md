@@ -419,6 +419,14 @@ looked up by `App::keymap_function_key` (with `App::shared_token`) through
   `bookmark.toggle:<digit>`, all but `7` (`C-7` is the Comment alias of
   `C-/`). See [Navigation](../../../spec/navigation/index.md#bookmarks).
 
+- `IntelliJ`'s other keys (T944): every key of the
+  [upstream table](../../vix-keymap-model/spec/upstream/index.md) that no Vix
+  binding in that keymap already has and a terminal can send, such as `C-p` →
+  `lsp.signature_help`, `A-Enter` → `lsp.code_action` and `F8` →
+  `run.step_over`. `Alt` with `Enter`, `Insert` or a digit gets its token from
+  `App::intellij_alt_token` (`tui/src/app/keymap/intellij.rs`); `Alt` with a
+  letter stays a menu mnemonic.
+
 None of these keys is in `SHARED`, and none was bound before in the keymap
 that gained it, so no binding was displaced (tested by
 `the_debugger_function_keys_displace_no_other_binding`). They are
