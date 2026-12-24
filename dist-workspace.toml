@@ -65,7 +65,9 @@ publish-jobs = ["./publish-homebrew", "./publish-npm", "./linux-packages"]
 # npm trusted publishing, so it needs id-token: write (spec/ci).
 # The Homebrew job uploads the .app zips to the release, so it needs contents:
 # write too (its tap push uses the HOMEBREW_TAP_TOKEN secret, as dist's did).
-github-custom-job-permissions = { "linux-packages" = { contents = "write" }, "publish-homebrew" = { contents = "write" }, "publish-npm" = { contents = "read", id-token = "write" } }
+# Both attest what they upload (T1092), which needs attestations and id-token:
+# write; inside them only the jobs that compile nothing hold those.
+github-custom-job-permissions = { "linux-packages" = { attestations = "write", contents = "write", id-token = "write" }, "publish-homebrew" = { attestations = "write", contents = "write", id-token = "write" }, "publish-npm" = { contents = "read", id-token = "write" } }
 # A namespace to use when publishing this package to the npm registry
 npm-scope = "@vixide"
 # Generate a CycloneDX SBOM (bom.xml) alongside the release artifacts, via

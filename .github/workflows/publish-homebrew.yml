@@ -9,13 +9,17 @@
 #   2. macos-apps: a macOS .app bundle per desktop app (spec/brew/casks.md):
 #      vix-egui, vix-gpui, vix-iced and vix-slint from the release's own macOS
 #      archives (universal, no rebuild), vix-gtk4, vix-bui and vix-zgui built
-#      here (Apple silicon only); each zipped and uploaded to the release;
+#      here (Apple silicon only); each zipped;
 #   3. linux-appimages: a Linux AppImage per desktop app and architecture
 #      (x86_64, aarch64), from the release's glibc archives (vix-egui,
 #      vix-gpui, vix-iced, vix-slint) or built here (vix-bui, vix-zgui), with
 #      pinned, checksum-verified appimagetool, runtime and linuxdeploy; vix-gtk4
-#      has none (spec/brew/casks.md, "Linux"); each uploaded to the release;
-#   4. publish-homebrew: a cask per app, rendered from
+#      has none (spec/brew/casks.md, "Linux");
+#   4. attach-apps: the zips and AppImages of both jobs, attested as built by
+#      this workflow (T1092) and uploaded to the release. It is a job of its
+#      own because it holds an identity token, which the jobs that compile
+#      third-party code must not;
+#   5. publish-homebrew: a cask per app, rendered from
 #      packaging/homebrew/cask.rb.in with the checksums of both jobs (on_macos
 #      and on_linux parts), and the tap's housekeeping: Formula/vix-tui.rb and
 #      every GUI formula a cask replaces are removed, formula_renames.json maps
@@ -64,6 +68,9 @@ jobs:
     if: ${{ !failure() && !cancelled() }}
     runs-on: macos-latest
     timeout-minutes: 150
+    # Builds only; attach-apps uploads.
+    permissions:
+      contents: read
     env:
       GH_TOKEN: ${{ github.token }}
       # Only the tag: the whole plan can pass Linux's 128 KB limit on one
@@ -104,13 +111,14 @@ jobs:
         env:
           TAG: ${{ steps.tag.outputs.tag }}
         run: scripts/desktop-apps release "$TAG" --archives release --out apps
-      - name: Upload the app bundles to the release
-        env:
-          TAG: ${{ steps.tag.outputs.tag }}
-        run: |
-          set -- apps/*.app.zip
-          [ -e "$1" ] || { echo "no app bundles were built"; exit 0; }
-          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber apps/*.app.zip apps/*.app.zip.sha256
+      - uses: actions/upload-artifact@v7
+        with:
+          name: homebrew-files-macos
+          path: |
+            apps/*.app.zip
+            apps/*.app.zip.sha256
+          compression-level: 0
+          if-no-files-found: warn
       - name: Keep the checksums for the casks
         run: |
           mkdir -p sums
@@ -137,6 +145,9 @@ jobs:
             runner: ubuntu-22.04-arm
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
+    # Builds only; attach-apps uploads.
+    permissions:
+      contents: read
     env:
       GH_TOKEN: ${{ github.token }}
       # Only the tag: the whole plan can pass Linux's 128 KB limit on one
@@ -177,13 +188,14 @@ jobs:
         env:
           TAG: ${{ steps.tag.outputs.tag }}
         run: scripts/desktop-apps appimages "$TAG" --arch "$ARCH" --archives release --tools tools --out appimages
-      - name: Upload the AppImages to the release
-        env:
-          TAG: ${{ steps.tag.outputs.tag }}
-        run: |
-          set -- appimages/*.AppImage
-          [ -e "$1" ] || { echo "no AppImages were built"; exit 0; }
-          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber appimages/*.AppImage appimages/*.AppImage.sha256
+      - uses: actions/upload-artifact@v7
+        with:
+          name: homebrew-files-linux-${{ matrix.arch }}
+          path: |
+            appimages/*.AppImage
+            appimages/*.AppImage.sha256
+          compression-level: 0
+          if-no-files-found: warn
       - name: Keep the checksums for the casks
         run: |
           mkdir -p sums
@@ -195,11 +207,49 @@ jobs:
           path: sums/
           if-no-files-found: error
 
-  publish-homebrew:
+  # T1092: attests what the two build jobs made, then uploads it. It runs
+  # nothing but these steps, since it holds an identity token. Whatever was
+  # built is uploaded, even if another app or architecture failed.
+  attach-apps:
     needs: [macos-apps, linux-appimages]
-    # The macOS bundles are required; a failed Linux job leaves the casks
-    # macOS only and fails the run at the end, after the tap is updated.
-    if: ${{ !cancelled() && needs.macos-apps.result == 'success' }}
+    # Skipped with them when the release gate failed.
+    if: ${{ !cancelled() && needs.macos-apps.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      attestations: write
+      contents: write
+      id-token: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      # Only the tag: the whole plan can pass Linux's 128 KB limit on one
+      # environment string (3.1.0's was 188 KB).
+      PLAN_TAG: ${{ inputs.plan && fromJSON(inputs.plan).announcement_tag || '' }}
+      DISPATCH_TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: homebrew-files-*
+          path: files
+          merge-multiple: true
+      - name: Attest
+        if: ${{ hashFiles('files/**') != '' }}
+        uses: actions/attest@v4
+        with:
+          subject-path: |
+            files/*
+      - name: Upload to the release
+        run: |
+          set -- files/*
+          [ -e "$1" ] || { echo "no app was built"; exit 0; }
+          gh release upload "${PLAN_TAG:-$DISPATCH_TAG}" --repo "$GITHUB_REPOSITORY" --clobber "$@"
+
+  publish-homebrew:
+    needs: [macos-apps, linux-appimages, attach-apps]
+    # The macOS bundles are required, and on the release before a cask names
+    # them; a failed Linux job leaves the casks macOS only and fails the run at
+    # the end, after the tap is updated.
+    if: ${{ !cancelled() && needs.macos-apps.result == 'success' && needs.attach-apps.result == 'success' }}
     runs-on: macos-latest
     timeout-minutes: 30
     env:

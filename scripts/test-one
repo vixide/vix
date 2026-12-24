@@ -1,0 +1,85 @@
+#!/bin/sh
+# Run some tests and fail when none of them ran (T1086, spec/test).
+#
+#     scripts/test-one -p CRATE [--lib | --test NAME] [cargo flags] FILTER...
+#
+# `cargo test -p x typo` ends with success and 0 tests, which reads as a pass.
+# This runs `cargo test` with the same flags and every FILTER (a test runs when
+# its name contains any of them), prints compile errors, failures and one
+# summary line instead of the whole listing, and exits with
+#
+#     cargo's status   when the build or a test fails
+#     1                when no test ran (ignored tests do not count)
+#     2                without a filter
+set -u
+
+usage() {
+	echo "usage: scripts/test-one -p CRATE [--lib | --test NAME] [cargo flags] FILTER..." >&2
+	exit 2
+}
+
+work=$(mktemp -d) || exit 1
+trap 'rm -rf "$work"' EXIT
+
+# Split the arguments: cargo's flags stay before `--`, the filters go after it,
+# where any number is accepted.
+filters=
+count=$#
+while [ "$count" -gt 0 ]; do
+	arg=$1
+	shift
+	count=$((count - 1))
+	case "$arg" in
+	-h | --help) usage ;;
+	-p | --package | --test | --example | --bench | --bin | --features | -F | --manifest-path | --target | --target-dir | --profile | -j | --jobs)
+		[ "$count" -gt 0 ] || usage
+		set -- "$@" "$arg" "$1"
+		shift
+		count=$((count - 1))
+		;;
+	-*) set -- "$@" "$arg" ;;
+	*[!A-Za-z0-9_:]* | '')
+		echo "scripts/test-one: '$arg' is not part of a test's name" >&2
+		exit 2
+		;;
+	*) filters="$filters $arg" ;;
+	esac
+done
+[ -n "$filters" ] || usage
+
+# The status goes through a file: a POSIX shell has no pipefail.
+{
+	# shellcheck disable=SC2086 # the filters hold name characters only
+	cargo test "$@" -- $filters
+	echo $? >"$work/status"
+} 2>&1 | tee "$work/out" | awk '
+	/^ *(Compiling|Checking|Fresh|Finished|Running|Doc-tests|Downloading|Downloaded|Updating|Locking|Blocking) / { next }
+	/^running [0-9]+ tests?$/ || /^test .* \.\.\. (ok|ignored.*)$/ { next }
+	/^test result: ok\./ || /^$/ { next }
+	{ print; fflush() }
+'
+status=$(cat "$work/status" 2>/dev/null) || status=1
+
+# "test result: ok. 3 passed; 0 failed; 1 ignored; ..." from every test binary.
+summary=$(awk '
+	/^test result: / {
+		for (i = 2; i <= NF; i++) {
+			if ($i == "passed;") passed += $(i - 1)
+			if ($i == "failed;") failed += $(i - 1)
+			if ($i == "ignored;") ignored += $(i - 1)
+		}
+	}
+	END { print passed + 0, failed + 0, ignored + 0 }
+' "$work/out")
+# shellcheck disable=SC2086 # three numbers
+set -- $summary
+
+if [ "$status" -ne 0 ]; then
+	echo "FAIL: cargo test ended with $status ($1 passed, $2 failed, $3 ignored)"
+	exit "$status"
+fi
+if [ $(($1 + $2)) -eq 0 ]; then
+	echo "FAIL: no test ran for$filters ($3 ignored)"
+	exit 1
+fi
+echo "OK: $1 passed, $3 ignored for$filters"

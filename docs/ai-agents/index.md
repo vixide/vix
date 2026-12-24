@@ -40,7 +40,7 @@ This is an opt-in build feature, not part of the released binaries.
    whole request. Scroll it with the arrow keys, then press **Ctrl+Y** to
    allow that one request, or **N** or **Esc** to decline it.
 5. To stop a reply in progress, press **Esc** twice. With nothing running,
-   **Esc** closes the panel (closing Vix also stops a running agent). Reopen
+   **Esc** closes the panel (quitting Vix also stops a running agent, so Vix asks first). Reopen
    the conversation from the same menu to continue where you left off; the
    agent resumes its own session.
 

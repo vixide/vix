@@ -27,19 +27,19 @@ the check is trusted through, the command, and what a real download of it
 gave. "Signer: none" means only a checksum from the same page or registry
 stands behind the file.
 
-| Route | Artifact | Signer | Trust source | Command | Real download (2026-12-02) |
+| Route | Artifact | Signer | Trust source | Command | Real download (3.1.0 on 2026-12-02, 3.5.0 on 2026-12-24) |
 |---|---|---|---|---|---|
-| Release archives (2.0.1 and later) | `vix-tui-<target>.tar.xz` (`.zip` on Windows), one per GUI too | none | the GitHub Release page (HTTPS) | `scripts/verify-release DIR`, or `sha256sum -c <archive>.sha256` | 3.1.0 `vix-tui-aarch64-apple-darwin.tar.xz`: OK against its `.sha256` and `sha256.sum` |
+| Release archives (2.0.1 and later) | `vix-tui-<target>.tar.xz` (`.zip` on Windows), one per GUI too | none | the GitHub Release page (HTTPS) | `scripts/verify-release DIR`, or `sha256sum -c <archive>.sha256` | 3.1.0 and 3.5.0 `vix-tui-aarch64-apple-darwin.tar.xz`: OK against its `.sha256` and `sha256.sum`; 3.5.0 also attested |
 | Locally signed release (2.0.0 only) | the archives, `SHA256SUMS`, `SHA256SUMS.sig` | the maintainer's SSH key, namespace `vix-release` | an allowed-signers file from the maintainer (not published yet) | `scripts/verify-release DIR --allowed-signers FILE --require-signature` | 2.0.0 `vix-tui-aarch64-apple-darwin.tar.xz`: good signature, OK |
-| Shell and PowerShell installers | `vix-tui-installer.sh`, `vix-tui-installer.ps1` | none | **none**: no checksum on the release lists them | none for the script itself; the shell installer checks the archive it downloads against the SHA-256 written into it | 3.1.0: not covered, `scripts/verify-release` refuses them; the `.sh` holds the same archive SHA-256 as `sha256.sum` |
-| Windows MSI | `vix-tui-<target>.msi` | none (no Authenticode signature) | the GitHub Release page | `Get-FileHash` against `<msi>.sha256`; `scripts/verify-release DIR` | 3.1.0 `vix-tui-x86_64-pc-windows-msvc.msi`: OK |
-| Linux packages | `.deb`, `.rpm`, `.apk`, `.pkg.tar.zst` | none (no package signature) | the GitHub Release page | `sha256sum -c --ignore-missing linux-packages.sha256` | 3.1.0 `vix-tui_3.1.0-1_amd64.deb`: OK |
+| Shell and PowerShell installers | `vix-tui-installer.sh`, `vix-tui-installer.ps1` | none | **none**: no checksum on the release lists them | none for the script itself; the shell installer checks the archive it downloads against the SHA-256 written into it | 3.1.0: not covered, `scripts/verify-release` refuses them; the `.sh` holds the same archive SHA-256 as `sha256.sum`. 3.5.0: the same, but the `.sh` is attested |
+| Windows MSI | `vix-tui-<target>.msi` | none (no Authenticode signature) | the GitHub Release page | `Get-FileHash` against `<msi>.sha256`; `scripts/verify-release DIR` | 3.1.0 and 3.5.0 `vix-tui-x86_64-pc-windows-msvc.msi`: OK; 3.5.0 also attested |
+| Linux packages | `.deb`, `.rpm`, `.apk`, `.pkg.tar.zst` | none (no package signature) | the GitHub Release page | `sha256sum -c --ignore-missing linux-packages.sha256` | 3.1.0 `vix-tui_3.1.0-1_amd64.deb` and its 3.5.0 successor: OK, not attested |
 | Desktop app bundles and AppImages | `<app>-<target>.app.zip`, `<app>-<arch>.AppImage` | ad-hoc code signature on the `.app` (not notarized); none on the AppImage | the GitHub Release page | `scripts/verify-release DIR` (each has its `.sha256`) | 3.1.0 `vix-egui-universal-apple-darwin.app.zip`: OK |
-| Minimal build | `vix-minimal-<target>.tar.gz` | none | the GitHub Release page | `sha256sum -c <archive>.sha256` | **not on 2.1.0 or 3.1.0** (last on 2.0.2) |
+| Minimal build | `vix-minimal-<target>.tar.gz` | none | the GitHub Release page | `sha256sum -c <archive>.sha256` | 3.5.0 `vix-minimal-x86_64-unknown-linux-musl.tar.gz`: OK, not attested; **not on 2.1.0 or 3.1.0** |
 | Homebrew | formula `vix`, a cask per desktop app | none | the `vixide/homebrew-tap` repository | `brew fetch --formula vixide/tap/vix`, then compare with `sha256.sum` | 3.1.0 formula: its `aarch64-apple-darwin` SHA-256 equals `sha256.sum`'s (read from the tap) |
-| npm (`@vixide/vix`) | the npm package | the npm registry's signature | the npm registry | `npm audit signatures` | 3.1.0: registry signature verified; **no provenance attestation** |
+| npm (`@vixide/vix`) | the npm package | the npm registry's signature | the npm registry | `npm audit signatures` | 3.1.0: registry signature verified; **no provenance attestation** (nor on 3.5.0) |
 | crates.io (source) | `vix-tui-<version>.crate` | none | the crates.io index | `cargo install --locked vix-tui` | 3.1.0 `.crate`: SHA-256 equals the index `cksum` |
-| SBOMs | `vix-tui.cdx.xml`, one per GUI | none | the GitHub Release page | none yet: no checksum lists them | 3.1.0: `vix-tui.cdx.xml` not covered; **no GUI SBOM** on the release |
+| SBOMs | `vix-tui.cdx.xml`, one per GUI | none | the GitHub Release page | none yet: no checksum lists them | 3.1.0: `vix-tui.cdx.xml` not covered, **no GUI SBOM**. 3.5.0: all five there and in no checksum list; the two tried are attested |
 
 ## Build attestations (T1065)
 
@@ -47,17 +47,22 @@ From the first release after 3.3.0, every file `dist` uploads to a GitHub
 Release (the archives, the installers, the checksum files and the source
 tarball) carries a GitHub artifact attestation made by the release workflow's
 `host` job. It proves the file was built by `vixide/vix`'s own workflow from
-the tagged commit, which a checksum on the same page cannot:
+the commit it names, which a checksum on the same page cannot. 3.5.0's files name
+the branch `release/rebuild-3.5.0` instead of the tag, because they were built
+from the tag in a second run
+([why](../release/index.md#when-the-plan-is-withheld)):
 
 ```sh
 gh attestation verify vix-tui-x86_64-unknown-linux-gnu.tar.xz --repo vixide/vix
 ```
 
 It needs the GitHub CLI (`gh auth login`) and asks GitHub, so it is not
-offline. The files the release's own jobs add later (the desktop apps' macOS
-`.app` zips and the Linux packages) are not attested yet; their checksums
-are. `scripts/verify-release` runs this check on each file it verifies when
-`gh` is signed in, notes a file from an older release that has none, and says
+offline. In 3.5.0 and earlier, the files the release's own jobs add later (the
+desktop apps' macOS `.app` zips and AppImages, the Linux packages, and the
+minimal build) are not attested, but their checksums are; from the next release
+on they are attested too (T1092). `scripts/verify-release` runs this check on each file it verifies when
+`gh` is signed in, notes a file that has none (an older release, or one of those
+later files), and says
 so when it skips; `--require-attestation` makes a missing attestation fail, and
 `--no-attestation` leaves the check out, so the whole run stays offline.
 
@@ -170,8 +175,8 @@ route below also gives the plain command, for a machine without the script.
 ## Minimal build
 
 - **Files:** `vix-minimal-<target>.tar.gz` (`.zip` on Windows), uploaded after the
-  rest of the release, so not in `sha256.sum`. 2.0.2 has them; 2.1.0 and 3.1.0
-  do not.
+  rest of the release, so not in `sha256.sum`. 2.0.2 and 3.5.0 have them; 2.1.0
+  and 3.1.0 do not.
 - **Command:** `sha256sum -c vix-minimal-x86_64-unknown-linux-musl.tar.gz.sha256`.
 - **Expected:** `OK`.
 
@@ -217,8 +222,8 @@ route below also gives the plain command, for a machine without the script.
 - **Files:** `vix-tui.cdx.xml` from `dist`'s CycloneDX step and one per desktop GUI
   from `.github/workflows/sbom.yml`, both made by the same pinned
   `cargo-cyclonedx` ([`spec/ci`](../../spec/ci/index.md)).
-- **Material:** none so far: `sha256.sum` does not list `vix-tui.cdx.xml`,
-  and 3.1.0 carries no GUI SBOM.
+- **Material:** the build attestation, from 3.5.0. `sha256.sum` lists none of
+  them, and 3.1.0 carries no GUI SBOM.
 - **Use:** feed it to your dependency or license review. It says what went into the build; it does not
   check a binary.
 

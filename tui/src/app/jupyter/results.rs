@@ -255,10 +255,11 @@ fn is_contained(file: &str) -> bool {
 
 /// Write `image` to `path`, creating its folder.
 fn write_file(path: &Path, image: &Image) -> std::io::Result<()> {
+    let disk = crate::authority::current();
     if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)?;
+        disk.create_dir_all(parent)?;
     }
-    std::fs::write(path, &image.bytes)
+    disk.write_atomic(path, &image.bytes)
 }
 
 /// The char offset where 0-based `line` starts in `text` (its char length

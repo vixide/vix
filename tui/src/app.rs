@@ -38,9 +38,11 @@ mod confirm_kind;
 #[cfg(feature = "ai")]
 mod mcp_suggestions;
 mod org_repeat;
+mod quit;
 pub use confirm_kind::{Confirm, ConfirmKind};
 mod completion;
 mod context_menu;
+mod copy_location;
 mod coverage;
 #[cfg(feature = "cowork")]
 mod cowork;
@@ -233,8 +235,7 @@ use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 
 use crate::editor_core::actions::{
-    Copy as CopyAction, Cut as CutAction, Paste as PasteAction, Redo as RedoAction, ToggleComment,
-    Undo as UndoAction,
+    Cut as CutAction, Paste as PasteAction, Redo as RedoAction, ToggleComment, Undo as UndoAction,
 };
 use crate::editor_core::selection::Selection;
 use vix_input::{KeyCode, KeyEvent, MouseButton, MouseEvent, MouseEventKind};
@@ -4194,16 +4195,9 @@ impl App {
                 }
                 self.record_clipboard(killed);
             }
-            "edit.copy" => {
-                let copied = self
-                    .editor
-                    .active_tab_mut()
-                    .and_then(|t| t.editor.get_selection_text());
-                if let Some(t) = self.editor.active_tab_mut() {
-                    t.editor.apply(CopyAction {});
-                }
-                self.record_clipboard(copied);
-            }
+            "edit.copy" => self.copy_selection(),
+            "edit.copy_location" => self.copy_location(false),
+            "edit.copy_with_location" => self.copy_location(true),
             "edit.paste" => {
                 if let Some(t) = self.editor.active_tab_mut() {
                     t.editor.apply(PasteAction {});
@@ -8804,7 +8798,7 @@ impl App {
                 .filter(|src| src.parent() != Some(target.as_path()))
                 .map(|src| {
                     let dest = target.join(src.file_name().unwrap_or_default());
-                    FileOpItem::renamed(src, &dest, src.is_dir())
+                    FileOpItem::renamed(src, &dest, crate::authority::current().is_dir(src))
                 })
                 .collect()
         } else {
@@ -8855,7 +8849,9 @@ impl App {
             // Copying into the same directory can't overwrite the source, so it
             // gets an auto-incremented "name copy" instead of a conflict prompt.
             if !op.cut && same_dir {
-                let Some(free) = crate::fileops::unique_copy_name(&op.target, &src) else {
+                let taken = |p: &Path| auth.symlink_metadata(p).is_ok();
+                let Some(free) = crate::fileops::unique_copy_name_by(&op.target, &src, taken)
+                else {
                     self.messages
                         .error(t!("msg.command_failed", error = "no free copy name").to_string());
                     op.queue.pop_front();
@@ -8888,7 +8884,7 @@ impl App {
         // Capture the canonical source before moving (it won't exist after).
         let auth = crate::authority::current();
         let src_canon = auth.canonicalize(src).unwrap_or_else(|_| src.to_path_buf());
-        let is_dir = src.is_dir();
+        let is_dir = auth.is_dir(src);
         let res = if cut {
             auth.move_path(src, dest)
         } else {
@@ -9022,20 +9018,6 @@ impl App {
         self.unsaved_discarded.clear();
     }
 
-    /// Quit, prompting for each tab that has unsaved changes first.
-    fn request_quit(&mut self) {
-        self.forget_unsaved_walk();
-        if let Some(idx) = self.first_dirty_tab() {
-            self.editor.active = idx;
-            self.unsaved = Some(UnsavedPrompt {
-                mode: UnsavedMode::Quit,
-                name: self.active_tab_name(),
-            });
-        } else {
-            self.flags.insert(AppFlags::SHOULD_QUIT);
-        }
-    }
-
     /// Do `then`, which closes every tab, after asking about each dirty one
     /// as quitting does. Cancel leaves the tabs and the workspace as they are.
     fn ask_unsaved_before(&mut self, then: AfterUnsaved) {
@@ -9078,22 +9060,6 @@ impl App {
             Some(AfterUnsaved::SwitchWorkspace(path)) => self.switch_workspace(&path, &[]),
             Some(AfterUnsaved::OpenWorkspace(path)) => self.workspace_open(&path),
             Some(AfterUnsaved::EnterRemote(connected)) => self.enter_remote(*connected),
-        }
-    }
-
-    /// After a dirty tab is resolved during the walk, move on to the next one
-    /// (or, when none remain, quit or do what the walk was for).
-    fn advance_quit(&mut self) {
-        if let Some(idx) = self.first_dirty_tab() {
-            self.editor.active = idx;
-            let name = self.active_tab_name();
-            if let Some(u) = self.unsaved.as_mut() {
-                u.name = name;
-            }
-        } else {
-            self.unsaved = None;
-            let then = self.after_unsaved.take();
-            self.finish_unsaved_walk(then);
         }
     }
 
@@ -9198,6 +9164,7 @@ impl App {
             || self.jupyter_confirm_key(key)
             || self.hot_exit_confirm_key(key)
             || self.crash_confirm_key(key)
+            || self.quit_confirm_key(key)
             || self.emacs_lock_confirm_key(key)
             || self.save_as_confirm_key(key)
             || self.grid_export_confirm_key(key)
@@ -15007,6 +14974,8 @@ impl App {
         // Anything not listed is treated as mutating (default-deny).
         const READ_ONLY_SAFE: &[&str] = &[
             "edit.copy",
+            "edit.copy_location",
+            "edit.copy_with_location",
             "edit.find",
             "edit.find_next",
             "edit.find_prev",

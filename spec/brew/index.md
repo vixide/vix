@@ -56,20 +56,26 @@ always show the qualified name next to the bare one for this reason.
 `dist-workspace.toml`'s `publish-jobs` runs `./publish-homebrew`
 (`.github/workflows/publish-homebrew.yml`) instead of dist's built-in
 `homebrew` job, after `host` has created the GitHub Release, under the same
-prerelease condition as the other publish jobs. It has three jobs:
+prerelease condition as the other publish jobs. It has four jobs:
 
 1. **`macos-apps`** (`macos-latest`) downloads the GUIs' macOS archives,
    runs `scripts/desktop-apps release <tag>`, which builds each app bundle,
    zips it and writes `<file>.sha256` beside it ([casks.md](casks.md)), and
-   uploads the zips and their checksum files to the release;
+   hands them on as a workflow artifact (`contents: read`);
 2. **`linux-appimages`** (a matrix: `ubuntu-22.04` for x86_64,
    `ubuntu-22.04-arm` for aarch64) downloads the GUIs' glibc archives for its
    architecture, fetches the pinned AppImage tools (`scripts/desktop-apps
    tools`, checksum-verified), runs `scripts/desktop-apps appimages <tag>`
-   and uploads the AppImages and their checksum files to the release
+   and hands the AppImages and their checksum files on the same way
    ([casks.md, "Linux"](casks.md#linux));
-3. **`publish-homebrew`** (`macos-latest`, after both, as long as the macOS
-   job succeeded) downloads the release's `vix.rb` (dist still generates the
+3. **`attach-apps`** (`ubuntu-latest`, after both, with whatever they built)
+   attests every file as built by this workflow and uploads it to the release
+   (T1092). Attesting needs an identity token (`id-token: write`), which can
+   also publish to npm, so the jobs that compile third-party code don't get
+   one; `scripts/test-ci` fails for a job that has both, and for an upload that
+   is not attested first;
+4. **`publish-homebrew`** (`macos-latest`, after all three, as long as the macOS
+   job and the upload succeeded) downloads the release's `vix.rb` (dist still generates the
    formula: the terminal app keeps `homebrew` in its installers) and both
    jobs' checksum files, renders the casks (`scripts/desktop-apps casks`),
    checks out the tap with `HOMEBREW_TAP_TOKEN` (see

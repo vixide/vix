@@ -312,7 +312,7 @@ impl App {
             return t.clone();
         }
         let text = match base {
-            GutterBase::Disk => GitBase::utf8(std::fs::read_to_string(path).unwrap_or_default()),
+            GutterBase::Disk => self.base_on_disk(path),
             GutterBase::Index => self.base_of_tab(path, BlobAt::Index),
             GutterBase::Branch(b) => self.base_of_tab(path, BlobAt::Rev(b)),
             _ => GitBase::utf8(""),

@@ -304,8 +304,8 @@
         </ul>
       </details>
       <p class="small-print">
-        3.5.0 is on crates.io (<code>cargo install vix</code>); the installers and
-        packages (Homebrew, npm, the installers) are still 3.1.0, the latest binary release.
+        3.5.0 is out everywhere: the installers, Homebrew, npm, Linux packages and
+        crates.io (<code>cargo install vix</code>).
         The <a href="https://github.com/vixide/vix/blob/main/CHANGELOG.md">changelog</a> lists every change.
       </p>
     {/if}

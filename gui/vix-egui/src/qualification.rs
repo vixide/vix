@@ -158,7 +158,9 @@ fn after_a_crash_the_next_start_offers_the_report() {
     startup::install_crash_reporting();
     let outcome = std::panic::catch_unwind(|| panic!("synthetic qualification crash"));
     assert!(outcome.is_err());
-    let crashes = root.join("data").join("vix").join("crashes");
+    // The App's own answer: on Windows it is under `APPDATA`, not `XDG_DATA_HOME`.
+    let crashes = vix::crash::crashes_dir().unwrap();
+    assert!(crashes.starts_with(&root), "{crashes:?}");
     let saved = vix::crash::reports(&crashes);
     assert_eq!(saved.len(), 1, "{crashes:?}");
 

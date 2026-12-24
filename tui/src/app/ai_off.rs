@@ -37,6 +37,12 @@ impl App {
         debug_assert!(self.ai_panel.is_none());
     }
 
+    /// No agent to ask about before quitting.
+    pub(super) fn working_agents(&self) -> Vec<String> {
+        debug_assert!(self.ai_panel.is_none());
+        Vec::new()
+    }
+
     /// No AI task to drain.
     pub fn poll_ai_replace(&mut self) {
         debug_assert!(self.ai_replace.is_none());

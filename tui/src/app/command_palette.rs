@@ -220,7 +220,7 @@ impl App {
     /// Borrowed when the path is valid UTF-8. `root` is `self.root` as
     /// text, when it is UTF-8: a plain prefix test on it is several times
     /// cheaper than `Path::strip_prefix`, which runs per file per keystroke.
-    fn palette_rel<'a>(&self, path: &'a Path, root: Option<&str>) -> Cow<'a, str> {
+    pub(super) fn palette_rel<'a>(&self, path: &'a Path, root: Option<&str>) -> Cow<'a, str> {
         let rel = self.palette_rel_native(path, root);
         // Windows: subproject scopes and typed queries use `/` (T980).
         if cfg!(windows) && rel.contains('\\') {

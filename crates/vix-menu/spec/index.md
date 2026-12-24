@@ -103,6 +103,8 @@ The optional `ai-agents` feature adds **AI → Agent Conversations…**
 | *— separator —* | | |
 | Cut     | `Ctrl+X` | Cut to clipboard             |
 | Copy    | `Ctrl+C` | Copy to clipboard            |
+| Copy Location | | Copy `path:line` or `path:start-end` (`crates/vix-editor/spec/copy-location/index.md`) |
+| Copy with Location | | The same, then the selected text in a code block |
 | Paste   | `Ctrl+V` | Paste from clipboard         |
 | Select ▸ | | Submenu of selection commands (below) |
 | Move ▸  | | Submenu of line-move commands (below) |

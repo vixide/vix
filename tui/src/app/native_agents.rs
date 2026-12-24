@@ -734,7 +734,7 @@ impl App {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use crate::app::cov4::{app_at, code, temp};
     use std::path::Path;
@@ -742,7 +742,7 @@ mod tests {
 
     /// Tick the app every 10 ms until `ready`, for up to 30 s: the gate
     /// runs many test binaries at once.
-    fn wait(app: &mut App, what: &str, ready: impl Fn(&NativePanel) -> bool) {
+    pub(in crate::app) fn wait(app: &mut App, what: &str, ready: impl Fn(&NativePanel) -> bool) {
         let deadline = Instant::now() + Duration::from_secs(30);
         loop {
             app.poll_native_agents_with(|_, _| panic!("unexpected follow-up"));
@@ -768,7 +768,7 @@ mod tests {
     }
 
     /// A trusted workspace with the chooser reachable.
-    fn trusted(name: &str) -> (PathBuf, App) {
+    pub(in crate::app) fn trusted(name: &str) -> (PathBuf, App) {
         let dir = temp(name);
         let mut app = app_at(&dir);
         trust(&mut app);
@@ -789,7 +789,7 @@ mod tests {
     /// A provider or Git child that another test forks inherits the lock
     /// file of a conversation just dropped until it execs, so a reopened one
     /// can briefly read as locked under load: retry that for up to 30 s.
-    fn choose(app: &mut App, row: usize) {
+    pub(in crate::app) fn choose(app: &mut App, row: usize) {
         let locked = t!("status.agent_conversation_locked").to_string();
         let deadline = Instant::now() + Duration::from_secs(30);
         loop {
@@ -807,7 +807,7 @@ mod tests {
     }
 
     /// Send "one\ntwo" to the scripted provider in `mode`.
-    fn send_to_fake(app: &mut App, mode: &str) {
+    pub(in crate::app) fn send_to_fake(app: &mut App, mode: &str) {
         app.on_paste("one\ntwo");
         start_fake(app, mode);
     }

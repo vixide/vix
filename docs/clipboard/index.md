@@ -5,13 +5,20 @@ the process-wide, serialized access point to the system clipboard that every
 other crate copies and pastes through — `vix-editor-core`'s Cut/Copy/Paste
 actions, the Org table rectangle clipboard, the DB result exporter, and so
 on. There is no separate clipboard UI backed by this crate; the user-facing
-surface is the ordinary **Edit → Cut / Copy / Paste** menu items.
+surface is the ordinary **Edit** menu items.
 
 | Menu item | Action ID    | Keybinding |
 | --------- | ------------ | ---------- |
 | Cut       | `edit.cut`   | Ctrl+X     |
 | Copy      | `edit.copy`  | Ctrl+C     |
+| Copy Location | `edit.copy_location` | — |
+| Copy with Location | `edit.copy_with_location` | — |
 | Paste     | `edit.paste` | Ctrl+V     |
+
+**Copy Location** copies where the selection is, as `src/main.rs:3-5`, and
+**Copy with Location** adds the selected text in a code block: handy for a chat,
+an issue or an assistant. Without a selection both take the cursor's line. See
+`crates/vix-editor/spec/copy-location/index.md`.
 
 ## Two guarantees
 

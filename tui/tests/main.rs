@@ -53,6 +53,7 @@ mod docs_crate_graph;
 mod e2e_tmux;
 mod empty_path;
 mod example_scripts;
+mod fs_sites;
 mod i18n_keys;
 mod ide_parity_ledger;
 mod key_hints;

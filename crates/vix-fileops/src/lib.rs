@@ -15,6 +15,8 @@
     )
 )]
 
+mod copy_name;
+pub use copy_name::{unique_copy_name, unique_copy_name_by};
 pub mod dir_edit;
 /// Save-failure injection for tests (T865): see the `fault-injection` feature.
 #[cfg(any(test, feature = "fault-injection"))]
@@ -1328,36 +1330,6 @@ fn write_private_temp_in(
 /// forbids (RCA-INT-4).
 fn add_or(a: u64, b: u64, fallback: u64) -> u64 {
     a.checked_add(b).unwrap_or(fallback)
-}
-
-/// A name in `dir` derived from `original` that doesn't yet exist, appending
-/// " copy", " copy 2", … before the extension. Used for same-directory copies.
-///
-/// Returns `None` only if every one of the four billion numbered names is
-/// taken: no existing name is ever handed back.
-#[must_use]
-pub fn unique_copy_name(dir: &Path, original: &Path) -> Option<PathBuf> {
-    let stem = original
-        .file_stem()
-        .map_or_default(|s| s.to_string_lossy().into_owned());
-    let ext = original
-        .extension()
-        .map(|e| e.to_string_lossy().into_owned());
-
-    let named = |suffix: &str| match &ext {
-        Some(e) => dir.join(format!("{stem}{suffix}.{e}")),
-        None => dir.join(format!("{stem}{suffix}")),
-    };
-    // " copy", " copy 2", " copy 3", ...: the first that is free.
-    (1_u32..=u32::MAX)
-        .map(|n| {
-            if n == 1 {
-                named(" copy")
-            } else {
-                named(&format!(" copy {n}"))
-            }
-        })
-        .find(|candidate| !candidate.exists())
 }
 
 /// Whether `path` exists but this user can't write it (T572). The metadata

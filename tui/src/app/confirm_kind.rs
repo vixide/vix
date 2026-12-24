@@ -84,4 +84,7 @@ pub enum ConfirmKind {
     /// Replace [`Confirm::paths`] (one file), which exists, with the rows
     /// Export Selected Rows is writing (T1052).
     GridExportOverwrite,
+    /// Quit although an agent has a turn running or waits for an answer
+    /// (T1083); the message names it.
+    QuitWhileAgentWorks,
 }

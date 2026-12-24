@@ -129,6 +129,9 @@ else bad "dist config runs the gate as a local-artifacts job (host needs it)"; f
 block_has "the shared gate workflow runs release-verify" $gh/release-gate.yml release-gate "scripts/ci release-verify"
 block_has "...with the signers from the secret" $gh/release-gate.yml release-gate "secrets.VIX_ALLOWED_SIGNERS"
 block_lacks "...and is never advisory" $gh/release-gate.yml release-gate "VIX_VERIFY_REQUIRED"
+block_has "...and refuses a release whose plan GitHub withheld (T1089)" $gh/release-gate.yml release-gate "if: github.workflow == 'Release' && inputs.plan == ''"
+if grep -qx 'name: Release' $gh/release.yml; then ok "release.yml: carries the name that guard tests for"; else bad "release.yml: carries the name that guard tests for"; fi
+block_has "release.yml: the gate gets dist's plan" $gh/release.yml custom-release-gate 'plan: ${{ needs.plan.outputs.val }}'
 block_has "release.yml: the gate job calls the shared workflow" $gh/release.yml custom-release-gate "uses: ./.github/workflows/release-gate.yml"
 block_has "release.yml: host (creates the Release) needs the gate" $gh/release.yml host "- custom-release-gate"
 block_has "release.yml: host refuses a failed gate" $gh/release.yml host "needs.custom-release-gate.result == 'success'"
@@ -157,9 +160,9 @@ done
 block_lacks "linux-packages.yml: the package build never sees the packages-repo token (T669)" $gh/linux-packages.yml linux-packages "VIX_PACKAGES_TOKEN"
 block_has "linux-packages.yml: the repositories come after the upload (T669)" $gh/linux-packages.yml package-repos "needs: linux-packages"
 block_has "linux-packages.yml: ...and only read the release" $gh/linux-packages.yml package-repos "contents: read"
-block_has "publish-homebrew.yml: the macOS uploads need the gate" $gh/publish-homebrew.yml macos-apps "needs: release-gate"
-block_has "publish-homebrew.yml: the Linux AppImage uploads need the gate" $gh/publish-homebrew.yml linux-appimages "needs: release-gate"
-block_has "publish-homebrew.yml: the tap push needs both build jobs" $gh/publish-homebrew.yml publish-homebrew "needs: \[macos-apps, linux-appimages\]"
+block_has "publish-homebrew.yml: the macOS build needs the gate" $gh/publish-homebrew.yml macos-apps "needs: release-gate"
+block_has "publish-homebrew.yml: the Linux AppImage build needs the gate" $gh/publish-homebrew.yml linux-appimages "needs: release-gate"
+block_has "publish-homebrew.yml: the tap push needs both build jobs and the upload" $gh/publish-homebrew.yml publish-homebrew "needs: \[macos-apps, linux-appimages, attach-apps\]"
 for j in macos-apps linux-appimages; do
 	block_lacks "publish-homebrew.yml: $j never sees the tap token" $gh/publish-homebrew.yml "$j" "HOMEBREW_TAP_TOKEN"
 done
@@ -189,6 +192,52 @@ for f in "$gh"/*.yml .forgejo/workflows/*.yml .gitlab-ci.yml; do
 	else
 		ok "$f: only called (its caller is gated)"
 	fi
+done
+
+echo "== files added to a release are attested first (T1092)"
+# upload_problems FILE: one line per job of the workflow that runs
+# `gh release upload` without attesting first, without the permissions that
+# needs, or while compiling (an identity token can publish to npm, so no job
+# that runs third-party build code may hold one).
+upload_problems() {
+	for job in $(awk '/^jobs:/ { p = 1; next } p && /^  [A-Za-z0-9_-]+:[ ]*$/ { sub(/:.*/, ""); print $1 }' "$1"); do
+		block=$(job_block "$1" "$job")
+		if printf '%s\n' "$block" | grep -q 'gh release upload'; then
+			printf '%s\n' "$block" | awk '/uses: actions\/attest@/ { a = 1 } /gh release upload/ && !a { bad = 1 } END { exit bad }' ||
+				echo "$job uploads files it has not attested"
+			for p in 'attestations: write' 'contents: write' 'id-token: write'; do
+				printf '%s\n' "$block" | grep -q "^      $p" || echo "$job uploads without the permission $p"
+			done
+		fi
+		if printf '%s\n' "$block" | grep -q 'id-token: write' &&
+			printf '%s\n' "$block" | grep -qE 'rust-toolchain|cargo (build|install)|scripts/desktop-apps (release|appimages|archives)'; then
+			echo "$job compiles while it holds an identity token"
+		fi
+	done
+}
+for w in "$gh"/*.yml; do
+	[ "$w" = "$gh/release.yml" ] && continue
+	found=$(upload_problems "$w")
+	if [ -n "$found" ]; then
+		bad "$w: attested uploads"
+		printf '%s\n' "$found" | sed 's/^/       /'
+	elif grep -v '^[[:space:]]*#' "$w" | grep -q 'gh release upload'; then
+		ok "$w: attests what it uploads, in a job that compiles nothing"
+	fi
+done
+# The check itself: each fault is seen.
+sed '/uses: actions\/attest@/d' "$gh/release-minimal.yml" >"$work/upload.yml"
+if upload_problems "$work/upload.yml" | grep -q 'not attested'; then ok "an upload that is not attested is caught"; else bad "an upload that is not attested is caught"; fi
+sed '/id-token: write/d' "$gh/release-minimal.yml" >"$work/upload.yml"
+if upload_problems "$work/upload.yml" | grep -q 'permission id-token'; then ok "a missing permission is caught"; else bad "a missing permission is caught"; fi
+sed 's/scripts\/check-static-binary/cargo build; id-token: write/' "$gh/release-minimal.yml" >"$work/upload.yml"
+if upload_problems "$work/upload.yml" | grep -q 'build compiles'; then ok "a compiling job with an identity token is caught"; else bad "a compiling job with an identity token is caught"; fi
+# A called workflow gets no more than its caller grants, or the whole release
+# fails to start.
+for j in custom-publish-homebrew custom-linux-packages; do
+	for p in attestations contents id-token; do
+		block_has "release.yml: $j may write $p" $gh/release.yml "$j" "\"$p\": \"write\""
+	done
 done
 
 echo "== third-party actions are pinned to commits (T1066)"

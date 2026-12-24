@@ -298,11 +298,12 @@ impl Addition {
     /// there.
     #[must_use]
     pub fn used_in(&self, root: &Path) -> bool {
+        let disk = vix_authority::current();
         self.markers.iter().any(|m| match m {
-            Marker::File(name) => root.join(name).is_file(),
-            Marker::Table(name, table) => {
-                std::fs::read_to_string(root.join(name)).is_ok_and(|text| has_table(&text, table))
-            }
+            Marker::File(name) => disk.is_file(&root.join(name)),
+            Marker::Table(name, table) => disk
+                .read_to_string(&root.join(name))
+                .is_ok_and(|text| has_table(&text, table)),
         })
     }
 

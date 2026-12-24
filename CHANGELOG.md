@@ -6,6 +6,22 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Added: quitting while an AI agent is working, or waiting for your answer, asks first and names the agent; staying is the default. A second `Ctrl+Q`, or closing the window again, quits (T1083).
+- Added: **Edit → Copy Location** copies where the selection is, as `src/main.rs:3-5`, and **Edit → Copy with Location** adds the selected text in a code block, ready for a chat, an issue or an assistant (T1084).
+- Fixed: in a remote workspace, cleaning up files before a commit could rewrite a file of the same path on your own computer instead of the remote one, and pasting a copy of a file into its own folder could overwrite an existing remote "copy". Both now look only at the remote side. So do the change gutter against the file on disk, the merge editor and an image saved beside an Org file (T1081).
+- Fixed: opening another project kept the previous project's environment (`.venv`, direnv, mise) active, and left a running agent working in the old folder. The environment is now resolved again and the agent stops (T1094).
+- Changed: in a remote workspace, coding agents (ACP) no longer start, since they would work on a local folder of the same path; no local project environment is shown; and language servers are told about files changed on the remote side, not on your computer (T1094).
+- Added (library): `vix_lsp_core::file_ops::WatchSnapshot::from_files`, and `SCAN_SKIP` is public (T1094).
+- Fixed: the change gutter against the file on disk marked every line of a file that is not UTF-8 as added (T1081).
+- Fixed: a copy of a file is no longer written through a dangling link that has the name of the copy (T1081).
+- Added (library): `vix_fileops::unique_copy_name_by` (T1081).
+- Security: the desktop app bundles, AppImages, Linux packages and minimal archives of the next release carry a build attestation too, checked with `gh attestation verify` (T1092).
+- Contributors: `tui/tests/fs_sites.rs` fails for a new call that reads or writes this machine's disk directly instead of going through the workspace's authority (T1081).
+- Contributors: a release whose build plan GitHub withholds now fails instead of publishing a release with no files, and `scripts/check-docs` refuses release notes that GitHub would take for a secret, which is what emptied the first 3.5.0 release (T1089).
+- Contributors: `VIX_SEMVER_BASELINE_TAG=X.Y.Z scripts/check` compares the public API with that release tag instead of crates.io, for the two days in which cargo refuses our own new crates (T1093).
+- Contributors: `scripts/test-one -p CRATE FILTER...` runs the matching tests and fails when there are none; `cargo test` calls that a pass (T1086).
+- Fixed: `scripts/verify-release` no longer refuses a genuine Linux package, app bundle or minimal build because it has no build attestation; it says so and goes on, as documented (T1091).
+
 ## [3.5.0] - 2026-12-24
 
 A security release: update if you open folders that came from someone else.
@@ -24,7 +40,7 @@ installing 3.3.0; 3.5.0 has everything listed under 3.4.0 as well.
 - Fixed: **Org → Roam → Graph** builds in linear time: each node's id was found by searching every node, so 4,000 nodes took 71 ms where they now take 8 ms.
 
 - Docs: the VS Code guide no longer says Move Line Up/Down has no key: `Alt+Up` and `Alt+Down` move the line in every keymap, the VS Code ones included, and the VS Code migration ledger now marks them the same as VS Code, with a test under both VS Code keymaps.
-- Fixed: database connect errors now redact secret URL query parameters (`?password=`, `?sslpassword=`, tokens, and percent-decoded forms) as well as authority passwords, `Session`'s `Debug` output omits its URL, and remote `production` `PostgreSQL`/`MySQL` connections warn when TLS does not verify the server hostname (`verify-full` / `VERIFY_IDENTITY`) without blocking local or SSH-tunneled workflows (T1076).
+- Fixed: database connect errors now redact secret URL query parameters (`password`, `sslpassword`, tokens, and percent-decoded forms) as well as authority passwords, `Session`'s `Debug` output omits its URL, and remote `production` `PostgreSQL`/`MySQL` connections warn when TLS does not verify the server hostname (`verify-full` / `VERIFY_IDENTITY`) without blocking local or SSH-tunneled workflows (T1076).
 
 - Fixed: **Tools → Notes → Notes Health Check** and **Note Backlinks** stay fast in a large notes folder: over 8,000 notes the check took about 17 s, now about 50 ms. Each link was resolved by searching every note's name, and the orphan check asked every note whether any other note linked to it; the notes are now indexed by name once.
 - Contributors: `scripts/check-shell` (`scripts/check` and `scripts/ci shellcheck` on all three forges) runs `shellcheck -x --severity=warning` across every shell script in `scripts/` and `bin/`, with seven warnings fixed and a self-test in `scripts/test-check-shell` (T1078).

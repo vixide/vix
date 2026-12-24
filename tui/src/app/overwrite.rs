@@ -14,6 +14,15 @@ impl App {
         true
     }
 
+    /// Whether one of Cowork's terminal-sharing questions is open: the
+    /// `CoworkConfirm` overlay.
+    pub(super) fn cowork_question_open(&self) -> bool {
+        matches!(
+            self.confirm.as_ref().map(|c| c.kind),
+            Some(ConfirmKind::CoworkShareTerminal | ConfirmKind::CoworkTerminalInput)
+        )
+    }
+
     /// Whether Export Selected Rows is asking for a path or whether to
     /// replace a file (T1052): the `GridQuestion` overlay, drawn over the
     /// grid it was asked from.

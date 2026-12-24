@@ -75,7 +75,7 @@ impl DirEditConfirm {
                 }
                 Step::Rename { from, to } => {
                     let old = dir.join(from);
-                    let is_dir = old.is_dir();
+                    let is_dir = crate::authority::current().is_dir(&old);
                     (
                         FileOp::Rename,
                         FileOpItem::renamed(&old, &dir.join(to), is_dir),

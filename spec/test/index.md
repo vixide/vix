@@ -14,7 +14,7 @@ no sleeps, no screen scraping.
 | **Integration** | `tui/tests/integration/main.rs` | A real `App`: keys in, state out. Menus, actions, keymaps, overlays, files | `cargo test` |
 | **Acceptance** | `tui/tests/integration/acceptance.rs`, and the tests [`spec/acceptance`](../acceptance/index.md) names | One named test per cross-feature promise (a tab one feature makes for another, one action reached by several routes, work kept across a restart), linked from both owning specs; `tui/tests/acceptance_links.rs` checks the table, the tests and the links agree (T813) | `cargo test` |
 | **Snapshot** | `tui/tests/snapshots.rs` | Golden text screens — the actual rendered frame, not just state, for scenarios where the layout itself is the thing being tested; and golden style maps of a few screens, the TUI's visual regression (colors and text attributes, see [Visual regression](#visual-regression-t831)) | `cargo test` |
-| **Repo invariants** | `tui/tests/i18n_keys.rs`, `tui/tests/code_lints.rs`, `tui/tests/spawn_sites.rs`, `tui/tests/blocking_calls.rs`, `tui/tests/secret_scan.rs` | Facts about the repository itself — every `t!` key exists, every call fills exactly the `%{name}` placeholders its string declares, every catalog entry has an `en` fallback | `cargo test` |
+| **Repo invariants** | `tui/tests/i18n_keys.rs`, `tui/tests/code_lints.rs`, `tui/tests/spawn_sites.rs`, `tui/tests/fs_sites.rs`, `tui/tests/blocking_calls.rs`, `tui/tests/secret_scan.rs` | Facts about the repository itself — every `t!` key exists, every call fills exactly the `%{name}` placeholders its string declares, every catalog entry has an `en` fallback | `cargo test` |
 | **Action sweep** | `tui/tests/action_sweep.rs` | Every action id the dispatch scan finds (`vix_action_catalog::dispatch_scan`) runs once on a fresh `App`, its frame drawn wide and narrow, then any prompt it opened answered (`sweep`, Enter), then poked (hover, click and scroll over a grid of points, the navigation keys), then Enter on whatever is highlighted and Esc pressed twice — no panic, no hang. Runs in a sandbox like the chaos monkey (a `PATH` holding only a link to `git` and a fake `docker` that prints canned JSON listings with shell built-ins, a throwaway `HOME` and git config, no `SHELL`) over a workspace that is a throwaway repository with history, a branch, a stash and a change but no remote, re-executing its own test binary, killed after 10 minutes with the action it was on named. It is the cheapest way to draw every overlay under test and coverage | `cargo test` |
 | **Keymap sweep** | `tui/tests/action_sweep.rs` | Every keymap (`vix_keymap_model::KEYMAPS`) fed `C-x` and `C-c` with each letter (plain and Ctrl), the Space leader with each letter, plain letters in normal mode and a few Vim `:` commands, drawing after each; same sandbox, a fresh `App` after a quit | `cargo test` |
 | **Undo sweep** (T1026) | `tui/tests/undo_sweep.rs` | Every dispatchable action runs, in the action sweep's sandbox, on `main.rs` with a selection and with two carets (and each `org.` action on `todo.org` too); when it changed the active buffer, one Undo must restore the text exactly and one Redo the edited text. Exceptions go in its `KNOWN` list with a reason, and an entry that now passes fails the test, so the list only shrinks; a new editing action is covered as soon as it is dispatched. Found Org's toggle checkbox and cycle TODO taking two undo steps (the line, then the statistics cookies) | `cargo test` |
@@ -775,9 +775,10 @@ the same size.
 | `tui/src/app/hot_exit.rs` | `fs::read(` | 1 | The file on disk, to diff it with an interrupted save's copy | 0.13 ms per MiB read | Stays: the user asked for the diff. |
 | `tui/src/app/hl7.rs` | `fs::read(` | 1 | The HL7 TLS settings' PEM files, when a message is sent | 0.28 ms (4 KiB) | Stays: a few small files per send. |
 | `tui/src/app/im.rs` | `fs::write(` | 1 | Rewriting one IM history file | 0.24 ms for 1 MiB | Stays: small, after an edit the user made. |
-| `tui/src/app/jupyter/results.rs` | `fs::write(` | 2 | Writing a Jupyter image to show it or to save it beside an Org file | 0.24 ms per MiB | Stays: images are size-capped. |
+| `tui/src/app/jupyter/results.rs` | `fs::write(` | 1 | Writing a Jupyter image to show it | 0.24 ms per MiB | Stays: images are size-capped. |
+| `tui/src/app/jupyter/results.rs` | `disk.write_atomic(` | 1 | Saving a Jupyter image beside an Org file, through the authority (T1081) | not measured as an atomic write | Stays: images are size-capped. |
 | `tui/src/app/notebook.rs` | `fs::write(` | 1 | Writing a notebook output image to show it | 0.24 ms per MiB | Stays: as above. |
-| `tui/src/app/commit_cleanup.rs` | `fs::write(` | 1 | Cleanup before commit (T938, off by default) writing each cleaned staged file, between a `git status`, a `git add` per changed file and Prettier when configured ([git panel](../../crates/vix-git/spec/git-panel/index.md#cleanup-before-commit-t938)) | 0.24 ms per MiB written (the `fs::write` figure above); the git and Prettier runs around it were not measured | Stays: opt-in, and the user started the commit and waits for it, as for the Git menu commands; the language-server steps already wait without blocking. |
+| `tui/src/app/commit_cleanup.rs` | `disk.write_atomic(` | 1 | Cleanup before commit (T938, off by default) writing each cleaned staged file through the authority (T1081), between a `git status`, a `git add` per changed file and Prettier when configured ([git panel](../../crates/vix-git/spec/git-panel/index.md#cleanup-before-commit-t938)) | 0.24 ms per MiB for a plain write (the `fs::write` figure above), not measured as an atomic one; the git and Prettier runs around it were not measured | Stays: opt-in, and the user started the commit and waits for it, as for the Git menu commands; the language-server steps already wait without blocking. |
 | `tui/src/app/picker_panels.rs` | `fs::write(` | 1 | **Save theme** writing the theme's JSON | 0.09 ms (4 KiB) | Stays: one small file. |
 | `tui/src/app/tutor.rs` | `fs::write(` | 2 | The tutorial writing its chapters to a temporary folder | 0.09 ms per chapter | Stays: small files, once. |
 | `tui/src/stall.rs` | `append(&path, &stall.line(` | 1 | The stall record's one line (T921) | 0.09 ms | Stays: only after an input already stalled. |
@@ -861,6 +862,17 @@ test file by this page as well. Run it before changing code and put its output
 in a worktree agent's brief
 ([`agents/workflow.md`](../../agents/workflow.md#briefing-a-worktree-agent)).
 `scripts/test-notes` tests it in a scratch repository.
+
+### A filter that matches nothing fails (T1086)
+
+`cargo test -p x typo` ends with success and 0 tests, which reads as a pass,
+above all to an agent. `scripts/test-one [cargo flags] FILTER...` runs the tests
+whose names contain any of the filters, prints compile errors, failures and one
+summary line, and exits with `cargo`'s status when it fails, with 1 when no test
+ran (ignored tests do not count) and with 2 without a filter. The closest-check
+table and the agent brief in [`agents/workflow.md`](../../agents/workflow.md) use
+it, and `scripts/check-docs` checks the filters written there as it does for
+`cargo test`. `scripts/test-test-one` tests it on canned output.
 
 ### Every test a spec names exists (T920)
 

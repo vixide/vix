@@ -568,9 +568,22 @@ semver_try() {
 # Run cargo-semver-checks on the whole workspace (minus the crates that have no
 # release yet) or, with --scope changed, only on the changed crates and their
 # dependents. The baselines (published releases never change) live in a
-# persistent target so they are built once, not every run.
+# persistent target so they are built once, not every run. With
+# VIX_SEMVER_BASELINE_TAG=X.Y.Z the baseline is built from that release tag
+# instead: for the days when cargo's minimum publish age refuses our own newest
+# release (T1093).
 semver_run() {
 	mkdir -p "$semver_target"
+	semver_baseline=""
+	if [ -n "${VIX_SEMVER_BASELINE_TAG:-}" ]; then
+		if ! echo "$VIX_SEMVER_BASELINE_TAG" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' ||
+			! git rev-parse -q --verify "refs/tags/$VIX_SEMVER_BASELINE_TAG^{commit}" >/dev/null; then
+			echo "    (semver: VIX_SEMVER_BASELINE_TAG=$VIX_SEMVER_BASELINE_TAG is not a release tag here)" >&2
+			return 1
+		fi
+		echo "    (semver: the baseline is the Git tag $VIX_SEMVER_BASELINE_TAG, not crates.io)"
+		semver_baseline="--baseline-rev refs/tags/$VIX_SEMVER_BASELINE_TAG"
+	fi
 	if [ "$scope_mode" = changed ]; then
 		flags=$(scoped_flags)
 		if [ "$flags" = ALL ] || [ -z "$flags" ]; then
@@ -580,7 +593,7 @@ semver_run() {
 				return 0
 			}
 			# shellcheck disable=SC2086 # a word list of --exclude flags
-			semver_try --workspace $semver_excludes
+			semver_try --workspace $semver_excludes $semver_baseline
 		else
 			keep=""
 			for w in $flags; do
@@ -592,7 +605,7 @@ semver_run() {
 			done
 			if [ -n "$keep" ]; then
 				# shellcheck disable=SC2086 # $keep is a word list of --package flags
-				semver_try $keep
+				semver_try $keep $semver_baseline
 			else
 				echo "    (scope changed: only crates without a release changed -- semver skipped)"
 				step_skip "scope changed: only crates without a release changed"
@@ -600,7 +613,7 @@ semver_run() {
 		fi
 	else
 		# shellcheck disable=SC2086 # a word list of --exclude flags
-			semver_try --workspace $semver_excludes
+			semver_try --workspace $semver_excludes $semver_baseline
 	fi
 }
 
@@ -896,6 +909,10 @@ if in_tier push; then
 
 	step_begin "scripts/test-notes (T1000)" test-notes
 	sh "$(dirname "$0")/test-notes"
+	step_end
+
+	step_begin "scripts/test-test-one (T1086)" test-test-one
+	sh "$(dirname "$0")/test-test-one"
 	step_end
 
 	step_begin "scripts/test-publish (T971)" test-publish

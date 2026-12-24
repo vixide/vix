@@ -211,9 +211,9 @@ elif command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
 		if gh attestation verify "$d/$name" --repo "$repo" >"$work/att" 2>&1; then
 			echo "ok  $name  attested by $repo (gh attestation verify)"
 			attested=$((attested + 1))
-		elif grep -qi 'no attestations' "$work/att"; then
+		elif grep -qiE 'no attestations|HTTP 404: Not Found \(https://[^ ]*/attestations/' "$work/att"; then
 			[ "$require_att" = 0 ] || fail "$name has no attestation in $repo (--require-attestation)"
-			echo "--  $name  no attestation in $repo (a release before attestations, T1065)"
+			echo "--  $name  no attestation in $repo (an older release, or a file added after the build)"
 			unattested=$((unattested + 1))
 		else
 			sed 's/^/    /' "$work/att" >&2

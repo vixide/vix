@@ -143,7 +143,8 @@ impl App {
             return;
         }
         // Not text (binary, or not UTF-8), or gone: nothing to clean.
-        let Ok(before) = std::fs::read_to_string(&path) else {
+        let disk = crate::authority::current();
+        let Ok(before) = disk.read_to_string(&path) else {
             return;
         };
         let (mut text, _) = crate::textops::cleanup::cleanup(&before);
@@ -158,7 +159,7 @@ impl App {
             }
         }
         if text != before {
-            if let Err(e) = std::fs::write(&path, &text) {
+            if let Err(e) = disk.write_atomic(&path, text.as_bytes()) {
                 self.commit_cleanup_failed(rel, &e.to_string());
                 return;
             }
@@ -181,7 +182,7 @@ impl App {
 
     /// The index of the tab holding `path`, if one does.
     fn tab_for_path(&self, path: &Path) -> Option<usize> {
-        let canonical = dunce::canonicalize(path).ok();
+        let canonical = crate::authority::current().canonicalize(path).ok();
         self.editor.tabs.iter().position(|t| {
             t.path
                 .as_deref()
@@ -341,7 +342,7 @@ impl App {
             let active = std::mem::replace(&mut self.editor.active, idx);
             let written = self.write_active_to_disk();
             self.editor.active = active;
-            let now = std::fs::read_to_string(&file.path).ok();
+            let now = crate::authority::current().read_to_string(&file.path).ok();
             if written
                 && now.as_deref() != Some(file.before.as_str())
                 && self.restage(&file.rel)

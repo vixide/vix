@@ -1,0 +1,133 @@
+#!/bin/sh
+# Tests for scripts/test-one (T1086).
+#
+#     scripts/test-test-one
+#
+# A stub `cargo` prints canned output, so nothing is compiled. Uses a private
+# temporary directory removed on exit. Never modifies the repository.
+set -u
+
+src=$(cd "$(dirname "$0")" && pwd)
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+fails=0
+checks=0
+ok() {
+	checks=$((checks + 1))
+	echo "  ok   $1"
+}
+bad() {
+	checks=$((checks + 1))
+	fails=$((fails + 1))
+	echo "  FAIL $1"
+	sed 's/^/       /' "$work/out"
+}
+# expect STATUS NAME ARG...: run test-one on the canned output.
+expect() {
+	want=$1
+	name=$2
+	shift 2
+	PATH="$work/bin:$PATH" STUB="$work" sh "$src/test-one" "$@" >"$work/out" 2>&1
+	got=$?
+	if [ "$got" = "$want" ]; then ok "$name"; else bad "$name (exit $got, wanted $want)"; fi
+}
+has() {
+	if grep -qF -- "$1" "$work/out"; then ok "...says '$1'"; else bad "...says '$1'"; fi
+}
+lacks() {
+	if grep -qF -- "$1" "$work/out"; then bad "...leaves out '$1'"; else ok "...leaves out '$1'"; fi
+}
+# canned STATUS: the stub's next output (stdin) and exit status.
+canned() {
+	cat >"$work/canned"
+	echo "$1" >"$work/exit"
+}
+
+mkdir "$work/bin"
+# shellcheck disable=SC2016 # expanded by the stub
+printf '#!/bin/sh\necho "$*" >"$STUB/args"\ncat "$STUB/canned"\nexit "$(cat "$STUB/exit")"\n' >"$work/bin/cargo"
+chmod +x "$work/bin/cargo"
+
+echo "a pass"
+canned 0 <<'EOF'
+   Compiling x v1.0.0 (/x)
+    Finished `test` profile [unoptimized] target(s) in 1.0s
+     Running unittests src/lib.rs (target/debug/x)
+
+running 2 tests
+test a::one ... ok
+test a::two ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests/main.rs (target/debug/main)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.00s
+EOF
+expect 0 "matching tests that pass" -p x --lib a::
+has "OK: 2 passed, 0 ignored"
+lacks "Compiling"
+lacks "a::one"
+if [ "$(cat "$work/args")" = "test -p x --lib -- a::" ]; then ok "...flags before --, the filter after"; else bad "...flags before --, the filter after: $(cat "$work/args")"; fi
+expect 0 "several filters, a flag after them" one -p x two --test main
+if [ "$(cat "$work/args")" = "test -p x --test main -- one two" ]; then ok "...in cargo's order"; else bad "...in cargo's order: $(cat "$work/args")"; fi
+
+echo "no match"
+canned 0 <<'EOF'
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.00s
+EOF
+expect 1 "a filter that matches nothing fails" -p x typo
+has "FAIL: no test ran for typo (0 ignored)"
+
+echo "only ignored tests"
+canned 0 <<'EOF'
+running 1 test
+test a::slow ... ignored, needs a network
+
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 6 filtered out; finished in 0.00s
+EOF
+expect 1 "only ignored tests fail" -p x slow
+has "(1 ignored)"
+
+echo "a failure"
+canned 101 <<'EOF'
+running 2 tests
+test a::one ... ok
+test a::two ... FAILED
+
+failures:
+
+---- a::two stdout ----
+assertion failed: left == right
+
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+EOF
+expect 101 "a failing test keeps cargo's status" -p x a::
+has "assertion failed: left == right"
+has "FAIL: cargo test ended with 101 (1 passed, 1 failed, 0 ignored)"
+
+echo "a compile error"
+canned 101 <<'EOF'
+   Compiling x v1.0.0 (/x)
+error[E0425]: cannot find value `y` in this scope
+EOF
+expect 101 "a compile error keeps cargo's status" -p x a::
+has "error[E0425]"
+
+echo "arguments"
+expect 2 "no filter is a usage error" -p x --lib
+expect 2 "a flag without its value is a usage error" a:: -p
+expect 2 "a filter with a space is refused" -p x "a b"
+
+echo
+if [ "$fails" -eq 0 ]; then
+	echo "test-test-one: all $checks checks passed"
+else
+	echo "test-test-one: $fails of $checks failed"
+	exit 1
+fi

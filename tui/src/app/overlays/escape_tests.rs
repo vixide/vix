@@ -160,6 +160,13 @@ fn panels() -> Vec<ByHand> {
                 kind: crate::app::ConfirmKind::GridExportOverwrite,
             });
         }),
+        by_hand(OverlayId::QuitQuestion, |a| {
+            a.confirm = Some(crate::app::Confirm {
+                message: String::new(),
+                paths: Vec::new(),
+                kind: crate::app::ConfirmKind::QuitWhileAgentWorks,
+            });
+        }),
         by_hand(OverlayId::CoworkConfirm, |a| {
             a.confirm = Some(crate::app::Confirm {
                 message: String::new(),

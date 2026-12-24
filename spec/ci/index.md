@@ -257,7 +257,7 @@ does and exists on GitHub only; GitLab and Codeberg can call the same job.
   `test-secret-scan-history`, `test-identifier-scan`, `test-ci`, `test-check-linux`,
   `test-check-alpine`, `test-build-linux-packages`,
   `test-build-package-repos`, `test-release-local`, `test-verify-release`,
-  `test-desktop-apps`, `test-clean-room`, `test-check-groups`, `test-check-gui`, `test-run-examples`, `test-smell-ratchet`, `test-notes`, `test-publish`,
+  `test-desktop-apps`, `test-clean-room`, `test-check-groups`, `test-check-gui`, `test-run-examples`, `test-smell-ratchet`, `test-notes`, `test-test-one`, `test-publish`,
   `test-flaky-hunt`, `test-test-impact`, `test-bench-editors`,
   `test-bench-compare`, `test-bench-budgets`, `test-network-capture`; the
   bench ones run the benchmark harnesses on fixture programs and the budget
@@ -338,6 +338,13 @@ environment string (3.1.0's was 188 KB, and every custom job failed with
 plan in its environment: the publish jobs take only
 `fromJSON(inputs.plan).announcement_tag` (`PLAN_TAG`) and `sbom.yml` only the
 releases' artifact names (`PLANNED_ARTIFACTS`).
+The plan can also fail to arrive: GitHub withholds a job output that looks
+like a secret, and `dist`'s `host` job accepts the builds that are then
+skipped, so 3.5.0 was first published with no files. `release-gate.yml`
+therefore fails when the `Release` workflow calls it with an empty plan, which
+stops `host`, and `scripts/check-docs` refuses release notes with a
+credential look-alike. `docs/release` ("When the plan is withheld") has the
+recovery (T1089).
 `dist-workspace.toml`'s `cargo-cyclonedx = true` (T554, tasks.md) makes
 each release also generate and upload a CycloneDX SBOM for downstream
 consumers doing their own supply-chain compliance: one `<package>.cdx.xml`
@@ -649,7 +656,13 @@ failed index query or download, a reset, refused or timed-out connection, a DNS
 or "address not available" error), waiting 20 seconds and then 40
 (`VIX_SEMVER_RETRY_DELAY` sets the first wait), so one bad request does not
 fail a long gate; a semver finding (`--- failure`) fails at once and is never
-retried. `scripts/test-check-groups` covers both. GitHub only for now: it needs network access to crates.io and
+retried. For the first days after a release cargo's minimum publish age refuses
+our own new crates, so the crates.io baseline cannot be built.
+`VIX_SEMVER_BASELINE_TAG=X.Y.Z scripts/check` then builds the baseline from that
+release tag in this repository instead: the same source, the same checks, and
+nothing newer than the age limit is downloaded. Only an existing `X.Y.Z` tag is
+accepted, and the run says which one it used (T1093). `scripts/test-check-groups`
+covers all of this. GitHub only for now: it needs network access to crates.io and
 nothing about it is forge-specific, so GitLab and Codeberg can add it later.
 
 ## GitLab

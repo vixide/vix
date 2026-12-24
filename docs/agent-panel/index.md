@@ -283,7 +283,8 @@ can do through ACP.
 
 ### Starting and stopping
 
-- **AI → Start Agent** starts it, **only in a trusted workspace**; otherwise
+- **AI → Start Agent** starts it, **only in a trusted local workspace** (not a
+  remote one; opening another folder stops it); otherwise
   *"Agent not started: trust this workspace first."* With nothing in
   `ai_agents`: *"No agent configured. Add a command to ai_agents in
   settings."* With several entries it asks *"Start which agent? …"*; type a

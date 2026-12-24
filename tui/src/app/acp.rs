@@ -18,6 +18,8 @@
     )
 )]
 
+mod working;
+
 use crate::geo::Geo;
 use std::collections::{HashMap, VecDeque};
 use std::fmt::Write as _;
@@ -385,22 +387,15 @@ impl App {
         true
     }
 
-    /// Whether an agent process is running (for tests and the status line).
-    #[must_use]
-    pub fn acp_running(&self) -> bool {
-        self.acp.is_some()
-    }
-
     /// Start a configured agent, if the workspace is trusted. One entry in
     /// `ai_agents` starts it directly; several ask which (a number).
     fn acp_start(&mut self) {
         if self.acp.is_some() {
             return;
         }
-        // Trust first: an untrusted workspace never gets a process, whatever
+        // Trust first: an untrusted (or remote) workspace never gets a process, whatever
         // else is wrong with the request.
-        if !self.workspace_trusted() {
-            self.status = t!("status.acp_untrusted").to_string();
+        if !self.acp_allowed() {
             return;
         }
         match self.settings.ai_agents.as_slice() {
@@ -445,8 +440,7 @@ impl App {
         if self.acp.is_some() {
             return;
         }
-        if !self.workspace_trusted() {
-            self.status = t!("status.acp_untrusted").to_string();
+        if !self.acp_allowed() {
             return;
         }
         let Some((command, session)) = self.acp_last_session.clone().or_else(|| {
@@ -472,8 +466,7 @@ impl App {
     /// Callers have already checked [`App::workspace_trusted`]; it is checked
     /// again here so no path can reach the spawn without it.
     fn acp_spawn(&mut self, command: &str, resume: Option<&str>) {
-        if !self.workspace_trusted() {
-            self.status = t!("status.acp_untrusted").to_string();
+        if !self.acp_allowed() {
             return;
         }
         let argv: Vec<String> = command.split_whitespace().map(str::to_string).collect();
@@ -1599,7 +1592,7 @@ mod tests {
 /// events are fed straight to the host, so nothing talks to a real agent.
 #[cfg(test)]
 #[cfg(unix)]
-mod host_tests {
+pub(super) mod host_tests {
     use crate::app::cov4::{app_at, temp};
     use crate::app::{App, PromptKind, Visible};
     use crate::settings::Settings;
@@ -1625,13 +1618,13 @@ mod host_tests {
     }
 
     /// Feed `event` to the running agent as if it had sent it.
-    fn feed(a: &mut App, event: Event) {
+    pub(in crate::app) fn feed(a: &mut App, event: Event) {
         let mut host = a.acp.take().expect("an agent is running");
         a.acp_event(&mut host, event);
         a.acp = Some(host);
     }
 
-    fn started(tag: &str) -> App {
+    pub(in crate::app) fn started(tag: &str) -> App {
         let mut a = agent_app(tag, "sleep 30");
         a.run_action("ai.agent_start");
         assert!(a.acp_running(), "{}", a.status);

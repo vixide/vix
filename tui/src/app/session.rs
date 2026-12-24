@@ -21,6 +21,8 @@
     )
 )]
 
+mod leave;
+
 use crate::app::chooser::ChooserSlot;
 use crate::geo::Geo;
 use std::path::{Path, PathBuf};
@@ -543,6 +545,8 @@ impl App {
             folders.to_vec()
         };
         self.explorer = Explorer::new(new_root.to_path_buf());
+        // Before the language servers start, which inherit it (T1094).
+        self.reload_project_env_quietly();
         self.load_project_settings();
         self.lsp = crate::lsp::Lsp::new(
             self.lsp_allowed(),
@@ -559,19 +563,6 @@ impl App {
         self.restore_bookmarks();
         self.restore_breakpoints();
         self.focus = Focus::Editor;
-    }
-
-    /// Drop what belongs to one project: its cached and recent task
-    /// commands and its breakpoints. The new project's own are read from its
-    /// session entry, so nothing carries over to be saved under it (T964).
-    fn forget_project_state(&mut self) {
-        self.flags.remove(AppFlags::PROJECT_SESSION_LOADED);
-        self.project_command_cache = crate::tasks::lifecycle::LifecycleCommands::default();
-        self.project_history = ProjectHistory::default();
-        self.project_last_command = None;
-        self.project_last_run = None;
-        self.breakpoints.clear();
-        self.dap.set_function_breakpoints(Vec::new());
     }
 
     /// Open the user's settings file in the editor. Saves the current settings
