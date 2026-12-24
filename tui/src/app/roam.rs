@@ -542,22 +542,8 @@ impl App {
             return;
         };
         let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("org");
-        let target = path.with_file_name(format!("{}.{ext}", crate::roam::slugify(&title)));
-        if target == path {
-            return;
-        }
-        match crate::authority::current().rename(&path, &target) {
-            Ok(()) => {
-                self.editor.close_active();
-                self.build_file_index();
-                self.explorer.rebuild();
-                self.open_path(&target, false);
-                self.status = t!("status.node_renamed", path = target.display()).to_string();
-            }
-            Err(e) => self
-                .messages
-                .error(t!("msg.save_failed", error = e).to_string()),
-        }
+        // As File → Rename does: never onto another file, unsaved text kept.
+        self.rename_file(&format!("{}.{ext}", crate::roam::slugify(&title)));
     }
 
     /// Org-node: report `id:` links whose target node no longer exists.

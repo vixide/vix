@@ -245,7 +245,10 @@ TUI), fitted to Vix's persistent sqlx session (`db::session`):
   kept for the same query in the session. `v`
   opens a full-content cell viewer with a JSON pretty-print toggle (`p`), and
   `e` exports the filtered+sorted view as CSV, TSV, JSON, NDJSON, Markdown,
-  or SQL `INSERT`s to a file or the clipboard (module `db::export`). The
+  or SQL `INSERT`s to a file or the clipboard (module `db::export`). Here, in
+  the whole-table export and when saving a migration script, a file that
+  exists (or a folder with something in it) is replaced only by a second Enter
+  in a row (`msg.db_overwrite`, `crates/vix-db/src/keys.rs`, T1099). The
   grid is drawn by the shared grid view ([`vix-data-grid`](../../vix-data-grid/spec/index.md),
   T1028, T1029): cells measured and cut by display width, only the visible
   rows read per frame, the scroll kept in `Browser::grid_view` and mirrored

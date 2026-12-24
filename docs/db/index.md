@@ -153,7 +153,8 @@ Type SQL; multiple statements separated by `;` are fine.
   pretty-printing, **y** copies, **Esc** closes.
 - **e** exports the current view (filter and sort applied): **←/→** choose
   CSV, TSV, JSON, NDJSON, Markdown, or SQL `INSERT`s; **Tab** switches
-  between writing a file and copying to the clipboard; **Enter** exports.
+  between writing a file and copying to the clipboard; **Enter** exports. If
+  the file already exists, Vix asks for **Enter** again before replacing it.
 
 ### Editing a table
 

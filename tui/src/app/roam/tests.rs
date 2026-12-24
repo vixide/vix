@@ -537,7 +537,7 @@ fn renaming_a_file_to_its_title_slug() {
     assert_eq!(app.active_path().unwrap(), target);
     assert_eq!(
         app.status,
-        t!("status.node_renamed", path = target.display()).to_string()
+        t!("status.renamed", path = target.display()).to_string()
     );
     // Already named by its title: nothing happens.
     app.status.clear();
@@ -558,13 +558,41 @@ fn renaming_a_file_to_its_title_slug() {
 }
 
 #[test]
-fn a_rename_onto_a_taken_name_fails_cleanly_or_overwrites_nothing() {
+fn a_rename_onto_a_taken_name_overwrites_nothing() {
     let (d, mut app) = app_with("rename-clash", &[("old.org", "#+title: Clash\n")]);
-    std::fs::create_dir(d.join("clash.org")).unwrap();
-    let before = app.messages.items.len();
+    let taken = d.join("clash.org");
+    std::fs::write(&taken, "mine\n").unwrap();
     app.roam_action("node.rename_by_title");
-    assert_eq!(app.messages.items.len(), before + 1);
+    assert_eq!(std::fs::read_to_string(&taken).unwrap(), "mine\n");
     assert!(d.join("old.org").exists());
+    let status = t!("status.rename_exists", name = taken.display());
+    assert_eq!(app.status, status.to_string());
+}
+
+/// T1098: the rename closed the tab and opened the renamed file again, which
+/// dropped what was not saved.
+#[test]
+fn a_rename_by_title_keeps_unsaved_text() {
+    let (d, mut app) = app_with("rename-dirty", &[("old.org", "body\n")]);
+    let area = app.layout.editor;
+    assert!(app.editor.insert_str("#+title: Fresh\n", area));
+    app.roam_action("node.rename_by_title");
+    assert_eq!(app.active_path().unwrap(), d.join("fresh.org"));
+    assert_eq!(text(&app), "#+title: Fresh\nbody\n");
+    assert!(app.editor.active_tab().unwrap().dirty);
+}
+
+/// T1098: where letter case does not matter, a name differing only in case is
+/// the file itself, not another one.
+#[test]
+fn a_rename_may_change_only_the_letter_case() {
+    let (d, mut app) = app_with("rename-case", &[("Note.org", "#+title: Note\n")]);
+    app.roam_action("node.rename_by_title");
+    let names: Vec<String> = std::fs::read_dir(&d)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(names, ["note.org"]);
 }
 
 #[test]

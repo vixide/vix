@@ -578,7 +578,7 @@ machinery; the rest are org-node's distinctive operations.
 | Extract Subtree to Node | `node.extract_subtree` | Cut the subtree at the cursor into its own file node, leaving an `[[id:…]]` link behind. |
 | Backlinks | `roam.backlinks` | Show linked + unlinked references to the active node. |
 | List Dead Links | `node.dead_links` | Report `[[id:…]]` links whose target ID is not declared by any node. |
-| Rename File by Title | `node.rename_by_title` | Rename the active file to the slug of its `#+title:`. |
+| Rename File by Title | `node.rename_by_title` | Rename the active file to the slug of its `#+title:`, as File → Rename does: a taken name is refused and unsaved text stays (T1098). |
 | Rebuild Cache | `node.reset` | Re-scan the project's nodes (the stateless `org-mem-reset` equivalent). |
 
 *Nodeify* and *Extract Subtree* embody org-node's headline-as-node model;

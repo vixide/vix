@@ -1066,8 +1066,7 @@ impl Browser {
             return;
         };
         let path = dialog.path.trim().to_string();
-        if path.is_empty() {
-            self.message = Some(t!("msg.db_name_required").to_string());
+        if !crate::keys::may_write(&mut self.overwrite, &mut self.message, &path) {
             return;
         }
         let job = Job {
@@ -1637,7 +1636,7 @@ mod browser_tests {
         b.conn.as_mut().unwrap().file = "/some/file.db".into();
         b.table_export.as_mut().unwrap().path = "  ".into();
         press(&mut b, KeyCode::Enter);
-        assert_eq!(b.message, Some(t!("msg.db_name_required").to_string()));
+        assert_eq!(b.message, Some(t!("msg.db_path_required").to_string()));
         b.session = None;
         press(&mut b, KeyCode::Enter);
         assert_eq!(b.message, Some(t!("msg.db_not_connected").to_string()));
