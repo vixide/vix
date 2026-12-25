@@ -120,7 +120,11 @@
   ];
 
   // On main since 3.5.1, from the changelog's [Unreleased] section.
-  const notReleased: { title: string; text: string }[] = [];
+  const notReleased: { title: string; text: string }[] = [
+    { title: 'Rust help with a pinned toolchain', text: 'a project whose own toolchain has no rust-analyzer now uses the one of your stable toolchain, and Vix says so.' },
+    { title: 'Calmer language servers', text: 'while you type, Vix asks rust-analyzer for about half as much: code lenses and diagnostics are refreshed when you pause, not at every key, and a lens no longer blinks.' },
+    { title: 'A faster vix-gpui on macOS', text: 'the desktop app shows its window before it lists the installed fonts: about a third of a second instead of one, on a Mac with thousands of fonts.' }
+  ];
 
   // Their copy is in the message catalog (who.N.heading / who.N.text).
   const audiences = [1, 2, 3, 4] as const;
