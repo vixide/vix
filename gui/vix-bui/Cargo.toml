@@ -28,7 +28,7 @@ ratatui = { workspace = true }
 # Built from C by CMake (`blenderui-sys`). Only FreeType text and SVG icons
 # are enabled: no image/video codecs, no GPU renderer (macOS has none) and no
 # file browser, so the build stays small and Vix links nothing it does not use.
-blenderui = { version = "=0.4.0", default-features = false, features = ["freetype", "svg"] }
+blenderui = { version = "=0.6.0", default-features = false, features = ["freetype", "svg"] }
 # Finds a monospace family, its styles and fallbacks by name, as vix-egui does;
 # BUI itself only takes font bytes (or guesses a file name).
 fontique = { version = "0.13", default-features = false, features = ["system", "fontconfig-dlopen"] }
