@@ -1,13 +1,13 @@
-# Continuous integration for Codeberg (codeberg.org/vixide/vix).
+# Continuous integration for CodeFloe (codefloe.com/vixide/vix).
 #
-# Codeberg runs Forgejo Actions ("Codeberg CI"), which reads workflows from
+# CodeFloe runs Forgejo Actions, which reads workflows from
 # `.forgejo/workflows/` and is broadly GitHub-Actions compatible. Two
 # differences matter here:
 #
-#   * `runs-on: docker` selects Codeberg's shared runner; its default image is
-#     `ghcr.io/catthehacker/ubuntu:act-latest`, a GitHub-runner lookalike with
-#     Node (needed by JavaScript actions) but no Rust toolchain, so we install
-#     Rust with rustup below.
+#   * `runs-on: ubuntu-noble` selects a shared amd64 runner with Ubuntu 24.04
+#     and Node (needed by JavaScript actions) but no Rust toolchain, so we
+#     install Rust with rustup below. `docker`, the label Codeberg used, is an
+#     Alpine image without Node on CodeFloe.
 #   * `uses:` is written as a full URL, because a bare `owner/action` resolves
 #     against the instance's default actions host rather than github.com.
 #
@@ -17,30 +17,23 @@
 #
 #   GitHub    .github/workflows/ci.yml
 #   GitLab    .gitlab-ci.yml
-#   Codeberg  .forgejo/workflows/ci.yml   (this file)
+#   CodeFloe  .forgejo/workflows/ci.yml   (this file)
 #
-# The commands live in scripts/ci (T767); keep the forge glue in step — see spec/ci/index.md. Codeberg's shared runners are a
-# donated, shared resource, so this is one job that does everything rather than
-# several jobs that each recompile the workspace.
+# The commands live in scripts/ci (T767); keep the forge glue in step — see spec/ci/index.md. CodeFloe gives an
+# organization 2,500 free CI minutes a month, so this is one job that does
+# everything rather than several jobs that each recompile the workspace.
 #
-# T762 (spec/local-ci): slimmed to match GitHub. On push/PR this runs the
-# fast gate (fmt, clippy, build, test, examples, doc, generated references,
-# docs checks, binary licenses) and skips it for a docs-only change; the slow
-# feature-combination step (cargo hack --each-feature and friends) and the
-# external-link report run on a weekly schedule, on version tags and on
-# demand. Docs-only changes still get the docs checks (the `docs` job).
+# T1103: for the same reason it runs once a day on `main`, not on every push
+# (GitHub does that), and on pull requests, version tags and demand. The slow
+# feature-combination step (cargo hack --each-feature and friends) runs on tags
+# and on demand; GitHub also runs it weekly. Every push still gets the docs
+# checks and the attestation check (docs.yml).
 
 name: CI
 
 on:
   push:
-    branches: [main]
     tags: ['**[0-9]+.[0-9]+.[0-9]+*']
-    paths-ignore:
-      - "docs/**"
-      - "spec/**"
-      - "agents/**"
-      - "**/*.md"
   pull_request:
     paths-ignore:
       - "docs/**"
@@ -48,8 +41,8 @@ on:
       - "agents/**"
       - "**/*.md"
   schedule:
-    # Weekly, Tuesday 05:00 UTC.
-    - cron: "0 5 * * 2"
+    # Daily, 05:00 UTC.
+    - cron: "0 5 * * *"
   workflow_dispatch:
 
 # Cancel a superseded run on the same ref (the scheduled run has its own group).
@@ -68,7 +61,7 @@ env:
 jobs:
   check:
     name: fmt + build + clippy + test
-    runs-on: docker
+    runs-on: ubuntu-noble
     steps:
       - name: Checkout
         uses: https://code.forgejo.org/actions/checkout@v4
@@ -108,9 +101,9 @@ jobs:
 
       # T587: every Cargo feature combination must keep compiling and passing
       # its own tests (spec/cargo-features/index.md).
-      # Slow (cargo hack builds every feature alone): schedule, tags, dispatch.
+      # Slow (cargo hack builds every feature alone): tags, dispatch.
       - name: feature combinations (T587)
-        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
         run: |
           cargo install cargo-hack --locked
           scripts/ci feature-combos

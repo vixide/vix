@@ -91,7 +91,7 @@ human and AI contributors — read it first. The workspace version is 3.5.1
 
 ## Specification (source of truth)
 
-- [CI/CD](spec/ci/index.md): GitHub, GitLab, and Codeberg pipelines; the local
+- [CI/CD](spec/ci/index.md): GitHub, GitLab, and CodeFloe pipelines; the local
   parity gate (`scripts/check`)
 - [Capability Cargo features](spec/cargo-features/index.md): which
   capabilities a build can leave out, and the opt-in `cowork` feature

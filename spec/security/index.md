@@ -1,7 +1,7 @@
 # Security
 
 Vix keeps a formal security policy in the repo-root
-[`SECURITY.md`](../../SECURITY.md), which GitHub, GitLab and Codeberg each
+[`SECURITY.md`](../../SECURITY.md), which GitHub, GitLab and CodeFloe each
 show as the project's security policy. This spec says what the policy must
 contain and how it stays true.
 
@@ -53,7 +53,7 @@ it adds no step the release process does not already have.
 - A reporting channel is listed only once it works. GitHub's private
   vulnerability reporting is enabled on `vixide/vix` (2026-11-17); check
   with `gh api repos/vixide/vix/private-vulnerability-reporting`. GitLab and
-  Codeberg have no equivalent, so email stays the channel that works
+  CodeFloe have no equivalent, so email stays the channel that works
   everywhere.
 - `docs/contributing-security.md` includes `SECURITY.md` into the book, so
   `SECURITY.md` links other files by absolute URL (the repository on GitHub,

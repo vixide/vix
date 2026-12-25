@@ -11,6 +11,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Fixed: a code lens no longer disappears for a moment, moving the lines below it, each time the language server refreshes it (T1100).
 - Fixed: opening a Rust file with inlay hints on could show "Invalid offset" on the status line and no hints; "content modified" from a server is no longer shown as an error while you type (T1100).
 - Changed: the `vix-gpui` desktop app shows its window sooner on macOS: it no longer lists every installed font first, which took two thirds of a second on a Mac with many fonts (T1102).
+- Changed: Vix's mirror on Codeberg has moved to CodeFloe, https://codefloe.com/vixide/vix (T1103).
 - Added (library): `LspEvent::ServerFromOtherToolchain` in `vix-lsp` (T1101).
 
 ## [3.5.1] - 2026-12-24

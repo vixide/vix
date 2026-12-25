@@ -13,7 +13,7 @@
 # commit is HEAD, since that is what the working tree holds; a failing tier
 # refuses the push. A stamp file in `$(git rev-parse --git-dir)/vix-pre-push.stamp`
 # keyed by `HEAD|tier|dirty_sig` deduplicates multi-mirror pushes (`origin` pushes
-# to four forges, invoking `pre-push` once per URL); `VIX_PRE_PUSH_NO_CACHE=1`
+# to three forges, invoking `pre-push` once per URL); `VIX_PRE_PUSH_NO_CACHE=1`
 # forces a fresh run. Pushing another commit unattested prints that the gate
 # tier was not run.
 #

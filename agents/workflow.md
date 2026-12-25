@@ -113,7 +113,7 @@ mistyped filter a pass (T1086).
 - **One branch per change**, off `main`; merge with `git merge --no-ff` so
   the feature boundary stays in history, then delete the branch. Push only
   when the maintainer asks (`git push origin main` reaches GitHub, GitLab
-  and Codeberg at once).
+  and CodeFloe at once).
 - **Attest before pushing (T761).** `scripts/attest` runs the `full` gate on a
   clean checkout and records a signed note (`refs/notes/vix-gate`) bound to the
   tree. `make hooks` installs a `pre-push` hook that refuses to push `main` or

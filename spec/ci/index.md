@@ -1,6 +1,6 @@
 # Continuous integration and delivery
 
-Vix lives on three forges — GitHub, GitLab, and Codeberg — and `git push`
+Vix lives on three forges — GitHub, GitLab, and CodeFloe — and `git push`
 pushes to all three (`git remote -v` shows the three push URLs). Each forge
 therefore carries its own CI configuration, and all of them enforce the same
 gate: **the bar in [`scripts/check`](../../scripts/check)**.
@@ -82,7 +82,7 @@ See [`spec/test/index.md`](../test/index.md) for how the layers fit together.
 | -------- | --------------------------- | ------------------------------- | ---------------------------------- |
 | GitHub   | `.github/workflows/ci.yml`  | `.github/workflows/release.yml` | `.github/workflows/security.yml`   |
 | GitLab   | `.gitlab-ci.yml`            | `release` stage of the same file | `deny` job of the same file       |
-| Codeberg | `.forgejo/workflows/ci.yml`, `docs.yml` | `.forgejo/workflows/release.yml` | `.forgejo/workflows/security.yml` |
+| CodeFloe | `.forgejo/workflows/ci.yml`, `docs.yml` | `.forgejo/workflows/release.yml` | `.forgejo/workflows/security.yml` |
 
 Since T767 the forge files no longer carry their own command lists: they all
 call the one entrypoint `scripts/ci` (next section). When the gate changes,
@@ -92,7 +92,7 @@ for forge-specific reasons (triggers, runners, tool installation, caching).
 ## One CI entrypoint (T767)
 
 `scripts/ci <job>` is the single definition of what each CI job runs, and
-`scripts/ci list` prints the job names. GitHub, Codeberg and GitLab are thin
+`scripts/ci list` prints the job names. GitHub, CodeFloe and GitLab are thin
 wrappers: check out, install a toolchain or a pinned tool, cache, then call a
 job. This replaces the earlier arrangement in which the same commands were
 deliberately copied into each file, which is a standing risk of drift.
@@ -102,7 +102,7 @@ deliberately copied into each file, which is a standing risk of drift.
 | `fmt`, `clippy`, `build`, `test` | `cargo fmt --check`; pedantic clippy `-D warnings`; build all targets; the tests (nextest plus doc tests when `cargo-nextest` is installed, else `cargo test`) |
 | `examples`, `doc`, `reference-docs`, `man-page`, `licenses` | the headless examples (T505); rustdoc with warnings denied; the generated references and man page are current (T305, T307); the per-binary license check (T648) |
 | `identifiers` | `scripts/identifier-scan`: no tracked file holds a private identifier (T931, [`spec/private-identifiers`](../private-identifiers/index.md)) |
-| `check` | all of the above in order, `identifiers` first: the one Linux job on every push (T762) |
+| `check` | all of the above in order, `identifiers` first: the one Linux job on every push (T762), once a day on CodeFloe (T1103) |
 | `secret-history` | `scripts/secret-scan-history` over every fetched ref: no commit ever added a line that looks like a real secret (T832); refuses a shallow clone. Run by the `secret-history` job of each forge's security workflow, not by `check` |
 | `feature-combos` | every feature combination (T587), run on the schedule and on tags |
 | `docs-check`, `docs-links`, `docs-links-external`, `docs` | `scripts/check-docs`; lychee offline (blocking); lychee http(s) (advisory, marked so by the workflow); the first two together |
@@ -123,14 +123,14 @@ forge-specific or already a single named tool invocation. Moving them behind
 The allowed-signers file is the trust root and is supplied from outside the
 pushed tree: the text of a repository secret or variable
 (`VIX_ALLOWED_SIGNERS_DATA`, exposed from `secrets.VIX_ALLOWED_SIGNERS` on
-GitHub and Codeberg and from the CI/CD variable of the same name on GitLab), or
+GitHub and CodeFloe and from the CI/CD variable of the same name on GitLab), or
 a file path in `VIX_ALLOWED_SIGNERS`. A committed `.allowed_signers` and
 `gpg.ssh.allowedSignersFile` are never consulted, because a push could replace
 them. The job is **advisory first**: unless the variable `VIX_VERIFY_REQUIRED`
 is `1`, a missing secret, a missing notes ref or a failed verification prints
 `WARNING` and exits 0; with it set, each of those fails the job. Switch it to
 required once a few attested pushes have verified cleanly. It runs only for
-pushes (GitHub and Codeberg: `github.event_name == 'push'`; GitLab: the default
+pushes (GitHub and CodeFloe: `github.event_name == 'push'`; GitLab: the default
 branch), because a pull request's merge commit has a tree nobody attested. The
 verifier code (`scripts/ci`, `scripts/attest`) comes from the pushed tree, so
 the real guard is review of changes to those files and branch protection on the
@@ -174,7 +174,7 @@ Where each forge runs it, before the first release-creating or publishing step:
 | GitHub | `container.yml` (tag) | the same; the image build (which pushes by digest) and so the tag merge need it; a manual dry run skips it and pushes nothing |
 | GitHub | `linux-packages.yml` (manual run for a tag) | the same, with the dispatched tag; called from `release.yml` it is skipped (that run's gate passed) |
 | GitHub | `packaging.yml` (after Release, or manual) | the same, with the release version; `render` and so every publish job need it |
-| Codeberg | `.forgejo/workflows/release.yml` | a `release-gate` job; `release` (build + publish) needs it |
+| CodeFloe | `.forgejo/workflows/release.yml` | a `release-gate` job; `release` (build + publish) needs it |
 | GitLab | `release` stage | `release:gate`; `release:build` needs it, then `release:upload` and `release:publish` |
 
 Tagging and publishing still need the maintainer: a tag is pushed only by a
@@ -223,11 +223,11 @@ cost money or, on GitLab, are exhausted. Two tiers:
 
 Every workflow uses `concurrency` with `cancel-in-progress: true`, so a newer
 push to the same ref cancels the superseded run; the scheduled run has its own
-group so it cannot cancel a push to `main`. GitLab and Codeberg follow the
-same split (Codeberg: `ci.yml` skips docs-only changes via `paths-ignore` and
-runs the feature-combination step only on schedule, tags and dispatch;
-`docs.yml` always runs the docs checks). GitLab is unchanged apart from a note
-at the top of `.gitlab-ci.yml`: its pipeline is paused by CI-minute quota
+group so it cannot cancel a push to `main`. CodeFloe runs less
+(T1103): `ci.yml` once a day on `main` and on pull requests, tags and dispatch,
+with the feature-combination step only on the last two; `security.yml` weekly
+and on pull requests; `docs.yml` on every push. GitLab is unchanged apart from a
+note at the top of `.gitlab-ci.yml`: its pipeline is paused by CI-minute quota
 (`ci_quota_exceeded` since 2026-08-29), so a red run there means no quota.
 
 Hosted Windows and macOS are not replaced by anything local: they stay on
@@ -245,7 +245,7 @@ with the pull request's base as `VIX_IMPACT_BASE`; see
 [`spec/test`](../test/index.md#test-impact)): the changed crates and every
 crate depending on them, each with the reason, and the `cargo test` command
 for them. It is a report only (`continue-on-error`), changes nothing the run
-does and exists on GitHub only; GitLab and Codeberg can call the same job.
+does and exists on GitHub only; GitLab and CodeFloe can call the same job.
 
 - **check** — the one per-push Linux job: `fmt`, `clippy`, `build`,
   `nextest`, headless examples, `doc`, generated references and the binary
@@ -276,7 +276,7 @@ does and exists on GitHub only; GitLab and Codeberg can call the same job.
   T547's own finding). The job's default shell is `bash`
   (Git-Bash, preinstalled on the `windows-latest` runner image) rather than
   the platform-default PowerShell, so the same POSIX-syntax steps work
-  unmodified on every OS in the matrix. GitLab and Codeberg stay Linux-only.
+  unmodified on every OS in the matrix. GitLab and CodeFloe stay Linux-only.
 - **offline-test**, **feature-combos**, **semver**, **coverage**, **msrv**,
   **binary-size** — *full runs only.* **msrv** is `cargo check` on the toolchain floor declared by
   `workspace.package.rust-version` in `Cargo.toml`; bump the matrix entry when
@@ -468,8 +468,8 @@ nightly with `cargo fuzz`. Unlike mutation testing it is not advisory: a target 
 invariants, so a failure is a real bug. The job fails and uploads the crashing input as
 `fuzz-<target>`, to be turned into a unit test in the owning crate (`fuzz/README.md`).
 
-On every push and pull request, `scripts/ci fuzz-check` (`scripts/check-fuzz`, T1079;
-inside `scripts/ci check` on GitHub and Codeberg and as the `fuzz-check` job on GitLab)
+On every push (daily on CodeFloe) and pull request, `scripts/ci fuzz-check` (`scripts/check-fuzz`, T1079;
+inside `scripts/ci check` on GitHub and CodeFloe and as the `fuzz-check` job on GitLab)
 checks formatting, target registration (`fuzz/Cargo.toml`, `.github/workflows/fuzz.yml`,
 and `fuzz/corpus/<target>/seed-*`), and stable/MSRV `cargo check --locked --bins` so
 crate API changes cannot break a fuzz target silently until Sunday.
@@ -606,7 +606,7 @@ run on a runner (the test itself passed against a local kind cluster).
 ### Feature combinations (T587)
 
 All three forges (a `feature-combos` job on GitHub and GitLab, a step on
-Codeberg) run, for the `vix-tui` package: `cargo clippy --no-default-features
+CodeFloe) run, for the `vix-tui` package: `cargo clippy --no-default-features
 --all-targets -- -D warnings`, `cargo test --no-default-features`, and
 `cargo hack check --each-feature --no-dev-deps`, so every capability feature
 (`spec/cargo-features/index.md`) keeps compiling alone and all-off. `scripts/check`
@@ -663,7 +663,7 @@ release tag in this repository instead: the same source, the same checks, and
 nothing newer than the age limit is downloaded. Only an existing `X.Y.Z` tag is
 accepted, and the run says which one it used (T1093). `scripts/test-check-groups`
 covers all of this. GitHub only for now: it needs network access to crates.io and
-nothing about it is forge-specific, so GitLab and Codeberg can add it later.
+nothing about it is forge-specific, so GitLab and CodeFloe can add it later.
 
 ## GitLab
 
@@ -698,26 +698,38 @@ The release stage runs only for tag pipelines and needs no secrets — GitLab's
    registry, giving the assets a permanent URL.
 3. **release:publish** — creates the GitLab Release linking those URLs.
 
-## Codeberg
+## CodeFloe
 
-Codeberg runs **Forgejo Actions**, which is broadly GitHub-Actions compatible
+CodeFloe runs **Forgejo Actions**, which is broadly GitHub-Actions compatible
 with three differences that shape these files:
 
 - Workflows live in `.forgejo/workflows/`, not `.github/workflows/`.
 - `uses:` must be a **full URL**
   (`https://code.forgejo.org/actions/checkout@v4`); a bare `owner/action`
   resolves against the instance's default actions host rather than github.com.
-- `runs-on: docker` selects Codeberg's shared runner, whose default image
-  (`ghcr.io/catthehacker/ubuntu:act-latest`) carries Node — needed by
-  JavaScript actions — but no Rust, so the workflows install the pinned
-  toolchain with `rustup` and the C toolchain with `apt-get` (the Tree-sitter
-  grammars, jemalloc on the MUSL target, and image codecs are vendored C).
+- `runs-on: ubuntu-noble` selects a shared amd64 runner, whose image
+  (`reg.devxy.io/devxy/node-ubuntu:noble-24`, Ubuntu 24.04) carries Node —
+  needed by JavaScript actions — but no Rust, so the workflows install the
+  pinned toolchain with `rustup` and the C toolchain with `apt-get` (the
+  Tree-sitter grammars, jemalloc on the MUSL target, and image codecs are
+  vendored C). It has no `ssh-keygen` either, so the jobs that check a
+  signature install `openssh-client`. The `docker` label, which the workflows
+  used on Codeberg, is an Alpine image without Node here, and GitHub's
+  versioned labels such as `ubuntu-24.04` do not exist: a job that asks for
+  one waits forever.
 
-Codeberg's runners are a donated, shared resource, so CI is a **single job**
-that runs the whole gate rather than several jobs that each recompile the
-workspace. Since T762 the docs checks (`check-docs`, lychee) live in their own
-`docs.yml` so a docs-only change, which `ci.yml` skips, still gets them, and the
-slow feature-combination step runs only on schedule, tags and dispatch.
+A job gets 4 cores and 7 GiB of memory, and an organization gets 2,500 free CI
+minutes a month ([hardware](https://codefloe-docs.statichost.eu/cicd/hardware/),
+[quotas](https://codefloe-docs.statichost.eu/usage-quotas/)); above that, new
+jobs are cancelled until the month ends. Vix pushes to `main` about 90 times a
+month, so (T1103):
+
+- `ci.yml` is a **single job** that runs the whole gate rather than several jobs
+  that each recompile the workspace, and it runs once a day, on pull requests,
+  tags and dispatch, not on every push. GitHub checks every push.
+- `docs.yml` (`check-docs`, lychee, the attestation) is short and runs on every
+  push.
+- `security.yml` runs weekly and on pull requests.
 
 Releases mirror GitLab's: a static musl binary plus checksum, published with
 `https://code.forgejo.org/actions/forgejo-release@v2`. It authenticates with
@@ -725,10 +737,14 @@ the automatic `FORGEJO_TOKEN`; if that token is read-only on the instance, add
 a repository secret `RELEASE_TOKEN` (a personal access token with
 `write:repository`) and it takes precedence.
 
-### Enabling Codeberg CI
+### Enabling CodeFloe CI
 
 Actions are opt-in per repository: **Settings → Units → Actions** on
-codeberg.org/vixide/vix. Without it, the workflow files are inert.
+codefloe.com/vixide/vix. Without it, the workflow files are inert. They need the
+repository secret `VIX_ALLOWED_SIGNERS` (the text of the allowed-signers file):
+the release job refuses a tag without it, and the attestation check only warns.
+
+The repository was on Codeberg until December 2026; it no longer exists there.
 
 ## Supply chain
 
@@ -737,7 +753,7 @@ privately, supported-version policy, and what's deliberately out of
 scope. This section covers only the automated supply-chain scan.
 
 `cargo deny --workspace --all-features check` enforces [`deny.toml`](../../deny.toml)
-on every push and pull request, and weekly on all three forges: RUSTSEC
+on every push (not on CodeFloe) and pull request, and weekly on all three forges: RUSTSEC
 advisories, an allow-list of licenses, wildcard/duplicate bans, and registry
 sources.
 
@@ -789,7 +805,7 @@ vulnerability in either workspace is fixed in its lockfile, never ignored
 ### Secret scan of the history (T832)
 
 The `secret-history` job in each forge's security workflow (GitHub and
-Codeberg `security.yml`, the GitLab job of the same name) runs
+CodeFloe `security.yml`, the GitLab job of the same name) runs
 `scripts/ci secret-history`: `scripts/secret-scan-history` with the rules of
 `scripts/secret-patterns` over every line any fetched commit added, on every
 push to `main`, every pull request and on the weekly schedule. A secret
@@ -848,7 +864,7 @@ README/CHANGELOG/LICENSE — confirmed with `dist generate --mode ci
 ## Binary licenses (T648)
 
 `scripts/check-binary-licenses` runs in `scripts/check` and on all three
-forges (GitHub and Codeberg in the lint job beside `check-docs`, GitLab as
+forges (GitHub and CodeFloe in the lint job beside `check-docs`, GitLab as
 the `binary-licenses` job). It reads `cargo metadata --locked` for the root
 workspace and for `gui/` (no build), walks each binary package's linked
 dependency graph, and fails when a package's declared `license` is not
@@ -880,7 +896,7 @@ forges, as two passes:
   today.
 - **External** (`--scheme https --scheme http`) — the `http(s)` links, which
   go stale independently of any change in this tree, so it reports without
-  failing the build (`continue-on-error` on GitHub/Codeberg, `allow_failure`
+  failing the build (`continue-on-error` on GitHub/CodeFloe, `allow_failure`
   on GitLab). `CHANGELOG.md` is included here: a URL it names should still
   resolve even though a local path it names may not.
 
@@ -921,8 +937,8 @@ Getting Started / Guides / Features / Reference / Contributing.
 Deliberately no file moves: `SUMMARY.md` links into the layout as it
 already exists, per this task's own instruction.
 
-GitHub-only — GitLab Pages and Codeberg Pages are separate products this
-repo does not publish through, so there is no GitLab/Codeberg equivalent
+GitHub-only — GitLab Pages and CodeFloe Pages are separate products this
+repo does not publish through, so there is no GitLab/CodeFloe equivalent
 (unlike the gate above, which all three forges mirror):
 
 - **`docs-build`** — installs `mdbook` (pinned + checksummed, same
@@ -945,7 +961,7 @@ deploy step rather than silently no-op-ing.
 
 ## Cross-toolchain note
 
-The musl release builds on GitLab and Codeberg override three variables:
+The musl release builds on GitLab and CodeFloe override three variables:
 
 ```
 CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER=musl-gcc
@@ -996,16 +1012,16 @@ what each one makes easy:
   `fmt`/`clippy`/`test` restore, inflating what an already
   disk-constrained shared runner has to pull for jobs that have nothing to
   do with a release build.
-- **Codeberg — not added.** Its runners are a donated, shared resource
-  (see above), already reduced to one job specifically to avoid recompiling
-  the workspace more than once; a second full `--release` build (LTO +
+- **CodeFloe — not added.** Its free CI minutes are limited (see above), and
+  `ci.yml` is one job specifically to avoid recompiling the workspace more
+  than once; a second full `--release` build (LTO +
   strip, the slowest profile in the tree) for an informational-only metric
   GitHub already reports is not a cost this forge's CI should carry.
 
 ## Not yet wired
 
 Nothing outstanding. Spell checking (CSpell, `cspell.json`) used to be listed
-here; since 2026-10-25 it is part of `scripts/check-docs`. GitHub and Codeberg
+here; since 2026-10-25 it is part of `scripts/check-docs`. GitHub and CodeFloe
 install the pinned CSpell release and set `VIX_REQUIRE_CSPELL=1`, so an
 unknown word fails the job. GitLab's `rust` image has no Node, so there the
 step is skipped with a notice. Locally it runs whenever CSpell is installed.

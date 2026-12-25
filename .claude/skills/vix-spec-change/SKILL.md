@@ -39,7 +39,7 @@ is correct, then make them match — don't leave the drift for later.
    `clippy --workspace --all-targets -- -D warnings` (pedantic, no blanket
    `#[allow]`), `cargo test --workspace`, `cargo doc` with warnings denied,
    then `scripts/check-docs`. Fix everything before moving on; CI on all
-   three forges (GitHub/GitLab/Codeberg) only ever confirms what this said.
+   three forges (GitHub/GitLab/CodeFloe) only ever confirms what this said.
    Run `scripts/identifier-scan` (and `--staged`) before every commit.
 7. **Note user-visible changes in `CHANGELOG.md`** under `[Unreleased]`.
 8. **Spelling**: prose/docs are CSpell-checked (`cspell.json`); add project

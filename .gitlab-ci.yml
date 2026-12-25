@@ -7,14 +7,14 @@
 #
 #   GitHub    .github/workflows/ci.yml
 #   GitLab    .gitlab-ci.yml            (this file)
-#   Codeberg  .forgejo/workflows/ci.yml
+#   CodeFloe  .forgejo/workflows/ci.yml
 #
 # The commands live in scripts/ci (T767); keep the forge glue in step — see spec/ci/index.md.
 #
 # NOTE (T762): this pipeline is effectively paused. Every pipeline has failed
 # with `ci_quota_exceeded` (out of CI minutes) since 2026-08-29, so a red
 # GitLab run means no quota, not a broken change. The jobs below are kept as
-# they are; GitHub and Codeberg verify.
+# they are; GitHub (every push) and CodeFloe (once a day) verify.
 #
 # The `release` stage runs only for tag pipelines: it builds a statically
 # linked Linux binary, publishes the tarball to the project's generic package
@@ -57,7 +57,7 @@ variables:
 #
 # Scheduled pipelines are allowed so that a weekly schedule configured in the
 # GitLab UI actually runs the `deny` job; GitLab has no in-YAML equivalent of
-# the `cron:` triggers the GitHub and Codeberg security workflows use, and
+# the `cron:` triggers the GitHub and CodeFloe security workflows use, and
 # without this rule such a schedule would silently do nothing.
 workflow:
   rules:
@@ -242,7 +242,7 @@ docs:
   stage: check
   script:
     # The rust image has no Node, so check-docs skips its CSpell step here
-    # (with a notice); GitHub and Codeberg run it as required.
+    # (with a notice); GitHub and CodeFloe run it as required.
     - scripts/ci docs-check
 
 shellcheck:

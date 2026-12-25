@@ -6,7 +6,7 @@ description: Branch, verify, commit, merge, and push a finished change in vixide
 # vix-ship — land a change the way this repo does
 
 `vix` pushes to **three forges** from one `origin` remote (`git remote -v`
-shows three push URLs: GitHub, GitLab, Codeberg). The public site lives at
+shows three push URLs: GitHub, GitLab, CodeFloe). The public site lives at
 `vix/vixide.github.io/` — a monorepo subproject (see
 `spec/monorepo-github-pages/index.md`), published with `make publish-github-pages`
 to a **separate**, GitHub-only, read-only sibling repo (`../vixide.github.io`

@@ -29,7 +29,7 @@ GitHub Release is always the maintainer's decision** ([`AI_STATEMENT.md`](../../
    `git push origin refs/notes/vix-gate`, and wait for CI to be green. Every
    forge's release jobs refuse a tag whose tree has no such record (T866,
    [`spec/ci`](../../spec/ci/index.md), "Release evidence"); the
-   `VIX_ALLOWED_SIGNERS` secret must be set on GitHub and Codeberg (CI/CD
+   `VIX_ALLOWED_SIGNERS` secret must be set on GitHub and CodeFloe (CI/CD
    variable `VIX_ALLOWED_SIGNERS_DATA` on GitLab).
 3. **Tag only a commit that is already on `main` on GitHub.** `dist`'s `host`
    job creates the GitHub Release with the tagged commit as its target, and
@@ -106,7 +106,7 @@ ANNOTATIONS; when it is one of these, and not a build error:
 
 `scripts/release-local` (T766) builds the three Makefile release targets,
 checksums them, signs the checksums with the maintainer's SSH key, and can
-upload them to GitHub and Codeberg. It never creates or pushes a tag unless
+upload them to GitHub and CodeFloe. It never creates or pushes a tag unless
 given the separate `--tag` flag.
 
 1. Rehearse: `scripts/release-local 2.0.2 --dry-run`. This checks the
@@ -122,7 +122,7 @@ given the separate `--tag` flag.
    the full release, so decide which path is the release before you push.
 4. Upload: `scripts/release-local 2.0.2 --publish`. It refuses unless the tag
    already exists on both forges, asks you to type
-   `publish 2.0.2 to github codeberg` exactly, then runs `gh release create
+   `publish 2.0.2 to github codefloe` exactly, then runs `gh release create
    --verify-tag` (or `gh release upload --clobber` when the release exists) and
    `tea releases create`.
 

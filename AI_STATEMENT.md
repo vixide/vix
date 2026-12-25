@@ -112,7 +112,7 @@ the release meets them, and carry out §5 itself — the maintainer no longer
 has to tick every box personally before `cargo publish` runs. That's the
 full extent of it: deciding *that* a release clears §§1–4, and then running
 §5. It does not, by itself, authorize cutting a version-tag release or
-creating a GitHub/GitLab/Codeberg Release — those trigger `dist`'s
+creating a GitHub/GitLab/CodeFloe Release — those trigger `dist`'s
 cross-platform builds and installers, push to the Homebrew tap, and publish
 public release pages, a materially bigger blast radius than a crates.io
 publish. That stays confirmed first, unless separately granted.

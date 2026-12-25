@@ -1,4 +1,4 @@
-# Supply-chain gate for Codeberg (codeberg.org/vixide/vix).
+# Supply-chain gate for CodeFloe (codefloe.com/vixide/vix).
 #
 # `cargo deny` reads deny.toml and checks the whole dependency graph for
 # RUSTSEC advisories, disallowed licenses, banned or wildcard crates, and
@@ -13,18 +13,17 @@
 #
 #   GitHub    .github/workflows/security.yml
 #   GitLab    .gitlab-ci.yml                   (the `deny` job)
-#   Codeberg  .forgejo/workflows/security.yml  (this file)
+#   CodeFloe  .forgejo/workflows/security.yml  (this file)
 #
-# Keep them in step — see spec/ci/index.md. As in ci.yml, `runs-on: docker`
-# selects Codeberg's shared runner (no Rust preinstalled) and `uses:` is
-# written as a full URL. Nothing is compiled here — `cargo deny` only needs
-# `cargo metadata` — so this job is cheap on a donated runner.
+# Keep them in step — see spec/ci/index.md. As in ci.yml, `ubuntu-noble` is a
+# shared amd64 runner (no Rust preinstalled) and `uses:` is written as a full URL. Nothing is compiled here — `cargo deny` only needs
+# `cargo metadata` — so this job is cheap. It runs weekly, on pull requests
+# and on demand, not on every push: GitHub does that, and CodeFloe's free CI
+# minutes are limited (T1103).
 
 name: Security
 
 on:
-  push:
-    branches: [main]
   pull_request:
   schedule:
     # Weekly, Monday 02:00 UTC — catches advisories filed after a merge.
@@ -46,7 +45,7 @@ env:
 jobs:
   deny:
     name: cargo deny (advisories + licenses + bans + sources)
-    runs-on: docker
+    runs-on: ubuntu-noble
     steps:
       - name: Checkout
         uses: https://code.forgejo.org/actions/checkout@v4
@@ -93,7 +92,7 @@ jobs:
   # commit added (T832); in step with the GitHub job of the same name.
   secret-history:
     name: secret scan of the whole git history
-    runs-on: docker
+    runs-on: ubuntu-noble
     steps:
       - name: Checkout
         uses: https://code.forgejo.org/actions/checkout@v4

@@ -73,6 +73,7 @@ codepoint
 codepoints
 textops
 toggleable
+devxy
 dismissable
 # Formats / tools
 graphviz
