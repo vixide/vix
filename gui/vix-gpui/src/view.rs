@@ -5,13 +5,14 @@
 use std::cell::Cell;
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::sync::Arc;
 use std::time::Duration;
 
 use gpui_kit::{
-    App, Context, FocusHandle, InteractiveElement, IntoElement, KeyDownEvent, MouseButton,
-    MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, PathPromptOptions, Pixels, Point,
-    Render, ScrollDelta, ScrollWheelEvent, Size, Styled, Task, Window, WindowAppearance, canvas,
-    div, px,
+    App, AppContext as _, Context, FocusHandle, InteractiveElement, IntoElement, KeyDownEvent,
+    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, PathPromptOptions,
+    Pixels, Point, Render, ScrollDelta, ScrollWheelEvent, Size, Styled, Task, Window,
+    WindowAppearance, canvas, div, px,
 };
 use ratatui::Terminal;
 use vix::app::{App as VixApp, AppFlags};
@@ -27,6 +28,11 @@ use crate::paint::{Metrics, paint_grid, rgba};
 
 /// Wheel pixels per scrolled line, for trackpads reporting pixel deltas.
 const PIXELS_PER_LINE: f32 = 20.0;
+
+/// `families` as GPUI wants them; `None` for none.
+fn font_fallbacks(families: Vec<String>) -> Option<gpui_kit::FontFallbacks> {
+    (!families.is_empty()).then(|| gpui_kit::FontFallbacks::from_fonts(families))
+}
 
 /// The root view of a Vix window.
 pub struct VixView {
@@ -156,7 +162,7 @@ impl VixView {
     }
 
     /// Font metrics and default colors, measured once per window.
-    fn metrics(&mut self, window: &mut Window) -> Metrics {
+    fn metrics(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Metrics {
         if let Some(m) = &self.metrics {
             return m.clone();
         }
@@ -164,7 +170,16 @@ impl VixView {
         let font_size = px(fonts::FONT_SIZE);
         let ts = window.text_system();
         let font_id = ts.resolve_font(&gpui_kit::font(family.clone()));
-        let fallbacks = fonts::nerd_fallbacks(&ts.all_font_names());
+        // Listing every font takes most of a second on a Mac with a few
+        // thousand of them (T1102): draw with the icons-only fonts, installed
+        // or not, until the list has been read in the background.
+        let installed = if cfg!(target_os = "macos") {
+            Self::check_icon_fonts(cx);
+            fonts::SYMBOLS.map(String::from).to_vec()
+        } else {
+            ts.all_font_names()
+        };
+        let fallbacks = fonts::nerd_fallbacks(&installed);
         let cell_width = ts
             .em_advance(font_id, font_size)
             .unwrap_or(px(fonts::FONT_SIZE * 0.6));
@@ -174,8 +189,7 @@ impl VixView {
         );
         let m = Metrics {
             family: family.into(),
-            fallbacks: (!fallbacks.is_empty())
-                .then(|| gpui_kit::FontFallbacks::from_fonts(fallbacks)),
+            fallbacks: font_fallbacks(fallbacks),
             font_size,
             cell_width,
             cell_height: px(fonts::cell_height()),
@@ -183,6 +197,26 @@ impl VixView {
         };
         self.metrics = Some(m.clone());
         m
+    }
+
+    /// Read the list of installed fonts in the background, then draw icons
+    /// with the ones there are.
+    fn check_icon_fonts(cx: &mut Context<Self>) {
+        let ts = Arc::clone(cx.text_system());
+        let names = cx.background_spawn(async move { ts.all_font_names() });
+        cx.spawn(async move |this, cx| {
+            let names = names.await;
+            let fallbacks = font_fallbacks(fonts::nerd_fallbacks(&names));
+            let _ = this.update(cx, |view, cx| {
+                if let Some(m) = &mut view.metrics
+                    && m.fallbacks != fallbacks
+                {
+                    m.fallbacks = fallbacks;
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
     }
 
     /// The cell under a window position.
@@ -329,7 +363,7 @@ impl Render for VixView {
     /// Build the window's element tree: size the grid to the viewport, draw the
     /// `App` into it and paint the resulting cells.
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let m = self.metrics(window);
+        let m = self.metrics(window, cx);
         let vp = self
             .canvas_size
             .get()

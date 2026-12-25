@@ -1203,6 +1203,47 @@ can be written: VS Code's socket in its user data directory must fit a Unix
 socket path (104 bytes), which macOS's per-user temp directory does not
 leave room for.
 
+## The first second of `vix-gpui` (T1102, measured 2026-12-25)
+
+A release build of `3.5.1` plus timers (not committed), started as the Dock
+starts it (standard input is no terminal), on the machine of T892. Medians of
+seven launches, in ms since the launch. 16 cores, load 4 to 9, not a quiet
+machine: read the parts, not the last digit. This Mac has 2,851 font files.
+
+| Step | Took before | Took after |
+| ---- | ----------- | ---------- |
+| Process start to `main` | 9 | 10 |
+| The login shell's `PATH` | 347 | 363 |
+| Settings | 1 | 1 |
+| GPUI starts the application | 53 | 56 |
+| `App::new` and `App::start` | 3 | 4 |
+| Menus | 12 | 13 |
+| Window | 51 | 46 |
+| **Listing every installed font** | **677** | in the background |
+| The rest of the first frame | 18 | 48 |
+| **First frame drawn, since the launch** | **1,171** | **541** |
+| Git state (after the window) | 27 | 26 |
+
+- **Fonts**: the first frame waited for the names of all installed fonts, to
+  find a Nerd Font for the icons. On macOS the window now draws with the two
+  icons-only fonts at once, and the list, read in the background, corrects the
+  choice when it is there (`VixView::check_icon_fonts`). A picture of the
+  window taken with the old build, the new one, and the new one without the
+  correction is the same file. With another Nerd Font only, icons are boxes for
+  the first 0.6 s; before, there was no window yet. Linux and Windows still
+  read the list first; they were not measured.
+- **Login shell**: left as it is. A GUI started from the Dock needs the shell's
+  `PATH` before anything looks for a tool
+  (`crates/vix-project-env/spec/index.md`, "Login shell PATH"), and the time is
+  the user's own shell profile. `vix-egui` waits for it too.
+- No other step takes 100 ms.
+
+From outside (`scripts/bench-compare`, five rounds, twice, the builds in turn;
+its fresh home has an empty shell profile): the first window came after 971 and
+971 ms before, 314 and 341 ms after, and CPU until ready fell from 0.5 to 0.35 s.
+The settled footprint grew from 61 to 78–85 MiB. T951 sets the budgets from a
+run on a quiet machine.
+
 ## Speed for the hot crates, size for the rest (T1060, trial measured 2026-12-21)
 
 The shipped profile (`[profile.dist]`, inheriting `[profile.release]`) builds

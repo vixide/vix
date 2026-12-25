@@ -26,6 +26,9 @@ pub fn primary_family() -> String {
     })
 }
 
+/// The icons-only Nerd Fonts, the best one first.
+pub const SYMBOLS: [&str; 2] = ["Symbols Nerd Font Mono", "Symbols Nerd Font"];
+
 /// Installed families to fall back to for glyphs the primary font lacks.
 ///
 /// Vix draws file, panel and status icons from the Nerd Font private-use
@@ -35,7 +38,7 @@ pub fn primary_family() -> String {
 /// icons show the missing-glyph box, as in a non-Nerd terminal.
 #[must_use]
 pub fn nerd_fallbacks<S: AsRef<str>>(installed: &[S]) -> Vec<String> {
-    let mut out: Vec<String> = ["Symbols Nerd Font Mono", "Symbols Nerd Font"]
+    let mut out: Vec<String> = SYMBOLS
         .into_iter()
         .filter(|f| installed.iter().any(|i| i.as_ref() == *f))
         .map(String::from)
