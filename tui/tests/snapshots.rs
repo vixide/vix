@@ -161,6 +161,9 @@ fn git_fixture_root(tag: &str) -> FixtureDir {
     // signing key just to build a test fixture, and could hang on a
     // passphrase prompt.
     git(&["config", "commit.gpgsign", "false"]);
+    // Any value keeps the "git status took … ms" hint, which a slow machine
+    // brings out, off the screen (T983).
+    git(&["config", "core.fsmonitor", "false"]);
     git(&["add", "-A"]);
     git(&["commit", "-m", "initial"]);
     fs::write(dir.join("README.md"), "# Demo\n\nUpdated.\n").unwrap();
