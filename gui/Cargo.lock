@@ -1057,64 +1057,68 @@ dependencies = [
 
 [[package]]
 name = "blenderui"
-version = "0.4.0"
+version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2a618dd35f33070d6eaf145c35d1c965eb4c7f7d30944b14625963832c004b7f"
+checksum = "14e3b973c697613075637faf64c0fe33979fdbeeb93173738fe74f3670d025e4"
 dependencies = [
  "blenderui-macros",
  "blenderui-sys",
  "blenderui-table",
  "blenderui-tailwind",
  "blenderui-vlist",
+ "foldhash 0.2.0",
+ "miniz_oxide 0.8.9",
+ "ndk-context",
  "paste",
  "smallvec",
  "taffy 0.15.1",
+ "unicode-linebreak",
 ]
 
 [[package]]
 name = "blenderui-macros"
-version = "0.4.1"
+version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "65bff0fc4aa19cc7293cacb986d7909908156680309a79ec64b4a75e694bb663"
+checksum = "ab0af29da6bab0beae3e812c0a3e7e3591359ca6dfbf6023bd826dbcd5bd308b"
 dependencies = [
  "blenderui-tailwind",
 ]
 
 [[package]]
 name = "blenderui-paint"
-version = "0.4.1"
+version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3dfc98f05a4556ceda1923bff555ac48f02504d523bed4eada8946575512d38f"
+checksum = "25d54b5d048236a247bb4d82ad0661853f29be37135ad793cdc74f179811c5b4"
 
 [[package]]
 name = "blenderui-sys"
-version = "0.4.1"
+version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "60ed3b7a9e076c660fcf34aa0b4521778eecb1d0283e12de3872d350701ef7d8"
+checksum = "2ed2605491d97608b5eaa650f0b37ebbedd5f2bc9aa00cf338d8de021c65c5d7"
 dependencies = [
  "cmake",
 ]
 
 [[package]]
 name = "blenderui-table"
-version = "0.4.1"
+version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f938960d331500c0b06bde262c85e97b59a963b95487a8af46e178a78ef26335"
+checksum = "9a143fdd47753a7477da4a75349f56322ee0415c86c77ce659409b2c939254dc"
 dependencies = [
  "blenderui-paint",
 ]
 
 [[package]]
 name = "blenderui-tailwind"
-version = "0.4.1"
+version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c0ffa5086cc343f5190faaabcf7ab86dcfc7ea1734e742dd91a396337dddf4e1"
+checksum = "eb8e234e80ce6cff8f63b762ccf8a53b6de9d0fd9ee7297dd103f7fa5dd966fc"
 
 [[package]]
 name = "blenderui-vlist"
-version = "0.4.1"
+version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5720ab418c9d0cf60185a555ce4f46fc6a37ca29d82c0cdb87d266a5e601ca2f"
+checksum = "2a688cbfdc3827ac336d075c4d367e7ffffc49bfe4bed645cd06097f44c45c12"
 dependencies = [
  "blenderui-paint",
 ]
