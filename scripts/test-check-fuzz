@@ -12,7 +12,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 export HOME="$work/home"
 mkdir -p "$HOME" "$work/bin"
-unset CARGO_TARGET_DIR VIX_FUZZ_ROOT
+unset CARGO_TARGET_DIR VIX_FUZZ_ROOT VIX_LINT_TOOLCHAIN RUSTUP_TOOLCHAIN
 
 fails=0
 checks=0
@@ -30,7 +30,7 @@ bad() {
 
 cat >"$work/bin/cargo" <<'E'
 #!/bin/sh
-echo "${CARGO_TARGET_DIR-unset}|$*" >>"$STUB_LOG"
+echo "${CARGO_TARGET_DIR-unset}|${RUSTUP_TOOLCHAIN-unset}|$*" >>"$STUB_LOG"
 [ "$1" != "${STUB_FAIL:-}" ]
 E
 chmod +x "$work/bin/cargo"
@@ -59,12 +59,16 @@ has() {
 
 echo "== real repository layout (stub cargo)"
 run_check 0 "real repo passes with unset CARGO_TARGET_DIR" env
-has "runs fuzz fmt --check" "^unset|fmt --manifest-path fuzz/Cargo.toml --all --check$" "$STUB_LOG"
-has "runs locked cargo check --bins" "^unset|check --manifest-path fuzz/Cargo.toml --locked --bins$" "$STUB_LOG"
+has "runs fuzz fmt --check" "^unset|unset|fmt --manifest-path fuzz/Cargo.toml --all --check$" "$STUB_LOG"
+has "runs locked cargo check --bins" "^unset|unset|check --manifest-path fuzz/Cargo.toml --locked --bins$" "$STUB_LOG"
 has "reports all 30 targets" "OK: fuzz workspace formatted and all 30 fuzz target(s) compiled" "$work/out"
 
 run_check 0 "real repo isolates CARGO_TARGET_DIR" CARGO_TARGET_DIR=/x/target
-has "appends .fuzz to target dir" "^/x/target.fuzz|check --manifest-path fuzz/Cargo.toml --locked --bins$" "$STUB_LOG"
+has "appends .fuzz to target dir" "^/x/target.fuzz|unset|check --manifest-path fuzz/Cargo.toml --locked --bins$" "$STUB_LOG"
+
+run_check 0 "VIX_LINT_TOOLCHAIN applies to fuzz fmt only (T1104)" VIX_LINT_TOOLCHAIN=9.9.9
+has "fuzz fmt uses VIX_LINT_TOOLCHAIN" "^unset|9.9.9|fmt --manifest-path fuzz/Cargo.toml --all --check$" "$STUB_LOG"
+has "fuzz check keeps default toolchain" "^unset|unset|check --manifest-path fuzz/Cargo.toml --locked --bins$" "$STUB_LOG"
 
 echo "== synthetic repository failure cases"
 make_repo() {

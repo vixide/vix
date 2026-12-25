@@ -61,6 +61,12 @@ pass "fmt" scripts/ci fmt
 has "cargo fmt --all --check"
 pass "clippy is pedantic-denied" scripts/ci clippy
 has "clippy --workspace --all-targets -- -D warnings"
+export VIX_LINT_TOOLCHAIN=9.9.9
+pass "clippy runs on the lint toolchain when one is named (T1104)" scripts/ci clippy
+has "env RUSTUP_TOOLCHAIN=9.9.9 cargo clippy"
+pass "...and fmt too" scripts/ci fmt
+has "env RUSTUP_TOOLCHAIN=9.9.9 cargo fmt"
+unset VIX_LINT_TOOLCHAIN
 pass "check runs the whole Linux gate" scripts/ci check
 for c in "cargo fmt" "cargo build" "cargo clippy" "cargo doc" "generate_man" "list_commands -- --write" check-binary-licenses check-fuzz; do has "$c"; done
 pass "feature-combos" scripts/ci feature-combos
@@ -268,6 +274,7 @@ block_has "GitLab: ...from a full clone" .gitlab-ci.yml secret-history 'GIT_DEPT
 
 echo "== shellcheck on the three forges (T1078)"
 block_has "GitHub: scripts-tests runs shellcheck" $gh/ci.yml scripts-tests "scripts/ci shellcheck"
+block_has "CodeFloe: check lints with the pinned toolchain (T1104)" .forgejo/workflows/ci.yml check "VIX_LINT_TOOLCHAIN=.*GITHUB_ENV"
 block_has "CodeFloe: check runs shellcheck" .forgejo/workflows/ci.yml check "scripts/ci shellcheck"
 block_has "GitLab: shellcheck job runs shellcheck" .gitlab-ci.yml shellcheck "scripts/ci shellcheck"
 

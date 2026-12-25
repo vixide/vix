@@ -14506,7 +14506,7 @@ T1100, T1102.
   specs, docs and agent guides now name CodeFloe. Its runners differ
   ([`spec/ci`](spec/ci/index.md#codefloe)): another label, no `ssh-keygen`, 2,500
   free minutes a month, so `ci.yml` runs once a day instead of on every push.
-- [ ] **T1104 — Turn CodeFloe CI on.** The maintainer's: enable Actions in the
+- [ ] **T1104 — Turn CodeFloe CI on.** (Workflow prep landed: `.forgejo/workflows/ci.yml`, `scripts/ci`, and `scripts/check-fuzz` now format and lint with the pinned toolchain via `VIX_LINT_TOOLCHAIN` while building and testing on the MSRV.) The maintainer's: enable Actions in the
   repository's settings and add the secret `VIX_ALLOWED_SIGNERS`. Acceptance:
   one green run each of `ci.yml`, `docs.yml` and `security.yml`, and the minutes
   they used noted here; the next version tag makes a CodeFloe release.

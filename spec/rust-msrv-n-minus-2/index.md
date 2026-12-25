@@ -69,7 +69,9 @@ different number from the MSRV, with a different job. A CI job that must run on
 the MSRV (the GitHub `msrv` job, the GitLab image, the Forgejo jobs) sets
 `RUSTUP_TOOLCHAIN` to the MSRV, which takes precedence over the file; without
 it, rustup would fetch the pinned toolchain and the job would no longer test the
-floor.
+floor. Such a job still formats and lints with the pinned toolchain when it can
+(`VIX_LINT_TOOLCHAIN` of `scripts/ci`, used on CodeFloe): clippy's lints move
+between releases, so clippy at the MSRV reports lines the gate accepts.
 
 ## Current value
 

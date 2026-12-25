@@ -88,8 +88,19 @@ run() {
 	"$@"
 }
 
-job_fmt() { run cargo fmt --all --check; }
-job_clippy() { run cargo clippy --workspace --all-targets -- -D warnings; }
+# lint CMD...: run CMD with the toolchain VIX_LINT_TOOLCHAIN names, when set. A
+# forge that builds on the MSRV sets it to rust-toolchain.toml's: clippy's lints
+# move between releases, and the code is linted with the pinned one (T1104).
+lint() {
+	if [ -n "${VIX_LINT_TOOLCHAIN:-}" ]; then
+		run env "RUSTUP_TOOLCHAIN=$VIX_LINT_TOOLCHAIN" "$@"
+	else
+		run "$@"
+	fi
+}
+
+job_fmt() { lint cargo fmt --all --check; }
+job_clippy() { lint cargo clippy --workspace --all-targets -- -D warnings; }
 job_build() { run cargo build --workspace --all-targets; }
 job_test() {
 	# tui/tests/post_quantum.rs reads every target's dependency tree offline.

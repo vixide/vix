@@ -104,7 +104,11 @@ if [ -n "${CARGO_TARGET_DIR:-}" ]; then
 	export CARGO_TARGET_DIR
 fi
 
-cargo fmt --manifest-path fuzz/Cargo.toml --all --check
+if [ -n "${VIX_LINT_TOOLCHAIN:-}" ]; then
+	RUSTUP_TOOLCHAIN=$VIX_LINT_TOOLCHAIN cargo fmt --manifest-path fuzz/Cargo.toml --all --check
+else
+	cargo fmt --manifest-path fuzz/Cargo.toml --all --check
+fi
 cargo check --manifest-path fuzz/Cargo.toml --locked --bins
 
 count=$(wc -l <"$tmp/files" | tr -d ' ')
