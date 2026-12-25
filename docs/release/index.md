@@ -89,6 +89,19 @@ If it happens all the same, keep the tag and build its files again:
    branch. The build attestations name that branch, not the tag; the check
    `gh attestation verify <file> --repo vixide/vix` still passes.
 
+## When GitHub loses a Mac builder
+
+3.5.1 took four hours instead of two: no arm64 Mac was free for one build ("The
+job was not acquired by Runner"), and the Intel one vanished after two hours
+("lost communication with the server"). Nothing is published while a build is
+missing. `gh run view RUN --repo vixide/vix` shows such a message under
+ANNOTATIONS; when it is one of these, and not a build error:
+
+1. Wait until the run has ended, then `gh run rerun RUN --failed --repo
+   vixide/vix`. It keeps the finished builds.
+2. `Release (minimal)` waits three hours for the release to exist. If it gave
+   up, rerun it the same way once the release is there.
+
 ## The local alternative: `scripts/release-local`
 
 `scripts/release-local` (T766) builds the three Makefile release targets,
@@ -136,8 +149,9 @@ The tag-driven release also attests every file `dist` uploads
 (`github-attestations = true`, phase `host`, in `dist-workspace.toml`; T1065),
 so a downloader can run `gh attestation verify <file> --repo vixide/vix`. The
 jobs that add files later (the desktop apps, the Linux packages, the minimal
-build) attest theirs before they upload them (T1092). After the next release,
-check one file of each kind that way and note the result in `tasks.md` (T1092).
+build) attest theirs before they upload them (T1092). 3.5.1 was checked with one
+file of each kind ([results](../verify-release/index.md)); do the same after a
+change to these jobs.
 
 ## Packaging handoff
 
