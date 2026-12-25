@@ -1,7 +1,7 @@
-# Continuous delivery for Codeberg (codeberg.org/vixide/vix).
+# Continuous delivery for CodeFloe (codefloe.com/vixide/vix).
 #
 # On a version tag, build a statically linked Linux binary, package it with a
-# checksum, and publish it as a Codeberg (Forgejo) Release. The other forges do
+# checksum, and publish it as a CodeFloe (Forgejo) Release. The other forges do
 # the equivalent: GitHub via `dist` (.github/workflows/release.yml), GitLab via
 # the `release` stage of .gitlab-ci.yml. See spec/ci/index.md.
 #
@@ -31,10 +31,13 @@ jobs:
   # required; the trust root is the VIX_ALLOWED_SIGNERS secret, never the tree.
   release-gate:
     name: release evidence (scripts/ci release-verify)
-    runs-on: docker
+    runs-on: ubuntu-noble
     steps:
       - name: Checkout
         uses: https://code.forgejo.org/actions/checkout@v4
+      # The runner image has no ssh-keygen, which checks the signatures.
+      - name: Install ssh-keygen
+        run: apt-get update && apt-get install --yes --no-install-recommends openssh-client
       - name: scripts/ci release-verify
         env:
           VIX_ALLOWED_SIGNERS_DATA: ${{ secrets.VIX_ALLOWED_SIGNERS }}
@@ -45,7 +48,7 @@ jobs:
   release:
     name: build + publish
     needs: release-gate
-    runs-on: docker
+    runs-on: ubuntu-noble
     steps:
       - name: Checkout
         uses: https://code.forgejo.org/actions/checkout@v4
@@ -84,7 +87,7 @@ jobs:
           tar -czf "dist/release/$name.tar.gz" -C dist "$name"
           (cd dist/release && sha256sum "$name.tar.gz" > "$name.tar.gz.sha256")
 
-      - name: Publish Codeberg release
+      - name: Publish CodeFloe release
         uses: https://code.forgejo.org/actions/forgejo-release@v2
         with:
           direction: upload

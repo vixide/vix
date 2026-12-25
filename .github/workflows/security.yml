@@ -13,7 +13,7 @@
 #
 #   GitHub    .github/workflows/security.yml   (this file)
 #   GitLab    .gitlab-ci.yml                   (the `deny` job)
-#   Codeberg  .forgejo/workflows/security.yml
+#   CodeFloe  .forgejo/workflows/security.yml
 #
 # Keep them in step — see spec/ci/index.md.
 

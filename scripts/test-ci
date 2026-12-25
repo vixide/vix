@@ -171,9 +171,9 @@ block_has "publish-homebrew.yml: the gate names the dispatched tag" $gh/publish-
 # shellcheck disable=SC2016 # the literal workflow expression
 block_has "linux-packages.yml: the gate names the dispatched tag" $gh/linux-packages.yml release-gate 'tag: ${{ inputs.tag }}'
 block_has "packaging.yml: render (then every publish) needs the gate" $gh/packaging.yml render "release-gate"
-block_has "Codeberg: the release job needs the gate" .forgejo/workflows/release.yml release "needs: release-gate"
-block_has "Codeberg: the gate runs release-verify" .forgejo/workflows/release.yml release-gate "scripts/ci release-verify"
-block_lacks "Codeberg: ...never advisory" .forgejo/workflows/release.yml release-gate "VIX_VERIFY_REQUIRED"
+block_has "CodeFloe: the release job needs the gate" .forgejo/workflows/release.yml release "needs: release-gate"
+block_has "CodeFloe: the gate runs release-verify" .forgejo/workflows/release.yml release-gate "scripts/ci release-verify"
+block_lacks "CodeFloe: ...never advisory" .forgejo/workflows/release.yml release-gate "VIX_VERIFY_REQUIRED"
 block_has "GitLab: release:build needs the gate" .gitlab-ci.yml release:build '"release:gate"'
 # shellcheck disable=SC2016 # the literal job line
 block_has "GitLab: the gate runs release-verify for the tag" .gitlab-ci.yml release:gate 'VIX_RELEASE_TAG="$CI_COMMIT_TAG" scripts/ci release-verify'
@@ -261,20 +261,20 @@ fi
 echo "== secret scan of the history on the three forges (T832)"
 block_has "GitHub: security.yml scans the history" $gh/security.yml secret-history "scripts/ci secret-history"
 block_has "GitHub: ...from a full clone" $gh/security.yml secret-history "fetch-depth: 0"
-block_has "Codeberg: security.yml scans the history" .forgejo/workflows/security.yml secret-history "scripts/ci secret-history"
-block_has "Codeberg: ...from a full clone" .forgejo/workflows/security.yml secret-history "fetch-depth: 0"
+block_has "CodeFloe: security.yml scans the history" .forgejo/workflows/security.yml secret-history "scripts/ci secret-history"
+block_has "CodeFloe: ...from a full clone" .forgejo/workflows/security.yml secret-history "fetch-depth: 0"
 block_has "GitLab: the secret-history job scans the history" .gitlab-ci.yml secret-history "scripts/ci secret-history"
 block_has "GitLab: ...from a full clone" .gitlab-ci.yml secret-history 'GIT_DEPTH: "0"'
 
 echo "== shellcheck on the three forges (T1078)"
 block_has "GitHub: scripts-tests runs shellcheck" $gh/ci.yml scripts-tests "scripts/ci shellcheck"
-block_has "Codeberg: check runs shellcheck" .forgejo/workflows/ci.yml check "scripts/ci shellcheck"
+block_has "CodeFloe: check runs shellcheck" .forgejo/workflows/ci.yml check "scripts/ci shellcheck"
 block_has "GitLab: shellcheck job runs shellcheck" .gitlab-ci.yml shellcheck "scripts/ci shellcheck"
 
 echo "== fuzz compile check on the three forges (T1079)"
 block_has "GitHub: check runs scripts/ci check (includes fuzz-check)" $gh/ci.yml check "scripts/ci check"
 block_has "GitHub: scripts-tests runs test-check-fuzz" $gh/ci.yml scripts-tests "scripts/test-check-fuzz"
-block_has "Codeberg: check runs scripts/ci check (includes fuzz-check)" .forgejo/workflows/ci.yml check "scripts/ci check"
+block_has "CodeFloe: check runs scripts/ci check (includes fuzz-check)" .forgejo/workflows/ci.yml check "scripts/ci check"
 block_has "GitLab: fuzz-check job runs fuzz-check" .gitlab-ci.yml fuzz-check "scripts/ci fuzz-check"
 
 echo "== secret-history (throwaway repository, T832)"

@@ -155,7 +155,7 @@ on style and the spec-driven workflow than this skill does.
 ## Part 2 — shipping the change
 
 `vix` pushes to **three forges** from one `origin` remote (`git remote -v`
-shows three push URLs: GitHub, GitLab, Codeberg). The public site lives at
+shows three push URLs: GitHub, GitLab, CodeFloe). The public site lives at
 `vix/vixide.github.io/`, a monorepo subproject published separately (see
 below) — never edit the sibling `../vixide.github.io` repo directly.
 

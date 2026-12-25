@@ -49,7 +49,7 @@ weekly group.
   workspace was already on 0.18) plus
   `github-actions` for the workflow files. GitHub-only: Dependabot reads
   `.github/dependabot.yml`
-  from the repository as GitHub sees it, so GitLab's and Codeberg's mirrors do
+  from the repository as GitHub sees it, so GitLab's and CodeFloe's mirrors do
   not need an equivalent — `cargo deny` (`.github/workflows/security.yml`, the
   `deny` job of `.gitlab-ci.yml`, and `.forgejo/workflows/security.yml`)
   already covers advisory scanning on all three forges; Dependabot adds

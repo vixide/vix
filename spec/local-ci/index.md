@@ -144,7 +144,7 @@ scope narrowing and the private target with a stub `cargo`.
    this" from "someone pushed a claim".
 4. **Never trade away independence completely.** A self-reported pass is not
    proof. Keep one cheap, independent Linux job (fmt, clippy, test) on a forge
-   that does not bill Vix (Codeberg), so a bad local environment cannot pass
+   that does not bill Vix (CodeFloe, within its free minutes), so a bad local environment cannot pass
    itself.
 5. **Own-machine runners only for trusted code.** A self-hosted runner executes
    whatever a workflow says. It must not run jobs for fork pull requests or
@@ -157,7 +157,7 @@ scope narrowing and the private target with a stub `cargo`.
 | 1 | **Gate tiers** (`fast`, `push`, `full`) so most pushes do not pay for each-feature, semver and mutation work | local time, remote minutes | low | **Do first.** |
 | 2 | **Signed gate attestation + `pre-push` hook**; forge CI verifies it instead of re-running | almost all remote minutes on trusted pushes | medium: self-reported, so needs principle 4 | **Do second.** |
 | 3 | **Trim hosted CI**: macOS/Windows and `cargo hack`, mutants and chaos only on schedule or tags; path filters; cancel superseded runs | most of the paid minutes | low | **Done (T762).** |
-| 4 | **Self-hosted runner** on the maintainer's Mac: a [Forgejo runner](https://forgejo.org/docs/latest/admin/actions/) (host-mode label) for Codeberg, a GitHub or GitLab runner for the others | all hosted minutes, native macOS | medium: runs code on a personal machine | **Spike** (needs the maintainer's call on hardware and always-on). |
+| 4 | **Self-hosted runner** on the maintainer's Mac: a [Forgejo runner](https://forgejo.org/docs/latest/admin/actions/) (host-mode label) for CodeFloe, a GitHub or GitLab runner for the others | all hosted minutes, native macOS | medium: runs code on a personal machine | **Spike** (needs the maintainer's call on hardware and always-on). |
 | 5 | **Build caching** (shared `CARGO_TARGET_DIR`, `sccache`) | local time | low, but the `kache` wrappers are known to cause bogus linker and rustdoc failures in the gate | **Decided (T764)**: retire wrapper caching for the gate; the gate runs in a clean room by default. See "Build caching". |
 | 6 | **Local Linux and Windows coverage** (container or VM script) | the only reasons hosted OS jobs exist | medium | **Done (T765).** A Linux container script and a documented Windows VM recipe; hosted Windows and macOS stay on tags and the weekly schedule. |
 | 7 | **Local release path**: build the three targets, checksum, SSH-sign and upload from the maintainer's machine; `release.yml` remains the manual fallback | release minutes, and release depends on no hosted queue | medium: cutting a tag stays the user's decision | **Do** after 1 and 2. |
@@ -166,7 +166,7 @@ scope narrowing and the private target with a stub `cargo`.
 
 Woodpecker versus Forgejo Actions: a Forgejo runner reuses the existing
 `.forgejo/workflows/` files and is lighter to deploy than a Woodpecker server
-([discussion](https://45.148.62.229.sslip.io/Codeberg/Documentation/issues/743)).
+([discussion](https://codeberg.org/Codeberg/Documentation/issues/743)).
 Garnix and Buildbot were not verified and are not recommended on that basis.
 
 ## Local Linux and Windows coverage (option 6, T765, implemented)
@@ -469,7 +469,7 @@ pre-push state, which a forge job does not reliably have. The job is advisory
 until the variable `VIX_VERIFY_REQUIRED=1`. See "One entrypoint" below.
 
 What the attestation does **not** prove: that the machine was clean, or that a
-different operating system passes. That is what the independent Codeberg job
+different operating system passes. That is what the independent CodeFloe job
 and the scheduled cross-OS jobs are for. It is also self-reported: whoever
 holds the signing key can attest without running the gate, so the key is the
 trust root, and it is the same key that signs commits.
@@ -563,7 +563,7 @@ set so `fuzz/` never shares a target directory with the root workspace).
 ## One entrypoint (option 8, T767, implemented)
 
 `scripts/ci <job>` is the only place a CI job's commands are written; the GitHub,
-Codeberg and GitLab files call it and keep only forge-specific glue (triggers,
+CodeFloe and GitLab files call it and keep only forge-specific glue (triggers,
 path filters, concurrency, runners, tool installation, caching). T762's slim
 triggers and path filters are unchanged. The job table, the `verify` trust model
 (secret, advisory then required) and what is and is not tested are in
@@ -586,7 +586,7 @@ this tree; this also guards `--tag`); VERSION is the workspace version with a `#
 changelog section; and every build tool and cross linker exists. The default and
 `--dry-run` do all of that and print the exact `gh`/`tea` commands, but upload and
 tag nothing. Uploading needs `--publish` and a typed line, `publish VERSION to
-github codeberg`, and requires the tag to exist already on both forges (`gh
+github codefloe`, and requires the tag to exist already on both forges (`gh
 release create --verify-tag`), so an upload can never create one. A tag is made
 only by the separate `--tag` flag: a signed local tag, never pushed. The normal
 release path is the tag-triggered `release.yml` (2.0.1 and 2.0.2 shipped through
@@ -608,7 +608,7 @@ network); it runs in the `push` tier and above. It also runs
 a tampered copy; `scripts/test-verify-release` tests the verifier itself on
 fixtures, in the same tier. It was used for real once, to
 build and sign 2.0.0's three archives. Honest limit: the `tea` flags are from its
-documentation, not exercised against Codeberg.
+documentation, not exercised against CodeFloe.
 
 ## Build caching (option 5, T764, implemented)
 

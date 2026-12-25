@@ -747,7 +747,7 @@ flowchart TD
     E --> I[cargo +nightly fuzz]
     F --> J[cargo bench]
     
-    G --> K[CI: GitHub/GitLab/Codeberg]
+    G --> K[CI: GitHub/GitLab/CodeFloe]
     H --> K
     I --> K
     J --> K
@@ -769,7 +769,7 @@ flowchart TD
 flowchart TD
     A[Push to main] --> B[GitHub Actions]
     A --> C[GitLab CI]
-    A --> D[Codeberg CI]
+    A --> D[CodeFloe CI]
     
     B --> E[Run scripts/check]
     C --> E

@@ -1,4 +1,4 @@
-# Documentation checks for Codeberg (codeberg.org/vixide/vix), split out of
+# Documentation checks for CodeFloe (codefloe.com/vixide/vix), split out of
 # ci.yml by T762 (spec/local-ci) so that a docs-only change, which ci.yml skips
 # via `paths-ignore`, still gets them. No Rust toolchain: check-docs is Python
 # plus the pinned CSpell, and lychee is a pinned, checksummed binary.
@@ -29,7 +29,7 @@ env:
 jobs:
   docs:
     name: check-docs + links
-    runs-on: docker
+    runs-on: ubuntu-noble
     steps:
       - name: Checkout
         uses: https://code.forgejo.org/actions/checkout@v4
@@ -72,10 +72,13 @@ jobs:
   verify:
     name: gate attestation (verify)
     if: github.event_name == 'push'
-    runs-on: docker
+    runs-on: ubuntu-noble
     steps:
       - name: Checkout
         uses: https://code.forgejo.org/actions/checkout@v4
+      # The runner image has no ssh-keygen, which checks the signature.
+      - name: Install ssh-keygen
+        run: apt-get update && apt-get install --yes --no-install-recommends openssh-client
       - name: scripts/ci verify
         env:
           VIX_ALLOWED_SIGNERS_DATA: ${{ secrets.VIX_ALLOWED_SIGNERS }}

@@ -157,9 +157,9 @@ git commit -q -m one
 
 # Bare repositories standing in for the forges (no tag yet).
 git clone -q --bare "$repo" "$work/github.git"
-git clone -q --bare "$repo" "$work/codeberg.git"
+git clone -q --bare "$repo" "$work/codefloe.git"
 export VIX_RELEASE_GITHUB_REMOTE="$work/github.git"
-export VIX_RELEASE_CODEBERG_REMOTE="$work/codeberg.git"
+export VIX_RELEASE_CODEFLOE_REMOTE="$work/codefloe.git"
 export VIX_RELEASE_KEY="$work/key"
 rl=scripts/release-local
 
@@ -281,7 +281,7 @@ expect_log_empty "...and ran no gh" "$GH_LOG"
 head=$(git rev-parse HEAD)
 # Plain tags whatever the developer's global tag.gpgsign says.
 git -C "$work/github.git" -c tag.gpgsign=false tag 2.0.0 "$head"
-git -C "$work/codeberg.git" -c tag.gpgsign=false tag 2.0.0 "$head"
+git -C "$work/codefloe.git" -c tag.gpgsign=false tag 2.0.0 "$head"
 printf 'nope\n' >"$work/confirm"
 export VIX_RELEASE_CONFIRM_FILE="$work/confirm"
 expect_fail "a wrong confirmation does nothing" sh $rl 2.0.0 --publish
@@ -294,7 +294,7 @@ expect_log_empty "...no gh (empty)" "$GH_LOG"
 printf 'publish 2.0.0 to github\n' >"$work/confirm"
 expect_fail "a confirmation not naming both forges does nothing" sh $rl 2.0.0 --publish
 expect_log_empty "...no tea (partial)" "$TEA_LOG"
-printf 'publish 2.0.0 to github codeberg\n' >"$work/confirm"
+printf 'publish 2.0.0 to github codefloe\n' >"$work/confirm"
 expect_pass "the exact confirmation uploads" sh $rl 2.0.0 --publish
 grep -q 'release create 2.0.0 --repo vixide/vix --verify-tag' "$GH_LOG" && ok "gh release create with --verify-tag" || bad "gh release create with --verify-tag"
 grep -q 'SHA256SUMS.sig' "$GH_LOG" && ok "gh was given the signature" || bad "gh was given the signature"

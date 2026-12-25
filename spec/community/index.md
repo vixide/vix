@@ -37,7 +37,7 @@ in for new contributors (T747).
   - `config.yml` keeps blank issues allowed and adds three links on the
     new-issue page: Q&A for questions, Ideas for undecided features, and
     `SECURITY.md` for security problems.
-- **GitHub only.** GitLab and Codeberg mirror the repository but take no issue
+- **GitHub only.** GitLab and CodeFloe mirror the repository but take no issue
   traffic, so they get no templates.
 - **`make test-github-discussions`** (`bin/test-github-discussions`) checks
   that Discussions stays enabled with at least one category. `make test` runs

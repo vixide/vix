@@ -805,7 +805,7 @@ fn the_ignore_rule_reads_attributes_and_reasons() {
 
 #[test]
 fn the_pull_request_templates_match() {
-    // GitHub reads `.github/`, Codeberg (Forgejo) `.forgejo/`; one checklist.
+    // GitHub reads `.github/`, CodeFloe (Forgejo) `.forgejo/`; one checklist.
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
         .unwrap_or_else(|| Path::new("."));

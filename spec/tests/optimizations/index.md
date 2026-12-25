@@ -58,10 +58,10 @@ pins `RUSTDOC=rustdoc`, removes wrapper `CARGO_TARGET_*_RUNNER` variables, and
 sets `HOST_CC=cc` and `HOST_CXX=c++` so daemon-protocol errors or stale cache
 objects cannot produce false passes or failures.
 
-## 4-mirror `pre-push` stamp deduplication
+## 3-mirror `pre-push` stamp deduplication
 
-`origin` pushes to four forge URLs (GitHub, GitLab, Codefloe, Codeberg), so
-Git invokes `scripts/hooks/pre-push` up to four times per `git push`.
+`origin` pushes to three forge URLs (GitHub, GitLab, CodeFloe), so
+Git invokes `scripts/hooks/pre-push` up to three times per `git push`.
 
 - `scripts/secret-scan-history`, `scripts/identifier-scan --history`, and
   `scripts/attest --verify` **always** run on every push and every ref.

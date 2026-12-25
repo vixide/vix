@@ -989,7 +989,7 @@ through `#[path]`. Comments and the contents of string and character literals
 are never read as code, so a snippet body such as `"println!($0);"` is not a
 print. Examples, benches, build scripts and `tests/` live outside `src/` and
 are not scanned. The same file keeps `.github/pull_request_template.md` and
-`.forgejo/pull_request_template.md` (GitHub's and Codeberg's copy of the
+`.forgejo/pull_request_template.md` (GitHub's and CodeFloe's copy of the
 contributor checklist) identical.
 
 ### Contributor docs match the crate graph (T836)

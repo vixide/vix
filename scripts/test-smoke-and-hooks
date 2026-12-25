@@ -1,5 +1,5 @@
 #!/bin/sh
-# Tests for `scripts/check --tier smoke` and 4-mirror `scripts/hooks/pre-push`
+# Tests for `scripts/check --tier smoke` and 3-mirror `scripts/hooks/pre-push`
 # stamp deduplication.
 #
 #     scripts/test-smoke-and-hooks
@@ -187,7 +187,7 @@ eq "root change smoke runs check-docs" 1 "$(wc -l <"$work/docs.root_all" | tr -d
 has "root change smoke runs clippy --workspace" "$work/cargo.root_all" "^clippy --workspace -- -D warnings$"
 has "root change smoke runs nextest --workspace" "$work/cargo.root_all" "^nextest run --profile smoke --lib --workspace$"
 
-echo "== scripts/hooks/pre-push 4-mirror stamp deduplication"
+echo "== scripts/hooks/pre-push 3-mirror stamp deduplication"
 hrepo="$work/hook-repo"
 mkdir -p "$hrepo/scripts/hooks"
 cp "$src/hooks/pre-push" "$hrepo/scripts/hooks/pre-push"
@@ -256,21 +256,20 @@ else
 	ok "unattested tag push is always refused"
 fi
 
-# 4-mirror unattested push on non-main branch (default tier = fast).
+# 3-mirror unattested push on non-main branch (default tier = fast).
 : >"$VIX_HOOK_STUB_LOG"
 for url in \
 	https://github.com/vixide/vix.git \
 	https://gitlab.com/vixide/vix.git \
-	https://codefloe.com/vixide/vix.git \
-	https://codeberg.org/vixide/vix.git; do
+	https://codefloe.com/vixide/vix.git; do
 	if run_hook "$url" refs/heads/feature VIX_ALLOW_UNATTESTED=1; then
-		ok "4-mirror push succeeds for $url"
+		ok "3-mirror push succeeds for $url"
 	else
-		bad "4-mirror push failed for $url"
+		bad "3-mirror push failed for $url"
 		sed 's/^/       /' "$work/hook.out"
 	fi
 done
-eq "4-mirror push runs scripts/check --tier fast only once" 1 "$(wc -l <"$VIX_HOOK_STUB_LOG" | tr -d ' ')"
+eq "3-mirror push runs scripts/check --tier fast only once" 1 "$(wc -l <"$VIX_HOOK_STUB_LOG" | tr -d ' ')"
 has "default pre-push tier is fast (T833 compatibility)" "$VIX_HOOK_STUB_LOG" "^--tier fast$"
 if [ -f "$hrepo/.git/vix-pre-push.stamp" ]; then
 	ok "stamp file created in git-dir"
@@ -286,16 +285,15 @@ else
 fi
 eq "VIX_PRE_PUSH_NO_CACHE=1 forces a second run" 2 "$(wc -l <"$VIX_HOOK_STUB_LOG" | tr -d ' ')"
 
-# VIX_PRE_PUSH_TIER=smoke uses a distinct stamp key and deduplicates 4 mirrors.
+# VIX_PRE_PUSH_TIER=smoke uses a distinct stamp key and deduplicates 3 mirrors.
 : >"$VIX_HOOK_STUB_LOG"
 for url in \
 	https://github.com/vixide/vix.git \
 	https://gitlab.com/vixide/vix.git \
-	https://codefloe.com/vixide/vix.git \
-	https://codeberg.org/vixide/vix.git; do
+	https://codefloe.com/vixide/vix.git; do
 	run_hook "$url" refs/heads/feature VIX_ALLOW_UNATTESTED=1 VIX_PRE_PUSH_TIER=smoke || bad "smoke tier push failed for $url"
 done
-eq "4-mirror smoke push runs scripts/check --tier smoke once" 1 "$(wc -l <"$VIX_HOOK_STUB_LOG" | tr -d ' ')"
+eq "3-mirror smoke push runs scripts/check --tier smoke once" 1 "$(wc -l <"$VIX_HOOK_STUB_LOG" | tr -d ' ')"
 has "VIX_PRE_PUSH_TIER=smoke passes --tier smoke" "$VIX_HOOK_STUB_LOG" "^--tier smoke$"
 
 # Dirtying the working tree invalidates the stamp.

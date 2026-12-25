@@ -28,7 +28,7 @@ Reports come in two ways (`SECURITY.md`, "Reporting a vulnerability"):
   maintainer and the reporter see. Private reporting has been on since
   2026-11-17 (`gh api repos/vixide/vix/private-vulnerability-reporting`
   shows it).
-- **An email** to the maintainer. GitLab and Codeberg have no private report
+- **An email** to the maintainer. GitLab and CodeFloe have no private report
   feature, so email is the channel from those forges. **Maintainer only:**
   open a draft advisory for it yourself (Security → Advisories → New draft
   security advisory) so the fix has the same private place to live, and add
@@ -98,7 +98,7 @@ it is merged.
    `## [X.Y.Z]` section with its **Security** entry.
 2. Merge the private fork's pull request from the advisory page. That merges
    it into `main` on GitHub. Then bring the other two forges up to date
-   (`origin` pushes to GitHub, GitLab and Codeberg at once):
+   (`origin` pushes to GitHub, GitLab and CodeFloe at once):
 
    ```sh
    git switch main
@@ -117,7 +117,7 @@ it is merged.
 
    The tag starts each forge's release: `dist` on GitHub (archives,
    installers, the CycloneDX SBOMs, the Homebrew tap, npm, the Linux packages),
-   the `release` stage on GitLab and the release workflow on Codeberg.
+   the `release` stage on GitLab and the release workflow on CodeFloe.
    `scripts/release-local` is the local alternative, described on the same
    page.
 4. Publish the crates to crates.io, in dependency order, with
@@ -141,7 +141,7 @@ it is merged.
   `cargo audit` and `cargo deny` warn downstream users.
 - **`CHANGELOG.md`.** The **Security** entry is already in the release
   section. `dist` uses that section as the GitHub Release's notes; link the
-  advisory from the GitLab and Codeberg release pages too, since neither forge
+  advisory from the GitLab and CodeFloe release pages too, since neither forge
   has an advisory database of its own.
 - **The reporter** hears that it is out, with the links.
 
@@ -161,7 +161,7 @@ cargo yank --version X.Y.Z <crate>      # each affected vix-* crate
 cargo yank --version X.Y.Z --undo vix-tui
 ```
 
-The other channels have no yank. A GitHub, GitLab or Codeberg Release can be
+The other channels have no yank. A GitHub, GitLab or CodeFloe Release can be
 edited to say which version replaces it, and its assets deleted if they are
 themselves dangerous; the npm package can be deprecated with
 `npm deprecate @vixide/vix@X.Y.Z "<message>"`; the Homebrew formulas move to

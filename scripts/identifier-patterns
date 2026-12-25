@@ -28,7 +28,8 @@ allow-email	support@github.com	GitHub's support address in GitHub-made commit me
 allow-email	admin+bot@axo.dev	cargo-dist's release bot (an old release workflow)
 allow-email	git@github.com	the SSH user of a forge remote, not a person
 allow-email	git@gitlab.com	the SSH user of a forge remote, not a person
-allow-email	git@codeberg.org	the SSH user of a forge remote, not a person
+allow-email	git@codefloe.com	the SSH user of a forge remote, not a person
+allow-email	git@codeberg.org	the SSH user of a former forge remote, not a person
 allow-email	aur@aur.archlinux.org	the SSH user of the AUR remote, not a person
 allow-email	*@example.com	RFC 2606 documentation domain
 allow-email	*@*.example.com	RFC 2606 documentation domain

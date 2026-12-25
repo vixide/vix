@@ -61,7 +61,7 @@ either way:
   same private thread.
 - **By email** to the maintainer at
   [joel@joelparkerhenderson.com](mailto:joel@joelparkerhenderson.com). Email
-  works from any of the three forges (GitHub, GitLab, Codeberg), and needs no
+  works from any of the three forges (GitHub, GitLab, CodeFloe), and needs no
   GitHub account.
 
 Include:

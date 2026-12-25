@@ -18,7 +18,7 @@
 # 3. SSH-signs SHA256SUMS (ssh-keygen -Y sign, namespace "vix-release") into
 #    SHA256SUMS.sig. `--verify-dir DIR` verifies a downloaded release: the
 #    signature against the allowed signers, then every listed file's hash.
-# 4. Uploads to GitHub (`gh`) and Codeberg (`tea`) ONLY with --publish AND a
+# 4. Uploads to GitHub (`gh`) and CodeFloe (`tea`) ONLY with --publish AND a
 #    typed confirmation line naming the version and both forges. The default and
 #    --dry-run do everything above except tagging and uploading, and print the
 #    exact commands an upload would run.
@@ -38,7 +38,7 @@
 #
 # Environment (all optional): VIX_RELEASE_MAKE (make), VIX_RELEASE_GH (gh),
 # VIX_RELEASE_TEA (tea), VIX_RELEASE_GH_REPO / VIX_RELEASE_TEA_REPO (vixide/vix),
-# VIX_RELEASE_GITHUB_REMOTE / VIX_RELEASE_CODEBERG_REMOTE (remote used to check
+# VIX_RELEASE_GITHUB_REMOTE / VIX_RELEASE_CODEFLOE_REMOTE (remote used to check
 # the tag; default: the matching push URL of origin), MACOS_TARGET,
 # WINDOWS_TARGET, LINUX_TARGET (as in the Makefile), VIX_RELEASE_CONFIRM_FILE
 # (test hook: read the confirmation from this file instead of /dev/tty).
@@ -221,7 +221,7 @@ echo "scripts/release-local: an upload would run:"
 echo "  $gh release create $version --repo $ghrepo --verify-tag --title \"Vix $version\" --notes-file <changelog section> $assets"
 echo "    (or, if that release already exists: $gh release upload $version --repo $ghrepo --clobber $assets)"
 echo "  $tea releases create --repo $tearepo --tag $version --title \"Vix $version\" --note <changelog section> --asset <each of the above>"
-echo "  after confirmation of: publish $version to github codeberg; the tag must already exist on both forges"
+echo "  after confirmation of: publish $version to github codefloe; the tag must already exist on both forges"
 echo "  packaging handoff (nothing is published): scripts/packaging render $version --sums $out/SHA256SUMS"
 
 if [ "$publish" = 0 ]; then
@@ -230,22 +230,22 @@ if [ "$publish" = 0 ]; then
 fi
 
 # ---- publish ----------------------------------------------------------------
-forge_url() { # github|codeberg
+forge_url() { # github|codefloe
 	case $1 in
 	github) v=${VIX_RELEASE_GITHUB_REMOTE:-} host=github.com ;;
-	*) v=${VIX_RELEASE_CODEBERG_REMOTE:-} host=codeberg.org ;;
+	*) v=${VIX_RELEASE_CODEFLOE_REMOTE:-} host=codefloe.com ;;
 	esac
 	if [ -n "$v" ]; then printf '%s' "$v"; else git remote get-url --push --all origin 2>/dev/null | grep "$host" | head -n1 || true; fi
 }
-for f in github codeberg; do
+for f in github codefloe; do
 	u=$(forge_url "$f")
 	[ -n "$u" ] || die "refusing: no remote found for $f"
 	git ls-remote --exit-code --tags "$u" "refs/tags/$version" >/dev/null 2>&1 ||
 		die "refusing: tag $version does not exist on $f ($u); this script never creates or pushes tags (see --tag and docs/release/index.md)"
 done
 
-want="publish $version to github codeberg"
-echo "scripts/release-local: about to upload release $version to GitHub and Codeberg."
+want="publish $version to github codefloe"
+echo "scripts/release-local: about to upload release $version to GitHub and CodeFloe."
 echo "Type exactly: $want"
 if [ -n "${VIX_RELEASE_CONFIRM_FILE:-}" ]; then
 	IFS= read -r answer <"$VIX_RELEASE_CONFIRM_FILE" || answer=
@@ -268,5 +268,5 @@ fi
 set --
 for a in $assets; do set -- "$@" --asset "$a"; done
 "$tea" releases create --repo "$tearepo" --tag "$version" --title "Vix $version" --note "$(cat "$notes")" "$@" ||
-	die "Codeberg release failed"
-echo "scripts/release-local: uploaded $version to GitHub and Codeberg"
+	die "CodeFloe release failed"
+echo "scripts/release-local: uploaded $version to GitHub and CodeFloe"

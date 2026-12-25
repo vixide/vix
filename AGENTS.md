@@ -22,7 +22,7 @@ nowhere else. Two exceptions stand today: `cargo publish`, and *judging* that
 a specific release is ready (version/`CHANGELOG.md` correct, release-qualifying
 gate evidence, scope complete) — an agent may decide that on its own rather than
 asking first. Neither extends to cutting a tagged release or creating a
-GitHub/GitLab/Codeberg Release; that's still confirmed first.
+GitHub/GitLab/CodeFloe Release; that's still confirmed first.
 
 Found a security vulnerability? See [`SECURITY.md`](SECURITY.md) — report
 it privately, not as a public issue.
@@ -94,7 +94,7 @@ grammars are feature-gated: `--features syntax-all` for every grammar,
 
 `scripts/check` (or `make check`) runs the whole gate locally — fmt, build,
 clippy, tests, `cargo doc`, and the documentation checks. CI enforces the same gate on all
-three forges Vix is pushed to (GitHub, GitLab, Codeberg); when the gate changes,
+three forges Vix is pushed to (GitHub, GitLab, CodeFloe); when the gate changes,
 change every forge's config with it. See [`spec/ci/index.md`](spec/ci/index.md).
 `scripts/check` runs in a clean room (T764): it strips `kache`/`sccache` from
 PATH and `RUSTC_WRAPPER` and sets `HOST_CC=cc HOST_CXX=c++` itself (opt out with

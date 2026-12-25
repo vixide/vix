@@ -4,7 +4,7 @@
 #   scripts/ci <job>      run one named job
 #   scripts/ci list       print every job name, one per line
 #
-# Every forge workflow (GitHub, Forgejo/Codeberg, GitLab) calls this instead of
+# Every forge workflow (GitHub, Forgejo/CodeFloe, GitLab) calls this instead of
 # carrying its own command list, so the three definitions are thin wrappers
 # (checkout, install a toolchain or a pinned tool, cache, then `scripts/ci
 # <job>`) and cannot drift. What stays in a workflow file is what only that

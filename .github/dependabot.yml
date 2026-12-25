@@ -1,7 +1,7 @@
 # Scheduled dependency-update PRs. See spec/dependabot/index.md.
 #
 # GitHub-only: Dependabot reads this file from the repository as GitHub sees
-# it, so GitLab's and Codeberg's mirrors need no equivalent. `cargo deny`
+# it, so GitLab's and CodeFloe's mirrors need no equivalent. `cargo deny`
 # (.github/workflows/security.yml, the `deny` job of .gitlab-ci.yml, and
 # .forgejo/workflows/security.yml) already scans advisories on all three
 # forges; this adds version-bump PRs on top of that, on GitHub.

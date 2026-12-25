@@ -213,7 +213,7 @@
         {
           "title": "CI/CD",
           "url": "spec/ci/index.md",
-          "notes": "GitHub, GitLab, and Codeberg pipelines; the local parity gate (scripts/check)"
+          "notes": "GitHub, GitLab, and CodeFloe pipelines; the local parity gate (scripts/check)"
         },
         {
           "title": "Capability Cargo features",
