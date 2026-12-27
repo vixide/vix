@@ -769,18 +769,13 @@ mod tests {
         crate::theme::region_fg(crate::theme::Region::Editor)
     }
 
-    /// Whether `scenario` passes in one of a few tries. The live theme is
-    /// process-global and every `App::new` of a test running beside this one
-    /// writes the default to it, whatever lock this test holds.
-    fn in_some_try(mut scenario: impl FnMut() -> Result<(), String>) -> Result<(), String> {
-        let mut last = scenario();
-        for _ in 0..20 {
-            if last.is_ok() {
-                break;
-            }
-            last = scenario();
-        }
-        last
+    /// Set in the process that runs the theme scenario alone.
+    const ALONE: &str = "VIX_THEME_TEST_ALONE";
+    const THEME_TEST: &str = "app::session::tests::reload_settings_rereads_the_active_theme_and_keeps_colors_on_a_broken_edit";
+
+    /// Run `steps`, which stop at the first failed `check`.
+    fn scenario(steps: impl FnOnce() -> Result<(), String>) -> Result<(), String> {
+        steps()
     }
 
     fn check(ok: bool, what: &str) -> Result<(), String> {
@@ -789,7 +784,22 @@ mod tests {
 
     #[test]
     fn reload_settings_rereads_the_active_theme_and_keeps_colors_on_a_broken_edit() {
-        let _theme = crate::test_scratch::live_theme_lock();
+        // The live theme is process-global and every `App::new` writes it, so
+        // the scenario runs in a process of its own.
+        if std::env::var_os(ALONE).is_none() {
+            let output = std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", THEME_TEST, "--test-threads=1"])
+                .env(ALONE, "1")
+                .output()
+                .unwrap();
+            let said = String::from_utf8_lossy(&output.stdout);
+            let errors = String::from_utf8_lossy(&output.stderr);
+            assert!(
+                output.status.success() && said.contains("1 passed"),
+                "{said}{errors}"
+            );
+            return;
+        }
         assert!(vix_fileops::user_dirs::is_isolated());
         let themes = Settings::themes_dir().unwrap();
         std::fs::create_dir_all(&themes).unwrap();
@@ -799,7 +809,7 @@ mod tests {
         let mut app = app_at(&dir).with_settings_path(&config);
         let rgb = |red| ratatui::style::Color::Rgb(red, 2, 3);
 
-        let outcome = in_some_try(|| {
+        let outcome = scenario(|| {
             std::fs::write(&theme, theme_json("t1128-mine", 1)).unwrap();
             app.reload_settings_from_disk();
             check(editor_fg() == rgb(1), "the chosen theme applies")?;
@@ -828,7 +838,7 @@ mod tests {
         // stay rather than falling back to the bundled theme's.
         let over = themes.join("t1128-nord.json");
         std::fs::write(&config, "theme = \"Nord\"\n").unwrap();
-        let outcome = in_some_try(|| {
+        let outcome = scenario(|| {
             std::fs::write(&over, theme_json("Nord", 9)).unwrap();
             app.reload_settings_from_disk();
             check(editor_fg() == rgb(9), "the override applies")?;
@@ -843,7 +853,7 @@ mod tests {
         std::fs::remove_file(&theme).unwrap();
         app.reload_settings_from_disk();
         std::fs::write(&theme, "{").unwrap();
-        let outcome = in_some_try(|| {
+        let outcome = scenario(|| {
             app.reload_settings_from_disk();
             let before = app.messages.items.len();
             app.reload_settings_from_disk();
