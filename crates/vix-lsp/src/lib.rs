@@ -30,6 +30,7 @@ pub mod ghost;
 mod hierarchy;
 pub mod inline;
 mod pull;
+mod remote_hosts;
 mod replace;
 #[cfg(test)]
 mod rig_flow_tests;
@@ -232,6 +233,9 @@ impl ApplyEditTicket {
 pub enum LspEvent {
     /// Diagnostics for `path` were (re)published; the host should rebuild marks.
     Diagnostics(PathBuf),
+    /// A server's message named a file on this other computer, which nothing
+    /// open is on, so the message was not acted on (T1127).
+    RefusedHost(String),
     /// A hover response: the text to show, for the request the user just made.
     Hover(String),
     /// A go-to-definition response: jump to this file/line/character (0-based).
@@ -2410,6 +2414,9 @@ impl Lsp {
 
     /// Handle one decoded message from server `lang`.
     fn handle(&mut self, lang: &str, msg: &Value, events: &mut Vec<LspEvent>) {
+        if self.refuse_remote(lang, msg, events) {
+            return;
+        }
         let has_method = msg.get("method").and_then(Value::as_str);
         let has_id = msg.get("id").is_some();
 

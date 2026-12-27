@@ -8574,6 +8574,9 @@ impl App {
             crate::lsp::LspEvent::ApplyEditRequest { ticket, edits, .. } => {
                 self.on_server_apply_edit(&ticket, &edits);
             }
+            crate::lsp::LspEvent::RefusedHost(host) => {
+                self.status = t!("status.link_remote_host", host = host).to_string();
+            }
             crate::lsp::LspEvent::WillFileOperations { edits, last } => {
                 self.on_will_file_ops_reply(&edits, last);
             }

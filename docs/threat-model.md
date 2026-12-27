@@ -117,7 +117,11 @@ code.
   (`crates/vix-lsp/src/lib.rs`). Directory scans for file operations stop at
   `SCAN_MAX_ENTRIES` and `SCAN_MAX_DEPTH`
   (`crates/vix-lsp-core/src/file_ops.rs`). A document link to a URL opens
-  with `open`/`xdg-open` by argv, no shell (`tui/src/app/doc_links.rs`).
+  with `open`/`xdg-open` by argv, no shell (`tui/src/app/doc_links.rs`). A
+  `file:` link to another computer is refused, and a server message naming
+  one is not acted on unless your workspace or an open file is on that
+  computer, so that following it on Windows cannot send your credentials
+  there (`crates/vix-lsp/src/remote_hosts.rs`).
   Debug adapters start only on **Run → Start Debugging** or **Run → Attach**
   (`crates/vix-dap/src/lib.rs`, `tui/src/app/lsp_dap.rs`). Every spawn site is
   listed in `tui/tests/spawn_sites.rs`.

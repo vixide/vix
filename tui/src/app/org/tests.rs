@@ -671,6 +671,28 @@ fn following_file_and_id_links_opens_the_target() {
     assert_eq!(app.status, t!("status.org_no_link_target").to_string());
 }
 
+#[test]
+fn following_a_file_link_to_another_computer_is_refused() {
+    let (d, mut app) = app_with(
+        "link-remote",
+        &[(
+            "a.org",
+            "[[file://fileserver/share/b.org][b]] [[file:////fileserver/share/b.org::2][c]] \
+             [[file:\\\\fileserver\\share][d]]\n",
+        )],
+    );
+    let body = text(&app);
+    for link in ["[[file://f", "[[file:////", "[[file:\\"] {
+        let at = body.find(link).unwrap() + 3;
+        app.editor.active_tab_mut().unwrap().editor.set_cursor(at);
+        app.status.clear();
+        app.org_action("org.link.follow");
+        let refused = t!("status.link_remote_host", host = "fileserver");
+        assert_eq!(app.status, refused.to_string(), "{link}");
+        assert_eq!(app.active_path().unwrap(), d.join("a.org"), "{link}");
+    }
+}
+
 // ----- emphasis, blocks, clock -------------------------------------------------------------
 
 #[test]

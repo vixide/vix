@@ -997,6 +997,9 @@ impl App {
             let (path, line_no) = rest
                 .split_once("::")
                 .map_or((rest, None), |(p, n)| (p, n.parse::<usize>().ok()));
+            if self.refuse_remote_link(&format!("file:{path}")) {
+                return;
+            }
             let path = self.resolve(path);
             self.with_jump(|s| {
                 if s.open_target(&path)
