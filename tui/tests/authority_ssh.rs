@@ -24,17 +24,25 @@ use vix_authority::ssh::{SshAuthority, SshOptions, SshTarget};
 
 /// A fake `ssh` in `dir`: skip the options, the `--` and the host, then run
 /// the remote command with `/bin/sh -c`, counting each call in `dir/calls`.
+/// While `dir/cut` exists, only the first three bytes of each command's input
+/// arrive, as when the link drops mid-upload.
 fn fake_ssh(dir: &Path) -> PathBuf {
     let calls = dir.join("calls");
+    let cut = dir.join("cut");
+    let part = dir.join("part");
     let script = format!(
         "#!/bin/sh\n\
          echo x >> '{}'\n\
+         if [ -e '{}' ]; then head -c 3 > '{}'; exec < '{}'; fi\n\
          while [ $# -gt 0 ]; do\n\
            case $1 in --) shift; break ;; -o|-p|-l) shift 2 ;; *) shift ;; esac\n\
          done\n\
          shift\n\
          exec /bin/sh -c \"$*\"\n",
-        calls.display()
+        calls.display(),
+        cut.display(),
+        part.display(),
+        part.display()
     );
     let path = dir.join("fake-ssh");
     script::write(&path, &script).unwrap();
@@ -76,6 +84,17 @@ fn the_app_opens_edits_and_saves_through_an_ssh_authority() {
         std::fs::read_to_string(&main).unwrap(),
         "// over ssh\nfn main() {}\n"
     );
+
+    // T1121: a save whose upload is cut short changes nothing, and the
+    // buffer stays unsaved.
+    assert!(app.editor.insert_str("// never arrives\n", area));
+    std::fs::write(scratch.join("cut"), "").unwrap();
+    app.run_action("file.save");
+    assert_eq!(
+        std::fs::read_to_string(&main).unwrap(),
+        "// over ssh\nfn main() {}\n"
+    );
+    assert!(app.editor.active_tab().unwrap().dirty);
 
     vix_authority::install(previous);
     let _ = std::fs::remove_dir_all(&scratch);

@@ -106,7 +106,8 @@ whenever you want to change it.
 
 Open `notes.txt` from the Explorer or **File → Open**, add a line, and save.
 Saves on a remote workspace are atomic: Vix writes a temporary file next to
-the original and renames it into place, keeping the file's permissions.
+the original and renames it into place, keeping the file's permissions. A
+save cut off by a dropped connection leaves the file as it was.
 
 From a separate terminal, confirm the change landed:
 

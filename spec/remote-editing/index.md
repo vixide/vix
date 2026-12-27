@@ -322,7 +322,14 @@ is the minimal version, for remote workspaces only:
   general workspace trust is T627): no task execution, language servers or
   project tools.
 - Writes are atomic and detect remote change by mtime+size before saving,
-  reusing the external-change guard.
+  reusing the external-change guard. A save installs the whole file or
+  nothing: a shell save renames the uploaded temp file into place only when
+  it holds as many bytes as were sent (T1121). A file with more than one hard
+  link, or another owner or group, or in a directory the user cannot write, is
+  written over in place instead, after a recovery copy on the remote machine
+  (T1125); the upload is checked first, but that copy over the file is not
+  whole-or-nothing. See
+  [`crates/vix-authority/spec/ssh`](../../crates/vix-authority/spec/ssh/index.md#hard-links-and-owners-t1125).
 - A "connection lost" state is visible, buffers stay dirty-safe, and
   reconnect doesn't lose edits.
 - All user text via `t!`.
