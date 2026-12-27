@@ -616,7 +616,13 @@ impl App {
         body: &str,
         vars: &dyn crate::snippet_tool::Variables,
     ) {
-        let parsed = crate::snippet_tool::parse_with_variables(body, vars);
+        // Line breaks take the buffer's ending before the tabstops are
+        // counted (T1123).
+        let body = self.editor.active_tab().map_or_else(
+            || body.to_string(),
+            |t| t.editor.with_line_ending(body).into_owned(),
+        );
+        let parsed = crate::snippet_tool::parse_with_variables(&body, vars);
         let area = self.layout.editor;
         // Insertion replaces any active selection, so the body begins at the
         // selection start (used by prefix expansion); otherwise at the cursor.

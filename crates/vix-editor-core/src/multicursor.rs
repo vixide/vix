@@ -244,10 +244,21 @@ impl Editor {
         // Later carets on an already-seen position are dropped, so when carets
         // collide the earliest one (and its anchor) wins.
         let mut seen = std::collections::HashSet::new();
-        let mut kept = carets
+        let code = self.code_ref();
+        // Never between the two characters of a CRLF (T1123).
+        let fit = |p: usize| {
+            let p = p.min(len);
+            if code.splits_crlf(p) {
+                sub_or(p, 1, 0)
+            } else {
+                p
+            }
+        };
+        let carets: Vec<_> = carets
             .into_iter()
-            .map(|(p, a)| (p.min(len), a.map(|a| a.min(len))))
-            .filter(|&(p, _)| seen.insert(p));
+            .map(|(p, a)| (fit(p), a.map(fit)))
+            .collect();
+        let mut kept = carets.into_iter().filter(|&(p, _)| seen.insert(p));
         // `carets` is never empty in practice; the fallback only keeps the
         // primary cursor valid if a caller hands in nothing.
         let (pos, anchor) = kept.next().unwrap_or((self.cursor.min(len), None));
@@ -271,6 +282,8 @@ impl Editor {
     /// order — as one undo step, leaving a bare caret after each inserted
     /// text. See [`Self::edit_selections`].
     fn multi_replace(&mut self, texts: &[&str]) {
+        // Line breaks take the buffer's ending (T1123).
+        let texts: Vec<_> = texts.iter().map(|t| self.with_line_ending(t)).collect();
         let edits: Vec<SelectionEdit> = self
             .gather()
             .into_iter()
@@ -278,7 +291,11 @@ impl Editor {
             .map(|(i, caret)| {
                 let (pos, anchor) = caret;
                 let end = anchor.map_or(pos, |a| a.max(pos));
-                SelectionEdit::new(range_start(caret), end, texts.get(i).copied().unwrap_or(""))
+                SelectionEdit::new(
+                    range_start(caret),
+                    end,
+                    texts.get(i).map_or("", |t| t.as_ref()),
+                )
             })
             .collect();
         self.edit_selections(&edits);
@@ -513,6 +530,19 @@ impl Editor {
     pub fn multi_delete(&mut self, forward: bool) {
         let len = self.code_ref().len_chars();
         let carets = self.gather();
+        // A bare caret deletes one character, or the whole CRLF (T1123).
+        let code = self.code_ref();
+        let spans: Vec<(usize, usize)> = carets
+            .iter()
+            .map(|&(pos, anchor)| {
+                let (pos, anchor) = (pos.min(len), anchor.map(|a| a.min(len)));
+                match anchor.filter(|&a| a != pos) {
+                    Some(a) => (a.min(pos), a.max(pos)),
+                    None if forward => (pos, code.next_char_boundary(pos)),
+                    None => (code.prev_char_boundary(pos), pos),
+                }
+            })
+            .collect();
         let mut items: Vec<(usize, (usize, Option<usize>))> =
             carets.into_iter().enumerate().collect();
         items.sort_by_key(|&(_, c)| range_start(c));
@@ -523,14 +553,11 @@ impl Editor {
         // caret already removed is merged into that caret.
         let mut prev_end = 0;
         code.batched(|code| {
-        for (i, (pos, anchor)) in items {
-            let (pos, anchor) = (pos.min(len), anchor.map(|a| a.min(len)));
+        for (i, _) in items {
             // Clamped at the buffer edges, so Backspace at 0 or Delete at the
             // end is an empty range (a no-op for that caret).
-            let (s, e) = match anchor.filter(|&a| a != pos) {
-                Some(a) => (a.min(pos), a.max(pos)),
-                None if forward => (pos, add_or(pos, 1, usize::MAX).min(len)),
-                None => (sub_or(pos, 1, 0), pos),
+            let Some(&(s, e)) = spans.get(i) else {
+                continue;
             };
             if s < prev_end {
                 continue;

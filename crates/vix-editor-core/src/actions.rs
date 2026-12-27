@@ -83,7 +83,7 @@ impl Action for MoveRight {
         }
 
         if cursor < editor.code_mut().len() {
-            let new_cursor = add_or(cursor, 1, usize::MAX);
+            let new_cursor = editor.code_ref().next_char_boundary(cursor);
             if self.shift {
                 editor.extend_selection(new_cursor);
             } else {
@@ -120,7 +120,7 @@ impl Action for MoveLeft {
         }
 
         if cursor > 0 {
-            let new_cursor = sub_or(cursor, 1, 0);
+            let new_cursor = editor.code_ref().prev_char_boundary(cursor);
             if self.shift {
                 editor.extend_selection(new_cursor);
             } else {
@@ -243,6 +243,8 @@ impl Action for InsertText {
 
         // 2. Work with code
         let code = editor.code_mut();
+        // Line breaks take the buffer's ending (T1123).
+        let text = code.with_line_ending(&self.text);
         code.tx();
         code.set_state_before(cursor, selection);
 
@@ -257,8 +259,8 @@ impl Action for InsertText {
         selection = None;
 
         // 4. Insert the text at the cursor
-        code.insert(cursor, &self.text);
-        cursor = add_or(cursor, self.text.chars().count(), usize::MAX);
+        code.insert(cursor, &text);
+        cursor = add_or(cursor, text.chars().count(), usize::MAX);
 
         // 5. Update editor state
         code.set_state_after(cursor, selection);
@@ -337,8 +339,9 @@ impl Action for Delete {
                 code.remove(from, cursor);
                 cursor = from;
             } else {
-                code.remove(sub_or(cursor, 1, 0), cursor);
-                cursor = sub_or(cursor, 1, 0);
+                let from = code.prev_char_boundary(cursor);
+                code.remove(from, cursor);
+                cursor = from;
             }
         }
 
@@ -706,12 +709,14 @@ impl Action for Duplicate {
             let (to_insert, line_base) = if line_text.ends_with('\n') {
                 (line_text, insert_pos)
             } else {
-                (format!("\n{line_text}"), add_or(insert_pos, 1, usize::MAX))
+                let ending = code.new_line_ending().as_str();
+                let base = add_or(insert_pos, ending.chars().count(), usize::MAX);
+                (format!("{ending}{line_text}"), base)
             };
             code.insert(insert_pos, &to_insert);
 
             // Keep cursor on the same relative column in the new line
-            let new_line_len = to_insert.trim_matches('\n').chars().count();
+            let new_line_len = to_insert.trim_matches(['\r', '\n']).chars().count();
             let new_column = column.min(new_line_len);
             cursor = add_or(line_base, new_column, usize::MAX);
         }

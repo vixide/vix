@@ -15,6 +15,7 @@
 use crate::actions::Action;
 use crate::click::{ClickKind, ClickTracker};
 use crate::code::Code;
+use crate::code::LineEnding;
 use crate::code::{EditBatch, EditKind};
 use crate::code::{RopeGraphemes, grapheme_width, grapheme_width_and_chars_len};
 use crate::selection::{Selection, SelectionSnap};
@@ -920,6 +921,10 @@ impl Editor {
     pub fn fit_cursor(&mut self) {
         let len = self.code.len_chars();
         self.cursor = self.cursor.min(len);
+        // Never between the two characters of a CRLF (T1123).
+        if self.code.splits_crlf(self.cursor) {
+            self.cursor = sub_or(self.cursor, 1, 0);
+        }
     }
 
     /// Scroll the viewport up one line.
@@ -1035,6 +1040,10 @@ impl Editor {
         if text.is_empty() {
             return;
         }
+        // A terminal's paste may end lines with a lone CR: a break like any
+        // other, which then takes the buffer's ending (T1123).
+        let text = crate::code::lone_cr_as_breaks(text);
+        let text = text.as_ref();
         if self.has_multi_carets() {
             self.multi_paste(text);
             return;
@@ -1645,9 +1654,41 @@ impl Editor {
         self.code.lang()
     }
 
-    /// The buffer's line ending: `"LF"` or `"CRLF"`.
+    /// The buffer's line ending: `"LF"`, `"CRLF"` or `"CR"` — the one most of
+    /// its breaks have (see [`Editor::mixed_line_endings`]), or the configured
+    /// one while it has none.
     pub fn line_ending(&self) -> &'static str {
-        self.code.first_line_ending()
+        match self.code.shown_line_ending() {
+            LineEnding::CrLf => "CRLF",
+            LineEnding::Cr => "CR",
+            _ => "LF",
+        }
+    }
+
+    /// Whether the buffer holds both CRLF and LF breaks.
+    #[must_use]
+    pub fn mixed_line_endings(&self) -> bool {
+        self.code.mixed_line_endings()
+    }
+
+    /// The characters a new line break in this buffer gets.
+    #[must_use]
+    pub fn new_line(&self) -> &'static str {
+        self.code.new_line_ending().as_str()
+    }
+
+    /// `text` with its line breaks written the way this buffer's new ones are
+    /// ([`Code::with_line_ending`]).
+    #[must_use]
+    pub fn with_line_ending<'a>(&self, text: &'a str) -> std::borrow::Cow<'a, str> {
+        self.code.with_line_ending(text)
+    }
+
+    /// Set the ending new breaks get whatever the buffer holds (`.editorconfig`
+    /// `end_of_line`, or an explicit conversion); `None` goes back to the
+    /// buffer's own. Existing breaks are not changed.
+    pub fn set_preferred_line_ending(&mut self, ending: Option<LineEnding>) {
+        self.code.set_preferred_line_ending(ending);
     }
 
     /// The current selection as a sorted `(start, end)` char range, or `None`
@@ -2632,11 +2673,11 @@ mod state_tests {
 
     #[test]
     fn fit_cursor_clamps_into_the_line_and_the_buffer() {
-        // The line length counts a `\r`, so the offset between the `\r` and the
-        // `\n` of a CRLF line is a valid cursor position.
+        // The offset between the `\r` and the `\n` of a CRLF line is not a
+        // cursor position (T1123).
         let mut e = ed("ab\r\ncd");
         e.set_cursor(3);
-        assert_eq!(e.get_cursor(), 3);
+        assert_eq!(e.get_cursor(), 2);
         e.set_cursor(4);
         assert_eq!(e.get_cursor(), 4, "the start of the next line");
         e.set_cursor(99);

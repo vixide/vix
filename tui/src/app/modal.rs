@@ -806,6 +806,10 @@ impl App {
             self.messages.warn(t!("msg.vi_put_too_long").to_string());
             return;
         };
+        // The cursor the plan chose counts one char per line break; a CRLF
+        // buffer's breaks take two (T1123).
+        let ahead: String = content.chars().take(cursor.minus(at)).collect();
+        let cursor = at.plus(tab.editor.with_line_ending(&ahead).chars().count());
         tab.editor.set_cursor(at);
         tab.editor.apply(InsertText { text: content });
         tab.editor.set_cursor(cursor);
@@ -1316,7 +1320,10 @@ impl App {
         }
         tab.editor.set_selection_range(pos, end);
         let (text, cursor) = if c == '\n' {
-            ("\n".to_string(), pos.plus(1))
+            (
+                "\n".to_string(),
+                pos.plus(tab.editor.new_line().chars().count()),
+            )
         } else {
             (
                 std::iter::repeat_n(c, count).collect(),

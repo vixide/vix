@@ -205,11 +205,11 @@ fn editor_info(app: &App) -> String {
                     code.char_to_line(e).minus(code.char_to_line(s)).plus(1),
                 )
             });
-            crate::status_bar_panel::info_segment(
-                Some(lang),
-                t.editor.line_ending(),
-                &t.encoding.to_string(),
-                sel,
-            )
+            let ending = if t.editor.mixed_line_endings() {
+                t!("ui.eol_mixed")
+            } else {
+                t.editor.line_ending().into()
+            };
+            crate::status_bar_panel::info_segment(Some(lang), &ending, &t.encoding.to_string(), sel)
         })
 }

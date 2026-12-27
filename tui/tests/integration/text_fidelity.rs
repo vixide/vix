@@ -101,3 +101,134 @@ fn a_read_only_tab_is_left_as_it_is() {
     assert_eq!(fs::read(&file).unwrap(), b"a,b\n1,2\n");
     clean_up(&file);
 }
+
+/// T1123: Enter, typing at the end of a line, a paste and the final newline
+/// all use the file's CRLF.
+#[test]
+fn a_crlf_file_stays_crlf() {
+    let (file, mut app) = open("t1123-crlf", "a.txt", b"one\r\ntwo");
+    app.on_key(keycode(KeyCode::End));
+    app.on_key(keycode(KeyCode::Char('!')));
+    app.on_key(keycode(KeyCode::Enter));
+    app.on_paste("x\ny\rz");
+    app.on_key(ctrl('s'));
+    assert_eq!(fs::read(&file).unwrap(), b"one!\r\nx\r\ny\r\nz\r\ntwo\r\n");
+    clean_up(&file);
+}
+
+/// T1123: the status bar names both endings when the file has both.
+#[test]
+fn the_status_bar_says_mixed() {
+    let (file, mut app) = open("t1123-mixed", "a.txt", b"one\ntwo\r\nthree\n");
+    let screen = draw(&mut app);
+    assert!(
+        screen.contains(&vix_i18n::t!("ui.eol_mixed", locale = "en").to_string()),
+        "{screen}"
+    );
+    clean_up(&file);
+    let (file, mut app) = open("t1123-unmixed", "a.txt", b"one\r\ntwo\r\n");
+    let screen = draw(&mut app);
+    assert!(screen.contains("CRLF"), "{screen}");
+    clean_up(&file);
+}
+
+/// T1123: `.editorconfig`'s `end_of_line` applies to a new file and to new
+/// lines, and existing bytes are not converted.
+#[test]
+fn editorconfig_end_of_line_applies_to_new_files_and_lines() {
+    let dir = unique_dir("t1123-editorconfig");
+    fs::write(
+        dir.join(".editorconfig"),
+        "root = true\n[*]\nend_of_line = crlf\n",
+    )
+    .unwrap();
+    let new = dir.join("new.txt");
+    fs::write(&new, "").unwrap();
+    let old = dir.join("old.txt");
+    fs::write(&old, "a\nb\n").unwrap();
+    let mut app = app_at(&dir);
+    app.open_initial(&new);
+    draw(&mut app);
+    for c in "ab".chars() {
+        app.on_key(keycode(KeyCode::Char(c)));
+    }
+    app.on_key(keycode(KeyCode::Enter));
+    app.on_key(ctrl('s'));
+    assert_eq!(fs::read(&new).unwrap(), b"ab\r\n");
+    app.open_initial(&old);
+    draw(&mut app);
+    app.on_key(keycode(KeyCode::End));
+    app.on_key(keycode(KeyCode::Enter));
+    app.on_key(ctrl('s'));
+    assert_eq!(fs::read(&old).unwrap(), b"a\r\n\nb\n");
+
+    // A buffer that was never a file gets the ending of the name it is saved as.
+    let saved = dir.join("saved.txt");
+    app.run_action("file.new");
+    app.on_key(keycode(KeyCode::Char('q')));
+    app.on_key(keycode(KeyCode::Enter));
+    app.run_action("file.save_as");
+    for c in saved.to_string_lossy().chars() {
+        app.on_key(keycode(KeyCode::Char(c)));
+    }
+    app.on_key(keycode(KeyCode::Enter));
+    assert_eq!(fs::read(&saved).unwrap(), b"q\r\n");
+    fs::remove_dir_all(&dir).ok();
+}
+
+/// T1123: Vim's put and `r<CR>`, and wrapping in a block, do in a CRLF file
+/// what they do in an LF one: the same lines and the same cursor.
+#[test]
+fn vim_and_block_edits_keep_crlf() {
+    let quote = "tools.insert.block.quote";
+    for (i, (keys, action)) in [
+        ("yyp", ""),
+        ("yyP", ""),
+        ("vjyp", ""),
+        ("lr\n", ""),
+        ("", quote),
+        ("vl", quote),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let run = |kind: &str, body: &[u8]| {
+            let (file, mut app) = open(&format!("t1123-{kind}-{i}"), "a.txt", body);
+            app.settings.keymap = "vi".to_string();
+            for c in keys.chars() {
+                let code = if c == '\n' {
+                    KeyCode::Enter
+                } else {
+                    KeyCode::Char(c)
+                };
+                app.on_key(keycode(code));
+            }
+            if !action.is_empty() {
+                app.run_action(action);
+            }
+            let tab = app.editor.active_tab().unwrap();
+            let at = tab.editor.code_ref().point(tab.editor.get_cursor());
+            let got = (tab.text(), at);
+            clean_up(&file);
+            got
+        };
+        let (lf, lf_at) = run("lf", b"abc\ndef\nghi\n");
+        let (crlf, crlf_at) = run("crlf", b"abc\r\ndef\r\nghi\r\n");
+        assert_ne!(lf, "abc\ndef\nghi\n", "case {i} edits");
+        assert_eq!(crlf, lf.replace('\n', "\r\n"), "case {i}");
+        assert_eq!(crlf_at, lf_at, "case {i} cursor");
+    }
+}
+
+/// T1123: a block's markers carry a line break, which is still found (and so
+/// taken off again) when the file's breaks are CRLF.
+#[test]
+fn a_block_wraps_and_unwraps_in_a_crlf_file() {
+    let (file, mut app) = open("t1123-unwrap", "a.txt", b"abc\r\ndef");
+    for want in ["#+BEGIN_QUOTE\r\nabc\r\ndef\r\n#+END_QUOTE", "abc\r\ndef"] {
+        app.run_action("edit.select_all");
+        app.run_action("tools.insert.block.quote");
+        assert_eq!(app.editor.active_tab().unwrap().text(), want);
+    }
+    clean_up(&file);
+}

@@ -35,6 +35,32 @@ fn chars_before(lines: &[&str], upto: usize) -> usize {
     })
 }
 
+/// `text` ending in a line break, and whether it already did. The last line
+/// gets the break a CRLF buffer's lines have (else `\n`), so a line that
+/// moves away from the end neither loses nor gains a `\r` (T1123).
+fn closed(text: &str, ending: &str) -> (String, bool) {
+    let had = text.ends_with('\n');
+    let mut out = text.to_string();
+    if !had {
+        out.push_str(if ending == "\r\n" { "\r\n" } else { "\n" });
+    }
+    (out, had)
+}
+
+/// `lines` joined into a buffer's text, without a final break when it had
+/// none (undoes [`closed`]).
+fn reopened(lines: &[&str], had_final_newline: bool) -> String {
+    let mut out = lines.join("\n");
+    out.push('\n');
+    if !had_final_newline {
+        out.pop();
+        if out.ends_with('\r') {
+            out.pop();
+        }
+    }
+    out
+}
+
 /// `a - b`, or the declared `fallback` when it would go below zero. The
 /// fallback is a parameter so each call names the declaration it comes from;
 /// written inline, `checked_sub(..).unwrap_or(0)` is rewritten by Clippy to
@@ -77,11 +103,9 @@ impl Editor {
             let code = self.code_ref();
             code.slice(0, code.len_chars())
         };
-        let had_final_newline = text.ends_with('\n');
+        let (text, had_final_newline) = closed(&text, self.new_line());
         let mut lines: Vec<&str> = text.split('\n').collect();
-        if had_final_newline {
-            lines.pop();
-        }
+        lines.pop();
         let n = lines.len();
 
         // The line range to join: the selection's line span, or the cursor line
@@ -100,11 +124,15 @@ impl Editor {
 
         let mut merged = String::from(lines.get(a).copied().unwrap_or("").trim_end());
         for line in between(&lines, add_or(a, 1, usize::MAX), add_or(b, 1, usize::MAX)) {
-            let t = line.trim_start();
+            // A line's `\r` is its break, not text to carry into the middle.
+            let t = line.trim_start().trim_end_matches('\r');
             if !merged.is_empty() && !t.is_empty() {
                 merged.push(' ');
             }
             merged.push_str(t);
+        }
+        if lines.get(b).is_some_and(|l| l.ends_with('\r')) {
+            merged.push('\r');
         }
         // Cursor lands at the seam after the first line's content.
         let cursor_col = lines
@@ -118,10 +146,7 @@ impl Editor {
         let mut rebuilt: Vec<&str> = before(&lines, a).to_vec();
         rebuilt.push(&merged);
         rebuilt.extend_from_slice(from(&lines, add_or(b, 1, usize::MAX)));
-        let mut new_text = rebuilt.join("\n");
-        if had_final_newline {
-            new_text.push('\n');
-        }
+        let new_text = reopened(&rebuilt, had_final_newline);
         let offset = chars_before(&lines, a);
         self.replace_all(&new_text, add_or(offset, cursor_col, usize::MAX));
     }
@@ -138,11 +163,9 @@ impl Editor {
             let code = self.code_ref();
             code.slice(0, code.len_chars())
         };
-        let had_final_newline = text.ends_with('\n');
+        let (text, had_final_newline) = closed(&text, self.new_line());
         let mut lines: Vec<&str> = text.split('\n').collect();
-        if had_final_newline {
-            lines.pop();
-        }
+        lines.pop();
         let n = lines.len();
         if n < 2 {
             return;
@@ -161,10 +184,7 @@ impl Editor {
             reason = "n >= 2 and a < b <= last == lines.len() - 1"
         )]
         lines[a..=b].sort_unstable();
-        let mut new_text = lines.join("\n");
-        if had_final_newline {
-            new_text.push('\n');
-        }
+        let new_text = reopened(&lines, had_final_newline);
         let offset = chars_before(&lines, a);
         self.replace_all(&new_text, offset);
     }
@@ -172,7 +192,15 @@ impl Editor {
     /// Strip trailing whitespace from each line in range (selection, or the whole
     /// buffer when nothing is selected).
     pub fn trim_trailing_whitespace(&mut self) {
-        self.edit_line_range(|lines| lines.iter().map(|l| l.trim_end().to_string()).collect());
+        self.edit_line_range(|lines| {
+            lines
+                .iter()
+                .map(|l| {
+                    let cr = if l.ends_with('\r') { "\r" } else { "" };
+                    format!("{}{cr}", l.trim_end())
+                })
+                .collect()
+        });
     }
 
     /// Remove duplicate lines in range, keeping the first occurrence of each.
@@ -219,11 +247,9 @@ impl Editor {
         };
         // `split('\n')` yields a trailing empty piece for a final newline;
         // drop it and restore the newline after the transform.
-        let had_final_newline = text.ends_with('\n');
+        let (text, had_final_newline) = closed(&text, self.new_line());
         let mut lines: Vec<&str> = text.split('\n').collect();
-        if had_final_newline {
-            lines.pop();
-        }
+        lines.pop();
         let n = lines.len();
         let (a, b) = match self.get_selection() {
             Some(s) if !s.is_empty() => self.line_span(),
@@ -238,10 +264,8 @@ impl Editor {
                 .iter()
                 .map(|s| (*s).to_string()),
         );
-        let mut new_text = parts.join("\n");
-        if had_final_newline {
-            new_text.push('\n');
-        }
+        let borrowed: Vec<&str> = parts.iter().map(String::as_str).collect();
+        let new_text = reopened(&borrowed, had_final_newline);
         // Char offset of the range start: each earlier line plus its `\n`
         // (offsets are in chars, not bytes).
         let offset = chars_before(&lines, a);
@@ -302,11 +326,9 @@ impl Editor {
         };
         // Split into real lines, setting aside any final newline so it stays at
         // the end after the swap (it is not itself a movable line).
-        let had_final_newline = text.ends_with('\n');
+        let (text, had_final_newline) = closed(&text, self.new_line());
         let mut lines: Vec<&str> = text.split('\n').collect();
-        if had_final_newline {
-            lines.pop();
-        }
+        lines.pop();
         let n = lines.len();
         if n < 2 {
             return;
@@ -363,10 +385,7 @@ impl Editor {
             first.0
         };
         let lines = order;
-        let mut new_text = lines.join("\n");
-        if had_final_newline {
-            new_text.push('\n');
-        }
+        let new_text = reopened(&lines, had_final_newline);
 
         // Carry any other collapsed folds inside the swapped region with
         // their lines.
@@ -383,7 +402,9 @@ impl Editor {
         // Offset of the moved line in the rebuilt text, plus the preserved column
         // (clamped to the moved line's new length).
         let offset = chars_before(&lines, target);
-        let moved_len = lines.get(target).map_or(0, |l| l.chars().count());
+        let moved_len = lines
+            .get(target)
+            .map_or(0, |l| l.trim_end_matches('\r').chars().count());
         let new_cursor = add_or(offset, col.min(moved_len), usize::MAX);
 
         let len = self.code_ref().len_chars();

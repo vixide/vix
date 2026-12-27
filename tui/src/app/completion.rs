@@ -295,6 +295,13 @@ impl App {
             return;
         }
         tab.editor.clear_carets();
+        // Line breaks take the buffer's ending before anything is counted
+        // (T1123).
+        let mut item = item;
+        item.insert_text = tab.editor.with_line_ending(&item.insert_text).into_owned();
+        for (_, text) in &mut item.additional_edits {
+            *text = tab.editor.with_line_ending(text).into_owned();
+        }
         let snippet = vars
             .as_ref()
             .map(|v| crate::snippet_tool::parse_with_variables(&item.insert_text, v));

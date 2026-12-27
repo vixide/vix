@@ -240,6 +240,7 @@ use std::path::{Path, PathBuf};
 use crate::editor_core::actions::{
     Cut as CutAction, Paste as PasteAction, Redo as RedoAction, ToggleComment, Undo as UndoAction,
 };
+use crate::editor_core::code::LineEnding;
 use crate::editor_core::selection::Selection;
 use vix_input::{KeyCode, KeyEvent, MouseButton, MouseEvent, MouseEventKind};
 // Only this module's own `#[cfg(test)]` unit tests build `KeyModifiers` chords
@@ -4282,8 +4283,8 @@ impl App {
             "edit.squeeze_blank_lines" => {
                 self.transform_selection_or_buffer(crate::textops::squeeze_blank_lines);
             }
-            "edit.eol_lf" => self.transform_selection_or_buffer(crate::textops::to_lf),
-            "edit.eol_crlf" => self.transform_selection_or_buffer(crate::textops::to_crlf),
+            "edit.eol_lf" => self.convert_line_endings(LineEnding::Lf),
+            "edit.eol_crlf" => self.convert_line_endings(LineEnding::CrLf),
             "tools.convert.rot13" => self.transform_selection_or_buffer(crate::textops::rot13),
             "edit.pipe_selection" => self.begin_pipe_selection(true),
             "edit.insert_command_output" => self.begin_pipe_selection(false),
@@ -5639,6 +5640,15 @@ impl App {
     /// leave the cursor between the two halves. With several carets, every
     /// caret's selection is toggled (T943; see [`Self::toggle_wrap_every_caret`]).
     fn toggle_wrap(&mut self, prefix: &str, suffix: &str) {
+        // A block's line breaks take the buffer's ending before anything is
+        // counted (T1123).
+        let ending = |s: &str| {
+            self.editor.active_tab().map_or_else(
+                || s.to_string(),
+                |t| t.editor.with_line_ending(s).into_owned(),
+            )
+        };
+        let (prefix, suffix) = (&ending(prefix), &ending(suffix));
         if self.toggle_wrap_every_caret(prefix, suffix) {
             return;
         }
@@ -9335,6 +9345,12 @@ impl App {
                     crate::messages::Level::Warn,
                     t!("msg.preview_open_failed", error = e).to_string(),
                 );
+            } else {
+                // A preview can be typed in, so its new breaks count too.
+                let ending = self.editorconfig_line_ending(&path);
+                if let Some(tab) = self.editor.active_tab_mut() {
+                    tab.editor.set_preferred_line_ending(ending);
+                }
             }
         }
     }
@@ -9682,9 +9698,11 @@ impl App {
             .editorconfig
             .then(|| crate::editorconfig::resolve(path).indent_string())
             .flatten();
+        let ending = self.editorconfig_line_ending(path);
         let Some(tab) = self.editor.active_tab_mut() else {
             return;
         };
+        tab.editor.set_preferred_line_ending(ending);
         tab.editor.set_auto_pair(auto_pair);
         tab.editor.set_rainbow_brackets(rainbow);
         tab.editor.set_relative_line_numbers(relative);
@@ -9707,6 +9725,61 @@ impl App {
         if let Some(wrap) = modeline.soft_wrap {
             tab.editor.set_soft_wrap(wrap);
         }
+    }
+
+    /// The `.editorconfig` `end_of_line` for `path`, when `EditorConfig`
+    /// support is on and the file's config names one (T1123).
+    fn editorconfig_line_ending(&self, path: &Path) -> Option<LineEnding> {
+        self.settings
+            .typing
+            .editorconfig
+            .then(|| crate::editorconfig::end_of_line(path))
+            .flatten()
+            .and_then(LineEnding::from_break)
+    }
+
+    /// Before Save As writes `path`: take its `end_of_line`, and give a
+    /// buffer that never was a file that ending throughout. The bytes of a
+    /// file that exists are not converted (T1123).
+    fn adopt_line_ending(&mut self, path: &Path) {
+        let ending = self.editorconfig_line_ending(path);
+        // A table editor save stays exact through the conversion.
+        let exact = self.saves_exactly();
+        let Some(tab) = self.editor.active_tab_mut() else {
+            return;
+        };
+        if tab.is_image() {
+            return;
+        }
+        tab.editor.set_preferred_line_ending(ending);
+        if ending.is_some() && tab.path.is_none() {
+            let text = tab.text();
+            let converted = tab.editor.with_line_ending(&text);
+            if converted != text.as_str() {
+                let converted = converted.into_owned();
+                tab.editor.set_content(&converted);
+                if exact {
+                    self.table_saved = Some((None, tab.editor.revision()));
+                }
+            }
+        }
+    }
+
+    /// **Edit → Line Endings**: convert the selection or the whole buffer. A
+    /// whole-buffer conversion is the person's choice for new breaks too,
+    /// over `.editorconfig` (T1123).
+    fn convert_line_endings(&mut self, ending: LineEnding) {
+        if !self.active_read_only()
+            && let Some(tab) = self.editor.active_tab_mut()
+            && tab.editor.selection_span().is_none()
+        {
+            tab.editor.set_preferred_line_ending(Some(ending));
+        }
+        let convert = match ending {
+            LineEnding::CrLf => crate::textops::to_crlf,
+            _ => crate::textops::to_lf,
+        };
+        self.transform_selection_or_buffer(convert);
     }
 
     /// The active buffer's Vim modelines and Emacs file variables
@@ -14541,6 +14614,7 @@ impl App {
 
     /// Write the active buffer to `path` and adopt it as the buffer's path.
     fn save_active_as_now(&mut self, path: PathBuf) {
+        self.adopt_line_ending(&path);
         let opts = self.save_options();
         let prior = self.editor.active_tab().and_then(|t| t.path.clone());
         match self.editor.save_active_as(path, opts) {

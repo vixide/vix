@@ -230,9 +230,34 @@ behaves the same with one caret or several, in one undo step:
   goes whole, and a combining mark counts as a character of its own.
 - In leading indentation it deletes one space or tab, never an indent unit
   (only backspace removes a whole indent). At the end of a line it joins the
-  next line (a CRLF line loses its `\r` first); at the end of the buffer it
-  is a no-op, never a backspace.
+  next line, taking a CRLF break whole (see "Line endings"); at the end of
+  the buffer it is a no-op, never a backspace.
 - Undo restores the text and the cursor from before the delete.
+
+## Line endings (T1123)
+
+A CRLF file stays CRLF. The text in the buffer is the text in the file; no
+existing break is converted except by **Edit → Lines → Line Endings**.
+
+- **One break.** Cursor motion, forward delete and backspace treat `\r\n` as
+  one break: the offset between its two characters is not a cursor position
+  (`Editor::set_cursor` snaps out of it), and `Code::line_len` counts
+  neither character.
+- **New breaks.** Enter, a paste, a snippet, duplicate, and line moves, sorts
+  and joins write the buffer's ending: `Editor::new_line`, which is the
+  ending set by `set_preferred_line_ending` (the host's `.editorconfig`
+  `end_of_line`, or the person's conversion), else the one most of the buffer
+  uses, else LF (`crates/vix-editor-core/src/code/line_ending.rs`). `InsertText` converts the breaks of
+  the text it inserts with `with_line_ending`, so a host that counts chars in
+  what it inserts converts first. A lone `\r` in pasted text is a break.
+- **What is shown.** `Editor::line_ending` is `LF`, `CRLF` or `CR`, the one
+  most of the buffer uses; `mixed_line_endings` is true when it holds more
+  than one kind of LF and CRLF, and the status bar then says Mixed.
+- **Not decided by lone CR.** A lone `\r` ends a line (see "Line breaks"),
+  but is not counted when choosing the ending of new breaks.
+
+Tests: `crates/vix-editor-core/src/line_ending_tests.rs`,
+`tui/tests/integration/text_fidelity.rs`.
 
 ## New line
 
