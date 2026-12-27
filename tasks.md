@@ -14643,6 +14643,144 @@ Vix answers where none does.
   carries the non-affiliation line (T1061) and is linked from the summary, the
   Org-roam page and the site's list of such pages.
 
+## Run FULG — lessons from Fulgur (2026-12-27)
+
+Source: [`spec/lessons/fulgur-app/fulgur`](spec/lessons/fulgur-app/fulgur/index.md),
+a read-only study of fulgur-app/Fulgur at `415189d` (1.0.0). Ideas only; no
+code is taken. T1118–T1128 are faults in Vix that the comparison exposed; do
+them first. Order: T1118 with T1119, then T1120, T1121, T1122, T1123, then the
+rest of the faults. T1129–T1135 are features. Each fault starts with a test that
+fails.
+
+- [ ] **T1118 — A save never silently overwrites a changed file.** Local saves
+  have no disk check: `Flags::CHECK_CONFLICTS` is set only for a remote
+  workspace (`tui/src/app/remote_session.rs`), so Ctrl+S, Save All and every
+  auto-save replace whatever another program wrote. Acceptance: the check is on
+  for local files too; Ctrl+S on a changed file asks, with the choices the
+  remote prompt has; an automatic save skips the file, says so once and keeps
+  the tab dirty; Save All names what it skipped; the comparison uses the full
+  modification time and the length, not whole seconds; a file touched but not
+  changed does not ask; other writers of open files (format on save, Replace in
+  Files, the table and outline editors) are listed and each is covered or says
+  why not; the editor spec, the threat model's table and the FAQ answer are
+  rewritten.
+
+- [ ] **T1119 — The change poll remembers Vix's own writes and notices a
+  deletion.** `disk_mtimes` is written only by the poll, so after a save the
+  next look sees a new time: a clean buffer is read again, and one typed in
+  meanwhile is reported as changed on disk. A failed stat is skipped, so a
+  deleted file's tab stays clean and quitting loses the only copy. Acceptance:
+  every save records what it wrote; saving and typing at once raises no warning;
+  a file deleted or moved away marks its tab and warns once, and quitting asks;
+  a file that returns unchanged clears the mark.
+
+- [ ] **T1120 — The table editor saves what it opened.** Saving rewrites cells
+  that were not edited: `-5` and `+1` gain a leading apostrophe (the formula
+  guard in `write_csv`), CRLF becomes LF, a `;` file is split on commas and
+  gains a stray one, and needless quotes go. Acceptance: delimiter (`,`,
+  `;`, tab, `|`), byte order mark, line ending, final newline and quoting
+  are detected and written back; the formula guard stays in the conversion tools
+  and leaves the table editor; saving an unchanged grid changes no byte and no
+  dirty mark; a read-only tab is left as it is; a property test opens and saves
+  generated files of each dialect and finds them equal.
+
+- [ ] **T1121 — A remote save installs the whole file or nothing.** The shell
+  save in `crates/vix-authority/src/ssh/authority.rs` runs `cat > "$t"` and
+  then `mv`; if the link drops, `cat` sees end of file and succeeds.
+  Acceptance: the script compares the temporary file's length with the number of
+  bytes sent and removes it on a mismatch, before `mv`; the in-place branch
+  says in the spec that it cannot promise this; a fake `ssh` that closes the
+  input early leaves the target unchanged; the remote-editing spec's atomic-write
+  sentence matches.
+
+- [ ] **T1122 — A hot-exit backup has an owner and a base version.** The backup
+  is keyed by the file alone, so a second Vix is offered the first one's unsaved
+  text and can delete it; and it records no version of the file, so recovering
+  after the file changed and saving reverts the change. Acceptance: a backup
+  records its owning process, and a second instance neither offers nor deletes
+  the backup of a running one; a dead owner's backup is offered as today; the
+  backup records the base length and modification time, and the prompt says when
+  the file has changed since, offering the diff first; old backups still load.
+
+- [ ] **T1123 — A CRLF file stays CRLF.** Enter inserts a bare `\n`, the final
+  newline added on save is bare, and the status bar reads the first line only.
+  Acceptance: a new line, a paste and the final newline use the file's ending;
+  the status bar says Mixed when both occur; `end_of_line` from
+  `.editorconfig` applies to new files and new lines; existing bytes are never
+  converted without the person asking.
+
+- [ ] **T1124 — Ctrl+D reaches every match and respects words.**
+  `add_next_occurrence` searches from the furthest caret and, on wrapping,
+  stops at the first match even if it is already held. Acceptance: it searches
+  from the newest caret and passes over held ranges, so repeated presses select
+  every match from any starting one; when the selection was grown from a bare
+  cursor, this and Select All Occurrences match whole words only, and a hand-made
+  selection matches anywhere; the editor-core spec says both.
+
+- [ ] **T1125 — A remote save keeps the file's owner and links.** The shell save
+  replaces the file with one owned by the saver and splits hard links, which the
+  local save avoids (T663). Acceptance: where ownership or the link count would
+  change, the script keeps them or writes in place after a recovery copy; tests
+  cover a second hard link and a file the saver can write but does not own.
+
+- [ ] **T1126 — Settings and session files are written atomically.** `confy`
+  truncates, then writes. Acceptance: every `confy` store in the workspace
+  goes through one helper that writes a temporary file and renames it, keeping
+  permissions; a lint test fails on a new direct call; a simulated write failure
+  leaves the old file readable.
+
+- [ ] **T1127 — A document link does not open a network share.** Acceptance: a
+  `file://` link with a host other than empty or `localhost` is refused with
+  a message naming the host, on every platform, for document links and for any
+  other link followed from server or file text; tests cover the URI forms
+  without needing Windows.
+
+- [ ] **T1128 — An edited theme applies.** Reload Settings re-applies the theme
+  only when its name changed. Acceptance: Reload Settings re-reads and re-applies
+  the active theme; a broken edit keeps the current colors and names the error;
+  decide whether to watch the themes folder, and record why.
+
+- [ ] **T1129 — A stalled remote does not freeze Vix.** After T1121. Saving
+  runs on the interface thread, and the `ssh` options set no
+  `ServerAliveInterval`. Acceptance: a remote save runs in the background, one
+  at a time per file, with the status bar showing it and a way to cancel; typing
+  during a save leaves the tab dirty; quitting waits or asks; a dead link fails
+  within a stated time; tests use a fake `ssh` that stalls.
+
+- [ ] **T1130 — Follow a growing file.** The large-file spec lists this as not
+  done. Acceptance: an explicit toggle that shows new lines as they arrive, in
+  the Large File Viewer and for a read-only tab; scrolling up pauses it;
+  truncation and rotation are noticed and said; bounded memory; local and remote;
+  specs and docs.
+
+- [ ] **T1131 — Move tabs.** Actions to move the active tab left and right, and
+  dragging with the mouse in the terminal and the GUIs; the order is kept in the
+  session. Middle click closes a tab.
+
+- [ ] **T1132 — Color swatches without a language server.** Hex, `rgb()` and
+  `hsl()` literals are marked in CSS, TOML, JSON and theme files; where a
+  server answers `documentColor`, only the server's marks show.
+
+- [ ] **T1133 — Markdown formatting actions.** Toggle bold, italic, code,
+  heading level, list and task on the selection or the line, at every caret;
+  toggling twice restores the text; actions and menu items, no toolbar.
+
+- [ ] **T1134 — Files reach the desktop apps.** Dropping a file on a GUI window
+  opens it, and macOS "Open With" opens the file instead of an empty window
+  (a known limitation in `spec/brew/casks.md`). Acceptance: per toolkit, done
+  or listed as not possible with the reason.
+
+- [ ] **T1135 — Tighter translation guards.** A test fails on an English key
+  nothing uses (with a short list for keys built at run time) and on a literal
+  drawn on screen as a title, label or prompt without `t!`.
+
+- [ ] **T1136 — Decision: pin chat devices on first sight.** By its spec,
+  `vix-matrix` marks a sender verified when the device is signed by an identity
+  nobody verified, so a new self-signed identity looks the same as the old one.
+  Fulgur remembers each device's key and warns when it changes. Options: keep
+  as it is; or remember each sender's identity and mark a change. The
+  maintainer's.
+
 ## Run ALLOC — jemalloc for the MUSL build (2026-12-10)
 
 - [x] **T1056 — Replace mimalloc with jemalloc (the tikv crates).** The
@@ -14839,7 +14977,7 @@ scratch each time they come up.
 
 Generated by `cargo run --example list_commands -p vix-tui -- --write` (T888) from the checkboxes in this file, subtasks included: `- [x]` ticked, `- [ ]` open. A test fails when this block is stale.
 
-**685 tasks: 602 ticked, 83 open.**
+**704 tasks: 602 ticked, 102 open.**
 
 | Heading | Ticked | Open | Open tasks |
 |---|---:|---:|---|
@@ -14903,8 +15041,9 @@ Generated by `cargo run --example list_commands -p vix-tui -- --write` (T888) fr
 | Run CPH — lessons from c1ph3r-1337/rscode (2026-12-24) | 3 | 0 | — |
 | Run FLOE — from Codeberg to CodeFloe (2026-12-25) | 1 | 1 | T1104 |
 | Run ORGA — lessons from Orgamnesia (2026-12-27) | 0 | 12 | T1105, T1106, T1107, T1108, T1109, T1110, T1111, T1112, T1113, T1114, T1115, T1116 |
+| Run FULG — lessons from Fulgur (2026-12-27) | 0 | 19 | T1118, T1119, T1120, T1121, T1122, T1123, T1124, T1125, T1126, T1127, T1128, T1129, T1130, T1131, T1132, T1133, T1134, T1135, T1136 |
 | Run ALLOC — jemalloc for the MUSL build (2026-12-10) | 2 | 0 | — |
-| **All** | 602 | 83 | |
+| **All** | 602 | 102 | |
 
 <!-- status:end -->
 
