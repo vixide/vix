@@ -108,7 +108,7 @@ impl Session {
             grid_widths: extras.grid_widths,
             trusted_files,
         };
-        confy::store_path(path, stored)?;
+        vix_fileops::config_store::store(path, &stored)?;
         vix_fileops::restrict_to_owner(path);
         Ok(())
     }

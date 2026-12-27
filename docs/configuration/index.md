@@ -9,7 +9,9 @@ file in the platform configuration directory, under the application name `vix`.
 | macOS    | `~/.config/vix/config.toml`                                 |
 | Windows  | `%APPDATA%\vix\config\config.toml`                          |
 
-The exact location follows `confy`'s platform conventions. The file is created
+The exact location follows `confy`'s platform conventions. Vix replaces the file
+in one step (a temporary file renamed over it), so a crash or a full disk leaves
+the old one whole. The file is created
 with default values on first save (e.g. on quit) and missing keys fall back to
 their defaults, so it is safe to delete or hand-edit. If a typing error keeps the
 file from loading, Vix starts with the defaults, says so, and keeps your file as

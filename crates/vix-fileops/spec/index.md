@@ -277,12 +277,25 @@ symlink rather than following it into some other file:
   (`fault::between_check_and_write`, `fault-injection` feature) runs
   between the check and the pinned write, where the tests swap a link in.
 - `restrict_to_owner(path)` — best-effort, narrow an *already-written*
-  file to owner-only on Unix. For persisted files written through
-  [confy](https://docs.rs/confy) rather than this crate (`config.toml`,
-  `session.toml`, `db_history.toml`, `db_queries.toml`), which give no
-  hook to choose the mode as the file is created — only after. Not
-  perfectly race-free at creation time, but these are single-user local
-  desktop config files, not shared or network-exposed ones.
+  file to owner-only on Unix, for the settings files whose existing mode
+  may be wider (`config.toml`, `session.toml`, `db_history.toml`,
+  `db_queries.toml`). A new one is already owner-only
+  (`config_store`, below).
+- `config_store::{load, store}` (T1126) — Vix's TOML files in
+  [confy](https://docs.rs/confy)'s format, written atomically. `confy`
+  itself truncates a file and then writes it, so a crash or a full disk
+  in between can empty it. `store` serializes, then writes a temporary
+  file and renames it over the target (`write_atomic_private`): an
+  existing file keeps its permissions and a symlink stays a symlink, a new
+  file is `0600`, a read-only file is refused and left alone, and a failed
+  write leaves the old file whole. `load` reads with `confy` and writes the
+  default of a missing file through `store`. `user_dirs::load` and
+  `store`, the settings, the session file and the database stores all go
+  through these two; `code_lints::settings_and_sessions_are_written_through_one_helper`
+  (in `tui/tests`) fails on a direct `confy` call anywhere else. Tests:
+  `config_store::tests` and
+  `store::tests::a_failed_write_leaves_the_old_settings_readable` in
+  `vix-settings`.
 - `write_private_temp(prefix, data)` — a one-off scratch file in the OS
   temp directory (secrets briefly in transit, e.g. an AI-request payload),
   0600 and `O_EXCL` from creation, unrelated to any of the above. The

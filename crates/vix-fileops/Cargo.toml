@@ -22,6 +22,7 @@ confy = { workspace = true }
 etcetera = { workspace = true }
 globset = { workspace = true }
 serde = { workspace = true }
+toml = { workspace = true }
 vix-encoding = { workspace = true }
 
 # macOS and Windows trash through the `trash` crate. Linux and the BSDs use

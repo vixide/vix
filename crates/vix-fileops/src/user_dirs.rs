@@ -253,7 +253,7 @@ pub fn state_dir() -> Option<PathBuf> {
 }
 
 /// Load `<config dir>/<app>/<name>.toml`, writing the default out when the file
-/// is missing (as `confy::load` does).
+/// is missing (as `confy::load` does, written atomically, T1126).
 ///
 /// # Errors
 ///
@@ -281,14 +281,15 @@ fn load_from<T: Serialize + DeserializeOwned + Default>(
     path: Option<PathBuf>,
 ) -> Result<T, confy::ConfyError> {
     match path {
-        Some(path) => confy::load_path(path),
+        Some(path) => crate::config_store::load(&path),
         None => Err(confy::ConfyError::BadConfigDirectory(
             "no configuration directory".to_string(),
         )),
     }
 }
 
-/// Store `value` as `<config dir>/<app>/<name>.toml`, creating the directory.
+/// Store `value` as `<config dir>/<app>/<name>.toml`, creating the directory;
+/// atomically ([`crate::config_store::store`]).
 ///
 /// # Errors
 ///
@@ -301,7 +302,7 @@ pub fn store<T: Serialize>(app: &str, name: &str, value: &T) -> Result<(), confy
 /// Core of [`store`], taking an already-resolved path.
 fn store_to<T: Serialize>(path: Option<PathBuf>, value: &T) -> Result<(), confy::ConfyError> {
     match path {
-        Some(path) => confy::store_path(path, value),
+        Some(path) => crate::config_store::store(&path, value),
         None => Err(confy::ConfyError::BadConfigDirectory(
             "no configuration directory".to_string(),
         )),

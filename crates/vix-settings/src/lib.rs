@@ -1228,7 +1228,7 @@ impl Settings {
     ///
     /// Returns the underlying error on a genuine load failure.
     pub fn try_load_from(path: &std::path::Path) -> Result<Settings, confy::ConfyError> {
-        confy::load_path(path)
+        vix_fileops::config_store::load(path)
     }
 
     /// The string Tab inserts: a tab character for `indent_style = "tabs"`, else
