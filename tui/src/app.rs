@@ -8803,6 +8803,7 @@ impl App {
     /// Close the active tab, prompting first if it has unsaved changes.
     fn request_close_active(&mut self) {
         self.forget_unsaved_walk();
+        self.note_deleted_files();
         if self
             .editor
             .active_tab()

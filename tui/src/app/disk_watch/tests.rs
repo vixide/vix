@@ -1,4 +1,5 @@
-//! T1118: a save never silently overwrites a changed file.
+//! T1118 (a save never silently overwrites a changed file) and T1119 (the
+//! change poll knows Vix's own writes and notices a deletion).
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -130,6 +131,8 @@ fn a_file_touched_but_not_changed_does_not_ask() {
     open_and_type(&mut app, &a);
     set_time(&a, long_ago() + Duration::from_secs(90));
 
+    app.check_file_changes();
+    assert_eq!(messages_about(&app, &a), 0, "nothing changed");
     set_time(&a, long_ago() + Duration::from_secs(180));
     app.run_action("file.save");
     assert_eq!(asked(&app), None);
@@ -266,6 +269,130 @@ fn vix_own_rewrites_do_not_ask() {
     fs::remove_dir_all(&dir).ok();
 }
 
+// ----- T1119 ---------------------------------------------------------------
+
+#[test]
+fn saving_and_typing_at_once_raises_no_warning() {
+    let dir = temp("t1119-own");
+    let a = old_file(&dir, "a.txt", "one\n");
+    let mut app = app_at(&dir);
+    open_and_type(&mut app, &a);
+    app.run_action("file.save");
+    type_text(&mut app, "more ");
+
+    app.check_file_changes();
+    assert_eq!(messages_about(&app, &a), 0, "Vix wrote that itself");
+    app.run_action("file.save");
+    assert_eq!(asked(&app), None);
+    assert_eq!(read(&a), "mine more one\n");
+    fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn a_deleted_file_marks_its_tab_warns_once_and_quitting_asks() {
+    let dir = temp("t1119-delete");
+    let a = old_file(&dir, "a.txt", "only copy\n");
+    let mut app = app_at(&dir);
+    app.open_path(&a, false);
+    app.check_file_changes();
+    let title = app.editor.active_tab().unwrap().title();
+    fs::remove_file(&a).unwrap();
+
+    app.check_file_changes();
+    app.check_file_changes();
+    assert!(dirty(&app));
+    assert_ne!(app.editor.active_tab().unwrap().title(), title);
+    assert_eq!(messages_about(&app, &a), 1, "warned once");
+    app.run_action("file.quit");
+    assert!(app.unsaved.is_some());
+    assert!(!app.flags.contains(AppFlags::SHOULD_QUIT));
+    // Saving from the question writes the file again, and quits.
+    app.on_key(key(KeyCode::Char('s')));
+    assert_eq!(read(&a), "only copy\n");
+    assert!(app.flags.contains(AppFlags::SHOULD_QUIT));
+    fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn closing_or_quitting_right_after_a_deletion_asks() {
+    let dir = temp("t1119-now");
+    let a = old_file(&dir, "a.txt", "only copy\n");
+    let mut app = app_at(&dir);
+    app.open_path(&a, false);
+    fs::remove_file(&a).unwrap();
+    // No poll in between.
+    app.run_action("file.close");
+    assert!(app.unsaved.is_some(), "close asks");
+    app.unsaved = None;
+    app.run_action("file.quit");
+    assert!(app.unsaved.is_some(), "quit asks");
+    assert!(!app.flags.contains(AppFlags::SHOULD_QUIT));
+    fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn a_file_that_returns_unchanged_clears_the_mark() {
+    let dir = temp("t1119-return");
+    let a = old_file(&dir, "a.txt", "kept\n");
+    let away = dir.join("away.txt");
+    let mut app = app_at(&dir);
+    app.open_path(&a, false);
+    app.check_file_changes();
+    let title = app.editor.active_tab().unwrap().title();
+    fs::rename(&a, &away).unwrap();
+    app.check_file_changes();
+    assert!(dirty(&app), "moved away");
+
+    fs::rename(&away, &a).unwrap();
+    app.check_file_changes();
+    assert!(!dirty(&app));
+    assert_eq!(app.editor.active_tab().unwrap().title(), title);
+    fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn a_file_that_returns_changed_is_reloaded() {
+    let dir = temp("t1119-changed");
+    let a = old_file(&dir, "a.txt", "before\n");
+    let mut app = app_at(&dir);
+    app.open_path(&a, false);
+    app.check_file_changes();
+    fs::remove_file(&a).unwrap();
+    app.check_file_changes();
+    fs::write(&a, "after, and longer\n").unwrap();
+    app.check_file_changes();
+    assert!(!dirty(&app));
+    assert_eq!(
+        app.editor.active_tab().unwrap().text(),
+        "after, and longer\n"
+    );
+    fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn auto_save_does_not_bring_a_deleted_file_back() {
+    let dir = temp("t1119-auto");
+    let a = old_file(&dir, "a.txt", "one\n");
+    let mut app = auto_app(&dir, AutoSave::Interval);
+    open_and_type(&mut app, &a);
+    fs::remove_file(&a).unwrap();
+
+    app.poll_auto_save();
+    app.check_file_changes();
+    app.last_auto_save = None;
+    app.poll_auto_save();
+    assert!(!a.exists());
+    assert!(dirty(&app));
+    assert_eq!(messages_about(&app, &a), 1);
+    app.run_action("file.save_all");
+    assert!(!a.exists(), "Save All names it instead");
+    // Asking for this file by itself writes it.
+    app.run_action("file.save");
+    assert_eq!(read(&a), "mine one\n");
+    assert!(!dirty(&app));
+    fs::remove_dir_all(&dir).ok();
+}
+
 #[test]
 fn save_with_encoding_keeps_the_choice_while_it_asks() {
     let dir = temp("t1118-encoding");
@@ -316,6 +443,8 @@ fn replace_in_files_then_save_does_not_ask() {
     let (out, _) = app.apply_plan(&plan, PlanMode::Review);
     assert!(out.skipped().next().is_none(), "{out:?}");
 
+    app.check_file_changes();
+    assert_eq!(messages_about(&app, &a), 0, "Vix wrote that itself");
     type_text(&mut app, "mine ");
     app.run_action("file.save");
     assert_eq!(asked(&app), None);

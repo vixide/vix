@@ -15,6 +15,7 @@ impl App {
             return;
         }
         self.forget_unsaved_walk();
+        self.note_deleted_files();
         if let Some(idx) = self.first_dirty_tab() {
             self.editor.active = idx;
             self.unsaved = Some(UnsavedPrompt {

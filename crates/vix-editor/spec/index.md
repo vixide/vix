@@ -395,7 +395,7 @@ for every tab on screen (the active one and each split pane's) and returns
 how many woke; the App calls it at the start of every frame, so a tab is
 highlighted the first time it is drawn. Test: `crates/vix-editor/src/wake.rs`.
 
-## Save-conflict check (T713, T1118)
+## Save-conflict check (T713, T1118, T1119)
 
 `Flags::CHECK_CONFLICTS` (off by default for a bare `Editor`; the App turns it
 on for every workspace, local and remote) makes saves refuse to overwrite a
@@ -429,6 +429,13 @@ a `WriteConflict`, writing nothing, when the file is Changed or Missing.
 As never checks (it has its own overwrite question). The check costs one stat
 before each write, and a read of the file only when its time alone moved.
 
+**A deleted file (T1119).** `Tab::mark_gone_from_disk` marks a tab whose file
+was deleted or moved away: the buffer may be the only copy, so the tab counts
+as unsaved (and is no longer a preview tab), and its title says so.
+`Tab::mark_back_on_disk` removes the mark, and makes a buffer that was clean
+and has not been edited since clean again. A save the user asks for creates a
+marked file again; an automatic save (`Flags::AUTOMATIC_SAVE`) does not.
+
 ### What the App does with it
 
 - **Save** (`Ctrl+S`) on a Changed file asks (`ConfirmKind::SaveConflict`):
@@ -437,6 +444,11 @@ before each write, and a read of the file only when its time alone moved.
 - **An automatic save** (interval, focus lost) asks nothing: it skips the file,
   says so once in Messages, and the buffer stays unsaved.
 - **Save All** skips it and names it in the status line and Messages.
+- **The once-a-second poll** reports only what another program changed: Vix's
+  own writes match the recorded version. A clean buffer is reloaded, an unsaved
+  one gets one warning. A missing file marks its tab and warns once, and Close
+  and Quit look again before deciding there is nothing to ask. A file that
+  comes back unchanged clears the mark.
 
 Tests: `tui/src/app/disk_watch/tests.rs`, `crates/vix-editor/tests/disk_versions.rs`.
 

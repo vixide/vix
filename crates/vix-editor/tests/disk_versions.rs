@@ -1,5 +1,5 @@
-//! What a tab knows about its file on disk (T1118): `Tab::check_disk` and the
-//! versions a save accepts.
+//! What a tab knows about its file on disk (T1118, T1119): `Tab::check_disk`,
+//! the deletion mark, and the versions a save accepts.
 
 use std::fs;
 use std::io;
@@ -65,6 +65,18 @@ fn a_tab_without_checking_tracks_nothing() {
     let mut editor = Editor::default();
     editor.open(&path, false).unwrap();
     assert_eq!(state(&mut editor, &path), Some(DiskState::Untracked));
+}
+
+#[test]
+fn the_deletion_mark_makes_the_tab_unsaved_until_the_file_is_back() {
+    let (mut editor, _path) = opened("mark", b"one\n").unwrap();
+    let tab = editor.active_tab_mut().unwrap();
+    assert!(!tab.is_gone_from_disk());
+    assert!(tab.mark_gone_from_disk());
+    assert!(!tab.mark_gone_from_disk(), "news once");
+    assert!(tab.dirty && tab.is_gone_from_disk());
+    tab.mark_back_on_disk();
+    assert!(!tab.dirty && !tab.is_gone_from_disk());
 }
 
 #[cfg(unix)]

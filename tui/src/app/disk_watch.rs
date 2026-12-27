@@ -1,5 +1,5 @@
-//! Saving and the disk (T1118): Save All, auto-save, the once-a-second
-//! look for files another program changed, and the byte editor's
+//! Saving and the disk (T1118, T1119): Save All, auto-save, the once-a-second
+//! look for files another program changed or deleted, and the byte editor's
 //! write. What a tab last read or wrote is kept by the editor crate
 //! ([`crate::editor::Tab::check_disk`]); this module decides what to do when
 //! the file no longer matches.
@@ -21,7 +21,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use super::App;
-use crate::editor::{DiskState, Tab};
+use crate::editor::{DiskStamp, DiskState, Tab};
 use crate::geo::Geo as _;
 
 /// A fingerprint of a file's bytes, to see whether they are still the ones the
@@ -35,7 +35,8 @@ pub(super) fn content_hash(bytes: &[u8]) -> u64 {
 impl App {
     /// Detect files changed on disk by another process (a formatter, `git`, a
     /// second editor) and react: clean buffers are reloaded; a buffer with unsaved
-    /// edits gets a one-time warning. Throttled to once per second.
+    /// edits gets a one-time warning; a deleted file marks its tab. Throttled to
+    /// once per second.
     pub fn poll_file_changes(&mut self) {
         if self
             .last_disk_poll
@@ -65,46 +66,50 @@ impl App {
         let mut reload_clean = false;
         let mut dirty_changed: Vec<PathBuf> = Vec::new();
         let mut changed_on_disk: Vec<PathBuf> = Vec::new();
-        let mut lost = None;
-        let auth = crate::authority::current();
-        // One batch for every open file: a single round trip under a remote
-        // authority (T717), the same per-file stats locally.
-        let watched: Vec<(&PathBuf, bool)> = self
-            .editor
-            .tabs
-            .iter()
-            .filter(|tab| tab.image.is_none() && !tab.is_pdf())
-            .filter_map(|tab| tab.path.as_ref().map(|p| (p, tab.dirty)))
-            .collect();
-        let paths: Vec<&std::path::Path> = watched.iter().map(|(p, _)| p.as_path()).collect();
-        let stats = auth.metadata_batch(&paths);
-        for ((path, dirty), stat) in watched.iter().zip(stats) {
+        let (watched, stats) = self.stat_open_files();
+        for ((i, path), stat) in watched.into_iter().zip(stats) {
             let stat = match stat {
                 Ok(stat) => stat,
-                Err(e) if e.kind() == std::io::ErrorKind::NotConnected => {
-                    lost = Some(e);
+                Err(e) if e.kind() == io::ErrorKind::NotConnected => {
+                    if self.note_remote_error(&e) {
+                        return;
+                    }
                     break;
+                }
+                Err(e) if e.kind() == io::ErrorKind::NotFound => {
+                    if self.note_file_gone(i) {
+                        changed_on_disk.push(path);
+                    }
+                    continue;
                 }
                 Err(_) => continue,
             };
+            self.note_file_back(i);
             let Some(mtime) = stat.modified else {
                 continue;
             };
-            let previous = self.disk_mtimes.insert((*path).clone(), mtime);
-            // Only act on a *change* (the first sighting just records the mtime).
-            if previous.is_some_and(|p| p != mtime) {
-                changed_on_disk.push((*path).clone());
-                if *dirty {
-                    dirty_changed.push((*path).clone());
+            let previous = self.disk_mtimes.insert(path.clone(), mtime);
+            // Nothing new since the last look, so reported once at most.
+            if previous == Some(mtime) {
+                continue;
+            }
+            let Some(tab) = self.editor.tabs.get_mut(i) else {
+                continue;
+            };
+            // Vix's own saves match what the tab recorded, so only another
+            // program's change is one (T1119).
+            let changed = match tab.check_disk(Some(&stat)) {
+                DiskState::Untracked => previous.is_some(),
+                other => other == DiskState::Changed,
+            };
+            if changed {
+                if tab.dirty {
+                    dirty_changed.push(path.clone());
                 } else {
                     reload_clean = true;
                 }
+                changed_on_disk.push(path);
             }
-        }
-        if let Some(e) = lost
-            && self.note_remote_error(&e)
-        {
-            return;
         }
         // T623: servers that registered watchers hear about outside edits.
         self.forward_watched_files(changed_on_disk);
@@ -117,6 +122,78 @@ impl App {
         for path in dirty_changed {
             self.messages
                 .warn(t!("msg.external_change_unsaved", path = path.display()).to_string());
+        }
+    }
+
+    /// The tabs that have a file of their own, by index, with a stat of each:
+    /// one batch, so a single round trip under a remote authority (T717).
+    fn stat_open_files(
+        &self,
+    ) -> (
+        Vec<(usize, PathBuf)>,
+        Vec<io::Result<vix_authority::FileStat>>,
+    ) {
+        let watched: Vec<(usize, PathBuf)> = self
+            .editor
+            .tabs
+            .iter()
+            .enumerate()
+            .filter(|(_, tab)| tab.image.is_none() && !tab.is_pdf() && !tab.is_remote())
+            .filter_map(|(i, tab)| tab.path.clone().map(|p| (i, p)))
+            .collect();
+        let paths: Vec<&Path> = watched.iter().map(|(_, p)| p.as_path()).collect();
+        let stats = crate::authority::current().metadata_batch(&paths);
+        (watched, stats)
+    }
+
+    /// Mark tab `i`, whose file is not there: when it had one, the buffer is
+    /// now the only copy, so it counts as unsaved. Says so once, and returns
+    /// whether this is news.
+    fn note_file_gone(&mut self, i: usize) -> bool {
+        let Some(tab) = self.editor.tabs.get_mut(i) else {
+            return false;
+        };
+        if !matches!(tab.disk_stamp, DiskStamp::Seen(_)) || !tab.mark_gone_from_disk() {
+            return false;
+        }
+        let Some(path) = tab.path.clone() else {
+            return false;
+        };
+        // Its return is a change again, whatever time it comes back with.
+        self.disk_mtimes.remove(&path);
+        self.messages
+            .warn(t!("msg.file_deleted", path = path.display()).to_string());
+        true
+    }
+
+    /// Tab `i`'s file is there (again): drop a deletion mark, and the backup
+    /// of a buffer that is clean once more.
+    fn note_file_back(&mut self, i: usize) {
+        let Some(tab) = self.editor.tabs.get_mut(i) else {
+            return;
+        };
+        if !tab.is_gone_from_disk() {
+            return;
+        }
+        tab.mark_back_on_disk();
+        if !tab.dirty {
+            let active = std::mem::replace(&mut self.editor.active, i);
+            self.drop_active_backup(None);
+            self.editor.active = active;
+        }
+    }
+
+    /// Look for deleted files now, before a question that depends on it (close,
+    /// quit): the once-a-second look may not have run since.
+    pub(super) fn note_deleted_files(&mut self) {
+        if self.remote_connection_lost() {
+            return;
+        }
+        let (watched, stats) = self.stat_open_files();
+        for ((i, _), stat) in watched.into_iter().zip(stats) {
+            if stat.is_err_and(|e| e.kind() == io::ErrorKind::NotFound) {
+                self.note_file_gone(i);
+            }
         }
     }
 
@@ -137,18 +214,23 @@ impl App {
         let Some(tab) = self.editor.tabs.get_mut(i) else {
             return false;
         };
-        matches!(
-            tab.check_disk(now.as_ref()),
-            DiskState::Changed | DiskState::Missing
-        )
+        match tab.check_disk(now.as_ref()) {
+            DiskState::Missing => {
+                self.note_file_gone(i);
+                true
+            }
+            DiskState::Changed => true,
+            _ => false,
+        }
     }
 
-    /// Say, once, that an automatic save left tab `i`'s file alone.
+    /// Say, once, that an automatic save left tab `i`'s file alone. A deleted
+    /// file has been reported already.
     pub(super) fn report_skipped_save(&mut self, i: usize) {
         let Some(tab) = self.editor.tabs.get_mut(i) else {
             return;
         };
-        if !tab.first_skipped_save() {
+        if tab.is_gone_from_disk() || !tab.first_skipped_save() {
             return;
         }
         let path = tab.display_path();

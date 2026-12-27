@@ -275,7 +275,7 @@ Done 2026-10-30. The App side lives in `tui/src/app/remote_session.rs`.
   A `WriteConflict` opens a confirmation (`ConfirmKind::SaveConflict`): `o`
   overwrites (`Editor::save_active_overwriting`), `c` opens a diff of the
   file on disk against the buffer, `n`/Esc keeps both. The full rules are in
-  [`crates/vix-editor`](../../crates/vix-editor/spec/index.md#save-conflict-check-t713-t1118).
+  [`crates/vix-editor`](../../crates/vix-editor/spec/index.md#save-conflict-check-t713-t1118-t1119).
 - **Session key:** a remote workspace's session, project state and trust
   are keyed by its canonical `ssh://` name, never its bare path.
 

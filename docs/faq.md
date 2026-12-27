@@ -354,6 +354,9 @@ text, `c` shows the difference, `n` or Esc keeps both. Auto-save and
 **Save All** never overwrite it; they leave it unsaved and say so. To take the
 file's text instead, use **File → Revert**.
 
+If the file was deleted or moved away, its tab is marked `(deleted)` and counts
+as unsaved, so closing or quitting asks. Saving writes it again.
+
 ### A menu or command is missing
 
 Some features are left out of some builds. The `vix-minimal` archive, for

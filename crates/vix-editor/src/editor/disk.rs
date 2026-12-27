@@ -41,10 +41,20 @@ pub enum DiskState {
 pub(super) struct Record {
     /// The version last read or written: its stat, text and encoding.
     baseline: Option<(FileStat, Rope, TextEncoding)>,
+    /// Set while the file is gone from disk.
+    gone: Option<Gone>,
     /// Whether the user was told that an automatic save skips this file.
     told: bool,
     /// A stat already found to hold other bytes, so it is not read again.
     differs: Option<FileStat>,
+}
+
+/// What a tab was like when its file went missing.
+struct Gone {
+    /// It had no unsaved edits.
+    was_clean: bool,
+    /// Its edit revision then.
+    revision: u64,
 }
 
 impl Record {
@@ -56,6 +66,7 @@ impl Record {
         };
         Self {
             baseline,
+            gone: None,
             told: false,
             differs: None,
         }
@@ -64,7 +75,8 @@ impl Record {
 
 impl Tab {
     /// Record that the buffer's text is what the file at `stamp` holds: after
-    /// the host read or wrote the file itself.
+    /// the host read or wrote the file itself. Clears a
+    /// [`Tab::is_gone_from_disk`] mark.
     pub fn record_disk_version(&mut self, stamp: DiskStamp) {
         self.disk_stamp = stamp;
         self.disk = Record::new(stamp, &self.editor, self.encoding);
@@ -120,6 +132,40 @@ impl Tab {
             return false;
         };
         vix_encoding::encode(&text.to_string(), *encoding).is_ok_and(|was| was == bytes)
+    }
+
+    /// Mark that the tab's file was deleted or moved away. The buffer may be
+    /// the only copy, so it counts as unsaved until the file is back. Returns
+    /// whether the mark is new.
+    pub fn mark_gone_from_disk(&mut self) -> bool {
+        if self.disk.gone.is_some() {
+            return false;
+        }
+        self.disk.gone = Some(Gone {
+            was_clean: !self.dirty,
+            revision: self.editor.code_ref().revision(),
+        });
+        self.dirty = true;
+        // A preview tab would be replaced by the next preview.
+        self.preview = false;
+        true
+    }
+
+    /// The file is there again: drop the mark, and make a buffer that was
+    /// clean and has not been edited since clean again.
+    pub fn mark_back_on_disk(&mut self) {
+        if let Some(gone) = self.disk.gone.take()
+            && gone.was_clean
+            && gone.revision == self.editor.code_ref().revision()
+        {
+            self.dirty = false;
+        }
+    }
+
+    /// Whether the tab's file is marked deleted or moved away.
+    #[must_use]
+    pub fn is_gone_from_disk(&self) -> bool {
+        self.disk.gone.is_some()
     }
 
     /// Note that an automatic save is skipping this file. True the first time
@@ -213,7 +259,9 @@ impl Editor {
     }
 
     /// Whether the file at `path` may be replaced by tab `idx`: the stat the
-    /// write must still find (`None`: no file), or a [`WriteConflict`].
+    /// write must still find (`None`: no file), or a [`WriteConflict`]. A file
+    /// the tab is marked as having lost is created again, but only by a save
+    /// the user asked for.
     fn version_to_replace(&mut self, idx: usize, path: &Path) -> io::Result<Option<FileStat>> {
         let now = match vix_authority::current().metadata(path) {
             Ok(stat) => Some(stat),
@@ -224,9 +272,11 @@ impl Editor {
         if now.is_some_and(|s| s.is_dir()) {
             return Ok(now);
         }
+        let automatic = self.flags.contains(Flags::AUTOMATIC_SAVE);
         let tab = &mut self.tabs[idx];
         match tab.check_disk(now.as_ref()) {
             DiskState::Untracked | DiskState::Same | DiskState::Touched => Ok(now),
+            DiskState::Missing if tab.is_gone_from_disk() && !automatic => Ok(None),
             DiskState::Missing | DiskState::Changed => Err(WriteConflict::error()),
         }
     }

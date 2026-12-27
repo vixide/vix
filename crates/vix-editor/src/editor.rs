@@ -473,7 +473,12 @@ impl Tab {
         } else {
             ""
         };
-        format!("{icon} {name}{flag}{lock}")
+        let gone = if self.is_gone_from_disk() {
+            format!(" {}", t!("ui.tab_deleted"))
+        } else {
+            String::new()
+        };
+        format!("{icon} {name}{flag}{lock}{gone}")
     }
 
     /// Full path for display (status bar / buffer switcher), or the translated
