@@ -13,11 +13,11 @@ autotests = false
 [dependencies]
 vix-input = { workspace = true }
 vix-capped-stack = { workspace = true }
-vix-convert-tabular = { workspace = true }
 vix-data-grid = { workspace = true }
 
 [dev-dependencies]
 criterion = { workspace = true }
+proptest = { workspace = true }
 
 [[bench]]
 name = "grid"

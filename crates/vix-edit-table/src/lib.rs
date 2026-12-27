@@ -36,12 +36,16 @@
 
 use vix_input::{KeyCode, KeyEvent, KeyModifiers};
 
-use vix_convert_tabular::{parse_csv, parse_tsv, write_csv, write_tsv};
+use std::collections::HashMap;
+
 use vix_data_grid::{RowId, SortMark, View};
 
 mod control;
+mod dialect;
 mod grid_keys;
 mod grid_source;
+
+use dialect::{Columns, Dialect, Row, RowForm};
 
 /// The index of the last of `len` items; with none, 0.
 fn last_index(len: usize) -> usize {
@@ -91,6 +95,8 @@ struct Snapshot {
     rows: Vec<Vec<String>>,
     /// Each row's id.
     ids: Vec<RowId>,
+    /// Each column's id.
+    cols: Vec<u64>,
     /// Cursor row.
     row: usize,
     /// Cursor column.
@@ -122,8 +128,17 @@ pub struct Grid {
     copied: Option<String>,
     /// A note for the host's status line.
     status: Option<String>,
-    /// Whether the source was TSV (tab-separated); otherwise CSV.
-    tsv: bool,
+    /// The file's delimiter, byte order mark, line breaks and quoting (T1120).
+    dialect: Dialect,
+    /// How each row was read, by id, so a field not edited is written back.
+    forms: HashMap<RowId, RowForm>,
+    /// Each column's id, kept through inserts and deletes: below `width`,
+    /// the column it was in the file.
+    cols: Vec<u64>,
+    /// The id the next new column gets.
+    next_col: u64,
+    /// How many columns the file had.
+    width: u64,
     /// The cursor's shown row: 0 is the header, `n` the `n`th shown data row.
     row: usize,
     /// Selected column index, `0..cols`.
@@ -148,19 +163,19 @@ pub struct Grid {
 }
 
 impl Grid {
-    /// Build a grid from delimited `text`. `tsv` selects the tab-separated
-    /// parser; otherwise RFC 4180 CSV is used. The grid is normalized to a
+    /// Build a grid from delimited `text`. `tsv` selects tab-separated fields
+    /// without quoting; otherwise RFC 4180 quoting with the delimiter the
+    /// text uses (`,`, `;`, tab or `|`). The grid is normalized to a
     /// rectangle (short rows are padded with empty cells) and always has at
     /// least one row and one column.
     #[must_use]
     pub fn from_text(text: &str, tsv: bool) -> Self {
-        let mut rows = if tsv {
-            parse_tsv(text)
-        } else {
-            parse_csv(text)
-        };
+        let (dialect, read) = dialect::read(text, tsv);
+        let mut rows: Vec<Vec<String>> = read.iter().map(RowForm::values).collect();
         normalize(&mut rows);
         let count = RowId::try_from(rows.len()).unwrap_or(RowId::MAX);
+        let forms = (0..).zip(read).collect();
+        let width = u64::try_from(rows.first().map_or(0, Vec::len)).unwrap_or(u64::MAX);
         let mut grid = Grid {
             ids: (0..count).collect(),
             next_id: count,
@@ -170,7 +185,11 @@ impl Grid {
             copied: None,
             status: None,
             rows,
-            tsv,
+            dialect,
+            forms,
+            cols: (0..width).collect(),
+            next_col: width,
+            width,
             row: 0,
             col: 0,
             view: View::new(),
@@ -310,31 +329,41 @@ impl Grid {
         &self.filter
     }
 
-    /// Serialize the grid back to delimited text (TSV or CSV per the source),
+    /// Serialize the grid back to delimited text in the source's own dialect,
     /// its rows in the order shown: a sort applies, a filter drops nothing.
+    /// An unchanged grid gives back the input, character for character.
     #[must_use]
     pub fn to_text(&self) -> String {
-        let rows = if self.sorts.is_empty() {
-            self.rows.clone()
-        } else {
+        let mut order: Vec<usize> = (1..self.rows.len()).collect();
+        if !self.sorts.is_empty() {
             let data = self.rows.get(1..).unwrap_or_default();
-            let mut order: Vec<usize> = (0..data.len()).collect();
-            vix_data_grid::sort_rows_by(&mut order, &self.sorts, |r, c| {
+            let mut sorted: Vec<usize> = (0..data.len()).collect();
+            vix_data_grid::sort_rows_by(&mut sorted, &self.sorts, |r, c| {
                 std::borrow::Cow::Borrowed(
                     data.get(r)
                         .and_then(|row| row.get(c))
                         .map_or("", String::as_str),
                 )
             });
-            let mut out: Vec<Vec<String>> = self.rows.first().cloned().into_iter().collect();
-            out.extend(order.iter().filter_map(|&r| data.get(r).cloned()));
-            out
-        };
-        if self.tsv {
-            write_tsv(&rows)
-        } else {
-            write_csv(&rows)
+            order = sorted
+                .into_iter()
+                .filter_map(|r| r.checked_add(1))
+                .collect();
         }
+        let rows: Vec<Row<'_>> = std::iter::once(0)
+            .chain(order)
+            .filter_map(|s| {
+                Some(Row {
+                    cells: self.rows.get(s)?,
+                    form: self.ids.get(s).and_then(|id| self.forms.get(id)),
+                })
+            })
+            .collect();
+        let columns = Columns {
+            ids: &self.cols,
+            width: self.width,
+        };
+        self.dialect.write(&rows, &columns)
     }
 
     /// Mark the grid as saved (called by the host after a successful write).
@@ -542,6 +571,8 @@ impl Grid {
         for row in &mut self.rows {
             row.insert(at.min(row.len()), String::new());
         }
+        self.cols.insert(at.min(self.cols.len()), self.next_col);
+        self.next_col = self.next_col.checked_add(1).unwrap_or(self.next_col);
         self.col = at;
         self.changed();
         self.sorts.clear();
@@ -559,6 +590,9 @@ impl Grid {
             if c < row.len() {
                 row.remove(c);
             }
+        }
+        if c < self.cols.len() {
+            self.cols.remove(c);
         }
         self.col = self.col.min(last_index(self.col_count()));
         self.changed();
@@ -582,6 +616,7 @@ impl Grid {
         Snapshot {
             rows: self.rows.clone(),
             ids: self.ids.clone(),
+            cols: self.cols.clone(),
             row: self.row,
             col: self.col,
         }
@@ -592,6 +627,7 @@ impl Grid {
         let prior = self.snapshot();
         self.rows = snap.rows;
         self.ids = snap.ids;
+        self.cols = snap.cols;
         self.row = snap.row;
         self.col = snap.col;
         self.changed();

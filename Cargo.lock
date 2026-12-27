@@ -6635,8 +6635,8 @@ name = "vix-edit-table"
 version = "3.5.1"
 dependencies = [
  "criterion",
+ "proptest",
  "vix-capped-stack",
- "vix-convert-tabular",
  "vix-data-grid",
  "vix-input",
 ]

@@ -2687,6 +2687,10 @@ pub struct App {
     /// When format-on-save triggered an async LSP format, the path to re-save once
     /// the formatting edits land.
     format_save_pending: Option<PathBuf>,
+    /// The buffer (path and revision) the table editor last saved. While it
+    /// is unchanged, a save writes it exactly: no trim, no added final
+    /// newline, no formatter (T1120).
+    table_saved: Option<(Option<PathBuf>, u64)>,
     /// The file the user chose to save although Emacs holds its lock (T1013).
     emacs_lock_ack: Option<PathBuf>,
     /// Throttle anchor for interval auto-save; `None` until the first tick.
@@ -3424,6 +3428,7 @@ impl App {
             remote: remote_session::RemoteState::default(),
             last_disk_poll: None,
             format_save_pending: None,
+            table_saved: None,
             emacs_lock_ack: None,
             last_auto_save: None,
             frame_requests: 0,
@@ -5019,10 +5024,12 @@ impl App {
             (s.save.format_on_save, s.tab_width)
         };
         // A notebook is saved exactly as written (T804): a formatter would
-        // re-indent its JSON and turn every line into a diff.
-        if self
-            .active_path()
-            .is_some_and(|p| notebook::is_notebook_path(&p))
+        // re-indent its JSON and turn every line into a diff. A table editor
+        // save is exact too (T1120).
+        if self.saves_exactly()
+            || self
+                .active_path()
+                .is_some_and(|p| notebook::is_notebook_path(&p))
         {
             return;
         }
@@ -5225,12 +5232,14 @@ impl App {
         if let Some(v) = self.active_modeline().insert_final_newline {
             opts.ensure_final_newline = v;
         }
-        // A notebook is saved exactly as written (T804).
-        if self
-            .editor
-            .active_tab()
-            .and_then(|t| t.path.as_deref())
-            .is_some_and(notebook::is_notebook_path)
+        // A notebook is saved exactly as written (T804), and so is what the
+        // table editor saved (T1120).
+        if self.saves_exactly()
+            || self
+                .editor
+                .active_tab()
+                .and_then(|t| t.path.as_deref())
+                .is_some_and(notebook::is_notebook_path)
         {
             opts.trim_trailing_whitespace = false;
             opts.ensure_final_newline = false;
@@ -11734,17 +11743,35 @@ impl App {
 
     /// Serialize the table editor back into the active buffer and save it,
     /// reusing the normal file-save flow (which handles Save As when untitled).
+    /// A read-only buffer is left as it is, an unchanged grid does not dirty
+    /// its buffer, and the file gets the grid's text exactly (T1120).
     fn save_edit_table(&mut self) {
+        if self.edit.edit_table_mut().is_some() && self.active_read_only() {
+            self.status = t!("status.read_only_blocked").into();
+            return;
+        }
         let Some(grid) = self.edit.edit_table_mut() else {
             return;
         };
         let text = grid.to_text();
         if let Some(tab) = self.editor.active_tab_mut() {
-            tab.editor.set_content(&text);
-            tab.dirty = true;
+            if tab.text() != text {
+                tab.editor.set_content(&text);
+                tab.dirty = true;
+            }
+            self.table_saved = Some((tab.path.clone(), tab.editor.revision()));
         }
         grid.mark_saved();
         self.run_action("file.save");
+    }
+
+    /// Whether the active buffer is still the table editor's last save.
+    fn saves_exactly(&self) -> bool {
+        self.table_saved.as_ref().is_some_and(|(path, revision)| {
+            self.editor
+                .active_tab()
+                .is_some_and(|t| t.path == *path && t.editor.revision() == *revision)
+        })
     }
 
     /// Open the outline editor on the active buffer (parsed as an indented

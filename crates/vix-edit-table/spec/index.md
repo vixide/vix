@@ -31,10 +31,9 @@ syncs the visible scroll window, and acts on the returned outcome.
   the row ids, so an undo keeps the selection). Inserting a row clears the
   filter so the new row shows; inserting or deleting a column clears the
   sort; deleting a row drops it from the selection.
-  `from_text(text, tsv)` parses a buffer in (via `vix_convert_tabular`'s
-  `parse_csv`/`parse_tsv`); `to_text()` serializes back out
-  (`write_csv`/`write_tsv`); `handle_key` is the single entry point for
-  input.
+  `from_text(text, tsv)` parses a buffer in and `to_text()` serializes back
+  out in the same dialect (see "The file's dialect"); `handle_key` is the
+  single entry point for input.
 - Display: `Grid` implements `vix_data_grid::GridSource` (its first row is
   the header, editable in place) and keeps a `vix_data_grid::View`;
   `draw` draws it, reading only the rows on screen, and `revision` changes
@@ -59,8 +58,40 @@ syncs the visible scroll window, and acts on the returned outcome.
   `Close` (Esc/`q` in normal mode), or `Save` (Ctrl+S — the host persists
   the buffer).
 
+## The file's dialect (T1120)
+
+The table editor saves what it opened (`dialect.rs`): for an unchanged grid
+`to_text()` is the input, character for character.
+
+- **Delimiter.** A `.tsv` file is tab-separated with no quoting. Any other
+  file uses `,`, `;`, tab or `|`: the one in the first row that the most of
+  the first 32 rows use as often (then the more often there), outside quotes;
+  a comma when the first row has none.
+- **Byte order mark, line breaks, final newline.** A leading BOM is not part
+  of the first cell and is written back. Each row keeps its own break (LF or
+  CRLF; a lone CR only in a file with no LF); a new row gets the file's first
+  one. The last row ends with a break only if the file did.
+- **Quoting.** A field not edited is written with the characters it had,
+  needless quotes included. An edited or new cell is quoted when it must be,
+  when it was, or when every field of the file was quoted.
+- **Short rows.** The empty cells that pad a short row are not written unless
+  typed in, or in an inserted column.
+- **No formula guard.** A cell starting with `=`, `+`, `-` or `@` is written
+  as typed. The guard belongs to the conversion tools
+  (`vix-convert-tabular`'s `write_csv`/`write_tsv`), which make new files.
+
+In the App, a save from the table editor writes that text exactly: no
+trailing-whitespace trim, added final newline or formatter, until the buffer
+is edited again. An unchanged grid does not mark its buffer unsaved, and a
+read-only buffer is neither changed nor saved.
+
 ## Tests
 
+- `crates/vix-edit-table/tests/dialect.rs::an_unchanged_grid_is_written_back_byte_for_byte`,
+  `crates/vix-edit-table/tests/dialect.rs::open_and_save_is_the_identity` (property test over
+  generated files of each dialect),
+  `crates/vix-edit-table/tests/dialect.rs::an_edit_changes_only_its_cell`,
+  `tui/tests/integration/text_fidelity.rs::a_read_only_tab_is_left_as_it_is` (T1120).
 - `crates/vix-edit-table/src/tests.rs::every_shared_key_works_in_the_table_editor` (T1030),
   `crates/vix-edit-table/src/tests.rs::the_selection_follows_its_rows_through_sort_filter_insert_and_delete`
   (T1031), `crates/vix-edit-table/src/tests.rs::delete_and_duplicate_act_on_the_selection_as_one_undo_step_each`,
