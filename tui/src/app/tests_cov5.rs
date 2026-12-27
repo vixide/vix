@@ -369,6 +369,7 @@ fn ai_panel_keys_cover_paging_copy_tab_and_editing() {
     review.toggle(); // mark first hunk rejected (strikethrough branch)
     review.next(); // select second hunk (scroll anchor branch)
     app.ai_diff = Some(super::AiDiffState {
+        source: app.editor.tabs[0].version(),
         review,
         tab: 0,
         target: super::AiTarget::Whole,
@@ -1230,11 +1231,12 @@ fn ui_popups_calendar_preview_beyond_and_lsp_events_cover_remaining_branches() {
         assert_eq!(rapp.status, t!("status.git_nothing_staged").to_string());
         // Busy AI request hits `status.ai_busy`.
         let (_tx, rx) = std::sync::mpsc::channel();
-        rapp.ai_replace = Some(super::AiReplace {
+        rapp.ai_replace = Some(super::AiReplace::new(
+            &rapp,
             rx,
-            dest: super::AiDest::Panel,
-            label: "busy".into(),
-        });
+            super::AiDest::Panel,
+            "busy".into(),
+        ));
         rapp.git_panel_key(key('g'));
         assert_eq!(rapp.status, t!("status.ai_busy").to_string());
         rapp.ai_replace = None;
@@ -1527,6 +1529,7 @@ fn wave_b_app_rs_and_guards_sweep() {
                 app.db = Some(crate::db::Browser::new(Vec::new()));
                 let (_tx, rx) = std::sync::mpsc::channel();
                 let ar = super::AiReplace {
+                    source: None,
                     rx,
                     dest: super::AiDest::Db,
                     label: "SQL".into(),

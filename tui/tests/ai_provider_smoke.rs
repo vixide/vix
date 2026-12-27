@@ -35,16 +35,12 @@ fn serve_one_ollama_reply(listener: TcpListener) {
     });
 }
 
-fn read_request(stream: &mut TcpStream) {
+fn read_request(stream: &mut TcpStream) -> serde_json::Value {
     let mut buf = Vec::new();
     let mut chunk = [0_u8; 4096];
     let header_end = loop {
-        let Ok(n) = stream.read(&mut chunk) else {
-            return;
-        };
-        if n == 0 {
-            return;
-        }
+        let n = stream.read(&mut chunk).unwrap();
+        assert_ne!(n, 0, "incomplete request");
         buf.extend_from_slice(&chunk[..n]);
         if let Some(pos) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
             break pos + 4;
@@ -60,14 +56,11 @@ fn read_request(stream: &mut TcpStream) {
         })
         .unwrap_or(0);
     while buf.len() < header_end + content_length {
-        let Ok(n) = stream.read(&mut chunk) else {
-            return;
-        };
-        if n == 0 {
-            return;
-        }
+        let n = stream.read(&mut chunk).unwrap();
+        assert_ne!(n, 0, "incomplete request");
         buf.extend_from_slice(&chunk[..n]);
     }
+    serde_json::from_slice(&buf[header_end..header_end + content_length]).unwrap()
 }
 
 #[test]
@@ -181,4 +174,122 @@ fn ai_off_never_contacts_the_configured_http_provider() {
         "the provider must never be contacted with AI off"
     );
     assert_eq!(app.editor.tabs.len(), tabs_before, "no reply tab opened");
+}
+
+fn wait_for_reply(app: &mut App) {
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while app.ai_replace_running() {
+        assert!(Instant::now() < deadline, "AI worker timed out");
+        app.poll_ai_replace();
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+fn fixture(tag: &str, provider: &str) -> (App, TcpListener, std::path::PathBuf) {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let root = vix_fileops::user_dirs::temp_dir().join(format!("vix-{tag}-{}", std::process::id()));
+    std::fs::create_dir_all(&root).unwrap();
+    let mut settings = Settings::default();
+    settings.ai_provider = provider.into();
+    settings.ai_endpoint = format!("http://{}/test", listener.local_addr().unwrap());
+    settings.ai_api_key_command = "echo fixture".into();
+    settings.misc.ai_diff_review = false;
+    let mut app = App::new(root.clone(), settings).with_session_path(root.join("session.toml"));
+    app.layout.editor = Rect::new(0, 0, 80, 24);
+    (app, listener, root)
+}
+
+fn reply(
+    listener: &TcpListener,
+    status: &str,
+    body: &str,
+) -> std::sync::mpsc::Receiver<serde_json::Value> {
+    let listener = listener.try_clone().unwrap();
+    let (tx, rx) = std::sync::mpsc::channel();
+    let response = format!(
+        "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    );
+    std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let request = read_request(&mut stream);
+        stream.write_all(response.as_bytes()).unwrap();
+        tx.send(request).unwrap();
+    });
+    rx
+}
+
+#[test]
+fn chat_sends_the_question_last_with_the_original_roles() {
+    use vix_input::{KeyCode, KeyEvent, KeyModifiers};
+    let (mut app, listener, root) = fixture("ai-roles", "openai");
+    app.run_action("ai.chat");
+    let mut expected = Vec::new();
+    for question in ["first", "next"] {
+        let request = reply(
+            &listener,
+            "200 OK",
+            r#"{"choices":[{"message":{"content":"answer"},"finish_reason":"stop"}]}"#,
+        );
+        for key in question.chars().map(KeyCode::Char).chain([KeyCode::Enter]) {
+            app.on_key(KeyEvent::new(key, KeyModifiers::NONE));
+        }
+        wait_for_reply(&mut app);
+        expected.push(serde_json::json!({"role":"user","content":question}));
+        let body = request.recv_timeout(Duration::from_secs(5)).unwrap();
+        assert_eq!(body["messages"], serde_json::json!(expected));
+        expected.push(serde_json::json!({"role":"assistant","content":"answer"}));
+    }
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn failed_or_incomplete_improvements_leave_the_file_clean() {
+    for (provider, status, body, reason) in [
+        (
+            "anthropic",
+            "200 OK",
+            r#"{"content":[{"type":"text","text":"partial"}],"stop_reason":"max_tokens"}"#,
+            "incomplete",
+        ),
+        (
+            "openai",
+            "200 OK",
+            r#"{"choices":[{"message":{"content":"partial"},"finish_reason":"length"}]}"#,
+            "incomplete",
+        ),
+        (
+            "ollama",
+            "200 OK",
+            r#"{"response":"partial","done":true,"done_reason":"length"}"#,
+            "incomplete",
+        ),
+        (
+            "ollama",
+            "503 Unavailable",
+            r#"{"response":"error","done":true}"#,
+            "503",
+        ),
+    ] {
+        let (mut app, listener, root) = fixture("ai-partial", provider);
+        let file = root.join("original.txt");
+        std::fs::write(&file, "original").unwrap();
+        app.open_initial(&file);
+        let request = reply(&listener, status, body);
+        app.run_action("ai.improve");
+        wait_for_reply(&mut app);
+        let sent = request.recv_timeout(Duration::from_secs(5)).unwrap();
+        let input = if provider == "ollama" {
+            &sent["prompt"]
+        } else {
+            &sent["messages"][0]["content"]
+        };
+        assert_eq!(input, "original");
+        let tab = app.editor.active_tab().unwrap();
+        assert_eq!(tab.text(), "original");
+        assert!(!tab.dirty);
+        assert!(app.ai_diff_review().is_none());
+        assert!(app.status.contains(reason), "{}", app.status);
+        std::fs::remove_dir_all(root).unwrap();
+    }
 }

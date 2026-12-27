@@ -351,6 +351,7 @@ fn table() -> Vec<ByHand> {
             .unwrap()
             .unwrap();
         a.ai_diff = Some(crate::app::AiDiffState {
+            source: a.editor.tabs[0].version(),
             review,
             tab: 0,
             target: crate::app::AiTarget::Whole,

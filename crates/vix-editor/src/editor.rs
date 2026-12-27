@@ -13,6 +13,7 @@
 
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use ratatui::layout::Rect;
 use ratatui::style::Style;
@@ -307,6 +308,7 @@ pub enum PathAccess {
 /// One open buffer shown as one tab.
 #[non_exhaustive]
 pub struct Tab {
+    identity: Arc<()>,
     /// The underlying code-editor widget/state.
     pub editor: CodeEditor,
     /// File path backing this buffer, or `None` for an untitled buffer.
@@ -398,7 +400,57 @@ impl DiskStamp {
     }
 }
 
+/// Identifies one revision of a buffer, even when a tab slot or path is reused.
+pub struct TabVersion {
+    identity: Arc<()>,
+    revision: u64,
+    path: Option<PathBuf>,
+}
+
+impl TabVersion {
+    /// Whether this is still the same buffer, path and text revision.
+    pub fn matches(&self, tab: &Tab) -> bool {
+        Arc::ptr_eq(&self.identity, &tab.identity)
+            && self.path == tab.path
+            && self.revision == tab.editor.revision()
+    }
+
+    /// Original path for diagnostics, if the buffer had one.
+    #[must_use]
+    pub fn path(&self) -> Option<&Path> {
+        self.path.as_deref()
+    }
+}
+
 impl Tab {
+    fn new(editor: CodeEditor) -> Self {
+        Self {
+            identity: Arc::new(()),
+            editor,
+            path: None,
+            dirty: false,
+            preview: false,
+            image: None,
+            pdf: None,
+            read_only: false,
+            fs_access: FsAccess::Writable,
+            path_access: PathAccess::Normal,
+            encoding: vix_encoding::TextEncoding::UTF8,
+            disk_stamp: DiskStamp::Unknown,
+            backup: BackupMark::default(),
+            retention: Retention::Ordinary,
+        }
+    }
+
+    /// Capture the target of a deferred edit without copying its contents.
+    pub fn version(&self) -> TabVersion {
+        TabVersion {
+            identity: Arc::clone(&self.identity),
+            revision: self.editor.revision(),
+            path: self.path.clone(),
+        }
+    }
+
     /// Whether this tab displays an image rather than editable text: an
     /// image tab, or a PDF tab showing its page (not its text view).
     pub fn is_image(&self) -> bool {
@@ -734,51 +786,22 @@ impl Editor {
     /// Create an empty untitled buffer and focus it.
     pub fn new_tab(&mut self) {
         let editor = make_editor(None, "", self.flags, &self.indent);
-        self.tabs.push(Tab {
-            editor,
-            path: None,
-            dirty: false,
-            preview: false,
-            image: None,
-            pdf: None,
-            read_only: false,
-            fs_access: FsAccess::Writable,
-            path_access: PathAccess::Normal,
-            encoding: vix_encoding::TextEncoding::UTF8,
-            disk_stamp: DiskStamp::Unknown,
-            backup: BackupMark::default(),
-            retention: Retention::Ordinary,
-        });
+        self.tabs.push(Tab::new(editor));
         self.active = self.tabs.len() - 1;
     }
 
-    /// Open a new untitled tab pre-filled with `content` (e.g. AI output), marked
-    /// dirty so the user is reminded to save it. Becomes the active tab.
+    /// Focus a new untitled, dirty buffer containing `content`.
     pub fn new_tab_with_content(&mut self, content: &str) {
         self.new_tab_with_content_as(content, None);
     }
 
-    /// Like [`Editor::new_tab_with_content`], but highlighted as the language of
-    /// `name_hint` (a file name such as `response.json`) while the tab stays
-    /// untitled. Like any unsaved buffer it is backed up for crash recovery
-    /// (hot exit) unless its [`Tab::retention`] is [`Retention::MemoryOnly`]
-    /// (see [`Editor::new_memory_only_tab`]).
+    /// Highlight an untitled buffer using `name_hint` (e.g. `response.json`).
+    /// Hot exit backs it up unless its retention is [`Retention::MemoryOnly`].
     pub fn new_tab_with_content_as(&mut self, content: &str, name_hint: Option<&str>) {
         let editor = make_editor(name_hint.map(Path::new), content, self.flags, &self.indent);
         self.tabs.push(Tab {
-            editor,
-            path: None,
             dirty: true,
-            preview: false,
-            image: None,
-            pdf: None,
-            read_only: false,
-            fs_access: FsAccess::Writable,
-            path_access: PathAccess::Normal,
-            encoding: vix_encoding::TextEncoding::UTF8,
-            disk_stamp: DiskStamp::Unknown,
-            backup: BackupMark::default(),
-            retention: Retention::Ordinary,
+            ..Tab::new(editor)
         });
         self.active = self.tabs.len() - 1;
     }
@@ -810,19 +833,9 @@ impl Editor {
         }
         let editor = make_editor(Some(&canon), "", self.flags, &self.indent);
         self.tabs.push(Tab {
-            editor,
             path: Some(canon),
-            dirty: false,
-            preview: false,
             image: Some(proto),
-            pdf: None,
-            read_only: false,
-            fs_access: FsAccess::Writable,
-            path_access: PathAccess::Normal,
-            encoding: vix_encoding::TextEncoding::UTF8,
-            disk_stamp: DiskStamp::Unknown,
-            backup: BackupMark::default(),
-            retention: Retention::Ordinary,
+            ..Tab::new(editor)
         });
         self.active = self.tabs.len() - 1;
     }
@@ -848,19 +861,10 @@ impl Editor {
         }
         let editor = make_editor(None, "", self.flags, &self.indent);
         let tab = Tab {
-            editor,
             path: Some(canon),
-            dirty: false,
-            preview: false,
-            image: None,
             pdf: Some(Box::new(doc)),
             read_only: true,
-            fs_access: FsAccess::Writable,
-            path_access: PathAccess::Normal,
-            encoding: vix_encoding::TextEncoding::UTF8,
-            disk_stamp: DiskStamp::Unknown,
-            backup: BackupMark::default(),
-            retention: Retention::Ordinary,
+            ..Tab::new(editor)
         };
         // The starting empty "untitled" tab gives way, as for any file.
         if self.tabs.len() == 1
@@ -882,6 +886,7 @@ impl Editor {
         let Some(tab) = self.tabs.get_mut(index).filter(|t| t.is_pdf()) else {
             return;
         };
+        tab.identity = Arc::new(());
         tab.editor = make_editor(None, text, flags, &indent);
         tab.read_only = true;
         if let Some(doc) = tab.pdf.as_mut() {
@@ -1002,12 +1007,8 @@ impl Editor {
                 ),
             };
         let tab = Tab {
-            editor,
             path: Some(canon),
-            dirty: false,
             preview,
-            image: None,
-            pdf: None,
             read_only: lossy || protected,
             fs_access: if fs_read_only {
                 FsAccess::ReadOnly
@@ -1021,8 +1022,7 @@ impl Editor {
             },
             encoding,
             disk_stamp,
-            backup: BackupMark::default(),
-            retention: Retention::Ordinary,
+            ..Tab::new(editor)
         };
 
         if preview && let Some(i) = self.tabs.iter().position(|t| t.preview) {
@@ -1030,9 +1030,7 @@ impl Editor {
             self.active = i;
             return Ok(());
         }
-        // The empty "untitled" tab Vix starts with gives way to the first file
-        // opened, as in other editors, rather than lingering beside it: only
-        // when it is the one tab, never edited, and empty.
+        // Only the original, pristine scratch buffer gives way to the first file.
         if self.tabs.len() == 1 && self.tabs[0].is_pristine_scratch() {
             self.tabs[0] = tab;
             self.active = 0;

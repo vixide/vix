@@ -1052,8 +1052,7 @@ impl App {
         {
             self.acp_written.insert(written, root.clone());
         }
-        self.open_ai_diff(idx, AiTarget::Whole, content);
-        if self.ai_diff.is_some() {
+        if self.open_ai_diff(idx, AiTarget::Whole, content) {
             // T923: the write is an edit plan bound to the buffer's text now.
             let tab_path = self.editor.tabs.get(idx).and_then(|t| t.path.clone());
             self.ai_diff_plan = tab_path.and_then(|tp| self.agent_edit_plan(idx, &tp, content));

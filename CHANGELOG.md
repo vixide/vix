@@ -6,6 +6,10 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Fixed: AI edits check the original buffer before review and application. Failed HTTP requests and explicitly incomplete replies leave the buffer alone. Unchanged proposals keep their status message.
+- Fixed: HTTP chat sends the latest question as user input and keeps earlier turns in order.
+- Fixed: settings transfer failures return exit status 1 and report in the selected language. Diagnostics check the dictionary for the active locale. The `--diff` help now describes both editable panes.
+
 - Added: Rust help also works in a project whose pinned toolchain has no `rust-analyzer`: Vix then uses the one of the `stable` toolchain, says so, and still names the command that installs the matching one (T1101).
 - Changed: while you type, Vix no longer asks rust-analyzer for code lenses and diagnostics again at every key but once you pause, about half the requests in all, and it cancels a request that a newer one replaces (T1100).
 - Fixed: a code lens no longer disappears for a moment, moving the lines below it, each time the language server refreshes it (T1100).
