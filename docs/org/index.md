@@ -484,7 +484,8 @@ crates/vix-i18n/locales/status.yml (status.org_columns_dblock_not_found). -->
 - **Follow Link** opens `file:` links (honoring `::line`), resolves `id:`
   links by searching the project's `.org` files for that `:ID:`, jumps to a
   `*Headline` target, and copies `http(s):` and `mailto:` links to the
-  clipboard (*"Copied … to the clipboard"*).
+  clipboard (*"Copied … to the clipboard"*). A `file:` link to another computer
+  (`file://host/share`) is refused, naming the host.
 - **Next Link** / **Previous Link** move between `[[…]]` links.
 
 **Org → Editing**:

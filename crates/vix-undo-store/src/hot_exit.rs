@@ -19,11 +19,18 @@
 //! is never offered. Nothing here applies a backup: the host only ever
 //! offers it, shown as a diff against the file.
 //!
+//! A backup also records its [`Origin`] (T1122): the running editor that
+//! wrote it, which holds a lock ([`BackupStore::claim`]) a second editor can
+//! test ([`BackupStore::is_running`]), and the version of the file the text
+//! was read from.
+//!
 //! Owning spec: `crates/vix-undo-store/spec/index.md`.
 
-use std::io;
+use std::fs::File;
+use std::io::{self, Read as _};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::time::{Duration, SystemTime};
 
 use sha2::{Digest as _, Sha256};
 
@@ -66,6 +73,149 @@ pub struct Backup {
     pub identity: String,
     /// The unsaved text.
     pub text: String,
+}
+
+/// The version of a file that a buffer's text was read from: its length and
+/// modification time (T1122).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct BaseVersion {
+    /// Size in bytes.
+    pub len: u64,
+    /// Last modification time, when the platform reports one.
+    pub modified: Option<SystemTime>,
+}
+
+impl BaseVersion {
+    /// The version with this length and modification time.
+    #[must_use]
+    pub fn new(len: u64, modified: Option<SystemTime>) -> Self {
+        Self { len, modified }
+    }
+}
+
+/// What a backup records about where its text came from (T1122). A backup
+/// written before these were recorded has neither.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Origin {
+    /// The [`Owner::id`] of the editor that wrote it.
+    pub owner: Option<String>,
+    /// The file version the unsaved edits are based on.
+    pub base: Option<BaseVersion>,
+}
+
+/// One running editor's claim on the backups it writes: a locked file the
+/// operating system releases when the process ends, however it ends.
+/// Dropping it gives the claim up.
+#[derive(Debug)]
+pub struct Owner {
+    /// Unique across processes; recorded in each backup.
+    id: String,
+    /// The locked file and its path; `None` where locking is not possible,
+    /// and then no other editor takes this one to be running.
+    lock: Option<(File, PathBuf)>,
+}
+
+impl Owner {
+    /// The id recorded in this owner's backups.
+    #[must_use]
+    pub fn id(&self) -> &str {
+        &self.id
+    }
+}
+
+impl Drop for Owner {
+    fn drop(&mut self) {
+        if let Some((file, path)) = self.lock.take() {
+            drop(file);
+            let _ = std::fs::remove_file(path);
+        }
+    }
+}
+
+/// Create, lock and publish the lock file for `id` in `dir`. It is locked
+/// before it takes its final name, so no one sees it unlocked while its
+/// owner lives.
+fn lock_file(dir: &Path, id: &str) -> io::Result<(File, PathBuf)> {
+    std::fs::create_dir_all(dir)?;
+    let temp = dir.join(format!("{id}.new"));
+    let file = File::create(&temp)?;
+    let path = dir.join(format!("{id}.lock"));
+    let locked = file
+        .try_lock()
+        .map_err(io::Error::from)
+        .and_then(|()| std::fs::rename(&temp, &path));
+    if let Err(e) = locked {
+        let _ = std::fs::remove_file(&temp);
+        return Err(e);
+    }
+    Ok((file, path))
+}
+
+/// How much of a backup file [`BackupStore::origin_of`] reads: everything
+/// before the text is far shorter, whatever the identity.
+const HEADER_LIMIT: u64 = 64 * 1024;
+
+/// What precedes the text in a backup file. It cannot occur inside a JSON
+/// string, where every quote is escaped.
+const TEXT_FIELD: &[u8] = b",\"text\":\"";
+
+/// The fields before the text.
+#[derive(serde::Deserialize)]
+struct Header {
+    /// See [`Origin::owner`].
+    #[serde(default)]
+    owner: Option<String>,
+    /// [`BaseVersion::len`].
+    #[serde(default)]
+    base_len: Option<u64>,
+    /// [`BaseVersion::modified`], in nanoseconds since the Unix epoch.
+    #[serde(default)]
+    base_ns: Option<u64>,
+}
+
+impl Header {
+    /// The origin these fields record.
+    fn origin(self) -> Origin {
+        Origin {
+            owner: self.owner,
+            base: self.base_len.map(|len| {
+                BaseVersion::new(
+                    len,
+                    self.base_ns.and_then(|ns| {
+                        SystemTime::UNIX_EPOCH.checked_add(Duration::from_nanos(ns))
+                    }),
+                )
+            }),
+        }
+    }
+}
+
+/// The JSON object's opening, up to the text's opening quote.
+fn head(identity: &str, hash: &str, origin: &Origin) -> io::Result<String> {
+    use std::fmt::Write as _;
+    let quoted = |s: &str| serde_json::to_string(s).map_err(io::Error::other);
+    let mut head = format!(
+        "{{\"identity\":{},\"hash\":{}",
+        quoted(identity)?,
+        quoted(hash)?
+    );
+    if let Some(owner) = &origin.owner {
+        let _ = write!(head, ",\"owner\":{}", quoted(owner)?);
+    }
+    if let Some(base) = origin.base {
+        let _ = write!(head, ",\"base_len\":{}", base.len);
+        let ns = base
+            .modified
+            .and_then(|t| t.duration_since(SystemTime::UNIX_EPOCH).ok())
+            .and_then(|d| u64::try_from(d.as_nanos()).ok());
+        if let Some(ns) = ns {
+            let _ = write!(head, ",\"base_ns\":{ns}");
+        }
+    }
+    head.push_str(",\"text\":\"");
+    Ok(head)
 }
 
 /// The file's JSON shape, borrowed: what [`BackupStore::write_chunks`]
@@ -210,6 +360,26 @@ impl BackupStore {
     where
         I: Iterator<Item = &'t str> + Clone,
     {
+        self.write_chunks_at(&self.path_of(key), key, chunks, cancel, &Origin::default())
+    }
+
+    /// [`BackupStore::write_chunks`] into `path`, one of this key's files
+    /// ([`BackupStore::path_of`] or [`BackupStore::alternate_path_of`]),
+    /// recording `origin`.
+    ///
+    /// # Errors
+    /// As [`BackupStore::write_chunks`].
+    pub fn write_chunks_at<'t, I>(
+        &self,
+        path: &Path,
+        key: BackupKey<'_>,
+        chunks: I,
+        cancel: &AtomicBool,
+        origin: &Origin,
+    ) -> io::Result<()>
+    where
+        I: Iterator<Item = &'t str> + Clone,
+    {
         let cancelled = || io::Error::new(io::ErrorKind::Interrupted, "backup superseded");
         if cancel.load(Ordering::Relaxed) {
             return Err(cancelled());
@@ -220,18 +390,14 @@ impl BackupStore {
             BackupKey::Untitled { id, .. } => format!("untitled:{id}"),
         };
         let hash = sha_chunks(chunks.clone());
-        // The same bytes as `serde_json::to_string(&StoredRef { .. })`: the
-        // fields in declaration order, then the text escaped one chunk at a
-        // time (JSON escapes characters one by one, and a chunk never splits
-        // a character, so the pieces join to the whole text's escaping).
-        let head = format!(
-            "{{\"identity\":{},\"hash\":{},\"text\":\"",
-            serde_json::to_string(&identity).map_err(io::Error::other)?,
-            serde_json::to_string(&hash).map_err(io::Error::other)?,
-        );
+        // The same bytes as `serde_json::to_string` of the whole object: the
+        // fields in order, then the text escaped one chunk at a time (JSON
+        // escapes characters one by one, and a chunk never splits a
+        // character, so the pieces join to the whole text's escaping).
+        let head = head(&identity, &hash, origin)?;
         // Owned here: the fallback write may call the closure a second time.
         let source = chunks;
-        vix_fileops::write_atomic_private_with(&self.path_of(key), |w| {
+        vix_fileops::write_atomic_private_with(path, |w| {
             w.write_all(head.as_bytes())?;
             let mut escaped = Vec::new();
             for chunk in source.clone() {
@@ -255,6 +421,113 @@ impl BackupStore {
     #[must_use]
     pub fn read(&self, key: BackupKey<'_>) -> Option<Backup> {
         Self::read_file(&self.path_of(key))
+    }
+
+    /// [`BackupStore::read`] of one backup file, with the origin it records.
+    #[must_use]
+    pub fn read_at(&self, path: &Path) -> Option<(Backup, Origin)> {
+        let backup = Self::read_file(path)?;
+        Some((backup, self.origin_of(path)))
+    }
+
+    /// The origin recorded in the backup file at `path`, read from its
+    /// opening bytes only; empty when there is no file or it records none.
+    #[must_use]
+    pub fn origin_of(&self, path: &Path) -> Origin {
+        let header = || -> Option<Header> {
+            let mut start = Vec::new();
+            File::open(path)
+                .ok()?
+                .take(HEADER_LIMIT)
+                .read_to_end(&mut start)
+                .ok()?;
+            let end = start
+                .windows(TEXT_FIELD.len())
+                .position(|w| w == TEXT_FIELD)?;
+            start.truncate(end);
+            start.push(b'}');
+            serde_json::from_slice(&start).ok()
+        };
+        header().map_or_default(Header::origin)
+    }
+
+    /// A second file for `key`, for an owner that must leave the one at
+    /// [`BackupStore::path_of`] to another running editor. An untitled
+    /// buffer's id is its own, so it has only the one.
+    #[must_use]
+    pub fn alternate_path_of(&self, key: BackupKey<'_>, owner: &str) -> PathBuf {
+        match key {
+            BackupKey::File(identity) => self.root.join(format!("{}~{owner}.json", sha(identity))),
+            BackupKey::Untitled { .. } => self.path_of(key),
+        }
+    }
+
+    /// Every backup file there is for `key`: the usual one first, then the
+    /// alternates.
+    #[must_use]
+    pub fn paths_for(&self, key: BackupKey<'_>) -> Vec<PathBuf> {
+        let main = self.path_of(key);
+        let mut paths: Vec<PathBuf> = Vec::new();
+        if let BackupKey::File(identity) = key
+            && let Ok(entries) = std::fs::read_dir(&self.root)
+        {
+            let prefix = format!("{}~", sha(identity));
+            paths.extend(entries.filter_map(Result::ok).filter_map(|e| {
+                let name = e.file_name().to_string_lossy().into_owned();
+                let owner = name.strip_prefix(&prefix)?.strip_suffix(".json")?;
+                valid_id(owner).then(|| e.path())
+            }));
+            paths.sort();
+        }
+        if main.is_file() {
+            paths.insert(0, main);
+        }
+        paths
+    }
+
+    /// Delete one backup file. Best-effort: a missing file is fine.
+    pub fn remove_at(&self, path: &Path) {
+        if path.parent() == Some(self.root.as_path()) {
+            let _ = std::fs::remove_file(path);
+        }
+    }
+
+    /// The directory of the owners' lock files, beside the backups.
+    fn owners_dir(&self) -> PathBuf {
+        let mut name = self.root.file_name().unwrap_or_default().to_os_string();
+        name.push("-owners");
+        self.root.with_file_name(name)
+    }
+
+    /// Claim an owner id for this editor, held until the [`Owner`] drops.
+    /// Lock files left by editors that died are removed on the way.
+    #[must_use]
+    pub fn claim(&self) -> Owner {
+        let dir = self.owners_dir();
+        for entry in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
+            let path = entry.path();
+            if path.extension().is_some_and(|e| e == "lock")
+                // A shared lock, so two editors sweeping or asking at once
+                // never take each other for the owner.
+                && File::open(&path).is_ok_and(|f| f.try_lock_shared().is_ok())
+            {
+                let _ = std::fs::remove_file(path);
+            }
+        }
+        let id = new_session_id();
+        let lock = lock_file(&dir, &id).ok();
+        Owner { id, lock }
+    }
+
+    /// Whether the editor that claimed `owner` is still running.
+    #[must_use]
+    pub fn is_running(&self, owner: &str) -> bool {
+        if !valid_id(owner) {
+            return false;
+        }
+        let path = self.owners_dir().join(format!("{owner}.lock"));
+        File::open(path)
+            .is_ok_and(|f| matches!(f.try_lock_shared(), Err(std::fs::TryLockError::WouldBlock)))
     }
 
     /// Read and verify one backup file.
@@ -442,6 +715,79 @@ mod tests {
             .unwrap();
         assert_eq!(got.text, "one");
         assert_eq!(s.untitled_ids("/none"), Vec::<String>::new());
+        let _ = std::fs::remove_dir_all(s.root());
+    }
+
+    /// T1122: the origin round trips, and only it need be read to know it.
+    #[test]
+    fn a_backup_records_its_origin() {
+        let s = store("origin");
+        let key = BackupKey::File("/w/a \",\"text\":\".txt");
+        let modified = SystemTime::UNIX_EPOCH.checked_add(Duration::new(1_700_000_000, 123));
+        let origin = Origin {
+            owner: Some("abc1".to_string()),
+            base: Some(BaseVersion::new(7, modified)),
+        };
+        s.write_chunks_at(
+            &s.path_of(key),
+            key,
+            std::iter::once("body"),
+            &AtomicBool::new(false),
+            &origin,
+        )
+        .unwrap();
+        assert_eq!(s.origin_of(&s.path_of(key)), origin);
+        let (backup, read) = s.read_at(&s.path_of(key)).unwrap();
+        assert_eq!((backup.text.as_str(), read), ("body", origin));
+        // A backup with no origin, as an older Vix wrote it.
+        s.write(key, "body").unwrap();
+        assert_eq!(s.origin_of(&s.path_of(key)), Origin::default());
+        assert_eq!(s.origin_of(&s.root().join("none.json")), Origin::default());
+        let _ = std::fs::remove_dir_all(s.root());
+    }
+
+    /// T1122: an owner counts as running until it is dropped.
+    #[test]
+    fn an_owner_is_running_while_it_is_held() {
+        let s = store("owners");
+        let a = s.claim();
+        let b = s.claim();
+        assert_ne!(a.id(), b.id());
+        assert!(s.is_running(a.id()) && s.is_running(b.id()));
+        let gone = a.id().to_string();
+        drop(a);
+        assert!(!s.is_running(&gone));
+        assert!(s.is_running(b.id()), "the other is unaffected");
+        assert!(!s.is_running("../x") && !s.is_running("never1"));
+        // A lock file left by a process that died is swept on the next claim.
+        let stale = s.owners_dir().join("dead1.lock");
+        std::fs::write(&stale, "").unwrap();
+        assert!(!s.is_running("dead1"));
+        let _c = s.claim();
+        assert!(!stale.exists());
+        let _ = std::fs::remove_dir_all(s.owners_dir());
+    }
+
+    #[test]
+    fn a_key_lists_its_usual_and_alternate_files() {
+        let s = store("alternate");
+        let key = BackupKey::File("/w/c.txt");
+        let other = s.alternate_path_of(key, "abc1");
+        assert_ne!(other, s.path_of(key));
+        assert_eq!(s.paths_for(key), Vec::<PathBuf>::new());
+        s.write_chunks_at(
+            &other,
+            key,
+            std::iter::once("theirs"),
+            &AtomicBool::new(false),
+            &Origin::default(),
+        )
+        .unwrap();
+        assert_eq!(s.paths_for(key), vec![other.clone()]);
+        s.write(key, "mine").unwrap();
+        assert_eq!(s.paths_for(key), vec![s.path_of(key), other.clone()]);
+        s.remove_at(&other);
+        assert_eq!(s.paths_for(key), vec![s.path_of(key)]);
         let _ = std::fs::remove_dir_all(s.root());
     }
 

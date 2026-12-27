@@ -412,6 +412,7 @@ impl App {
                     tab.editor.set_content(before);
                     tab.editor.set_cursor(caret);
                     tab.dirty = false;
+                    tab.base_version = crate::editor::DiskStamp::capture(path);
                     if !matches!(tab.disk_stamp, crate::editor::DiskStamp::Unknown) {
                         tab.record_disk_version(crate::editor::DiskStamp::capture(path));
                     }

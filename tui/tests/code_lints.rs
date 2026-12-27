@@ -654,6 +654,60 @@ fn library_code_does_not_print() {
     );
 }
 
+/// The one module that may call `confy`'s reading and writing functions
+/// (T1126): `confy` truncates a file before it writes it.
+const CONFY_HELPER: &str = "crates/vix-fileops/src/config_store.rs";
+
+/// The offsets in `src`'s code, outside test items, of a direct `confy` call:
+/// a path into `confy` naming a function, or a `use` that would hide one.
+/// Its types (`confy::ConfyError`) and the path lookup are fine.
+fn confy_calls(src: &Source) -> Vec<usize> {
+    let code = &src.masked.code;
+    let mut found = Vec::new();
+    for (at, w) in code.windows(7).enumerate() {
+        if w != b"confy::" || src.in_test(at) {
+            continue;
+        }
+        if at
+            .checked_sub(1)
+            .is_some_and(|b| code.get(b).is_some_and(|&c| is_ident(c)))
+        {
+            continue;
+        }
+        let rest = code.get(at + w.len()..).unwrap_or_default();
+        let name: Vec<u8> = rest.iter().copied().take_while(|&c| is_ident(c)).collect();
+        let is_type = name.first().is_some_and(u8::is_ascii_uppercase);
+        if !is_type && name != b"get_configuration_file_path" {
+            found.push(at);
+        }
+    }
+    found
+}
+
+#[test]
+fn settings_and_sessions_are_written_through_one_helper() {
+    let mut offenders = Vec::new();
+    for src in library_sources() {
+        if src.rel == CONFY_HELPER {
+            continue;
+        }
+        for at in confy_calls(&src) {
+            offenders.push(format!("{}:{}", src.rel, line_of(&src.text, at)));
+        }
+    }
+    assert!(
+        offenders.is_empty(),
+        "direct confy calls: {offenders:#?}. confy truncates, then writes; use \
+         vix_fileops::config_store::{{load, store}} (T1126)."
+    );
+    let planted = Source::of_text(
+        "a.rs",
+        "fn a() { confy::store_path(p, v); confy::load(n, m); }\nuse confy::{store};\n\
+         fn b() -> Result<(), confy::ConfyError> { confy::get_configuration_file_path(a, b) }\n",
+    );
+    assert_eq!(confy_calls(&planted).len(), 3);
+}
+
 #[test]
 fn user_message_literals_go_through_t() {
     let mut offenders = Vec::new();

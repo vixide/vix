@@ -143,6 +143,8 @@ fn another_dialog_defers_the_offer_and_a_closed_tab_drops_a_file_offer() {
     app.hot_exit.pending.push_front(Recovery::File {
         path: PathBuf::from("/nowhere/closed.txt"),
         identity: "id".into(),
+        slot: PathBuf::from("none.json"),
+        base: None,
     });
     app.poll_hot_exit();
     assert!(prompt_open(&app));
@@ -240,6 +242,8 @@ fn recovering_a_file_whose_backup_or_tab_vanished_does_nothing() {
     app.recover(Recovery::File {
         path: dir.join("no.txt"),
         identity: "missing".into(),
+        slot: PathBuf::from("none.json"),
+        base: None,
     });
     assert_eq!(app.status, untouched);
     app.recover(Recovery::Untitled(vec!["gone".into()]));
@@ -247,7 +251,7 @@ fn recovering_a_file_whose_backup_or_tab_vanished_does_nothing() {
         app.status,
         t!("status.hot_exit_recovered_untitled", count = 0).to_string()
     );
-    app.show_backup_diff(&dir.join("no.txt"), "missing");
+    app.show_backup_diff(&dir.join("no.txt"), &dir.join("missing.json"));
     assert!(app.diff_view.is_none());
 }
 
@@ -301,8 +305,18 @@ fn the_worker_writes_a_large_buffer_byte_for_byte_like_the_old_path() {
         id: &id,
     };
     let old = vix_undo_store::hot_exit::BackupStore::at(dir.join("old"));
-    old.write(key, &text).unwrap();
-    assert_eq!(streamed, std::fs::read(old.path_of(key)).unwrap());
+    let mine = app.backup_store().unwrap();
+    let origin = mine.origin_of(&mine.path_of(key));
+    old.write_chunks_at(
+        &old.path_of(key),
+        key,
+        std::iter::once(text.as_str()),
+        &std::sync::atomic::AtomicBool::new(false),
+        &origin,
+    )
+    .unwrap();
+    // Not `assert_eq!`: a failure would print megabytes.
+    assert!(streamed == std::fs::read(old.path_of(key)).unwrap());
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt as _;
@@ -468,6 +482,8 @@ fn a_file_offer_names_a_workspace_file_by_its_relative_path() {
     app.hot_exit.pending.push_back(Recovery::File {
         path: inside,
         identity: "in".into(),
+        slot: PathBuf::from("none.json"),
+        base: None,
     });
     app.poll_hot_exit();
     let relative = Path::new("src").join("lib.rs");
@@ -489,6 +505,8 @@ fn a_file_offer_names_a_workspace_file_by_its_relative_path() {
     app.hot_exit.pending.push_back(Recovery::File {
         path: outside.clone(),
         identity: "out".into(),
+        slot: PathBuf::from("none.json"),
+        base: None,
     });
     app.poll_hot_exit();
     assert_eq!(

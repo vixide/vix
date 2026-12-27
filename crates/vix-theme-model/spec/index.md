@@ -13,6 +13,25 @@ submenu.
 Theme names are plain strings (also the value persisted in settings), so this
 crate stays free of any localization dependency.
 
+## Rereading an edited theme (T1128)
+
+[`load_custom_themes`] skips a file it cannot read or parse;
+[`broken_themes`] names those files with why. **Vix → Reload Settings** (and
+saving the settings file) reads the active theme from its file again, whether
+or not the theme setting changed. When that theme is found in no readable user
+file and a broken file is there, the host keeps the colors in use and reports
+each broken file, rather than fall back to another theme. For a name that a
+bundled theme also has, this applies only while a user's own theme of that
+name is the live one, so a broken file elsewhere in the folder is not reported
+on every reload. At startup there are no colors to keep, and the fallback is
+`Dark`.
+
+The themes folder is **not watched**. Vix watches none of its configuration
+files: `config.toml` applies on **Reload Settings** or when saved in Vix, and
+themes follow the same rule. A watcher would also read files half written by
+another editor and report them as broken, and would cost a thread or polling
+for a folder that seldom changes.
+
 ## Following the terminal (`theme = "auto"`, T579)
 
 `background` is the pure half of `theme = "auto"`: `parse_osc11_reply` (an OSC 11

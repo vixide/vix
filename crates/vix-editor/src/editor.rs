@@ -342,6 +342,10 @@ pub struct Tab {
     /// save-conflict check. Only captured while [`Flags::CHECK_CONFLICTS`]
     /// is on; [`DiskStamp::Unknown`] otherwise.
     pub disk_stamp: DiskStamp,
+    /// The file's version that this buffer's text was last read from or
+    /// written to (T1122), whether or not [`Flags::CHECK_CONFLICTS`] is on:
+    /// hot exit records it, so a backup says which version it came from.
+    pub base_version: DiskStamp,
     /// Hot-exit bookkeeping (T629): the untitled buffer's session id and
     /// what was last backed up, so an idle pass skips an unchanged buffer.
     pub backup: BackupMark,
@@ -397,6 +401,14 @@ pub enum DiskStamp {
 }
 
 impl DiskStamp {
+    /// This stamp, or, when it was not captured, `path`'s now.
+    fn or_capture(self, path: &Path) -> Self {
+        match self {
+            Self::Unknown => Self::capture(path),
+            known => known,
+        }
+    }
+
     /// The stamp for `path` as the current authority sees it now.
     #[must_use]
     pub fn capture(path: &Path) -> Self {
@@ -759,6 +771,7 @@ impl Editor {
             path_access: PathAccess::Normal,
             encoding: vix_encoding::TextEncoding::UTF8,
             disk_stamp: DiskStamp::Unknown,
+            base_version: DiskStamp::Unknown,
             backup: BackupMark::default(),
             retention: Retention::Ordinary,
             disk: disk::Record::default(),
@@ -791,6 +804,7 @@ impl Editor {
             path_access: PathAccess::Normal,
             encoding: vix_encoding::TextEncoding::UTF8,
             disk_stamp: DiskStamp::Unknown,
+            base_version: DiskStamp::Unknown,
             backup: BackupMark::default(),
             retention: Retention::Ordinary,
             disk: disk::Record::default(),
@@ -836,6 +850,7 @@ impl Editor {
             path_access: PathAccess::Normal,
             encoding: vix_encoding::TextEncoding::UTF8,
             disk_stamp: DiskStamp::Unknown,
+            base_version: DiskStamp::Unknown,
             backup: BackupMark::default(),
             retention: Retention::Ordinary,
             disk: disk::Record::default(),
@@ -875,6 +890,7 @@ impl Editor {
             path_access: PathAccess::Normal,
             encoding: vix_encoding::TextEncoding::UTF8,
             disk_stamp: DiskStamp::Unknown,
+            base_version: DiskStamp::Unknown,
             backup: BackupMark::default(),
             retention: Retention::Ordinary,
             disk: disk::Record::default(),
@@ -990,6 +1006,7 @@ impl Editor {
         // Stat before reading: a change in between then shows up as a
         // (spurious, safe) conflict rather than a missed one.
         let disk_stamp = self.stamp(&canon);
+        let base_version = disk_stamp.or_capture(&canon);
         // Plain UTF-8 streams straight into the buffer's rope, so no
         // file-sized `String` is held on the way (T749).
         let mut rope = ropey::RopeBuilder::new();
@@ -1039,6 +1056,7 @@ impl Editor {
             },
             encoding,
             disk_stamp,
+            base_version,
             backup: BackupMark::default(),
             retention: Retention::Ordinary,
             disk,
@@ -1111,6 +1129,7 @@ impl Editor {
         let cursor = tab.editor.get_cursor();
         tab.editor.set_content(&text);
         tab.editor.set_cursor(cursor.min(text.chars().count()));
+        tab.base_version = DiskStamp::Seen(meta);
         tab.encoding = encoding;
         tab.dirty = false;
         tab.read_only = lossy || protected_paths.matches(&path);

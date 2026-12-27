@@ -15,6 +15,7 @@
     )
 )]
 
+pub mod config_store;
 mod copy_name;
 pub use copy_name::{keep_broken, unique_copy_name, unique_copy_name_by};
 pub mod dir_edit;

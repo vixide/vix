@@ -353,8 +353,22 @@ impl App {
         true
     }
 
+    /// Whether `link` is a `file:` link to another computer, which is then
+    /// refused with a message naming it (T1127): on Windows, opening one signs
+    /// in to that computer with the user's credentials.
+    pub(super) fn refuse_remote_link(&mut self, link: &str) -> bool {
+        let Some(host) = crate::lsp_core::uri::remote_host(link) else {
+            return false;
+        };
+        self.status = t!("status.link_remote_host", host = host).to_string();
+        true
+    }
+
     /// Open a link `target` and say what happened.
     pub(crate) fn open_link_target(&mut self, target: &str) {
+        if self.refuse_remote_link(target) {
+            return;
+        }
         match target_kind(target) {
             TargetKind::File { path, line } => {
                 let path = crate::lsp::uri_to_path(&format!("file://{path}"));
@@ -394,6 +408,34 @@ mod k4_doc_links_tests {
         // No tab, so no link lookup: no "no link here" status and no tab opened.
         assert_eq!(app.status, "before");
         assert!(app.editor.tabs.is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_link_to_another_computer_is_refused_naming_it() {
+        let dir = temp("remote-link");
+        let file = dir.join("local.txt");
+        std::fs::write(&file, "x").unwrap();
+        let uri = vix_lsp_core::uri::file_uri_native(&file);
+        let rest = uri.strip_prefix("file://").unwrap();
+        let mut app = app_at(&dir);
+        app.editor.tabs.clear();
+        for target in [
+            format!("file://fileserver{rest}"),
+            "file://fileserver/share/x".to_string(),
+            "FILE://fileserver/share/x".to_string(),
+            "file:////fileserver/share/x#L3".to_string(),
+            "file:///%5C%5Cfileserver%5Cshare".to_string(),
+        ] {
+            app.status.clear();
+            app.open_link_target(&target);
+            assert!(app.editor.tabs.is_empty(), "{target}");
+            let refused = t!("status.link_remote_host", host = "fileserver");
+            assert_eq!(app.status, refused.to_string(), "{target}");
+        }
+        // This computer, by name, is not another one.
+        app.open_link_target(&format!("file://localhost{rest}"));
+        assert_eq!(app.active_path().unwrap(), file);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

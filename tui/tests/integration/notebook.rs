@@ -291,10 +291,11 @@ fn a_finished_cell_edit_leaves_no_untitled_backup() {
     tab.dirty = true;
     app.hot_exit.make_pass_due();
     app.poll_hot_exit();
-    let mut crashed = app_at(&dir).with_backup_dir(dir.join("backup"));
-    crashed.offer_untitled_recovery();
-    assert!(crashed.confirm.is_some(), "the open cell tab was backed up");
-    drop(crashed);
+    // Not by offering it to a second app: this one is running (T1122).
+    assert!(
+        fs::read_dir(dir.join("backup")).is_ok_and(|d| d.count() == 1),
+        "the open cell tab was backed up"
+    );
 
     app.on_key(ctrl('s'));
     assert!(app.notebook_open(), "Save wrote the cell back");

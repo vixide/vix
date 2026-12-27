@@ -7,11 +7,10 @@ use crate::Settings;
 impl Settings {
     /// Persist settings to the user's config directory. `config.toml` can
     /// carry sensitive content (e.g. a custom `ai_command` template with an
-    /// embedded API key), so on Unix it's narrowed to owner-only after each
-    /// save (T133) — best-effort, and not perfectly race-free at creation
-    /// time (`confy` gives no hook to choose the mode as the file is made,
-    /// only after), but this is a single-user local desktop config
-    /// directory, not a shared or network-exposed one.
+    /// embedded API key), so a new file is created owner-only and on Unix an
+    /// existing one is narrowed to owner-only after each save (T133). The
+    /// write is atomic (T1126, `vix_fileops::config_store`): a crash or a
+    /// full disk leaves the old file whole.
     ///
     /// # Errors
     ///
@@ -47,7 +46,7 @@ impl Settings {
     pub fn save_keeping_broken(&self, path: &Path) -> Result<Option<PathBuf>, confy::ConfyError> {
         let kept = vix_fileops::keep_broken(path, |text| toml::from_str::<Self>(text).is_ok())
             .map_err(confy::ConfyError::ReadConfigurationFileError)?;
-        confy::store_path(path, self)?;
+        vix_fileops::config_store::store(path, self)?;
         vix_fileops::restrict_to_owner(path);
         Ok(kept)
     }
@@ -56,6 +55,31 @@ impl Settings {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// T1126: a write that fails part-way leaves the old file as it was.
+    #[test]
+    fn a_failed_write_leaves_the_old_settings_readable() {
+        use vix_fileops::fault::{SaveFault, inject};
+        let dir = std::env::temp_dir().join(format!("vix-settings-atomic-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.toml");
+        Settings::default().save_to(&path).unwrap();
+        let old = std::fs::read_to_string(&path).unwrap();
+
+        let changed = Settings {
+            theme: "other".to_string(),
+            ..Settings::default()
+        };
+        for fault in [SaveFault::TempWrite, SaveFault::TempSync] {
+            let _armed = inject(fault);
+            assert!(changed.save_to(&path).is_err(), "{fault:?}");
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), old, "{fault:?}");
+        }
+        assert!(Settings::try_load_from(&path).is_ok());
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1, "no leftovers");
+        std::fs::remove_dir_all(&dir).ok();
+    }
 
     #[test]
     fn a_file_that_does_not_load_is_kept_before_it_is_replaced() {

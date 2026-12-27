@@ -79,6 +79,10 @@ impl Tab {
     /// [`Tab::is_gone_from_disk`] mark.
     pub fn record_disk_version(&mut self, stamp: DiskStamp) {
         self.disk_stamp = stamp;
+        // Unknown means the check is off, which says nothing about the file.
+        if !matches!(stamp, DiskStamp::Unknown) {
+            self.base_version = stamp;
+        }
         self.disk = Record::new(stamp, &self.editor, self.encoding);
     }
 
@@ -211,9 +215,12 @@ impl Editor {
             } else {
                 self.max_text_bytes
             };
+            // For hot exit (T1122), whether or not the check is on.
+            let seen = stamp.unwrap_or_else(|| DiskStamp::capture(&path));
             let (content, lossy) = match auth.read_text_guarded(&path, limit) {
                 Ok(read) => {
                     tab.encoding = read.encoding;
+                    tab.base_version = seen;
                     (read.text, read.lossy)
                 }
                 Err(e) => {
@@ -343,6 +350,7 @@ impl Editor {
         self.tabs[idx].preview = false;
         let stamp = self.stamp(path);
         self.tabs[idx].record_disk_version(stamp);
+        self.tabs[idx].base_version = stamp.or_capture(path);
         Ok(())
     }
 }

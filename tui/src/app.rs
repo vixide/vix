@@ -7453,6 +7453,7 @@ impl App {
                 tab.editor.set_cursor(cursor.min(content.chars().count()));
                 tab.dirty = false;
                 tab.record_disk_version(stamp);
+                tab.base_version = stamp;
                 self.status = t!("status.reverted", path = path.display()).to_string();
             }
             Err(e) => self.messages.error(
@@ -8432,6 +8433,9 @@ impl App {
             }
             crate::lsp::LspEvent::ApplyEditRequest { ticket, edits, .. } => {
                 self.on_server_apply_edit(&ticket, &edits);
+            }
+            crate::lsp::LspEvent::RefusedHost(host) => {
+                self.status = t!("status.link_remote_host", host = host).to_string();
             }
             crate::lsp::LspEvent::WillFileOperations { edits, last } => {
                 self.on_will_file_ops_reply(&edits, last);

@@ -1,8 +1,10 @@
 # Configuration
 
 User settings, persisted with `confy`. Vix keeps all user preferences in a
-single configuration file, persisted with the [`confy`] crate. There is no
-separate preferences dialog: the file is plain [TOML], and
+single configuration file, located and formatted as the [`confy`] crate does,
+and written atomically (T1126,
+[`config_store`](../../vix-fileops/spec/index.md#atomic-and-private-writes)).
+There is no separate preferences dialog: the file is plain [TOML], and
 **Vix → Settings…** opens it directly in the editor so you can edit it like
 any other file.
 
@@ -233,7 +235,10 @@ re-reads it with `Settings::try_load_from`. **Vix → Reload Settings**
   posted, so a half-typed edit never resets everything to defaults.
 - **On success** `App::apply_settings(old, new)` installs the new settings and
   re-resolves what was derived from them at startup: the theme (including the
-  `theme_light`/`theme_dark` pair), the keymap (an unknown id falls back to
+  `theme_light`/`theme_dark` pair; a reload reads the theme's file again even
+  when its name did not change, see the
+  [theme model spec](../../vix-theme-model/spec/index.md#rereading-an-edited-theme-t1128)),
+  the keymap (an unknown id falls back to
   Apple with the same error as at startup, and a changed keymap resets
   per-keymap modal state), the UI locale (an unknown code is ignored), the
   time zone, the clipboard provider (T625), and the editor's own copies of
@@ -332,8 +337,9 @@ and its default), its 11 `#[serde(flatten)]`'d bool-group sub-structs (T149:
 `EditorBehaviorSettings`, `TypingSettings`, `StartupSettings`,
 `SubsystemSettings`), the `LspServer` entry type, the `MAX_RECENT_FILES` cap
 (`15`), and the `load`/`save`/`config_path`/`themes_dir`/`indent_string`
-helpers, all backed by `confy` under the app name `vix` and config stem
-`config`.
+helpers, all under the app name `vix` and config stem `config`; reads and
+writes go through `vix_fileops::config_store`, so a save that fails leaves
+the old file readable.
 `tui/src/main.rs` calls `Settings::load()` at startup. In `tui/src/app.rs`,
 `open_settings_file` handles the `vix.settings` menu action (save-then-open),
 `reload_settings_from_disk` and `apply_settings` (in `tui/src/app/session.rs`)
