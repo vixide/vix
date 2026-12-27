@@ -84,6 +84,7 @@ mod task_problems;
 mod terminal_protocol;
 #[cfg(all(unix, feature = "terminal"))]
 mod terminals;
+mod text_fidelity;
 #[cfg(any(
     feature = "syntax-common",
     feature = "syntax-all",

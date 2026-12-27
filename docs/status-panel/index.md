@@ -30,7 +30,7 @@ indicator opens the Git Changes panel.** See `docs/git-panel/index.md`.
 The right segment shows buffer and cursor details:
 
 - the buffer's **language** (omitted for a non-text tab);
-- the **line ending** (LF or CRLF);
+- the **line ending** (LF or CRLF; **Mixed** when the file has both);
 - the **encoding** the file was read in and will be saved in, such as
   `UTF-8`, `UTF-8 BOM` or `Shift_JIS` (change it with **File → Reopen with
   Encoding…** or **Save with Encoding…**);

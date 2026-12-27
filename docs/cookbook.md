@@ -296,6 +296,9 @@ submenu opens JSON, YAML, outline and hex (**Edit → Mode → Bytes…**,
 2. Choose **Edit → Select → Select All Occurrences** (`edit.select_all_occurrences`).
 3. Type: every occurrence changes at once. **Esc** returns to one cursor.
 
+From a bare cursor only the whole word matches; text you select yourself
+matches anywhere, inside longer words too.
+
 See [Multiple Cursors](multiple-cursors/index.md).
 
 ### Edit a column of text

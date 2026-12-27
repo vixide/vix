@@ -190,7 +190,7 @@ impl Editor {
         // `from_col` is clamped so a stale scroll offset past the line end
         // yields width 0 instead of an out-of-range slice.
         let start = code.line_to_char(line_idx);
-        let len = code.line_len(line_idx);
+        let len = code.line_drawn_len(line_idx);
         let slice = code.char_slice(
             add_or(start, from_col.min(len), usize::MAX),
             add_or(start, len, usize::MAX),

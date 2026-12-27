@@ -395,6 +395,14 @@ for every tab on screen (the active one and each split pane's) and returns
 how many woke; the App calls it at the start of every frame, so a tab is
 highlighted the first time it is drawn. Test: `crates/vix-editor/src/wake.rs`.
 
+## Normalizing on save
+
+A save may remove trailing spaces and tabs and add a final newline
+(`SaveOptions`), in the file and in the buffer as one undo step. Line breaks
+are kept, and the added newline is the buffer's own ending
+(`Editor::new_line`), so a CRLF file stays CRLF (T1123). Test:
+`tui/tests/integration/text_fidelity.rs::a_crlf_file_stays_crlf`.
+
 ## Save-conflict check (T713, T1118, T1119)
 
 `Flags::CHECK_CONFLICTS` (off by default for a bare `Editor`; the App turns it

@@ -94,12 +94,14 @@ pub struct SaveOptions {
 
 /// What saving `text` with `opts` writes, and how it differs: the char ranges
 /// of the trailing spaces and tabs removed (in order, not overlapping) and
-/// whether a final newline is added. Line breaks, a CRLF line's `\r` included,
-/// are kept. Lines in `keep` (0-based) are left as they are.
+/// whether a final newline is added, which is `ending` (the buffer's own).
+/// Line breaks, a CRLF line's `\r` included, are kept. Lines in `keep`
+/// (0-based) are left as they are.
 fn normalize_for_save(
     text: &str,
     opts: SaveOptions,
     keep: &[usize],
+    ending: &str,
 ) -> (String, Vec<(usize, usize)>, bool) {
     let mut data = String::with_capacity(text.len());
     let mut removed = Vec::new();
@@ -129,9 +131,10 @@ fn normalize_for_save(
     } else {
         data.push_str(text);
     }
-    let newline = opts.ensure_final_newline && !data.is_empty() && !data.ends_with('\n');
+    let ended = data.ends_with('\n') || (ending == "\r" && data.ends_with('\r'));
+    let newline = opts.ensure_final_newline && !data.is_empty() && !ended;
     if newline {
-        data.push('\n');
+        data.push_str(ending);
     }
     (data, removed, newline)
 }

@@ -67,6 +67,10 @@ impl Grid {
             let id = self.next_id;
             self.next_id = self.next_id.checked_add(1).unwrap_or(self.next_id);
             self.rows.insert(at.min(self.rows.len()), row);
+            // A copy is written the way its original was.
+            if let Some(form) = self.ids.get(s).and_then(|id| self.forms.get(id)).cloned() {
+                self.forms.insert(id, form);
+            }
             self.ids.insert(at.min(self.ids.len()), id);
             copies.push(id);
         }

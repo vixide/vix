@@ -48,7 +48,14 @@ fn lsp_positions_round_trip_around_each_break() {
         let a = with_text("t1036-round", text);
         let code = a.editor.active_tab().unwrap().editor.code_ref();
         for enc in [Encoding::Utf8, Encoding::Utf16, Encoding::Utf32] {
-            for offset in 0..=code.len() {
+            // Between a CR and its LF is not a position (T1123).
+            let inside_crlf = |at: usize| {
+                text.chars()
+                    .take(at + 1)
+                    .skip(at.saturating_sub(1))
+                    .eq("\r\n".chars())
+            };
+            for offset in (0..=code.len()).filter(|&at| !inside_crlf(at)) {
                 let (line, character) = char_to_lsp_pos(code, offset, enc);
                 assert_eq!(
                     lsp_pos_to_char(code, line, character, enc),
@@ -90,4 +97,32 @@ fn a_jump_to_a_server_position_lands_past_a_form_feed() {
         let ed = &a.editor.active_tab().unwrap().editor;
         assert_eq!(ed.get_cursor(), 6, "{ch:?}: the last c");
     }
+}
+
+/// A snippet's tabstop lands where it does in an LF buffer (T1123).
+#[test]
+fn a_snippet_in_a_crlf_buffer_keeps_its_tabstop() {
+    let mut a = with_text("t1123-snippet", "\r\n");
+    a.insert_snippet_body("a {\nb\nc $1\n}");
+    let ed = &a.editor.active_tab().unwrap().editor;
+    assert_eq!(ed.get_content(), "a {\r\nb\r\nc \r\n}\r\n");
+    assert_eq!(ed.code_ref().point(ed.get_cursor()), (2, 2));
+}
+
+/// The same through an accepted snippet completion (T1123).
+#[test]
+fn a_completion_snippet_in_a_crlf_buffer_keeps_its_tabstop() {
+    let mut a = with_text("t1123-completion", "\r\n");
+    let mut item = crate::lsp_core::CompletionItem::new("a", "a {\nb\nc $1\n}");
+    item.insert_text_format = Some(2);
+    a.completion = Some(crate::app::completion::CompletionPopup::new(
+        vec![item],
+        false,
+        0,
+        "",
+    ));
+    a.accept_completion();
+    let ed = &a.editor.active_tab().unwrap().editor;
+    assert_eq!(ed.get_content(), "a {\r\nb\r\nc \r\n}\r\n");
+    assert_eq!(ed.code_ref().point(ed.get_cursor()), (2, 2));
 }

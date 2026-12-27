@@ -324,7 +324,7 @@ impl Editor {
                 crate::lens::ViewRow::Text(line) => line,
             };
             self.draw_line_gutter(buf, area, draw_y, line_idx, line_number_digits);
-            let line_len = code.line_len(line_idx);
+            let line_len = code.line_drawn_len(line_idx);
             let max_x = usize::from(area.width).minus(line_number_width);
 
             let start_col = self.offset_x.min(line_len);
@@ -725,7 +725,7 @@ impl Editor {
         let max_x = usize::from(area.width).minus(usize::from(line_number_width_u16));
         for (screen_y, line_idx) in self.text_rows(usize::from(area.height)) {
             let line_start = code.line_to_char(line_idx);
-            let len = code.line_len(line_idx);
+            let len = code.line_drawn_len(line_idx);
             let leading = code
                 .char_slice(line_start, line_start.plus(len))
                 .chars()
@@ -797,7 +797,7 @@ impl Editor {
         let max_x = usize::from(area.width).minus(usize::from(line_number_width_u16));
         for (screen_y, line_idx) in rows {
             let ls = code.line_to_char(line_idx);
-            let len = code.line_len(line_idx);
+            let len = code.line_drawn_len(line_idx);
             let slice = code.char_slice(ls, ls.plus(len));
             let mut vcol = 0usize;
             for g in RopeGraphemes::new(&slice) {
@@ -856,7 +856,7 @@ impl Editor {
         for &(_, line_idx) in &rows {
             let ls = code.line_to_char(line_idx);
             let s = code.char_to_byte(ls);
-            let e = code.char_to_byte(ls.plus(code.line_len(line_idx)));
+            let e = code.char_to_byte(ls.plus(code.line_drawn_len(line_idx)));
             region = Some(region.map_or((s, e), |(rs, re)| (rs.min(s), re.max(e))));
         }
         let treesitter_highlights =
@@ -900,7 +900,7 @@ impl Editor {
         let mut highlights = treesitter_highlights;
         highlights.extend(semantic.into_iter().rev());
         for (screen_y, line_idx) in rows {
-            let line_len = code.line_len(line_idx);
+            let line_len = code.line_drawn_len(line_idx);
             let max_x = usize::from(area.width).minus(line_number_width);
 
             let line_start_char = code.line_to_char(line_idx);
@@ -983,7 +983,7 @@ impl Editor {
             };
 
             let line_start_char = code.line_to_char(line_idx);
-            let line_len = code.line_len(line_idx);
+            let line_len = code.line_drawn_len(line_idx);
             let line_end_char = line_start_char.plus(line_len);
 
             let highlight_start = start.max(line_start_char);
@@ -1047,7 +1047,7 @@ impl Editor {
             return;
         };
         let line_start_char = code.line_to_char(line_idx);
-        let line_len = code.line_len(line_idx);
+        let line_len = code.line_drawn_len(line_idx);
         let rel = pos.minus(line_start_char);
         let start_col = self.offset_x.min(line_len);
         let max_text_width = usize::from(area.width).minus(line_number_width);

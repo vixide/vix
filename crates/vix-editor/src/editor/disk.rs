@@ -307,7 +307,9 @@ impl Editor {
         } else {
             Vec::new()
         };
-        let (data, removed, newline) = normalize_for_save(&self.tabs[idx].text(), opts, &keep);
+        let ending = self.tabs[idx].editor.new_line();
+        let (data, removed, newline) =
+            normalize_for_save(&self.tabs[idx].text(), opts, &keep, ending);
         // In the encoding the file was read in (T661). A character that
         // encoding can't hold fails the save, with the `Unmappable` inside the
         // `InvalidData` error, rather than writing a substitute.
@@ -333,7 +335,7 @@ impl Editor {
         }
         // The buffer becomes what was written (T966), as one undo step. Only
         // after the write: a failed save changes nothing.
-        let suffix = if newline { "\n" } else { "" };
+        let suffix = if newline { ending } else { "" };
         self.tabs[idx]
             .editor
             .delete_ranges_and_append(&removed, suffix);

@@ -230,9 +230,34 @@ behaves the same with one caret or several, in one undo step:
   goes whole, and a combining mark counts as a character of its own.
 - In leading indentation it deletes one space or tab, never an indent unit
   (only backspace removes a whole indent). At the end of a line it joins the
-  next line (a CRLF line loses its `\r` first); at the end of the buffer it
-  is a no-op, never a backspace.
+  next line, taking a CRLF break whole (see "Line endings"); at the end of
+  the buffer it is a no-op, never a backspace.
 - Undo restores the text and the cursor from before the delete.
+
+## Line endings (T1123)
+
+A CRLF file stays CRLF. The text in the buffer is the text in the file; no
+existing break is converted except by **Edit → Lines → Line Endings**.
+
+- **One break.** Cursor motion, forward delete and backspace treat `\r\n` as
+  one break: the offset between its two characters is not a cursor position
+  (`Editor::set_cursor` snaps out of it), and `Code::line_len` counts
+  neither character.
+- **New breaks.** Enter, a paste, a snippet, duplicate, and line moves, sorts
+  and joins write the buffer's ending: `Editor::new_line`, which is the
+  ending set by `set_preferred_line_ending` (the host's `.editorconfig`
+  `end_of_line`, or the person's conversion), else the one most of the buffer
+  uses, else LF (`crates/vix-editor-core/src/code/line_ending.rs`). `InsertText` converts the breaks of
+  the text it inserts with `with_line_ending`, so a host that counts chars in
+  what it inserts converts first. A lone `\r` in pasted text is a break.
+- **What is shown.** `Editor::line_ending` is `LF`, `CRLF` or `CR`, the one
+  most of the buffer uses; `mixed_line_endings` is true when it holds more
+  than one kind of LF and CRLF, and the status bar then says Mixed.
+- **Not decided by lone CR.** A lone `\r` ends a line (see "Line breaks"),
+  but is not counted when choosing the ending of new breaks.
+
+Tests: `crates/vix-editor-core/src/line_ending_tests.rs`,
+`tui/tests/integration/text_fidelity.rs`.
 
 ## New line
 
@@ -251,12 +276,21 @@ winning), so "the newest caret" means the same thing before and after an
 edit.
 
 - **Adding.** `add_next_occurrence` (`spawn_multi_cursor`, Ctrl+D) selects
-  the next occurrence of the selection (or the word at the cursor);
+  the next occurrence of the selection (or the word at the cursor). It
+  searches forward from the newest caret, wraps around the buffer and passes
+  over text another caret holds, so repeated presses reach every match from
+  any starting one, and `add_all_occurrences` takes them all at once.
   `add_caret_above`/`add_caret_below` (`spawn_multi_cursor_up`/`_down`) add
   a bare caret one line from the newest caret, so repeating keeps going;
   `add_caret_at` is Alt+click; `column_select` grows a rectangle whose
   columns come from its oldest caret, so a short line in the middle doesn't
   narrow the lines after it. Every new caret becomes primary.
+- **Whole words (T1124).** When the selection is grown from a bare cursor,
+  `add_next_occurrence`, `add_all_occurrences` and `skip_occurrence` match
+  whole words only (no letter, digit or `_` on either side), and go on doing
+  so while the carets stay as the last of them left them (`remove_last_caret`
+  included). A selection made by hand matches anywhere, inside longer words
+  too.
 - **Skipping and removing.** `skip_occurrence(forward)`
   (`skip_multi_cursor`, `skip_multi_cursor_back`) moves the newest caret's
   selection on to the next (or previous) occurrence, wrapping around the

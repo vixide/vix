@@ -17,8 +17,11 @@ use crate::history::History;
 mod batch;
 mod coalesce;
 mod dormant;
+mod line_ending;
 mod offsets;
 pub use coalesce::set_default_undo_pause;
+pub use line_ending::LineEnding;
+pub(crate) use line_ending::lone_cr_as_breaks;
 mod undo;
 use crate::selection::Selection;
 use crate::utils::{calculate_end_position, comment as lang_comment, count_indent_units, indent};
@@ -390,6 +393,10 @@ pub struct Code {
     recent_changes: std::collections::VecDeque<RecentChange>,
     /// Reparse scheduling mode for multi-edit batches (e.g. multi-cursor).
     batch_reparse: BatchReparse,
+    /// The buffer's CRLF and LF breaks, once somebody asked (T1123).
+    line_breaks: std::cell::Cell<Option<line_ending::Breaks>>,
+    /// The ending new breaks get, when configured (T1123).
+    preferred_ending: Option<LineEnding>,
 }
 
 /// How many content changes [`Code::changed_since`] can look back over.
@@ -581,6 +588,8 @@ impl Code {
             first_parse: dormant::FirstParse::Done,
             recent_changes: std::collections::VecDeque::new(),
             batch_reparse: BatchReparse::Immediate,
+            line_breaks: std::cell::Cell::new(None),
+            preferred_ending: None,
         };
 
         if len > SYNTAX_MAX_BYTES && Self::get_language(lang).is_some() {
@@ -1049,9 +1058,23 @@ impl Code {
         self.content.char_to_byte(char_idx)
     }
 
-    /// Return the length of line `idx` in characters, excluding the trailing newline.
+    /// Return the length of line `idx` in characters, excluding its line break
+    /// (both characters of a CRLF).
     #[must_use]
     pub fn line_len(&self, idx: usize) -> usize {
+        let len = self.line_drawn_len(idx);
+        let end = add_or(self.content.line_to_char(idx), len, usize::MAX);
+        if self.splits_crlf(end) {
+            sub_or(len, 1, 0)
+        } else {
+            len
+        }
+    }
+
+    /// The characters of line `idx` the view draws: all but the trailing `\n`,
+    /// so the `\r` of a CRLF line shows with whitespace marks on.
+    #[must_use]
+    pub(crate) fn line_drawn_len(&self, idx: usize) -> usize {
         let line = self.content.line(idx);
         let len = line.len_chars();
         if add_or(idx, 1, usize::MAX) == self.content.len_lines() {
@@ -1148,7 +1171,9 @@ impl Code {
             .fold(0, |total, n| add_or(total, n, usize::MAX));
 
         self.revision = add_u64_or(self.revision, 1, 0);
+        let breaks = self.breaks_before_edit(from, from);
         self.content.insert(from, text);
+        self.breaks_after_edit(breaks, from, add_or(from, text.chars().count(), usize::MAX));
         self.note_change(from, 0, text.chars().count());
         if !self.applying_remote
             && let Some(log) = self.edit_log.as_mut()
@@ -1201,7 +1226,9 @@ impl Code {
         let removed_text = self.content.slice(from..to).to_string();
 
         self.revision = add_u64_or(self.revision, 1, 0);
+        let breaks = self.breaks_before_edit(from, to);
         self.content.remove(from..to);
+        self.breaks_after_edit(breaks, from, from);
         self.note_change(from, sub_or(to, from, 0), 0);
         if !self.applying_remote
             && let Some(log) = self.edit_log.as_mut()
@@ -1837,7 +1864,8 @@ impl Code {
         let indent_unit = self.indent();
 
         if indent_unit.is_empty() {
-            self.insert(offset, text);
+            let text = self.with_line_ending(text);
+            self.insert(offset, &text);
             return text.chars().count();
         }
 
@@ -1893,6 +1921,11 @@ impl Code {
         if text.ends_with('\n') {
             to_insert.push('\n');
         }
+        // `lines()` took the ends off, so say which the paste had.
+        if text.contains("\r\n") {
+            to_insert = to_insert.replace('\n', "\r\n");
+        }
+        let to_insert = self.with_line_ending(&to_insert);
         self.insert(offset, &to_insert);
         to_insert.chars().count()
     }
