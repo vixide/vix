@@ -113,7 +113,7 @@ const LOCAL: &[(&str, usize, &str)] = &[
         "the watched-file scan of a local workspace; a remote one is listed through the authority",
     ),
     (
-        "crates/vix-lsp/src/lib.rs",
+        "crates/vix-lsp/src/uri.rs",
         1,
         "Windows only: the spelling of a local path in a `file://` URI",
     ),
@@ -207,7 +207,11 @@ const LOCAL: &[(&str, usize, &str)] = &[
         3,
         "shell integration files in the user's cache",
     ),
-    ("crates/vix-theme-model/src/lib.rs", 2, "the user's themes"),
+    (
+        "crates/vix-theme-model/src/theme_files.rs",
+        2,
+        "the user's themes",
+    ),
     (
         "crates/vix-undo-store/src/hot_exit.rs",
         19,
@@ -261,7 +265,17 @@ const LOCAL: &[(&str, usize, &str)] = &[
     ("tui/src/app/hl7.rs", 1, "the user's TLS certificates"),
     (
         "tui/src/app/hot_exit.rs",
-        3,
+        1,
+        "unsaved text, kept for the user here",
+    ),
+    (
+        "tui/src/app/hot_exit/ownership.rs",
+        1,
+        "unsaved text, kept for the user here",
+    ),
+    (
+        "tui/src/app/hot_exit/recover.rs",
+        1,
         "unsaved text, kept for the user here",
     ),
     (

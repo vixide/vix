@@ -15,7 +15,6 @@
 use crate::actions::Action;
 use crate::click::{ClickKind, ClickTracker};
 use crate::code::Code;
-use crate::code::LineEnding;
 use crate::code::{EditBatch, EditKind};
 use crate::code::{RopeGraphemes, grapheme_width, grapheme_width_and_chars_len};
 use crate::selection::{Selection, SelectionSnap};
@@ -23,6 +22,10 @@ use crate::utils;
 
 #[path = "editor_dormant.rs"]
 mod dormant;
+#[path = "editor_line_ending.rs"]
+mod line_ending;
+#[path = "editor_selection.rs"]
+mod selection;
 use anyhow::{Result, anyhow};
 use ratatui_core::layout::Rect;
 use ratatui_core::style::{Color, Modifier, Style};
@@ -770,32 +773,6 @@ impl Editor {
         Some(add_or(line_start_char, char_idx, usize::MAX))
     }
 
-    /// Clears any active selection.
-    pub fn clear_selection(&mut self) {
-        self.selection = None;
-        self.word_search = None;
-    }
-
-    /// Extends or starts a selection from the current cursor to `new_cursor`.
-    pub fn extend_selection(&mut self, new_cursor: usize) {
-        // If there was already a selection, preserve the anchor (start point)
-        // otherwise, use the current cursor as the anchor.
-        let anchor = self.selection_anchor();
-        self.selection = Some(Selection::from_anchor_and_cursor(anchor, new_cursor));
-        self.word_search = None;
-    }
-
-    /// Returns the selection anchor position, or the cursor if no selection exists.
-    pub fn selection_anchor(&self) -> usize {
-        self.selection.as_ref().map_or(self.cursor, |s| {
-            if self.cursor == s.start {
-                s.end
-            } else {
-                s.start
-            }
-        })
-    }
-
     /// Apply an editing action to the buffer.
     pub fn apply<A: Action>(&mut self, mut action: A) {
         action.apply(self);
@@ -923,16 +900,6 @@ impl Editor {
         self.goal_col = None;
         self.cursor = cursor;
         self.fit_cursor();
-    }
-
-    /// Clamp the cursor so it stays within the buffer.
-    pub fn fit_cursor(&mut self) {
-        let len = self.code.len_chars();
-        self.cursor = self.cursor.min(len);
-        // Never between the two characters of a CRLF (T1123).
-        if self.code.splits_crlf(self.cursor) {
-            self.cursor = sub_or(self.cursor, 1, 0);
-        }
     }
 
     /// Scroll the viewport up one line.
@@ -1661,43 +1628,6 @@ impl Editor {
     /// The buffer's language identifier (e.g. `"rust"`, `"text"`).
     pub fn language(&self) -> &str {
         self.code.lang()
-    }
-
-    /// The buffer's line ending: `"LF"`, `"CRLF"` or `"CR"` — the one most of
-    /// its breaks have (see [`Editor::mixed_line_endings`]), or the configured
-    /// one while it has none.
-    pub fn line_ending(&self) -> &'static str {
-        match self.code.shown_line_ending() {
-            LineEnding::CrLf => "CRLF",
-            LineEnding::Cr => "CR",
-            _ => "LF",
-        }
-    }
-
-    /// Whether the buffer holds both CRLF and LF breaks.
-    #[must_use]
-    pub fn mixed_line_endings(&self) -> bool {
-        self.code.mixed_line_endings()
-    }
-
-    /// The characters a new line break in this buffer gets.
-    #[must_use]
-    pub fn new_line(&self) -> &'static str {
-        self.code.new_line_ending().as_str()
-    }
-
-    /// `text` with its line breaks written the way this buffer's new ones are
-    /// ([`Code::with_line_ending`]).
-    #[must_use]
-    pub fn with_line_ending<'a>(&self, text: &'a str) -> std::borrow::Cow<'a, str> {
-        self.code.with_line_ending(text)
-    }
-
-    /// Set the ending new breaks get whatever the buffer holds (`.editorconfig`
-    /// `end_of_line`, or an explicit conversion); `None` goes back to the
-    /// buffer's own. Existing breaks are not changed.
-    pub fn set_preferred_line_ending(&mut self, ending: Option<LineEnding>) {
-        self.code.set_preferred_line_ending(ending);
     }
 
     /// The current selection as a sorted `(start, end)` char range, or `None`
