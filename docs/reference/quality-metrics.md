@@ -257,7 +257,7 @@ file of the crate, property tests included.
 | `vix-theme-model` | 1,400 | 0 | 19 | 0 | 0 |
 | `vix-time-zone-model` | 2,800 | 0 | 8 | 0 | 0 |
 | `vix-todo-tree` | 500 | 0 | 9 | 0 | 0 |
-| `vix-tui` | 155,600 | 60,900 | 3,400 | 0 | 10 |
+| `vix-tui` | 155,500 | 61,000 | 3,400 | 0 | 10 |
 | `vix-tutor` | 500 | 0 | 14 | 0 | 0 |
 | `vix-undo-store` | 2,000 | 0 | 30 | 0 | 0 |
 | `vix-undo-tree-panel` | 500 | 0 | 7 | 0 | 0 |
