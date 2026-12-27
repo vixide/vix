@@ -171,6 +171,10 @@ impl App {
             if self.restage(rel) {
                 cc.note_changed(rel);
             }
+            // The language-server steps work on the tab: give it the new text.
+            if tab.is_some() {
+                self.reload_clean_buffers();
+            }
         }
         let tab_path = tab
             .and_then(|i| self.editor.tabs.get(i))

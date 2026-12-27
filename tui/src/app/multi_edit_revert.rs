@@ -413,7 +413,7 @@ impl App {
                     tab.editor.set_cursor(caret);
                     tab.dirty = false;
                     if !matches!(tab.disk_stamp, crate::editor::DiskStamp::Unknown) {
-                        tab.disk_stamp = crate::editor::DiskStamp::capture(path);
+                        tab.record_disk_version(crate::editor::DiskStamp::capture(path));
                     }
                 }
             }

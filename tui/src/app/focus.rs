@@ -41,29 +41,16 @@ impl App {
 
     /// The terminal window lost focus: with `auto_save = "focus_lost"`, write
     /// every dirty buffer that can be saved in place (the same set Save All
-    /// writes, without format-on-save), then return to the tab that was
-    /// active; a failed write stops there and leaves its tab active. Any
-    /// other `auto_save` mode does nothing here.
+    /// writes, without format-on-save; a file that changed or is gone is left
+    /// alone), then return to the tab that was active; a failed write stops
+    /// there and leaves its tab active. Any other `auto_save` mode does
+    /// nothing here.
     pub fn on_focus_lost(&mut self) {
         self.seal_typing();
         if self.settings.editor_behavior.auto_save != AutoSave::FocusLost {
             return;
         }
-        let (targets, _skipped) = self.savable_dirty_tabs();
-        if targets.is_empty() {
-            return;
-        }
-        let original = self.editor.active;
-        for i in targets {
-            self.editor.active = i;
-            // A failure (or a save conflict's question) stays on that tab,
-            // next to its cause, with its own status message — as Save All.
-            if !self.write_active_to_disk_automatically() {
-                return;
-            }
-        }
-        self.editor.active = original;
-        self.status = t!("status.auto_saved").to_string();
+        self.auto_save_all();
     }
 }
 

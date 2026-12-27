@@ -6,6 +6,7 @@
 #[path = "support/script.rs"]
 mod script;
 
+mod disk_versions;
 mod editor_api;
 mod pdf;
 mod reload_fifo;

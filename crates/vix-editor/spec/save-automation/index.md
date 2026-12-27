@@ -24,6 +24,11 @@ Auto-save writes plainly (no format-on-save round trip). Untitled buffers,
 images, remote and read-only tabs are never auto-saved. A line holding a caret
 keeps its trailing blanks (T966, [trim on save](../trim-on-save/index.md#the-buffer-matches-the-file-t966)).
 
+An automatic save never overwrites a file that changed on disk and never
+recreates a deleted one: it skips the file, says so once in Messages, and the
+buffer stays unsaved until the user saves it and chooses (T1118, [save-conflict
+check](../index.md#save-conflict-check-t713-t1118)).
+
 ## Focus events
 
 The terminal front end asks for focus reports (xterm mode 1004,

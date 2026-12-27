@@ -240,9 +240,9 @@ impl App {
 
     /// Mark this App as working on `target`'s host, whose authority the
     /// caller already installed and whose `path` is the workspace root
-    /// (`vix ssh://…` does this right after `App::new`). Turns on the
-    /// save-conflict check, shows the host in the status bar, records the
-    /// name in the recent remotes, and asks whether to trust the workspace
+    /// (`vix ssh://…` does this right after `App::new`). Shows the host in
+    /// the status bar, records the name in the recent remotes, and asks
+    /// whether to trust the workspace
     /// unless that was already decided (T714). Until it is trusted, its
     /// tasks, run configurations, debugger, language servers and
     /// project-local tools don't run.
@@ -254,9 +254,6 @@ impl App {
         store.push_recent_remote(&key);
         self.store_session_quietly(&store);
         self.remote.session = Some(session);
-        self.editor
-            .flags
-            .insert(crate::editor::Flags::CHECK_CONFLICTS);
         self.rebuild_lsp();
         match self.remote.session.as_ref().and_then(|s| s.trusted) {
             None => self.open_remote_trust_prompt(),
@@ -796,6 +793,8 @@ impl App {
             }
             KeyCode::Char('c' | 'C') => {
                 self.confirm = None;
+                // The diff is drawn under an edit surface; the buffer has its text.
+                self.edit = None;
                 self.compare_with_disk(&path);
             }
             KeyCode::Char('n' | 'N') | KeyCode::Esc => {
@@ -990,7 +989,7 @@ mod tests {
     }
 
     /// Adopting a remote shows the host, keys the session by its `ssh://`
-    /// name, turns on the conflict check, and asks about trust; until
+    /// name, has the conflict check on, and asks about trust; until
     /// trusted, workspace-defined actions are refused and language servers
     /// stay off.
     #[test]

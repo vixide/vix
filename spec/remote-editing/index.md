@@ -268,15 +268,14 @@ Done 2026-10-30. The App side lives in `tui/src/app/remote_session.rs`.
   **File → Reconnect Remote** (`file.reconnect_remote`) connects again in the
   background and installs a fresh authority; nothing is reloaded or lost.
 - **Conflict-checked saves:** the App turns on `vix_editor`'s
-  `Flags::CHECK_CONFLICTS` for a remote workspace. Each tab then keeps a
-  `DiskStamp` (the file's stat before it was read, and after each save or
-  reload), and a save goes through `Authority::write_atomic_if_unchanged`.
+  `Flags::CHECK_CONFLICTS` for every workspace, local ones too (T1118). Each
+  tab keeps a `DiskStamp` (the file's stat before it was read, and after each
+  save or reload), and a save goes through
+  `Authority::write_atomic_if_unchanged`.
   A `WriteConflict` opens a confirmation (`ConfirmKind::SaveConflict`): `o`
   overwrites (`Editor::save_active_overwriting`), `c` opens a diff of the
-  file on disk against the buffer, `n`/Esc keeps both. **Local files are not
-  checked** (the flag stays off): a prompt where a save used to just work is
-  a behavior change, and the external-change poll already warns about a
-  dirty buffer whose file changed locally.
+  file on disk against the buffer, `n`/Esc keeps both. The full rules are in
+  [`crates/vix-editor`](../../crates/vix-editor/spec/index.md#save-conflict-check-t713-t1118).
 - **Session key:** a remote workspace's session, project state and trust
   are keyed by its canonical `ssh://` name, never its bare path.
 

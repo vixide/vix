@@ -349,8 +349,10 @@ offers the backup with a diff. Saved versions are in
 
 Vix reloads a file that changed on disk while its tab has no unsaved edits.
 If you have edited it, Vix keeps your edits and warns that the file changed
-on disk; save to keep yours, or close the tab without saving and reopen it
-to take the file's.
+on disk. Saving then asks before it writes: `o` overwrites the file with your
+text, `c` shows the difference, `n` or Esc keeps both. Auto-save and
+**Save All** never overwrite it; they leave it unsaved and say so. To take the
+file's text instead, use **File → Revert**.
 
 ### A menu or command is missing
 

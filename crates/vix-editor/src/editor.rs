@@ -33,6 +33,9 @@ use vix_textops::{sentence_start_before, sentence_start_from};
 
 use vix_theme as theme;
 
+mod disk;
+pub use disk::DiskState;
+
 /// Whether line `row` is blank — empty or only whitespace. Out-of-range rows are treated as blank.
 fn line_is_blank(code: &Code, row: usize) -> bool {
     if row >= code.len_lines() {
@@ -343,6 +346,8 @@ pub struct Tab {
     /// for everything except sensitive results (a FHIR reply and what is
     /// opened from it), which stay in memory until saved.
     pub retention: Retention,
+    /// The recorded version's text, and what the host knows of the file.
+    disk: disk::Record,
 }
 
 /// How long a [`Tab`]'s text may live (T805).
@@ -748,6 +753,7 @@ impl Editor {
             disk_stamp: DiskStamp::Unknown,
             backup: BackupMark::default(),
             retention: Retention::Ordinary,
+            disk: disk::Record::default(),
         });
         self.active = self.tabs.len() - 1;
     }
@@ -779,6 +785,7 @@ impl Editor {
             disk_stamp: DiskStamp::Unknown,
             backup: BackupMark::default(),
             retention: Retention::Ordinary,
+            disk: disk::Record::default(),
         });
         self.active = self.tabs.len() - 1;
     }
@@ -823,6 +830,7 @@ impl Editor {
             disk_stamp: DiskStamp::Unknown,
             backup: BackupMark::default(),
             retention: Retention::Ordinary,
+            disk: disk::Record::default(),
         });
         self.active = self.tabs.len() - 1;
     }
@@ -861,6 +869,7 @@ impl Editor {
             disk_stamp: DiskStamp::Unknown,
             backup: BackupMark::default(),
             retention: Retention::Ordinary,
+            disk: disk::Record::default(),
         };
         // The starting empty "untitled" tab gives way, as for any file.
         if self.tabs.len() == 1
@@ -1001,6 +1010,7 @@ impl Editor {
                     file.encoding,
                 ),
             };
+        let disk = disk::Record::new(disk_stamp, &editor, encoding);
         let tab = Tab {
             editor,
             path: Some(canon),
@@ -1023,6 +1033,7 @@ impl Editor {
             disk_stamp,
             backup: BackupMark::default(),
             retention: Retention::Ordinary,
+            disk,
         };
 
         if preview && let Some(i) = self.tabs.iter().position(|t| t.preview) {
@@ -1041,75 +1052,6 @@ impl Editor {
         self.tabs.push(tab);
         self.active = self.tabs.len() - 1;
         Ok(())
-    }
-
-    /// Reload every clean (non-dirty) file-backed buffer from disk, preserving the
-    /// cursor where it still fits. Used after an external change to the working
-    /// tree (e.g. a git branch switch). Dirty buffers are left untouched so unsaved
-    /// edits are never discarded.
-    ///
-    /// Each file is read through the same guard as [`Editor::open`]
-    /// (`vix_fileops::read_text_guarded`, T571/T656): a path a checkout replaced
-    /// with a FIFO or device, a file that grew past the size limit, or one that
-    /// turned binary is *not* reloaded — its buffer is kept as it was and the
-    /// refusal is returned for the host to report. Non-UTF-8 text reloads
-    /// lossily and marks the buffer read-only, as on open. A buffer that was
-    /// already past the limit (the user confirmed opening it large) keeps that
-    /// confirmation: it is re-read under the hard ceiling instead. Other read
-    /// errors (the file vanished) skip the buffer silently, as before.
-    pub fn reload_clean_from_disk_checked(&mut self) -> Reload {
-        let mut out = Reload::default();
-        let auth = vix_authority::current();
-        let check = self.flags.contains(Flags::CHECK_CONFLICTS);
-        for tab in &mut self.tabs {
-            if tab.dirty || tab.image.is_some() || tab.pdf.is_some() {
-                continue;
-            }
-            let Some(path) = tab.path.clone() else {
-                continue;
-            };
-            if check {
-                tab.disk_stamp = DiskStamp::capture(&path);
-            }
-            let current = tab.editor.get_content();
-            let limit = if current.len() as u64 > self.max_text_bytes {
-                vix_fileops::HARD_MAX_TEXT_BYTES
-            } else {
-                self.max_text_bytes
-            };
-            let (content, lossy) = match auth.read_text_guarded(&path, limit) {
-                Ok(read) => {
-                    tab.encoding = read.encoding;
-                    (read.text, read.lossy)
-                }
-                Err(e) => {
-                    if let Some(why) = vix_fileops::TextReadError::from_io(&e) {
-                        out.refused.push((path, why));
-                    }
-                    continue;
-                }
-            };
-            if content == current {
-                continue;
-            }
-            let cursor = tab.editor.get_cursor();
-            tab.editor.set_content(&content);
-            tab.editor.set_cursor(cursor.min(content.chars().count()));
-            tab.dirty = false;
-            if lossy {
-                tab.read_only = true;
-            }
-            out.reloaded += 1;
-        }
-        out
-    }
-
-    /// [`Editor::reload_clean_from_disk_checked`], returning only how many
-    /// buffers were reloaded. Refusals are still applied (the buffer is kept)
-    /// but not reported. Kept for API compatibility; hosts that should tell
-    /// the user why a file was not reloaded call the checked variant.
-    pub fn reload_clean_from_disk(&mut self) -> usize {
-        self.reload_clean_from_disk_checked().reloaded
     }
 
     /// Re-read the active tab's file as `encoding` (File → Reopen with
@@ -1148,9 +1090,7 @@ impl Editor {
         // user picked this encoding on purpose, and UTF-16 without a BOM looks binary.
         let auth = vix_authority::current();
         let meta = auth.metadata(&path)?;
-        if self.flags.contains(Flags::CHECK_CONFLICTS) {
-            tab.disk_stamp = DiskStamp::Seen(meta);
-        }
+        let check = self.flags.contains(Flags::CHECK_CONFLICTS);
         let refuse = |why| Err(io::Error::new(io::ErrorKind::InvalidData, why));
         if !meta.is_file() {
             return refuse(vix_fileops::TextReadError::NotRegular);
@@ -1166,6 +1106,10 @@ impl Editor {
         tab.encoding = encoding;
         tab.dirty = false;
         tab.read_only = lossy || protected_paths.matches(&path);
+        // Only now: a refused or failed read keeps the old version (T1118).
+        if check {
+            tab.record_disk_version(DiskStamp::Seen(meta));
+        }
         Ok(lossy)
     }
 
@@ -1246,16 +1190,6 @@ impl Editor {
         Ok(path)
     }
 
-    /// The stamp to record for `path`: captured only while
-    /// [`Flags::CHECK_CONFLICTS`] is on, so a local workspace pays nothing.
-    fn stamp(&self, path: &Path) -> DiskStamp {
-        if self.flags.contains(Flags::CHECK_CONFLICTS) {
-            DiskStamp::capture(path)
-        } else {
-            DiskStamp::Unknown
-        }
-    }
-
     /// Save the active buffer to `path` and adopt it as the buffer's path.
     ///
     /// # Errors
@@ -1283,68 +1217,6 @@ impl Editor {
         expected: DiskStamp,
     ) -> io::Result<()> {
         self.write_to_within(idx, path, opts, expected, None)
-    }
-
-    /// [`Editor::write_to`]; with `within`, through the authority's
-    /// contained writer, so the file must stay inside that root (T832).
-    fn write_to_within(
-        &mut self,
-        idx: usize,
-        path: &Path,
-        opts: SaveOptions,
-        expected: DiskStamp,
-        within: Option<&Path>,
-    ) -> io::Result<()> {
-        // A buffer shared by someone else's Cowork session is saved by that
-        // host, never by us: its synthetic path must not become a local file.
-        if is_remote_path(path) || self.tabs[idx].path.as_deref().is_some_and(is_remote_path) {
-            return Err(io::Error::new(
-                io::ErrorKind::PermissionDenied,
-                "shared buffer: the host saves it",
-            ));
-        }
-        let keep = if self.flags.contains(Flags::AUTOMATIC_SAVE) {
-            self.tabs[idx].editor.caret_lines()
-        } else {
-            Vec::new()
-        };
-        let (data, removed, newline) = normalize_for_save(&self.tabs[idx].text(), opts, &keep);
-        // In the encoding the file was read in (T661). A character that
-        // encoding can't hold fails the save, with the `Unmappable` inside the
-        // `InvalidData` error, rather than writing a substitute.
-        let bytes = vix_encoding::encode(&data, self.tabs[idx].encoding)
-            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
-        // Atomic, crash-safe save: a temp file is flushed and renamed over the
-        // target, so a crash or full disk mid-write can't truncate the user's
-        // file, and a concurrent reader never sees a half-written buffer.
-        let auth = vix_authority::current();
-        let check = self.flags.contains(Flags::CHECK_CONFLICTS);
-        match (expected, within) {
-            (DiskStamp::Seen(stat), None) if check => {
-                auth.write_atomic_if_unchanged(path, &bytes, Some(&stat))?;
-            }
-            (DiskStamp::Missing, None) if check => {
-                auth.write_atomic_if_unchanged(path, &bytes, None)?;
-            }
-            (_, None) => auth.write_atomic(path, &bytes)?,
-            (DiskStamp::Seen(stat), Some(root)) if check => {
-                auth.write_atomic_within_if_unchanged(root, path, &bytes, Some(&stat))?;
-            }
-            (DiskStamp::Missing, Some(root)) if check => {
-                auth.write_atomic_within_if_unchanged(root, path, &bytes, None)?;
-            }
-            (_, Some(root)) => auth.write_atomic_within(root, path, &bytes)?,
-        }
-        // The buffer becomes what was written (T966), as one undo step. Only
-        // after the write: a failed save changes nothing.
-        let suffix = if newline { "\n" } else { "" };
-        self.tabs[idx]
-            .editor
-            .delete_ranges_and_append(&removed, suffix);
-        self.tabs[idx].dirty = false;
-        self.tabs[idx].preview = false;
-        self.tabs[idx].disk_stamp = self.stamp(path);
-        Ok(())
     }
 
     /// Close the active tab; keeps at least one empty buffer open. Returns the

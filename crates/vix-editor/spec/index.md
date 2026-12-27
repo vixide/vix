@@ -96,7 +96,9 @@ file past the size limit, or a binary file is not reloaded: the buffer keeps
 its text and the refusal is returned in `Reload::refused` for the App to
 report as a warning. Non-UTF-8 text reloads lossily and read-only, as on open.
 A buffer already past the limit (the user confirmed opening it large) is
-re-read under the hard ceiling instead. Dirty buffers are never reloaded.
+re-read under the hard ceiling instead. Dirty buffers are never reloaded. A
+buffer that is not reloaded keeps its recorded version, so a later save still
+finds the file changed (T1118).
 
 ### The graphics probe (T935)
 
@@ -393,20 +395,69 @@ for every tab on screen (the active one and each split pane's) and returns
 how many woke; the App calls it at the start of every frame, so a tab is
 highlighted the first time it is drawn. Test: `crates/vix-editor/src/wake.rs`.
 
-## Save-conflict check (T713)
+## Save-conflict check (T713, T1118)
 
-`Flags::CHECK_CONFLICTS` (off by default; the App turns it on for a remote
-workspace) makes saves refuse to overwrite a file that changed on disk since
-the buffer last saw it. Each `Tab` carries a `DiskStamp` (`Unknown`,
-`Missing`, or `Seen(FileStat)`), captured through the authority only while
-the flag is on: before the file is read on open (a change in between shows up
-as a spurious, safe conflict rather than a missed one), on reload and Reopen
-with Encoding, and after every save. `save_active` then writes with
-`Authority::write_atomic_if_unchanged`, failing with a `WriteConflict` and
-writing nothing when the length or modification time (whole seconds) moved;
+`Flags::CHECK_CONFLICTS` (off by default for a bare `Editor`; the App turns it
+on for every workspace, local and remote) makes saves refuse to overwrite a
+file that changed on disk since the buffer last saw it. Each `Tab` carries a
+`DiskStamp` (`Unknown`, `Missing`, or `Seen(FileStat)`), captured through the
+authority only while the flag is on, and beside it the text of that version (a
+rope clone). It is captured before the file is read (on open, reload, Revert
+and Reopen with Encoding, so a change in between shows up as a spurious, safe
+conflict rather than a missed one) and after every write of Vix's own. A reload
+or reopen that is refused or fails keeps the old version. With the flag off no
+stat is taken and saves write unconditionally.
+
+`Tab::check_disk` compares a file's stat with the recorded version
+(`DiskState`):
+
+- **Same**: the same length and full modification time (not rounded to
+  seconds).
+- **Touched**: the time moved and the bytes, read again, did not; the new time
+  is recorded and nothing is asked.
+- **Changed**: another length or kind, or other bytes, or a file where there
+  was none.
+- **Missing**: the file the tab read or wrote is not there.
+
+A change that keeps both the length and the modification time is not seen. A
+remote shell authority reports whole seconds, so there that means a change
+within the same second.
+
+`save_active` writes with `Authority::write_atomic_if_unchanged` and fails with
+a `WriteConflict`, writing nothing, when the file is Changed or Missing.
 `save_active_overwriting` skips the check (the user chose to overwrite). Save
-As never checks (it has its own overwrite question). With the flag off no
-stat is taken and saves are exactly as before.
+As never checks (it has its own overwrite question). The check costs one stat
+before each write, and a read of the file only when its time alone moved.
+
+### What the App does with it
+
+- **Save** (`Ctrl+S`) on a Changed file asks (`ConfirmKind::SaveConflict`):
+  `o` overwrites, `c` compares the buffer with the file, `n` or Esc keeps both.
+  The question is drawn over an edit surface whose own Save raised it.
+- **An automatic save** (interval, focus lost) asks nothing: it skips the file,
+  says so once in Messages, and the buffer stays unsaved.
+- **Save All** skips it and names it in the status line and Messages.
+
+Tests: `tui/src/app/disk_watch/tests.rs`, `crates/vix-editor/tests/disk_versions.rs`.
+
+### Who else writes an open file
+
+| Writer | How it is covered |
+| --- | --- |
+| Save, Save All, auto-save, focus-lost save, Save with Encoding, a Cowork guest's save | Checked: all write through `App::write_active_to_disk` |
+| Format on save (language server, Prettier), commit-cleanup formatting | They change the buffer and save it the same way, so checked; the first write of the pair records what it wrote |
+| Table, outline, SQL, JSON/YAML, notebook and byte editors over a tab | They put their text in the buffer and run Save, so checked |
+| Byte editor over a binary file that has no tab | Own check: a file that changed since it was read or last written is not written, Messages says so, and saving again overwrites it |
+| Replace in Files, structural replace, editable search results, rename and link rewrites | Read the file again immediately before writing and skip one that changed since the preview; they record what they wrote |
+| Undo of a multi-file edit | Refuses a file whose text is not what the edit left; records what it wrote |
+| Org writers (refile, capture, agenda, Roam) | `App::org_replace` refuses a file that changed since it was read, then reloads clean tabs; a new note is written only where no file is |
+| Commit cleanup's own file rewrite | Skips a file with unsaved edits or unstaged changes, reads and writes at once, then reloads the clean tab |
+| Language-server workspace edits | An open file is changed in its buffer only, and saved by Save |
+| AI agent edits | The buffer is changed, and saved by `save_active_within`, which is checked unless the user chose to overwrite |
+| Config files that commands append to (debug target, CMake and IDE setup) | Not checked: they read and append at once; a tab with unsaved edits on the same file is then asked before it saves |
+| Recovering an interrupted save | Not checked: the user chose, in that dialog, to write the copy back over the file |
+| Save As and exports (grid rows, theme) | Not checked against the tab: each has its own overwrite question |
+| Git and other programs (checkout, discard, a task's formatter) | Outside changes: a clean tab reloads, and an unsaved one is asked before it saves |
 
 ## Emacs locks (T1013)
 
