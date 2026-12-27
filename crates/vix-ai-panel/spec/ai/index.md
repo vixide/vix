@@ -47,7 +47,7 @@ AI is optional. The `ai` setting is `"on"` by default; `ai = "off"` in
   generated commit message (`g`), and the DB workbench assistant (`Ctrl+A`).
   Each shows the translated *"AI is off"* warning (`msg.ai_off`) and sends
   nothing. As defense in depth the shared spawn core every request ends in
-  (`App::spawn_ai_cmd`) refuses too, so neither the `ai_command` CLI nor an
+  (`App::spawn_ai_request`) refuses too, so neither the `ai_command` CLI nor an
   HTTP provider is ever started.
 - Any value other than `"on"` (case and surrounding spaces ignored) counts as
   `"off"`, so a typo fails closed.
@@ -88,6 +88,14 @@ first finishes, and empty output is treated as a failure).
   (marked dirty so you are reminded to save it).
 - **Replace commands** replace the selected range (or the whole buffer) with the
   output as a single undoable edit.
+
+The host binds edits to the original tab, path and revision when it captures
+the input. It checks them on receipt and again before applying a review.
+A closed, replaced, edited or locked target leaves the buffer alone and
+reports that the edit could not be applied. An unchanged proposal keeps
+the no-change status. See
+`tui/src/app/ai/cov_r3.rs::delayed_edits_require_the_original_tab_and_revision`
+and `tui/src/app/ai/cov_r3.rs::accepting_a_stale_review_keeps_the_users_edit`.
 
 ## Reviewing AI edits
 

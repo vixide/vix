@@ -219,3 +219,74 @@ fn the_environment_names_a_script_and_size_needs_one() {
     assert_ne!(out.status.code(), Some(0), "a size that does not parse");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn bundle_exit_status_distinguishes_io_failures_from_success() {
+    let dir = workspace("bundle-cli");
+    let run = |flag, path| vix(&dir, &["--locale", "fr", "--config-dir", "cfg", flag, path]);
+    for (flag, path) in [("--import-settings", "missing"), ("--export-settings", ".")] {
+        let output = run(flag, path);
+        assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
+        assert!(
+            stderr(&output).contains("paramètres"),
+            "{}",
+            stderr(&output)
+        );
+    }
+    std::fs::create_dir_all(dir.join("cfg/config/vix")).unwrap();
+    std::fs::write(dir.join("cfg/config/vix/macros.toml"), "# saved").unwrap();
+    assert!(run("--export-settings", "bundle.json").status.success());
+    assert!(run("--import-settings", "bundle.json").status.success());
+    assert!(dir.join("cfg/config/vix/macros.toml.bak").exists());
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn doctor_checks_the_requested_locale_without_saving_it() {
+    let dir = workspace("doctor-locale");
+    let cfg = dir.join("cfg/config/vix");
+    std::fs::create_dir_all(&cfg).unwrap();
+    let file = cfg.join("config.toml");
+    std::fs::write(&file, "locale = \"en\"\n").unwrap();
+    let out = vix(&dir, &["--config-dir", "cfg", "--locale", "fr", "--doctor"]);
+    let report = String::from_utf8(out.stdout).unwrap();
+    assert!(report.contains("« fr »"), "{report}");
+    assert_eq!(std::fs::read_to_string(file).unwrap(), "locale = \"en\"\n");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn diff_help_matches_the_editable_left_pane() {
+    let dir = workspace("diff-help");
+    let help = String::from_utf8(vix(&dir, &["--help"]).stdout).unwrap();
+    assert!(help.contains("both sides editable"), "{help}");
+    std::fs::write(dir.join("left.txt"), "old\n").unwrap();
+    std::fs::write(dir.join("right.txt"), "new\n").unwrap();
+    std::fs::write(
+        dir.join("diff.script"),
+        "key esc\ntype X\naction file.save\n",
+    )
+    .unwrap();
+    let out = vix(
+        &dir,
+        &[
+            "--config-dir",
+            "cfg",
+            "--script",
+            "diff.script",
+            "--diff",
+            "left.txt",
+            "right.txt",
+        ],
+    );
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert_eq!(
+        std::fs::read_to_string(dir.join("left.txt")).unwrap(),
+        "Xold\n"
+    );
+    assert_eq!(
+        std::fs::read_to_string(dir.join("right.txt")).unwrap(),
+        "new\n"
+    );
+    std::fs::remove_dir_all(dir).unwrap();
+}

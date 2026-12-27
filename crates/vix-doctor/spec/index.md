@@ -33,7 +33,7 @@ to report).
   servers are configured.
 - **Active locale's spellcheck dictionary loadable.** Calls
   [`vix_spellcheck::load_for`] with the current `Settings::
-  dictionary_path` and `Settings::locale` — the exact discovery-and-parse
+  dictionary_path` and the active UI locale (including a one-run `--locale` override) — the exact discovery-and-parse
   path the running editor itself uses, not a separate existence check,
   so a pass here really means spellcheck will work.
 - **Terminal color support.** Reads `TERM`: fail if unset or `"dumb"`.

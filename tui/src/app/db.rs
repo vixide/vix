@@ -189,11 +189,7 @@ impl App {
                 }
             } else if let Some(rx) = self.spawn_ai_cmd(&req.prompt, &req.context) {
                 let label = t!("menu.ai").to_string();
-                self.ai_replace = Some(AiReplace {
-                    rx,
-                    dest: AiDest::Db,
-                    label,
-                });
+                self.ai_replace = Some(AiReplace::new(self, rx, AiDest::Db, label));
             } else if let Some(b) = self.db.as_mut() {
                 b.ai_failed();
             }

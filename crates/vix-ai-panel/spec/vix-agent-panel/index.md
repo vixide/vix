@@ -7,9 +7,10 @@ assistant CLI (the `ai_command` setting; see `crates/vix-ai-panel/spec/ai/index.
 ## Behavior
 
 - A modal overlay with a scrollable transcript and a one-line input field.
-- **Enter** sends the input line: it becomes the `{prompt}` and the prior
-  conversation is fed on stdin as context, so the assistant has memory across
-  turns. The input then clears and the panel is marked busy.
+- **Enter** sends the input line. The CLI takes it as `{prompt}` with prior
+  conversation on stdin. HTTP chat sends the conversation through the
+  [provider's chat mapping](../../../vix-ai-core/spec/index.md#providers).
+  Both omit error notices. The input clears and the panel is marked busy.
 - Only one request runs at a time (shares the host's single `ai_replace` slot
   with the AI menu); a second send while busy is declined with `status.ai_busy`.
 - The reply is captured in the background and appended as an assistant turn by

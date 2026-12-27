@@ -82,9 +82,10 @@ command that exits with an error, or prints nothing, counts as a failure.
 ### The HTTP providers
 
 For `anthropic`, `openai` and `ollama`, Vix makes one HTTPS (or, for the
-local Ollama default, plain HTTP) request per command, without streaming. The
-command's instruction is sent as the system prompt and the editor text as the
-user message. A provider's error message is shown as the failure reason.
+local Ollama default, plain HTTP) request per command, without streaming. For
+editor commands the instruction is the system prompt and the editor text is
+the user input. A failed HTTP request or an explicitly incomplete response
+leaves the buffer unchanged. Vix shows the provider's error message when available.
 
 `openai` works with anything that speaks the OpenAI Chat Completions API (a
 local gateway, a self-hosted model server, a proxy): point `ai_endpoint` at it.
@@ -99,7 +100,7 @@ default_endpoint, default_model, requires_api_key, complete);
 crates/vix-ai-core/src/anthropic.rs and ollama.rs (request_body: instruction
 as system, input as the user turn; ollama headers); tui/src/app/ai.rs
 (spawn_ai_cmd, spawn_ai_cli: private temp file, local authority, temp dir for
-a remote workspace, failure on a non-zero exit; spawn_ai_http);
+a remote workspace, failure on a non-zero exit) and tui/src/app/ai/http.rs (spawn_ai_http);
 crates/vix-ai-panel/spec/ai/index.md (Configuration, quoting);
 docs/reference/settings.md (ai_provider, ai_endpoint, ai_model, ai_command). -->
 
@@ -132,7 +133,7 @@ bundle never imports `ai_command` or other command-bearing fields.
 
 <!-- Sources: crates/vix-ai-core/spec/index.md (API-key resolution);
 crates/vix-ai-core/src/secret.rs (keyring_get and resolve only read);
-tui/src/app/ai.rs (spawn_ai_http:
+tui/src/app/ai/http.rs (spawn_ai_http:
 requires_api_key and msg.ai_no_api_key); crates/vix-i18n/locales/msg.yml
 (msg.ai_no_api_key); tui/src/app/ai.rs test
 the_http_provider_without_an_api_key_reports_and_starts_nothing;
@@ -202,10 +203,11 @@ a_failing_ai_command_is_reported_and_leaves_the_text). -->
 
 ## The chat panel
 
-**AI → Chat…** opens a conversation with the assistant. Unlike the one-shot
-commands, each turn sends the conversation so far (as `User: …` and
-`Assistant: …` turns), so you can ask follow-up questions. If text is selected
-when you open the panel, it seeds the input line.
+**AI → Chat…** opens a conversation with the assistant. Selected text seeds
+the input line. Each question includes the conversation so far. OpenAI and
+Anthropic receive the original user and assistant roles, with the new question
+last. Ollama receives a text transcript. For a CLI, Vix passes the question
+as the prompt and the previous turns on standard input.
 
 - Type a message and press **Enter**. The title shows **Thinking…** until the
   reply arrives; a failed or empty reply appears as an error turn.
@@ -252,6 +254,10 @@ edit**, with the proposed change split into hunks:
 
 Accepted hunks take the new text and rejected hunks keep the old. When the reply changes nothing, no review opens and the
 status line says *"AI: no changes proposed"*.
+
+If you close, edit, rename or lock the original buffer while waiting for a
+reply or reviewing the proposal, Vix leaves your text alone and reports the
+change. Run the command again to use the current text.
 
 `ai_diff_review = false` applies **Annotate**, **Improve** and **Generate Doc
 Comment** directly, as one undoable edit. **Edit Selection with Instruction…**

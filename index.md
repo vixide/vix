@@ -44,7 +44,7 @@ quit. Other ways to install, including Windows, Linux packages and
 
 |                     |                                                                 |
 | ------------------- | --------------------------------------------------------------- |
-| **One binary**      | No plugin manager, no runtime, nothing to assemble first        |
+| **One binary**      | Includes a plugin manager. Plugins are optional.             |
 | **14 keymaps**      | Apple, VS Code, Emacs, Vi, Spacemacs, Helix, IntelliJ, Eclipse, Sublime, Zed, Fresh, ttt |
 | **21 themes**       | Plus a theme editor and your own JSON themes                     |
 | **15 languages**    | The whole interface, from Arabic to Welsh                        |
@@ -117,9 +117,9 @@ quit. Other ways to install, including Windows, Linux packages and
 ![Native coding agents: ask Claude Code about the code, then Codex asks before it edits the file and Vix reloads it](docs/demos/ai-agents.gif)
 
 **Claude Code and Codex, natively.** Ask your installed Claude Code about the
-code, then have Codex fix it: every tool request is shown, and nothing runs
-until you allow it ([native coding agents](docs/ai-agents/index.md); an
-opt-in build feature, not released yet).
+code, then have Codex fix it. Vix shows tool activity and asks for a decision
+when the provider requests approval. [Native coding agents](docs/ai-agents/index.md)
+are an opt-in build feature, pending release.
 
 More recordings — Org-roam, edit surfaces and themes — are in
 [`docs/demos/`](docs/demos/).
@@ -366,7 +366,7 @@ co-editing with shared cursors, terminal, chat and notes
 your choice, or an Anthropic, OpenAI or Ollama HTTP API, on a selection;
 `ai = "off"` hides all of it without a rebuild. With `--features ai-agents`,
 **AI → Agent Conversations…** talks to your installed Codex or Claude Code,
-with their own logins, and asks you before each tool request
+with their own logins. Vix asks you when the provider requests approval
 ([native coding agents](docs/ai-agents/index.md)). `vix --mcp` serves a
 read-only view of a workspace to AI agents over the Model Context Protocol
 ([MCP server](docs/mcp-server/index.md)).
