@@ -6,6 +6,17 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Fixed: saving a local file that another program changed now asks: overwrite, compare or cancel. Auto-save leaves such a file alone and says so, and Save All names what it skipped (T1118).
+- Fixed: saving and then typing no longer warns that the file changed on disk, and a deleted or moved file marks its tab "(deleted)" and is asked about on Close and Quit (T1119).
+- Fixed: the table editor keeps the file's delimiter, byte order mark, line endings and quoting, changes only edited cells, and no longer adds an apostrophe before `=`, `+`, `-` or `@` (T1120).
+- Fixed: a remote save whose connection drops mid-upload no longer installs a shortened file (T1121).
+- Fixed: a second Vix no longer offers or deletes a running one's unsaved text, and recovery says when the file has changed since the backup (T1122).
+- Fixed: a CRLF file stays CRLF as you type, paste and save; the status bar says Mixed when a file has both; `.editorconfig` `end_of_line` applies (T1123).
+- Changed: from a bare cursor, Add Next Occurrence and Select All Occurrences match whole words only; Add Next now reaches every match (T1124).
+- Fixed: a remote save keeps a file's hard links, owner and group. It is now refused if it must write in place and you cannot write the file, or no recovery copy can be kept (T1125).
+- Fixed: settings, session and history files are replaced atomically, so a crash or full disk no longer leaves them empty (T1126).
+- Security: a `file:` link to another computer is refused, so following one on Windows no longer sends your credentials there (T1127).
+- Fixed: Reload Settings applies edits to the theme in use (T1128).
 - Added: Rust help also works in a project whose pinned toolchain has no `rust-analyzer`: Vix then uses the one of the `stable` toolchain, says so, and still names the command that installs the matching one (T1101).
 - Changed: while you type, Vix no longer asks rust-analyzer for code lenses and diagnostics again at every key but once you pause, about half the requests in all, and it cancels a request that a newer one replaces (T1100).
 - Fixed: a code lens no longer disappears for a moment, moving the lines below it, each time the language server refreshes it (T1100).

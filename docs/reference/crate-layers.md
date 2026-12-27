@@ -65,7 +65,7 @@ documentation of its latest release on docs.rs.
 | [`vix-ai-agents`](https://docs.rs/vix-ai-agents) | 2 | `vix-fileops` | 1 |
 | [`vix-authority`](https://docs.rs/vix-authority) | 2 | `vix-fileops` | 14 |
 | [`vix-column-view`](https://docs.rs/vix-column-view) | 2 | `vix-data-grid`, `vix-input`, `vix-org` | 1 |
-| [`vix-edit-table`](https://docs.rs/vix-edit-table) | 2 | `vix-capped-stack`, `vix-convert-tabular`, `vix-data-grid`, `vix-input` | 1 |
+| [`vix-edit-table`](https://docs.rs/vix-edit-table) | 2 | `vix-capped-stack`, `vix-data-grid`, `vix-input` | 1 |
 | [`vix-macros`](https://docs.rs/vix-macros) | 2 | `vix-fileops`, `vix-input` | 2 |
 | [`vix-markdown-preview`](https://docs.rs/vix-markdown-preview) | 2 | `vix-outline-panel` | 1 |
 | [`vix-mcp-server`](https://docs.rs/vix-mcp-server) | 2 | `vix-conflict-tool`, `vix-lsp-core`, `vix-org`, `vix-textops` | 1 |
@@ -153,7 +153,7 @@ documentation of its latest release on docs.rs.
 | [`vix-civil-date`](https://docs.rs/vix-civil-date) | 0 | none | 6 |
 | [`vix-clipboard`](https://docs.rs/vix-clipboard) | 0 | none | 3 |
 | [`vix-color-converter-tool`](https://docs.rs/vix-color-converter-tool) | 0 | none | 1 |
-| [`vix-convert-tabular`](https://docs.rs/vix-convert-tabular) | 0 | none | 14 |
+| [`vix-convert-tabular`](https://docs.rs/vix-convert-tabular) | 0 | none | 13 |
 | [`vix-cowork`](https://docs.rs/vix-cowork) | 0 | none | 2 |
 | [`vix-diff-view`](https://docs.rs/vix-diff-view) | 0 | none | 2 |
 | [`vix-edit-plan`](https://docs.rs/vix-edit-plan) | 0 | none | 1 |

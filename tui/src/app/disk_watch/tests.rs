@@ -451,3 +451,26 @@ fn replace_in_files_then_save_does_not_ask() {
     assert_eq!(read(&a), "mine a longer gamma\n");
     fs::remove_dir_all(&dir).ok();
 }
+
+/// T1118 with T1120: a table save asks before overwriting a changed file,
+/// and the overwrite is still the table's exact text.
+#[test]
+fn a_table_save_of_a_changed_file_asks_and_stays_exact() {
+    let dir = temp("t1118-table");
+    let path = old_file(&dir, "t.csv", "a;b \r\n-5;2");
+    let mut app = app_at(&dir);
+    app.open_path(&path, false);
+    app.check_file_changes();
+    app.run_action("tools.edit_table");
+    fs::write(&path, "theirs;1\r\n").unwrap();
+    app.on_key(key(KeyCode::Down));
+    app.on_key(key(KeyCode::Enter));
+    app.on_key(key(KeyCode::Char('9')));
+    app.on_key(key(KeyCode::Enter));
+    app.on_key(KeyEvent::new(KeyCode::Char('s'), KeyModifiers::CONTROL));
+    assert_eq!(asked(&app), Some(ConfirmKind::SaveConflict));
+    assert_eq!(read(&path), "theirs;1\r\n");
+    app.on_key(key(KeyCode::Char('o')));
+    assert_eq!(read(&path), "a;b \r\n-59;2");
+    let _ = fs::remove_dir_all(&dir);
+}
