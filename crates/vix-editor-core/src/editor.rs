@@ -386,6 +386,10 @@ pub struct Editor {
     /// Extra cursors beyond the primary one (multiple-cursor editing). Empty for
     /// the normal single-cursor case. See `multicursor.rs`.
     pub(crate) carets: Vec<crate::multicursor::Caret>,
+    /// The buffer revision and carets a whole-word occurrence search (Ctrl+D)
+    /// left: while they are the same, the next one matches whole words too
+    /// (T1124). Any selection set by hand drops it.
+    pub(crate) word_search: Option<crate::multicursor::WordSearch>,
 
     /// "Goal column" for vertical movement: the char column the caret tries to
     /// keep as it moves up/down across lines of differing length. `None` until a
@@ -482,6 +486,7 @@ impl Editor {
             selection_style: Style::default().add_modifier(Modifier::REVERSED),
             cursor_style: None,
             carets: Vec::new(),
+            word_search: None,
             goal_col: None,
             remote_carets: Vec::new(),
         }
@@ -768,6 +773,7 @@ impl Editor {
     /// Clears any active selection.
     pub fn clear_selection(&mut self) {
         self.selection = None;
+        self.word_search = None;
     }
 
     /// Extends or starts a selection from the current cursor to `new_cursor`.
@@ -776,6 +782,7 @@ impl Editor {
         // otherwise, use the current cursor as the anchor.
         let anchor = self.selection_anchor();
         self.selection = Some(Selection::from_anchor_and_cursor(anchor, new_cursor));
+        self.word_search = None;
     }
 
     /// Returns the selection anchor position, or the cursor if no selection exists.
@@ -912,6 +919,7 @@ impl Editor {
             self.selection = Some(Selection::from_anchor_and_cursor(anchor, cursor));
         }
         self.selection_snap = SelectionSnap::None;
+        self.word_search = None;
         self.goal_col = None;
         self.cursor = cursor;
         self.fit_cursor();
@@ -1507,6 +1515,7 @@ impl Editor {
     /// Set (or clear) the current selection.
     pub fn set_selection(&mut self, selection: Option<Selection>) {
         self.selection = selection;
+        self.word_search = None;
     }
 
     /// Set the vertical scroll offset (first visible line).

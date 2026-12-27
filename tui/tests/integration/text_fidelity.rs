@@ -232,3 +232,18 @@ fn a_block_wraps_and_unwraps_in_a_crlf_file() {
     }
     clean_up(&file);
 }
+
+/// T1124: repeated `Ctrl+D` selects every whole-word match, from any start.
+#[test]
+fn ctrl_d_reaches_every_match() {
+    let (file, mut app) = open("t1124", "a.txt", b"id width id id\n");
+    app.editor.active_tab_mut().unwrap().editor.set_cursor(14);
+    for _ in 0..5 {
+        app.run_action("spawn_multi_cursor");
+    }
+    let editor = &app.editor.active_tab().unwrap().editor;
+    let mut got = editor.caret_selections();
+    got.sort_unstable();
+    assert_eq!(got, [(0, 2), (9, 11), (12, 14)]);
+    clean_up(&file);
+}

@@ -35,10 +35,12 @@ println!("{sum}");
 
 ## When to use something else
 
-- Select All Occurrences matches the text, not the symbol: it would also
-  change the `total` inside `totals`, or one in an unrelated comment. Look
-  over the selections before you type, or select the word itself first and
-  narrow the region (see the [cookbook](../cookbook.md#put-a-cursor-on-every-regex-match-in-a-selection)).
+- From a bare cursor, Select All Occurrences matches the whole word only, so
+  `totals` is left alone. It still matches the text, not the symbol: a
+  `total` in an unrelated comment changes too. Look over the selections before
+  you type, or narrow the region (see the
+  [cookbook](../cookbook.md#put-a-cursor-on-every-regex-match-in-a-selection)).
+  A selection you make yourself matches anywhere, inside longer words too.
 - For a symbol used across files, with a language server running, choose
   **Tools → Language Server → Rename Symbol** (`lsp.rename`): the server
   renames only the real uses, in every file.

@@ -276,12 +276,21 @@ winning), so "the newest caret" means the same thing before and after an
 edit.
 
 - **Adding.** `add_next_occurrence` (`spawn_multi_cursor`, Ctrl+D) selects
-  the next occurrence of the selection (or the word at the cursor);
+  the next occurrence of the selection (or the word at the cursor). It
+  searches forward from the newest caret, wraps around the buffer and passes
+  over text another caret holds, so repeated presses reach every match from
+  any starting one, and `add_all_occurrences` takes them all at once.
   `add_caret_above`/`add_caret_below` (`spawn_multi_cursor_up`/`_down`) add
   a bare caret one line from the newest caret, so repeating keeps going;
   `add_caret_at` is Alt+click; `column_select` grows a rectangle whose
   columns come from its oldest caret, so a short line in the middle doesn't
   narrow the lines after it. Every new caret becomes primary.
+- **Whole words (T1124).** When the selection is grown from a bare cursor,
+  `add_next_occurrence`, `add_all_occurrences` and `skip_occurrence` match
+  whole words only (no letter, digit or `_` on either side), and go on doing
+  so while the carets stay as the last of them left them (`remove_last_caret`
+  included). A selection made by hand matches anywhere, inside longer words
+  too.
 - **Skipping and removing.** `skip_occurrence(forward)`
   (`skip_multi_cursor`, `skip_multi_cursor_back`) moves the newest caret's
   selection on to the next (or previous) occurrence, wrapping around the

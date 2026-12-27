@@ -96,11 +96,12 @@ fn rename_in_one_file() {
 }
 
 #[test]
-fn select_all_occurrences_matches_inside_longer_words() {
-    // The page's warning: the text is matched, not the symbol.
+fn select_all_occurrences_from_a_cursor_matches_whole_words() {
+    // The page's note: from a bare cursor the whole word only, and the text,
+    // not the symbol.
     let mut app = app_at(Path::new("."));
-    buffer_with(&mut app, "total totals\n", 1);
+    buffer_with(&mut app, "total totals total\n", 1);
     app.run_action("edit.select_all_occurrences");
     type_str(&mut app, "sum");
-    assert_eq!(text(&app), "sum sums\n");
+    assert_eq!(text(&app), "sum totals sum\n");
 }
