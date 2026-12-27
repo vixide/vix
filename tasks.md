@@ -14495,6 +14495,154 @@ T1100, T1102.
   one green run each of `ci.yml`, `docs.yml` and `security.yml`, and the minutes
   they used noted here; the next version tag makes a CodeFloe release.
 
+## Run ORGA — lessons from Orgamnesia (2026-12-27)
+
+Source: [`spec/lessons/thomas-louvigne/orgamnesia`](spec/lessons/thomas-louvigne/orgamnesia/index.md),
+a read-only study of thomas-louvigne/orgamnesia at `47b80f0` (2.7.2), and what
+Obsidian's help says it does. Ideas only; Orgamnesia is GPL-3.0-or-later, so no
+code is taken. Order: T1105 and T1106 (faults), then T1107, T1108 and T1109, then
+use it for a week before choosing among T1110–T1116. All of it extends
+`vix-roam` and the App's `note_links` and `roam` modules; no new crate. T1043's
+rule stands: where a Markdown language server handles the file, it answers, and
+Vix answers where none does.
+
+- [ ] **T1105 — Org's `[[` completion writes a link that works.** Accepting
+  "Dragon" after `[[` writes `[[Dragon]]` (`open_node_link_completion` in
+  `tui/src/app/lsp_dap.rs`). Org reads that as a headline of the same file, so
+  Vix cannot follow it to the note, lists it as an unlinked reference and draws
+  no edge for it in the graph. Acceptance: a failing test first; accepting a node
+  writes `[[id:…][Title]]`, as Insert Node Link does, or a `file:` link by its
+  real path when the node has no `:ID:`, with the brackets auto-pairing added
+  used up, not doubled; following a link prefers a headline whose text is equal
+  over one that only contains the words; List Dead Links also lists each
+  `[[Title]]` that names a node and no headline of its own file, and one action
+  rewrites them all through the Replace in Files preview, revertible as one
+  change; two nodes with one title are told apart in the list; the
+  wiki-link-completion spec says which form is written and why.
+
+- [ ] **T1106 — Notes answer to their aliases, and an accent is one letter.**
+  Add Alias writes `:ROAM_ALIASES:` and nothing reads it; `aliases:` in a
+  Markdown note's front matter is ignored; and a file name holding a decomposed
+  accent (`E` plus U+0301) is reported missing when linked with the composed
+  letter. Acceptance: failing tests first; names compare after Unicode
+  normalization (NFC) in link resolution, fragments, titles and mentions, while
+  file names and text on disk are never rewritten; aliases are read from the
+  front matter (a `- item` list, `[a, b]` and a single value) and from
+  `:ROAM_ALIASES:` (quoted names); unlinked mentions, Link This Mention, Find
+  Node and Org's completion use them; linking an alias writes `[[Note|alias]]` in
+  Markdown and `[[id:…][alias]]` in Org; a bare `[[alias]]` stays unresolved, as
+  in Obsidian, but the health check names the note whose alias it is and
+  following it offers that note before offering to create one; accents are not
+  ignored when a link is resolved (`cafe` is not `café`); specs updated.
+
+- [ ] **T1107 — One index of notes, updated one file at a time.** Each Markdown
+  view reads every note when it opens, and Live Backlinks reads every `.org` file
+  after every edit, on the interface thread (`App::refresh_backlinks_follow`).
+  Acceptance: first measure an edit with Live Backlinks on in a folder of 8,000
+  notes, and write the numbers here; an index in `vix-roam` holds, for each
+  `.md` and `.org` note, its title, aliases, ids, headings, block ids, tags and
+  links, with links kept in both directions; it is pure (the App reads the files,
+  through the workspace's authority, off the interface thread) and is built when a
+  note view or completion first needs it, never at start-up; a save, a change on
+  disk, a rename or a delete replaces one file's entries, and an open buffer's
+  unsaved text counts after a typing pause; a property test applies random edits,
+  renames and deletes and finds the index equal to a fresh scan; adding or
+  removing a note updates the links that now resolve elsewhere; the health check,
+  both backlink views, the node list and the graph read it; an edit reads no other
+  file, shown by a test that counts reads; numbers after, in `docs/performance`.
+
+- [ ] **T1108 — `[[` completion in Markdown without a language server.** After
+  T1106 and T1107. A fresh install completes nothing after `[[` in a `.md` file.
+  Acceptance: with no server handling the file, `[[` lists notes by name, title
+  and alias (names that start with the typed text first, accents and case ignored
+  in the search only), `[[Note#` its headings and `[[Note#^` its block ids;
+  accepting writes the shortest target that is not ambiguous, as link updates do,
+  and closes the brackets once; nothing opens in code or front matter; with a
+  server, only the server answers; tests cover each list, a name shared by two
+  notes and the closing brackets; the vix-roam spec's table of what the server
+  lacks says who answers when.
+
+- [ ] **T1109 — A Notes panel that follows the open note.** After T1107. Live
+  Backlinks does this for Org only, as plain lines. Acceptance: one view in the
+  bottom dock, for `.md` and `.org` notes, with four groups and their counts:
+  linked from, mentioned without a link, links out, and notes to create (links to
+  missing notes across the project, most wanted first); Enter or a click opens the
+  place, one key links the mention chosen, and Link All Mentions shows every
+  change in the Replace in Files preview and is reverted as one; it follows the
+  active tab and keeps its place while you type; it replaces the Live Backlinks
+  view under the same action id, so key bindings survive; it can be read by
+  screen readers, has labels in every locale, and is off until turned on; the
+  vix-roam and vix-menu specs and `docs/roam` describe it.
+
+- [ ] **T1110 — Tags across notes.** After T1107. Acceptance: tags come from a
+  Markdown note's front matter `tags:` and from `#tag` in its prose by Obsidian's
+  rules (letters, digits, `_`, `-`, `/`, not all digits, case ignored, never in
+  code, a link, a URL or a heading marker), and in Org from `#+filetags:` and
+  headline tags; Tools → Notes → Tags lists them with counts, nested tags under
+  their parent; choosing one lists the notes and headlines that have it, `inbox`
+  matching `inbox/to-read`; a filter takes Org's match form (`a+b`, `a-b`, `a|b`)
+  through the agenda's `vix_org::tags_match`, which gains `|`; `#` completes tags
+  where no server does; tests for each rule and both formats.
+
+- [ ] **T1111 — See a linked note without leaving this one.** After T1107.
+  Acceptance: with no server answering hover in the file, the hover action on a
+  link shows the note's first lines, or only the heading's section or the block
+  the link names, in the existing hover popup, for `.md` and `.org` notes; a
+  missing note says so; the Markdown preview draws `![[Note]]`,
+  `![[Note#Heading]]` and `![[Note#^id]]` as the quoted text with its source
+  named, at most three levels deep, a loop reported rather than followed, and an
+  image embed as its file name; size limits apply; tests cover each form, a loop
+  and a missing target.
+
+- [ ] **T1112 — Daily notes and templates in Markdown.** Dailies are always
+  `daily/YYYY-MM-DD.org`. Acceptance: settings choose the format (`org`, the
+  default, or `md`), the folder, the file name's date form and a template; Today,
+  Go to Date, Capture Today and the calendar use them, and the calendar marks the
+  days that have a note; Previous and Next Daily Note go to the nearest existing
+  one; Insert Note Template lists the files of a templates folder and fills
+  `{{title}}`, `{{date}}`, `{{time}}` and `{{date:FORMAT}}`, leaving what it does
+  not know as written; the documented set of date tokens has a test each; a
+  template folder's files are left out of the health check, mentions and tags; a
+  path never leaves the project; an existing note is never overwritten.
+
+- [ ] **T1113 — Read an Obsidian vault's settings.** After T1112. Acceptance:
+  first make a vault with a current Obsidian and record here the files and keys it
+  writes in `.obsidian` for the daily-note folder, date format and template, the
+  templates folder, the place for new notes and the link form (its help does not
+  document them); a project with that folder uses those values where the user set
+  none in Vix, and Notes says once that it did; `.obsidian` is never written, and
+  a broken or unknown file is ignored with one message; values are untrusted: a
+  path outside the project is refused; a fixture vault tests it. Another
+  configuration folder name can be given in the settings.
+
+- [ ] **T1114 — Renaming an Org file updates the `file:` links to it.** T1044 did
+  this for Markdown notes only. Acceptance: a rename or move of an `.org` file or
+  its folder offers to update `[[file:path.org]]`, with `::search` and the
+  description kept, in every `.org` file, and the moved file's own relative
+  `file:` links; same preview, same single revert; `id:` links are left alone;
+  links in source and example blocks are left alone; tests as T1044's.
+
+- [ ] **T1115 — Trial: markup that steps back while you read (maintainer
+  decision).** Obsidian hides markup except where the cursor is; Orgamnesia blanks
+  it and keeps its columns, which a terminal can do while drawing, with no change
+  to the text or the cursor's positions. Acceptance (a trial on a branch): in `.md`
+  and `.org` files the markers of emphasis, headings and links are drawn as blanks
+  except on lines with a cursor or a selection; screen-reader mode, search
+  matches and copied text show the true text; the frame benches show the cost;
+  screenshots of the same two files with markup shown, dimmed and blanked go to
+  the maintainer with a recommendation. Nothing lands before the answer; if yes,
+  a setting, off by default.
+
+- [ ] **T1116 — A "Vix for Obsidian users" page.** After T1109, or sooner with the
+  gaps named. Thirteen products have such a page and Obsidian has none, though
+  Vix already follows links, updates them on rename and checks a vault.
+  Acceptance: `docs/vix-for-obsidian-users` maps each Obsidian feature to Vix's
+  action and key, or says plainly that Vix lacks it (canvas, Bases, community
+  plugins, sync, phones) and names the open task if there is one; it says that a
+  vault opens as an ordinary folder; every step is tried on a sample vault; it
+  carries the non-affiliation line (T1061) and is linked from the summary, the
+  Org-roam page and the site's list of such pages.
+
 ## Run ALLOC — jemalloc for the MUSL build (2026-12-10)
 
 - [x] **T1056 — Replace mimalloc with jemalloc (the tikv crates).** The
@@ -14691,7 +14839,7 @@ scratch each time they come up.
 
 Generated by `cargo run --example list_commands -p vix-tui -- --write` (T888) from the checkboxes in this file, subtasks included: `- [x]` ticked, `- [ ]` open. A test fails when this block is stale.
 
-**673 tasks: 602 ticked, 71 open.**
+**685 tasks: 602 ticked, 83 open.**
 
 | Heading | Ticked | Open | Open tasks |
 |---|---:|---:|---|
@@ -14754,8 +14902,9 @@ Generated by `cargo run --example list_commands -p vix-tui -- --write` (T888) fr
 | Run RSC — lessons from RSCode (2026-12-23) | 1 | 1 | T1085 |
 | Run CPH — lessons from c1ph3r-1337/rscode (2026-12-24) | 3 | 0 | — |
 | Run FLOE — from Codeberg to CodeFloe (2026-12-25) | 1 | 1 | T1104 |
+| Run ORGA — lessons from Orgamnesia (2026-12-27) | 0 | 12 | T1105, T1106, T1107, T1108, T1109, T1110, T1111, T1112, T1113, T1114, T1115, T1116 |
 | Run ALLOC — jemalloc for the MUSL build (2026-12-10) | 2 | 0 | — |
-| **All** | 602 | 71 | |
+| **All** | 602 | 83 | |
 
 <!-- status:end -->
 
@@ -14982,3 +15131,9 @@ and record anything learned that changes later tasks.
 34. **Run AUDIT-2 (2026-12-07 audits):** T985–T989 first (editing correctness
     bugs on `0169ccb7`), then T990–T991 (gate speedups), then T992–T993
     (gate parallelism A/B trials).
+
+35. **Run ORGA (lessons from Orgamnesia, 2026-12-27):** T1105 and T1106 first
+    (faults, small, independent), then T1107, then T1108 and T1109. T1110–T1114
+    and T1116 are each optional after that; T1115 is a trial for the
+    maintainer. See
+    [`spec/lessons/thomas-louvigne/orgamnesia`](spec/lessons/thomas-louvigne/orgamnesia/index.md).

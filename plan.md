@@ -1135,6 +1135,40 @@ Order: T1101 (small, and helps in the first hour), T1100, then T1102 on a quiet
 machine together with T951. Not adopted: reading a broken settings file as empty,
 saving straight over a file, and benchmark pictures without a script.
 
+## Lessons from Orgamnesia (assessed 2026-12-27)
+
+[Orgamnesia](https://github.com/thomas-louvigne/orgamnesia) is a personal wiki in
+Org and Markdown, "the essentials of Obsidian, lighter", with a window and a
+terminal interface (Rust, GPL-3.0-or-later, 28 stars, three months old). It shows
+what Vix's note features are missing. Vix has the hard parts already (a link
+parser, renames that carry links along, a health check), but Org notes have one
+half of the features and Markdown notes the other. The study also found three
+faults: Org's `[[` completion writes a link Vix cannot follow, aliases are
+written and never read, and an accent stored in decomposed form breaks a link.
+Full study:
+[`spec/lessons/thomas-louvigne/orgamnesia`](spec/lessons/thomas-louvigne/orgamnesia/index.md).
+
+The goal: open an Obsidian vault in Vix, in a fresh install, and link, find and
+follow notes as you type.
+
+| Step | Where it fits | Tasks |
+| --- | --- | --- |
+| Fix the faults: links that work, aliases, accents | `vix-roam`, completion | T1105, T1106 |
+| One index of Org and Markdown notes, updated per file | `vix-roam`, the App | T1107 |
+| `[[` completion without a language server | Markdown notes | T1108 |
+| A panel that follows the open note: backlinks, mentions, links out, notes to create | The bottom dock | T1109 |
+| Tags across notes | Tools → Notes | T1110 |
+| Preview a link; show embeds in the preview pane | Hover, `vix-markdown-preview` | T1111 |
+| Daily notes and templates in Markdown, with a vault's own settings | Dailies, `vix-settings` | T1112, T1113 |
+| Renaming an Org file updates the `file:` links to it | `vix-fileops` | T1114 |
+| Trial: markup blanked except on the cursor's line (maintainer decision) | `vix-editor-core` | T1115 |
+| A page for Obsidian users | `docs` | T1116 |
+
+Order: the faults, then T1107 to T1109, which together make Vix fit for a vault.
+Use that for a week, then choose among the rest. Not adopted: `[[Page]]` links in
+Org files, ignoring accents when resolving a link, a sync service, a 3D graph,
+writing into a folder on opening it, and any Orgamnesia code.
+
 ## Sequencing & dependencies
 
 - Phase 0 first, in full — it is cheap (~days) and everything else leans on

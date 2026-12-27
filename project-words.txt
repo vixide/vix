@@ -3,6 +3,11 @@
 # dictionary referenced by cspell.json; CSpell appends here when you "add word".
 # Project / product
 corasick
+louvigne
+ORGA
+Orgamnesia
+orgzly
+orgzlyignore
 PKCE
 nocapture
 vixide
