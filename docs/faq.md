@@ -342,7 +342,8 @@ you submit. See [Crash Reports](crash-reports/index.md).
 
 While `hot_exit` is on (the default), Vix backs up each unsaved buffer
 while you are idle and when you quit. The next time you open the file, it
-offers the backup with a diff. Saved versions are in
+offers the backup with a diff, and says if the file has changed since. A
+backup held by another Vix that is still running is not offered. Saved versions are in
 **File → Local History…** (`file.local_history`).
 
 ### The file changed on disk while I had it open

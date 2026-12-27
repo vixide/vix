@@ -205,8 +205,8 @@ const LOCAL: &[(&str, usize, &str)] = &[
     ("crates/vix-theme-model/src/lib.rs", 2, "the user's themes"),
     (
         "crates/vix-undo-store/src/hot_exit.rs",
-        6,
-        "unsaved text, kept for the user here",
+        19,
+        "unsaved text and its writers' lock files (T1122), kept for the user here",
     ),
     (
         "crates/vix-undo-store/src/lib.rs",
@@ -251,7 +251,7 @@ const LOCAL: &[(&str, usize, &str)] = &[
     ("tui/src/app/hl7.rs", 1, "the user's TLS certificates"),
     (
         "tui/src/app/hot_exit.rs",
-        2,
+        3,
         "unsaved text, kept for the user here",
     ),
     (

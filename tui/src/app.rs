@@ -7600,6 +7600,7 @@ impl App {
                 tab.editor.set_content(&content);
                 tab.editor.set_cursor(cursor.min(content.chars().count()));
                 tab.dirty = false;
+                tab.base_version = crate::editor::DiskStamp::capture(&path);
                 self.status = t!("status.reverted", path = path.display()).to_string();
             }
             Err(e) => self.messages.error(

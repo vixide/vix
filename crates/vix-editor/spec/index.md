@@ -423,6 +423,15 @@ Tests: `tui/src/app/emacs_lock.rs::saving_a_file_emacs_has_locked_asks_first`,
 `tui/src/app/emacs_lock.rs::an_automatic_save_of_a_locked_file_is_skipped_quietly`,
 `tui/src/app/emacs_lock.rs::the_lock_names_its_owner`.
 
+## The version a buffer's text came from (T1122)
+
+`Tab::base_version` is the `DiskStamp` of the file as the buffer's text was
+last read from or written to it (open, reload, reopen with an encoding, save),
+captured whether or not `Flags::CHECK_CONFLICTS` is on. It takes no part in
+the save-conflict check (`Tab::disk_stamp` does); the App's hot exit records
+it in the buffer's backup
+([hot exit](../../vix-undo-store/spec/hot-exit/index.md)).
+
 ## A buffer's lifetime (T805)
 
 Each `Tab` carries a `Retention`: `Ordinary` (every buffer by default) or

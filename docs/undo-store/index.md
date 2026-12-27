@@ -96,6 +96,12 @@ When you next open a file that has a backup, Vix asks whether to recover it:
 | `x` | Delete the backup. |
 | `n` / `Esc` | Decide later: the backup is offered again next time. |
 
+A backup belongs to the Vix that wrote it: while that one is running, a second
+Vix neither offers nor deletes it, and keeps its own backup of the same file.
+If the file has changed since the unsaved text was typed (a `git pull`, another
+editor), the question says so; look with `d` before you press `r`, since saving
+the recovered text would replace the newer file.
+
 Untitled buffers are offered together when Vix starts in the same workspace.
 A backup is never applied without asking, and saving the buffer deletes it.
 Buffers in a remote workspace are backed up on this machine, keyed by their
