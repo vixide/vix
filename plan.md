@@ -1169,6 +1169,34 @@ Use that for a week, then choose among the rest. Not adopted: `[[Page]]` links i
 Org files, ignoring accents when resolving a link, a sync service, a 3D graph,
 writing into a folder on opening it, and any Orgamnesia code.
 
+## Lessons from Fulgur (assessed 2026-12-27)
+
+[Fulgur](https://github.com/fulgur-app/Fulgur) is a fast desktop text editor on
+GPUI with end-to-end encrypted sync (Rust, Apache-2.0, 87 stars, about 127,000
+lines with tests). It is deliberately not an IDE, and Vix does far more. It is
+better at one thing that matters more: not losing a file's contents. Comparing
+the two found eleven faults in Vix, several of which can lose or change text
+unasked. Three were reproduced (the table editor, Ctrl+D, CRLF); the rest were
+traced in the code. Full study:
+[`spec/lessons/fulgur-app/fulgur`](spec/lessons/fulgur-app/fulgur/index.md).
+
+The goal: Vix never writes over, drops or rewrites text the person did not ask
+it to. Advice: finish the first three rows before any new feature.
+
+| Step | Where it fits | Tasks |
+| --- | --- | --- |
+| Saves check the disk; Vix knows its own writes and sees deletions | `vix-editor`, the App | T1118, T1119 |
+| The table editor and line endings keep the file's form | `vix-edit-table`, `vix-convert-tabular`, `vix-editor-core` | T1120, T1123 |
+| Remote saves and backups cannot lose text | `vix-authority`, `vix-undo-store` | T1121, T1122, T1125 |
+| Smaller faults: Ctrl+D, settings writes, share links, theme reload | Several | T1124, T1126–T1128 |
+| A stalled remote does not freeze the screen; follow a log | The App, `vix-large-file` | T1129, T1130 |
+| Tabs, swatches, Markdown toggles, dropped files, translation guards | Several, `gui/` | T1131–T1135 |
+| Decision: pin chat devices on first sight | `matrix/` | T1136 |
+
+T1118 changes a documented choice (the disk check was for remote workspaces
+only). Not adopted: a session database, a save queue for local files, an
+in-process SSH stack, a sync server, portable mode, and any Fulgur code.
+
 ## Sequencing & dependencies
 
 - Phase 0 first, in full — it is cheap (~days) and everything else leans on

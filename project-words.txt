@@ -1236,3 +1236,7 @@ RSCode
 rscode
 Ryzen
 zsync
+FULG
+Fulgur
+libssh
+NTLM
