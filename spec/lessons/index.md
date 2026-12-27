@@ -29,4 +29,5 @@ For feature-by-feature comparisons of one Vix area with one product, see
 | [Wu](https://github.com/dstrml/wu) (a Zed fork with a panel for coding agents; ideas only, no code) | 2026-12-23 | [dstrml/wu](dstrml/wu/index.md) | Run WU, T1082–T1084 |
 | [RSCode](https://github.com/rokartur/rscode) (VSRustium renamed, a follow-up to the first study; ideas only, no code) | 2026-12-23 | [rokartur/rscode](rokartur/rscode/index.md) | Run RSC, T1085–T1086 |
 | [c1ph3r-1337/rscode](https://github.com/c1ph3r-1337/rscode) (a small GPUI editor for Rust projects, unrelated to the RSCode above; ideas only, no code) | 2026-12-24 | [c1ph3r-1337/rscode](c1ph3r-1337/rscode/index.md) | Run CPH, T1100–T1102 |
+| [Orgamnesia](https://github.com/thomas-louvigne/orgamnesia) (a personal wiki in Org and Markdown, "the essentials of Obsidian, lighter"; ideas only, no code) | 2026-12-27 | [thomas-louvigne/orgamnesia](thomas-louvigne/orgamnesia/index.md) | Run ORGA, T1105–T1116 |
 | [Andesine](https://github.com/vriteio/andesine) (a web knowledge base, CMS and docs workspace; ideas only, no code) | 2026-12-16 | [andesine](andesine/index.md) | Run AND, T1053–T1055 |
