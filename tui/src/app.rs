@@ -56,6 +56,7 @@ mod db;
 mod db_off;
 mod diff_tool;
 mod dir_edit;
+mod disk_watch;
 mod doc_links;
 mod edit_plan;
 mod emacs_lock;
@@ -2408,6 +2409,8 @@ pub struct App {
     /// The file the byte editor edits directly (a binary file opened from the
     /// confirmation, T571), or `None` when it edits the active text buffer.
     edit_bytes_file: Option<PathBuf>,
+    /// A fingerprint of that file as read or written (T1118).
+    edit_bytes_seen: Option<u64>,
     /// The Large File Viewer overlay (T733), when open.
     pub(crate) large_file: Option<crate::large_file::Viewer>,
     /// PDF preview (T803): Poppler, the limits and the worker channel.
@@ -3171,7 +3174,7 @@ impl App {
         // An unknown/stale saved name is fine to ignore here: `set_active`
         // just leaves the zone at its UTC default in that case.
         let _ = crate::time_zone_model::set_active(&settings.time_zone);
-        let mut flags = crate::editor::Flags::empty();
+        let mut flags = crate::editor::Flags::CHECK_CONFLICTS;
         flags.set(
             crate::editor::Flags::LINE_NUMBERS,
             settings.gutter.line_numbers,
@@ -3309,6 +3312,7 @@ impl App {
             pending_capture: None,
             capture_review: None,
             edit_bytes_file: None,
+            edit_bytes_seen: None,
             large_file: None,
             pdf: pdf::State::default(),
             db: None,
@@ -5042,64 +5046,6 @@ impl App {
         }
     }
 
-    /// `file.save_all` (T654): save every dirty, file-backed tab.
-    ///
-    /// Untitled and scratch buffers (no path), the editable search-results
-    /// buffer and directory listing, images, read-only tabs and files this user can't write are
-    /// skipped and counted, since none can be saved in place. Saving stops
-    /// at the first failure, leaving that tab active so the error is next
-    /// to its cause; otherwise the original tab is re-activated. Format on
-    /// save is not run: it is a per-file language-server round trip that
-    /// [`App::save`] owns for the active buffer.
-    fn save_all(&mut self) {
-        let original = self.editor.active;
-        let (targets, skipped) = self.savable_dirty_tabs();
-        let mut saved = 0usize;
-        for i in targets {
-            self.editor.active = i;
-            if !self.write_active_to_disk() {
-                let path = self.editor.active_tab().map_or_default(Tab::display_path);
-                self.status = t!("status.save_all_stopped", count = saved, path = path).to_string();
-                return;
-            }
-            saved = saved.plus(1);
-        }
-        self.editor.active = original;
-        self.status = if skipped == 0 {
-            t!("status.saved_all", count = saved).to_string()
-        } else {
-            t!("status.saved_all_skipped", count = saved, skipped = skipped).to_string()
-        };
-    }
-
-    /// The dirty tabs Save All (and focus-lost auto-save, T628) can write in
-    /// place, by index, and how many dirty tabs it has to skip: untitled
-    /// buffers, images, remote and read-only tabs, and files this user can't
-    /// write.
-    fn savable_dirty_tabs(&self) -> (Vec<usize>, usize) {
-        let wgrep = Path::new(Self::WGREP_RESULTS_PATH);
-        let dir_edit = Path::new(Self::DIR_EDIT_PATH);
-        let mut targets = Vec::new();
-        let mut skipped = 0usize;
-        for (i, t) in self.editor.tabs.iter().enumerate().filter(|(_, t)| t.dirty) {
-            // A Cowork guest's shared-in tab is saved by its host (Save asks).
-            let savable = t
-                .path
-                .as_deref()
-                .is_some_and(|p| p != wgrep && p != dir_edit)
-                && !t.is_image()
-                && !t.is_remote()
-                && !t.read_only
-                && t.fs_access != crate::editor::FsAccess::ReadOnly;
-            if savable {
-                targets.push(i);
-            } else {
-                skipped = skipped.plus(1);
-            }
-        }
-        (targets, skipped)
-    }
-
     /// Write the active buffer to its file (applying the on-save options) and
     /// notify the language server. Returns whether the write succeeded. Does *not*
     /// trigger format-on-save — used both by [`App::save`] and the format-on-save
@@ -5174,7 +5120,15 @@ impl App {
                 if crate::authority::WriteConflict::is(&e)
                     && let Some(p) = path_before
                 {
-                    self.open_save_conflict(p);
+                    if self
+                        .editor
+                        .flags
+                        .contains(crate::editor::Flags::AUTOMATIC_SAVE)
+                    {
+                        self.report_skipped_save(self.editor.active);
+                    } else {
+                        self.open_save_conflict(p);
+                    }
                     return false;
                 }
                 self.note_remote_error(&e);
@@ -6352,41 +6306,6 @@ impl App {
         self.editor.poll_parse();
     }
 
-    /// Periodically save the active dirty, file-backed buffer when auto-save is
-    /// enabled (every few seconds). Uses a plain write (no format-on-save churn).
-    pub fn poll_auto_save(&mut self) {
-        if self.settings.editor_behavior.auto_save != crate::settings::AutoSave::Interval {
-            return;
-        }
-        if self
-            .last_auto_save
-            .is_some_and(|t| t.elapsed() < std::time::Duration::from_secs(5))
-        {
-            return;
-        }
-        self.last_auto_save = Some(std::time::Instant::now());
-        let savable = self
-            .editor
-            .active_tab()
-            .is_some_and(|t| t.dirty && t.path.is_some() && t.image.is_none() && !t.is_remote());
-        if savable && self.write_active_to_disk_automatically() {
-            self.status = t!("status.auto_saved").to_string();
-        }
-    }
-
-    /// [`App::write_active_to_disk`] for a save the user did not ask for: the
-    /// line being typed keeps its trailing blanks (T966).
-    pub(super) fn write_active_to_disk_automatically(&mut self) -> bool {
-        self.editor
-            .flags
-            .insert(crate::editor::Flags::AUTOMATIC_SAVE);
-        let written = self.write_active_to_disk();
-        self.editor
-            .flags
-            .remove(crate::editor::Flags::AUTOMATIC_SAVE);
-        written
-    }
-
     /// When "Highlight Word" is on, mark the occurrences of the identifier
     /// under the cursor on and around the visible rows of the active buffer
     /// (recomputed only when the buffer, cursor or viewport changes). Clears
@@ -6426,93 +6345,6 @@ impl App {
         // A single occurrence (the word itself) isn't worth highlighting.
         self.editor
             .set_word_marks(if marks.len() > 1 { marks } else { Vec::new() });
-    }
-
-    /// Detect files changed on disk by another process (a formatter, `git`, a
-    /// second editor) and react: clean buffers are reloaded; a buffer with unsaved
-    /// edits gets a one-time warning. Throttled to once per second.
-    pub fn poll_file_changes(&mut self) {
-        if self
-            .last_disk_poll
-            .is_some_and(|t| t.elapsed() < std::time::Duration::from_secs(1))
-        {
-            return;
-        }
-        self.last_disk_poll = Some(std::time::Instant::now());
-        self.check_file_changes();
-        #[cfg(feature = "ai")]
-        self.mcp_take_suggestion(); // T1053
-    }
-
-    /// [`App::poll_file_changes`] without its once-a-second throttle: stat
-    /// every open file now and react to the ones that changed. For a driver
-    /// that changes files itself and wants the reaction at once and the same
-    /// every run (the chaos monkey's `--churn`, T831).
-    pub fn check_file_changes(&mut self) {
-        // Drop the state of files whose tabs closed since the last poll (T830).
-        self.prune_closed_file_state();
-        // Nothing to poll over a lost connection (each try would wait for
-        // `ssh`'s connect timeout); Reconnect resumes it (T713).
-        if self.remote_connection_lost() {
-            return;
-        }
-
-        let mut reload_clean = false;
-        let mut dirty_changed: Vec<PathBuf> = Vec::new();
-        let mut changed_on_disk: Vec<PathBuf> = Vec::new();
-        let mut lost = None;
-        let auth = crate::authority::current();
-        // One batch for every open file: a single round trip under a remote
-        // authority (T717), the same per-file stats locally.
-        let watched: Vec<(&PathBuf, bool)> = self
-            .editor
-            .tabs
-            .iter()
-            .filter(|tab| tab.image.is_none() && !tab.is_pdf())
-            .filter_map(|tab| tab.path.as_ref().map(|p| (p, tab.dirty)))
-            .collect();
-        let paths: Vec<&std::path::Path> = watched.iter().map(|(p, _)| p.as_path()).collect();
-        let stats = auth.metadata_batch(&paths);
-        for ((path, dirty), stat) in watched.iter().zip(stats) {
-            let stat = match stat {
-                Ok(stat) => stat,
-                Err(e) if e.kind() == std::io::ErrorKind::NotConnected => {
-                    lost = Some(e);
-                    break;
-                }
-                Err(_) => continue,
-            };
-            let Some(mtime) = stat.modified else {
-                continue;
-            };
-            let previous = self.disk_mtimes.insert((*path).clone(), mtime);
-            // Only act on a *change* (the first sighting just records the mtime).
-            if previous.is_some_and(|p| p != mtime) {
-                changed_on_disk.push((*path).clone());
-                if *dirty {
-                    dirty_changed.push((*path).clone());
-                } else {
-                    reload_clean = true;
-                }
-            }
-        }
-        if let Some(e) = lost
-            && self.note_remote_error(&e)
-        {
-            return;
-        }
-        // T623: servers that registered watchers hear about outside edits.
-        self.forward_watched_files(changed_on_disk);
-        if reload_clean {
-            let n = self.reload_clean_buffers();
-            if n > 0 {
-                self.status = t!("status.reloaded_external", count = n).to_string();
-            }
-        }
-        for path in dirty_changed {
-            self.messages
-                .warn(t!("msg.external_change_unsaved", path = path.display()).to_string());
-        }
     }
 
     /// Whether a background reparse is in flight (keeps the event loop ticking
@@ -7594,12 +7426,14 @@ impl App {
             self.status = t!("status.revert_no_file").to_string();
             return;
         };
+        let stamp = crate::editor::DiskStamp::capture(&path);
         match crate::authority::current().read_to_string_guarded(&path) {
             Ok(content) => {
                 let cursor = tab.editor.get_cursor();
                 tab.editor.set_content(&content);
                 tab.editor.set_cursor(cursor.min(content.chars().count()));
                 tab.dirty = false;
+                tab.record_disk_version(stamp);
                 self.status = t!("status.reverted", path = path.display()).to_string();
             }
             Err(e) => self.messages.error(
@@ -8182,10 +8016,17 @@ impl App {
             return;
         };
         let before = std::mem::replace(&mut tab.encoding, encoding);
-        if !self.write_active_to_disk()
-            && let Some(tab) = self.editor.active_tab_mut()
-        {
-            tab.encoding = before;
+        if !self.write_active_to_disk() {
+            let asking = self.confirm.as_ref().map(|c| c.kind) == Some(ConfirmKind::SaveConflict);
+            let Some(tab) = self.editor.active_tab_mut() else {
+                return;
+            };
+            if asking {
+                // Not saved yet: answering "overwrite" writes what was asked.
+                tab.dirty = true;
+            } else {
+                tab.encoding = before;
+            }
         }
     }
 
@@ -8962,6 +8803,7 @@ impl App {
     /// Close the active tab, prompting first if it has unsaved changes.
     fn request_close_active(&mut self) {
         self.forget_unsaved_walk();
+        self.note_deleted_files();
         if self
             .editor
             .active_tab()
@@ -9478,33 +9320,6 @@ impl App {
         }
     }
 
-    /// Reload every clean buffer whose file changed on disk (after a branch
-    /// switch, an external edit, an agenda write), through the same guard an
-    /// open uses (T656). A file the guard refuses — now a FIFO or device, past
-    /// the size limit, or binary — keeps its buffer and is reported as a
-    /// warning, instead of stalling the UI thread on the read. Returns how many
-    /// buffers were reloaded.
-    pub(super) fn reload_clean_buffers(&mut self) -> usize {
-        use crate::fileops::TextReadError;
-        let outcome = self.editor.reload_clean_from_disk_checked();
-        for (path, why) in outcome.refused {
-            let reason = match why {
-                TextReadError::NotRegular => t!("msg.open_not_regular"),
-                TextReadError::TooLarge => t!("msg.open_too_large"),
-                TextReadError::Binary => t!("msg.open_binary"),
-            };
-            self.messages.warn(
-                t!(
-                    "msg.reload_refused_path",
-                    path = path.display(),
-                    error = reason
-                )
-                .to_string(),
-            );
-        }
-        outcome.reloaded
-    }
-
     /// Say why `path` did not open. A file over the size limit, or a binary one,
     /// asks whether to open it anyway (or in the byte editor) instead of failing,
     /// unless this was only an arrow-key preview (T571).
@@ -9613,6 +9428,7 @@ impl App {
                 if u64::try_from(bytes.len())
                     .is_ok_and(|n| n <= crate::fileops::HARD_MAX_TEXT_BYTES) =>
             {
+                self.edit_bytes_seen = Some(disk_watch::content_hash(&bytes));
                 self.edit
                     .open_edit_bytes(crate::edit_bytes::Hex::from_bytes(bytes));
                 self.edit_bytes_file = Some(path.to_path_buf());
@@ -11979,14 +11795,10 @@ impl App {
         // A binary file opened straight into the byte editor is written back byte
         // for byte; going through a text buffer would corrupt it (T571).
         if let Some(path) = self.edit_bytes_file.clone() {
-            match crate::authority::current().write_atomic(&path, &bytes) {
-                Ok(()) => {
-                    hex.mark_saved();
-                    self.status = t!("status.saved", path = path.display()).to_string();
-                }
-                Err(e) => self
-                    .messages
-                    .error(t!("msg.save_failed", error = e).to_string()),
+            if self.save_binary_file(&path, &bytes)
+                && let Some(hex) = self.edit.edit_bytes_mut()
+            {
+                hex.mark_saved();
             }
             return;
         }

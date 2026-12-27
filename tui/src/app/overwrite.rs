@@ -23,14 +23,23 @@ impl App {
         )
     }
 
-    /// Whether Export Selected Rows is asking for a path or whether to
-    /// replace a file (T1052): the `GridQuestion` overlay, drawn over the
-    /// grid it was asked from.
+    /// Whether a question is open that must be drawn over, and answered
+    /// before, the grid or edit surface it was asked from: the `GridQuestion`
+    /// overlay. Export Selected Rows' path or overwrite question (T1052), and a
+    /// save's conflict or lock question (T1118), which an edit surface's own
+    /// Save can raise.
     pub(super) fn grid_question_open(&self) -> bool {
         self.prompt
             .as_ref()
             .is_some_and(|p| p.kind == PromptKind::GridExport)
-            || self.confirm.as_ref().map(|c| c.kind) == Some(ConfirmKind::GridExportOverwrite)
+            || matches!(
+                self.confirm.as_ref().map(|c| c.kind),
+                Some(
+                    ConfirmKind::GridExportOverwrite
+                        | ConfirmKind::SaveConflict
+                        | ConfirmKind::EmacsLock
+                )
+            )
     }
 
     /// A key for the `GridQuestion` overlay: the prompt's or the confirm's.

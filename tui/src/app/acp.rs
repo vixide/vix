@@ -1025,14 +1025,14 @@ impl App {
             return Some("another edit is awaiting review".into());
         }
         if !exists && self.acp_tab_index(&p).is_none() {
-            // A new file: an empty tab that carries the path but exists only in
-            // memory. The content arrives as a pending review, and nothing is
-            // on disk until the user accepts it and saves.
+            // A new file: an empty tab that carries the path but exists only in memory;
+            // the content arrives as a review, and nothing is on disk until it is saved.
             let name = p.file_name().and_then(|n| n.to_str()).map(str::to_string);
             self.editor.new_tab_with_content_as("", name.as_deref());
             if let Some(t) = self.editor.active_tab_mut() {
                 t.path = Some(p.clone());
                 t.dirty = false;
+                t.record_disk_version(crate::editor::DiskStamp::Missing);
             }
         } else if self.acp_tab_index(&p).is_none() {
             self.open_path(&p, false);

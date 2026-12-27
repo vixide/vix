@@ -53,6 +53,11 @@ const LOCAL: &[(&str, usize, &str)] = &[
         "`is_file()` of the authority's own `FileStat`",
     ),
     (
+        "crates/vix-editor/src/editor/disk.rs",
+        1,
+        "`is_dir()` of the authority's own `FileStat`",
+    ),
+    (
         "crates/vix-format-tool/src/prettier.rs",
         1,
         "looks along this machine's `PATH`",
@@ -237,6 +242,11 @@ const LOCAL: &[(&str, usize, &str)] = &[
         "tui/src/app/crash_report.rs",
         2,
         "crash reports in the user's state folder",
+    ),
+    (
+        "tui/src/app/disk_watch.rs",
+        1,
+        "`is_dir()` of the authority's own `FileStat`",
     ),
     (
         "tui/src/app/emacs_lock.rs",

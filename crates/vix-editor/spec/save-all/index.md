@@ -17,10 +17,12 @@ alias that forwards to it, so both run `App::save_all` (T654).
 - Saves **every dirty, file-backed tab**, each through the same write path as
   **Save** (`write_active_to_disk`: atomic write, the on-save options, the
   language server's `didSave`, persistent undo).
-- **Skipped, and counted** in the status line: untitled and scratch buffers
+- **Skipped, and named** in the status line: untitled and scratch buffers
   (no path; Save All never opens a Save As prompt), the editable
-  search-results buffer, images, read-only tabs (View-only, lossy, synthetic)
-  and files this user can't write.
+  search-results buffer, images, read-only tabs (View-only, lossy, synthetic),
+  files this user can't write, and files that changed or were deleted on disk
+  (T1118). The status line names each one, and when any is skipped Messages
+  records it too.
 - **Stops at the first failure**: the error is reported, the status line names
   the file and how many were saved before it, and that tab is left active.
   Otherwise the originally active tab is re-activated and the status line
