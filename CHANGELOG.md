@@ -6,6 +6,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Added: signed multi-version Debian/Ubuntu APT repository at `https://vixide.github.io/apt` (`vixide/apt`, flat DEB822 `Suites: ./`, `sudo apt install vix`, signed with Ed25519 GPG key `82BF111F447042D14B08AF68D2724C1A0E3153FD`, public key in `packaging/gpg/vix-archive-keyring.asc`) via `scripts/cargo-dist-apt` / `make publish-apt` (compatible with `cargo dist-apt` using `[package.metadata.deb]` across `tui/Cargo.toml` and the six Linux-packaged GUI manifests), keeping private GPG keys off GitHub Actions; renamed the terminal editor's Linux package from `vix-tui` to `vix` (providing/replacing/obsoleting `vix-tui` so existing installs upgrade cleanly) (T669a).
 - Added: Rust help also works in a project whose pinned toolchain has no `rust-analyzer`: Vix then uses the one of the `stable` toolchain, says so, and still names the command that installs the matching one (T1101).
 - Changed: while you type, Vix no longer asks rust-analyzer for code lenses and diagnostics again at every key but once you pause, about half the requests in all, and it cancels a request that a newer one replaces (T1100).
 - Fixed: a code lens no longer disappears for a moment, moving the lines below it, each time the language server refreshes it (T1100).

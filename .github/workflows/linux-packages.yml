@@ -19,12 +19,13 @@
 # build leaves that package out, the rest are still uploaded, and the run
 # fails at the end.
 #
-# T669: when the secret VIX_PACKAGES_GPG_KEY is set, the .rpm files are signed
-# with it and the package-repos job then rebuilds the signed apt and dnf
-# repositories (scripts/build-package-repos) and pushes them to the GitHub
-# repository named by the Actions variable VIX_PACKAGES_REPO (served by
-# GitHub Pages), with the token secret VIX_PACKAGES_TOKEN. Without the key
-# that job prints a notice and does nothing.
+# T669: the Debian/Ubuntu APT repository (`vixide/apt`) is published locally
+# with `scripts/cargo-dist-apt` (`make publish-apt`), keeping private GPG keys
+# off GitHub Actions. When the optional secret VIX_PACKAGES_GPG_KEY is set, the
+# .rpm files are signed with it and the package-repos job rebuilds the signed
+# pooled apt/dnf tree (scripts/build-package-repos) and pushes it to
+# VIX_PACKAGES_REPO with VIX_PACKAGES_TOKEN. Without the key that job prints a
+# notice and does nothing.
 
 name: Linux packages
 
@@ -180,26 +181,28 @@ jobs:
           for f in packages/vix-*_amd64.deb; do
             n=${f#packages/}
             n=${n%%_*}
-            [ "$n" = vix-tui ] || guis="$guis $n"
+            [ "$n" = vix ] || [ "$n" = vix-tui ] || guis="$guis $n"
           done
           echo "GUIs to check:$guis"
           gui_ok="for b in$guis; do test -x /usr/bin/\$b; if ldd /usr/bin/\$b | grep 'not found'; then exit 1; fi; done"
           docker run --rm -v "$PWD/packages:/p:ro" debian:12 sh -ec \
-            "apt-get update -qq; apt-get install -y -qq /p/*_amd64.deb >/dev/null; vix --version; $gui_ok"
+            "apt-get update -qq; apt-get install -y -qq /p/*_amd64.deb >/dev/null; vix --version; dpkg -s vix | grep -q '^Provides: vix-tui$'; $gui_ok"
           docker run --rm -v "$PWD/packages:/p:ro" ubuntu:22.04 sh -ec \
-            "apt-get update -qq; apt-get install -y -qq /p/*_amd64.deb >/dev/null; vix --version; $gui_ok"
-          docker run --rm -v "$PWD/packages:/p:ro" fedora:41 sh -ec \
-            "dnf install -y -q /p/*.x86_64.rpm >/dev/null; vix --version; $gui_ok"
-          # The static musl vix-tui (T670): the .rpm runs on RHEL/Rocky 8 and
-          # 9 (older glibc than the other packages need) and the .apk on
-          # Alpine. Skipped when the release has no musl archive.
-          if ls packages/vix-tui-*.apk >/dev/null 2>&1; then
+            "apt-get update -qq; apt-get install -y -qq /p/*_amd64.deb >/dev/null; vix --version; dpkg -s vix | grep -q '^Provides: vix-tui$'; $gui_ok"
+          docker run --rm -v "$PWD/packages:/p:ro" -v "$PWD/packaging/gpg/vix-archive-keyring.asc:/key.asc:ro" fedora:41 sh -ec \
+            "rpm --import /key.asc; dnf install -y -q /p/*.x86_64.rpm >/dev/null; vix --version; $gui_ok"
+          # The static musl vix (T670, from vix-tui's musl archive): the .rpm
+          # runs on RHEL/Rocky 8 and 9 (older glibc than the other packages
+          # need) and the .apk on Alpine. Skipped when the release has no musl
+          # archive. Globs match `vix_<ver>` / `vix-<ver>` so GUIs are excluded.
+          if ls packages/vix_[0-9]*.apk >/dev/null 2>&1; then
             docker run --rm -v "$PWD/packages:/p:ro" alpine:3 sh -ec \
-              "apk add --allow-untrusted /p/vix-tui-*.apk; vix --version"
-            for rocky in 8 9; do
-              docker run --rm -v "$PWD/packages:/p:ro" "rockylinux:$rocky" sh -ec \
-                "dnf install -y -q /p/vix-tui-*.x86_64.rpm >/dev/null; vix --version"
-            done
+              "apk add --allow-untrusted /p/vix_[0-9]*.apk; vix --version"
+            docker run --rm -v "$PWD/packages:/p:ro" -v "$PWD/packaging/gpg/vix-archive-keyring.asc:/key.asc:ro" rockylinux:9 sh -ec \
+              "rpm --import /key.asc; dnf install -y -q /p/vix-[0-9]*.x86_64.rpm >/dev/null; vix --version"
+            # RHEL/Rocky 8 ships RPM 4.14, before Ed25519 OpenPGP support (RPM 4.16+ / EL9+).
+            docker run --rm -v "$PWD/packages:/p:ro" rockylinux:8 sh -ec \
+              "rpm -Uvh --nosignature /p/vix-[0-9]*.x86_64.rpm >/dev/null; vix --version"
           fi
           # --disable-sandbox: pacman's download sandbox needs seccomp, which a
           # container's default profile can refuse.
@@ -216,14 +219,23 @@ jobs:
       - name: Upload to the release
         env:
           TAG: ${{ steps.tag.outputs.tag }}
-        run: gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber packages/*
+        run: |
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber packages/*
+          VERSION="${TAG#v}"
+          for old in $(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'); do
+            case "$old" in
+              "vix-tui_${VERSION}-"*.deb|"vix-tui_${VERSION}-"*.apk|"vix-tui-${VERSION}-"*.rpm|"vix-tui-${VERSION}-"*.pkg.tar.zst)
+                gh release delete-asset "$TAG" "$old" --repo "$GITHUB_REPOSITORY" --yes
+                ;;
+            esac
+          done
       # After the upload, so one failed GUI build does not hold back the rest.
       - name: Every package was built
         env:
           ARCHIVES_RESULT: ${{ needs.gui-archives.result }}
         run: |
           status=0
-          for p in vix-tui vix-gpui vix-egui vix-iced vix-slint vix-bui vix-zgui; do
+          for p in vix vix-gpui vix-egui vix-iced vix-slint vix-bui vix-zgui; do
             for a in amd64 arm64; do
               ls packages/"${p}"_*_"$a".deb >/dev/null 2>&1 || { echo "::error::no $p .deb for $a"; status=1; }
             done
@@ -231,10 +243,10 @@ jobs:
           [ "$ARCHIVES_RESULT" = success ] || { echo "::error::gui-archives: $ARCHIVES_RESULT"; status=1; }
           exit $status
 
-  # T669: the signed apt and dnf repositories (spec/linux-packages, "Package
-  # repositories"). Rebuilt from the packages just uploaded plus the ones
-  # already published (the newest VIX_PACKAGES_KEEP versions of each package,
-  # default 5), then pushed as a single commit to VIX_PACKAGES_REPO.
+  # T669: optional CI builder for the pooled apt/dnf tree (spec/linux-packages,
+  # "Package repositories"). The live APT repository (vixide/apt) is published
+  # locally with scripts/cargo-dist-apt instead, so without VIX_PACKAGES_GPG_KEY
+  # this job intentionally prints a notice and does nothing.
   package-repos:
     needs: linux-packages
     if: ${{ !failure() && !cancelled() && needs.linux-packages.result == 'success' }}
@@ -245,7 +257,7 @@ jobs:
       group: vix-package-repos
       cancel-in-progress: false
     # The release is only read; the packages repository is written with
-    # VIX_PACKAGES_TOKEN, not with this workflow's token.
+    # VIX_PACKAGES_TOKEN, not this workflow's token.
     permissions:
       contents: read
     env:
@@ -254,6 +266,7 @@ jobs:
       HAS_KEY: ${{ secrets.VIX_PACKAGES_GPG_KEY != '' }}
       HAS_TOKEN: ${{ secrets.VIX_PACKAGES_TOKEN != '' }}
       PACKAGES_REPO: ${{ vars.VIX_PACKAGES_REPO }}
+      FINGERPRINT: ${{ vars.VIX_PACKAGES_GPG_FINGERPRINT || '82BF111F447042D14B08AF68D2724C1A0E3153FD' }}
       BASE_URL: ${{ vars.VIX_PACKAGES_URL || 'https://vixide.github.io/packages/' }}
       KEEP: ${{ vars.VIX_PACKAGES_KEEP || '5' }}
     steps:
@@ -261,12 +274,12 @@ jobs:
         id: enabled
         run: |
           if [ "$HAS_KEY" != true ]; then
-            echo "::notice::VIX_PACKAGES_GPG_KEY is not set, so the apt and dnf repositories are not built (spec/linux-packages, \"Package repositories\")."
+            echo "::notice::VIX_PACKAGES_GPG_KEY is not set; APT is published locally via scripts/cargo-dist-apt (spec/linux-packages, \"Package repositories\")."
             echo "run=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          if [ "$HAS_TOKEN" != true ] || [ -z "$PACKAGES_REPO" ]; then
-            echo "::error::VIX_PACKAGES_GPG_KEY is set, but the secret VIX_PACKAGES_TOKEN or the variable VIX_PACKAGES_REPO is not."
+          if [ -z "$PACKAGES_REPO" ] || [ "$HAS_TOKEN" != true ]; then
+            echo "::error::VIX_PACKAGES_GPG_KEY is set, but VIX_PACKAGES_REPO or VIX_PACKAGES_TOKEN is not."
             exit 1
           fi
           echo "run=true" >> "$GITHUB_OUTPUT"
@@ -305,7 +318,8 @@ jobs:
           VIX_PACKAGES_GPG_PASSPHRASE: ${{ secrets.VIX_PACKAGES_GPG_PASSPHRASE }}
         run: |
           python3 scripts/build-package-repos --packages packages --out site \
-            --keep published --keep-versions "$KEEP" --base-url "$BASE_URL"
+            --keep published --keep-versions "$KEEP" --base-url "$BASE_URL" \
+            --fingerprint "$FINGERPRINT"
       - name: Publish
         if: steps.enabled.outputs.run == 'true'
         env:

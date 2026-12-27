@@ -1,0 +1,766 @@
+#!/bin/sh
+# ==============================================================================
+# scripts/cargo-dist-apt - Build or stage Vix .deb packages, then sign and
+# publish a multi-version Debian APT repository to a static Git host.
+#
+# Adapted from cargo-dist-apt for Vix (T669a; spec/linux-packages/index.md):
+# - Publishes flat DEB822 layout (`Suites: ./`, `vix.asc`, `README.md`,
+#   `index.html`, `.nojekyll`, `Packages`, `Packages.gz`, `Release`,
+#   `Release.gpg`, `InRelease`, `*.deb`) to `vixide/apt`
+#   (`https://vixide.github.io/apt`).
+# - Supports Linux natively (`dpkg-scanpackages` and `apt-ftparchive`) and
+#   macOS via a disposable `debian:12` container (`podman` or `docker`), while
+#   keeping GPG signing and `git commit -S` strictly on the host so no private
+#   key enters a container or GitHub Actions secret.
+# - Stages from a fresh `cargo dist build` + `cargo deb --no-build` (default),
+#   from an existing GitHub Release (`--from-release [TAG]`), or from a local
+#   directory (`--from-dir DIR`).
+#
+# USAGE:
+#   scripts/cargo-dist-apt [OPTIONS]
+#   make publish-apt APT_ARGS="--from-release 3.5.1"
+#
+# OPTIONS:
+#   -h, --help            Show this help message, then exit.
+#   --gpg-key-id ID       (Required) GPG key ID, fingerprint, or email used to
+#                         sign Release metadata and export vix.asc
+#                         (default: $GPG_KEY_ID).
+#   --git-org ORG         Git organization or username (default: $GIT_ORG, then
+#                         $GITHUB_ORG, then Cargo.toml's repository field).
+#   --pkg-name NAME       Publish one package only (default: $PKG_NAME; omitted
+#                         means all Linux packages in the workspace).
+#   --tag TAG             Release tag (default: $DIST_TAG, then workspace
+#                         version from Cargo.toml).
+#   --from-release [TAG]  Download .deb files from GitHub Release TAG (or
+#                         workspace version) instead of building locally. If
+#                         `vix_<ver>*.deb` is absent (pre-rename release),
+#                         repackages `vix-tui-*-unknown-linux-gnu.tar.xz` via
+#                         scripts/build-linux-packages.
+#   --from-dir DIR        Copy .deb files from DIR instead of building locally.
+#   --no-push             Build, sign, and commit inside APT_DIR without pushing.
+#   --no-verify-apt       Skip the post-build debian:12 apt-get install check.
+#   --                    End of options.
+#
+# ENVIRONMENT VARIABLES:
+#   GPG_KEY_ID                   Fallback for --gpg-key-id.
+#   GIT_ORG / GITHUB_ORG         Fallback for --git-org.
+#   PKG_NAME                     Fallback for --pkg-name.
+#   DIST_TAG                     Fallback for --tag.
+#   APT_DIR                      Staging Git repository directory
+#                                (default: target/apt).
+#   GIT_HOST                     Git hosting domain (default: from Cargo.toml,
+#                                falling back to github.com).
+#   REPO_URL                     Full Git remote URL (default:
+#                                git@$GIT_HOST:$GIT_ORG/apt.git).
+#   PAGES_URL                    Public URL serving the APT repository
+#                                (default: https://$GIT_ORG.github.io/apt).
+#   VIX_APT_EXPECTED_FINGERPRINT Expected primary GPG fingerprint for vix.asc
+#                                (default: 82BF111F447042D14B08AF68D2724C1A0E3153FD;
+#                                set to "none" to skip for throwaway tests).
+#   VIX_CONTAINER_CLI            Container CLI override (podman or docker).
+#   VIX_GPG_BATCH                Set to 1 to force gpg --batch.
+#   VIX_SKIP_CONTAINER_VERIFY    Set to 1 to skip debian:12 verification.
+#
+# EXIT STATUS:
+#   0 on success, 69 when a prerequisite is missing, nonzero on any other error.
+# ==============================================================================
+
+set -eu
+
+EXIT_UNAVAILABLE=69
+DEBIAN_IMAGE="docker.io/library/debian:12"
+DEFAULT_FINGERPRINT="82BF111F447042D14B08AF68D2724C1A0E3153FD"
+NL='
+'
+
+err() {
+	printf '%s\n' "$*" >&2
+}
+
+die() {
+	err "cargo-dist-apt: $*"
+	exit 1
+}
+
+command_exists() {
+	command -v "$1" >/dev/null 2>&1
+}
+
+cargo_subcommand_exists() {
+	cargo --list | grep -qE "^ +$1( |\$)"
+}
+
+MISSING=""
+
+missing() {
+	MISSING="${MISSING}  - $1: $2${NL}"
+}
+
+require_command() {
+	command_exists "$1" || missing "$1" "$2"
+}
+
+help() {
+	awk 'NR > 2 { if (/^# ===/) exit; sub(/^# ?/, ""); print }' "$0"
+}
+
+detect_container_cli() {
+	if [ -n "${VIX_CONTAINER_CLI:-}" ]; then
+		if command_exists "$VIX_CONTAINER_CLI"; then
+			printf '%s' "$VIX_CONTAINER_CLI"
+			return 0
+		fi
+		return 1
+	fi
+	if command_exists podman; then
+		printf '%s' podman
+		return 0
+	fi
+	if command_exists docker; then
+		printf '%s' docker
+		return 0
+	fi
+	return 1
+}
+
+parse_options() {
+	GPG_KEY_ID="${GPG_KEY_ID:-}"
+	GIT_ORG="${GIT_ORG:-}"
+	PKG_NAME="${PKG_NAME:-}"
+	DIST_TAG="${DIST_TAG:-}"
+	FROM_RELEASE=0
+	RELEASE_TAG=""
+	FROM_DIR=""
+	NO_PUSH=0
+	NO_VERIFY_APT=0
+
+	if [ "${1:-}" = "dist-apt" ]; then
+		shift
+	fi
+
+	while :; do
+		case ${1:-} in
+		--)
+			shift
+			break
+			;;
+		-h | --help)
+			help
+			exit 0
+			;;
+		--gpg-key-id)
+			[ -n "${2:-}" ] || die "The command option --gpg-key-id requires a value"
+			GPG_KEY_ID=$2
+			shift
+			;;
+		--gpg-key-id=?*)
+			GPG_KEY_ID=${1#*=}
+			;;
+		--gpg-key-id=)
+			die "The command option --gpg-key-id requires a value"
+			;;
+		--git-org)
+			[ -n "${2:-}" ] || die "The command option --git-org requires a value"
+			GIT_ORG=$2
+			shift
+			;;
+		--git-org=?*)
+			GIT_ORG=${1#*=}
+			;;
+		--git-org=)
+			die "The command option --git-org requires a value"
+			;;
+		--pkg-name)
+			[ -n "${2:-}" ] || die "The command option --pkg-name requires a value"
+			PKG_NAME=$2
+			shift
+			;;
+		--pkg-name=?*)
+			PKG_NAME=${1#*=}
+			;;
+		--pkg-name=)
+			die "The command option --pkg-name requires a value"
+			;;
+		--tag)
+			[ -n "${2:-}" ] || die "The command option --tag requires a value"
+			DIST_TAG=$2
+			shift
+			;;
+		--tag=?*)
+			DIST_TAG=${1#*=}
+			;;
+		--tag=)
+			die "The command option --tag requires a value"
+			;;
+		--from-release)
+			FROM_RELEASE=1
+			if [ -n "${2:-}" ]; then
+				case $2 in
+				-*) ;;
+				*)
+					RELEASE_TAG=$2
+					shift
+					;;
+				esac
+			fi
+			;;
+		--from-release=?*)
+			FROM_RELEASE=1
+			RELEASE_TAG=${1#*=}
+			;;
+		--from-release=)
+			die "The command option --from-release requires a value"
+			;;
+		--from-dir)
+			[ -n "${2:-}" ] || die "The command option --from-dir requires a value"
+			FROM_DIR=$2
+			shift
+			;;
+		--from-dir=?*)
+			FROM_DIR=${1#*=}
+			;;
+		--from-dir=)
+			die "The command option --from-dir requires a value"
+			;;
+		--no-push)
+			NO_PUSH=1
+			;;
+		--no-verify-apt)
+			NO_VERIFY_APT=1
+			;;
+		-?*)
+			die "The command line option is unknown: $1"
+			;;
+		*)
+			break
+			;;
+		esac
+		shift
+	done
+
+	[ $# -eq 0 ] || die "Unexpected argument: $1"
+	if [ "$FROM_RELEASE" -eq 1 ] && [ -n "$FROM_DIR" ]; then
+		die "--from-release and --from-dir cannot be used together"
+	fi
+}
+
+preflight() {
+	[ -f Cargo.toml ] || missing Cargo.toml "run from the root of a Rust project"
+	[ -f Cargo.lock ] || missing Cargo.lock "run cargo generate-lockfile"
+
+	require_command git "install git"
+	require_command gzip "install gzip"
+	require_command gpg "install gnupg"
+
+	if [ "$FROM_RELEASE" -eq 1 ]; then
+		require_command gh "install GitHub CLI (https://cli.github.com/)"
+		require_command python3 "install python3"
+	elif [ -n "$FROM_DIR" ]; then
+		[ -d "$FROM_DIR" ] || missing "$FROM_DIR" "--from-dir directory does not exist"
+	else
+		require_command cargo "see https://rustup.rs"
+		require_command rustc "see https://rustup.rs"
+		require_command jq "install jq"
+		require_command dpkg-deb "install dpkg"
+		if command_exists cargo; then
+			cargo_subcommand_exists dist || missing cargo-dist "cargo install cargo-dist --locked"
+			cargo_subcommand_exists deb || missing cargo-deb "cargo install cargo-deb --locked"
+			cargo_subcommand_exists zigbuild || missing cargo-zigbuild "cargo install cargo-zigbuild --locked"
+		fi
+		command_exists "${CARGO_ZIGBUILD_ZIG_PATH:-zig}" ||
+			python3 -m ziglang version >/dev/null 2>&1 ||
+			missing zig "see https://ziglang.org/download/"
+		if command_exists rustc; then
+			case "$(rustc --print sysroot)" in
+			*/toolchains/*) ;;
+			*)
+				for target in x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu; do
+					[ -d "$(rustc --print target-libdir --target "$target")" ] ||
+						missing "Rust std for $target" \
+							"$(command -v rustc) lacks it; put rustup's ~/.cargo/bin first on PATH"
+				done
+				;;
+			esac
+		fi
+	fi
+
+	HAS_NATIVE_APT=0
+	if command_exists dpkg-scanpackages && command_exists apt-ftparchive; then
+		HAS_NATIVE_APT=1
+	elif ! CONTAINER_CLI="$(detect_container_cli)"; then
+		missing "dpkg-scanpackages/apt-ftparchive or podman/docker" \
+			"install dpkg-dev and apt-utils (Linux), or podman/docker (macOS)"
+	fi
+
+	if [ -n "$GPG_KEY_ID" ] && command_exists gpg; then
+		gpg --list-secret-keys "$GPG_KEY_ID" >/dev/null 2>&1 ||
+			missing "GPG secret key $GPG_KEY_ID" "see gpg --list-secret-keys"
+	fi
+
+	if [ -n "$MISSING" ]; then
+		err "Missing dependencies:${NL}${MISSING%"$NL"}"
+		exit "$EXIT_UNAVAILABLE"
+	fi
+}
+
+workspace_field() {
+	key=$1
+	awk -v k="$key" '
+		/^\[workspace\.package\]/ { in_ws = 1; next }
+		/^\[/ { in_ws = 0 }
+		in_ws && $0 ~ "^[[:space:]]*" k "[[:space:]]*=" {
+			sub(/^[^=]*=[[:space:]]*"/, "")
+			sub(/".*$/, "")
+			print
+			exit
+		}
+	' Cargo.toml
+}
+
+cargo_dist() {
+	if [ -n "$DIST_TAG" ]; then
+		cargo dist "$@" --tag="$DIST_TAG"
+	else
+		cargo dist "$@"
+	fi
+}
+
+resolve_config() {
+	[ -n "$GPG_KEY_ID" ] || die "Missing GPG key ID; pass --gpg-key-id or set GPG_KEY_ID"
+
+	ws_repo="$(workspace_field repository)"
+	ws_ver="$(workspace_field version)"
+	default_host="$(printf '%s\n' "$ws_repo" | sed -nE 's#^(https?://|ssh://git@|git@)([^/:]+)[:/].*#\2#p')"
+	default_org="$(printf '%s\n' "$ws_repo" | sed -nE 's#^(https?://|ssh://git@|git@)[^/:]+[:/]([^/]+)/.*#\2#p')"
+
+	GIT_HOST="${GIT_HOST:-${default_host:-github.com}}"
+	GIT_ORG="${GIT_ORG:-${GITHUB_ORG:-$default_org}}"
+	[ -n "$GIT_ORG" ] || die "Could not detect GIT_ORG; pass --git-org or set GIT_ORG"
+
+	if [ "$FROM_RELEASE" -eq 1 ]; then
+		if [ -n "$RELEASE_TAG" ]; then
+			DIST_TAG="$RELEASE_TAG"
+		elif [ -z "$DIST_TAG" ]; then
+			DIST_TAG="$ws_ver"
+		fi
+		PKG_VERSION="${DIST_TAG#v}"
+	elif [ -n "$DIST_TAG" ]; then
+		PKG_VERSION="${DIST_TAG#v}"
+	else
+		PKG_VERSION="$ws_ver"
+	fi
+	[ -n "$PKG_VERSION" ] || die "Could not detect package version; pass --tag"
+
+	REPO_URL="${REPO_URL:-git@${GIT_HOST}:${GIT_ORG}/apt.git}"
+	if [ -z "${PAGES_URL:-}" ] && [ "$GIT_HOST" != "github.com" ]; then
+		err "Warning: PAGES_URL is unset, so assuming GitHub Pages, not $GIT_HOST"
+	fi
+	PAGES_URL="${PAGES_URL:-https://${GIT_ORG}.github.io/apt}"
+	PAGES_URL="${PAGES_URL%/}"
+
+	APT_DIR="${APT_DIR:-target/apt}"
+	[ ! -e "$APT_DIR/Cargo.toml" ] ||
+		die "APT_DIR must not be a Rust project directory: $APT_DIR"
+
+	if [ -z "${VIX_APT_EXPECTED_FINGERPRINT+x}" ]; then
+		EXPECTED_FPR="$DEFAULT_FINGERPRINT"
+	else
+		EXPECTED_FPR="$VIX_APT_EXPECTED_FINGERPRINT"
+	fi
+}
+
+stage_from_dir() {
+	src="$FROM_DIR"
+	has_vix=0
+	for deb in "$src"/vix_*.deb; do
+		if [ -e "$deb" ]; then
+			has_vix=1
+			break
+		fi
+	done
+	copied=0
+	for deb in "$src"/*.deb; do
+		[ -e "$deb" ] || continue
+		base="$(basename "$deb")"
+		if [ "$has_vix" -eq 1 ]; then
+			case $base in
+			vix-tui_*.deb) continue ;;
+			esac
+		fi
+		if [ -n "$PKG_NAME" ]; then
+			want="$PKG_NAME"
+			[ "$want" = "vix-tui" ] && want="vix"
+			case $base in
+			"${want}"_*.deb) ;;
+			*) continue ;;
+			esac
+		fi
+		cp "$deb" "$APT_DIR/$base"
+		copied=$((copied + 1))
+	done
+	[ "$copied" -gt 0 ] || die "No matching .deb files found in $src"
+}
+
+stage_from_release() {
+	tmp="$(mktemp -d)"
+	trap 'rm -rf "$tmp"' EXIT
+	mkdir -p "$tmp/debs" "$tmp/archives" "$tmp/rebuilt"
+	gh release download "$DIST_TAG" --repo "${GIT_ORG}/vix" --dir "$tmp/debs" --pattern '*.deb' ||
+		die "Failed to download .deb assets for release $DIST_TAG from ${GIT_ORG}/vix"
+
+	has_vix=0
+	for deb in "$tmp/debs"/vix_*.deb; do
+		if [ -e "$deb" ]; then
+			has_vix=1
+			break
+		fi
+	done
+
+	# Pre-rename releases (such as 3.5.1 before re-packaging) shipped
+	# `vix-tui_<ver>*.deb` instead of `vix_<ver>*.deb`. Repackage the release's
+	# own Linux archives into `vix_<ver>-1_{amd64,arm64}.deb` with nfpm.
+	if [ "$has_vix" -eq 0 ]; then
+		if [ -z "$PKG_NAME" ] || [ "$PKG_NAME" = "vix" ] || [ "$PKG_NAME" = "vix-tui" ]; then
+			printf '%s\n' "cargo-dist-apt: release $DIST_TAG has no vix_*.deb; repackaging vix from release archives"
+			gh release download "$DIST_TAG" --repo "${GIT_ORG}/vix" --dir "$tmp/archives" \
+				--pattern 'vix-tui-x86_64-unknown-linux-gnu.tar.xz' \
+				--pattern 'vix-tui-aarch64-unknown-linux-gnu.tar.xz' ||
+				die "Failed to download vix-tui Linux archives for release $DIST_TAG"
+			python3 scripts/build-linux-packages \
+				--version "$PKG_VERSION" \
+				--archives "$tmp/archives" \
+				--out "$tmp/rebuilt" \
+				--packages vix
+			for deb in "$tmp/rebuilt"/vix_*.deb; do
+				[ -e "$deb" ] || continue
+				cp "$deb" "$tmp/debs/$(basename "$deb")"
+			done
+		fi
+	fi
+
+	FROM_DIR="$tmp/debs"
+	stage_from_dir
+	rm -rf "$tmp"
+	trap - EXIT
+}
+
+build_packages() {
+	plan="$(cargo_dist plan --output-format=json)"
+	if [ -n "$PKG_NAME" ]; then
+		apps="$PKG_NAME"
+		[ "$apps" = "vix" ] && apps="vix-tui"
+	else
+		apps="$(printf '%s\n' "$plan" | jq -r '.releases[].app_name')"
+		[ -n "$apps" ] || die "cargo dist plan reports no apps to release"
+	fi
+
+	# Update PKG_VERSION from the plan when an explicit tag wasn't passed.
+	first_app="$(printf '%s\n' "$apps" | head -n 1)"
+	plan_ver="$(printf '%s\n' "$plan" | jq -r --arg name "$first_app" '.releases[] | select(.app_name == $name) | .app_version')"
+	if [ -n "$plan_ver" ]; then
+		PKG_VERSION="$plan_ver"
+	fi
+
+	cargo_dist build \
+		--artifacts=local \
+		--target=x86_64-unknown-linux-gnu \
+		--target=aarch64-unknown-linux-gnu
+
+	printf '%s\n' "$apps" | while IFS= read -r app; do
+		[ -n "$app" ] || continue
+		out_pkg="$app"
+		[ "$app" = "vix-tui" ] && out_pkg="vix"
+		for pair in x86_64-unknown-linux-gnu:amd64 aarch64-unknown-linux-gnu:arm64; do
+			triple="${pair%:*}"
+			arch="${pair#*:}"
+			deb="$APT_DIR/${out_pkg}_${PKG_VERSION}_${arch}.deb"
+			cargo deb \
+				--no-build \
+				--no-strip \
+				--profile dist \
+				--package "$app" \
+				--target "$triple" \
+				--output "$deb"
+		done
+	done
+}
+
+verify_deb_files() {
+	for deb in ./*.deb; do
+		[ ! -e "$deb" ] || return 0
+	done
+	die "No .deb files found in $APT_DIR"
+}
+
+restore_git_history() {
+	if [ ! -d .git ]; then
+		git init -b main
+	else
+		git checkout -B main
+	fi
+
+	if git remote get-url origin >/dev/null 2>&1; then
+		git remote set-url origin "$REPO_URL"
+	else
+		git remote add origin "$REPO_URL"
+	fi
+
+	status=0
+	git ls-remote --exit-code --heads origin main >/dev/null || status=$?
+	case $status in
+	0) ;;
+	2) return 0 ;;
+	*) die "Cannot read $REPO_URL; check that it exists and you have access" ;;
+	esac
+
+	has_vix=0
+	for deb in ./vix_*.deb; do
+		if [ -e "$deb" ]; then
+			has_vix=1
+			break
+		fi
+	done
+
+	git fetch origin main
+	git reset --soft origin/main
+
+	git ls-tree -r --name-only origin/main | while IFS= read -r deb; do
+		case $deb in
+		vix-tui_*.deb)
+			[ "$has_vix" -eq 1 ] && continue
+			[ -e "$deb" ] || git checkout origin/main -- "$deb"
+			;;
+		*.deb)
+			[ -e "$deb" ] || git checkout origin/main -- "$deb"
+			;;
+		esac
+	done
+
+	git reset
+}
+
+generate_docs() {
+	: > .nojekyll
+	gpg --armor --export "$GPG_KEY_ID" > vix.asc
+	[ -s vix.asc ] || die "Failed to export public key for $GPG_KEY_ID"
+
+	tmp_gpg="$(mktemp -d)"
+	chmod 700 "$tmp_gpg"
+	fpr_display="$(GNUPGHOME="$tmp_gpg" gpg --homedir "$tmp_gpg" --batch --no-tty --with-colons --show-keys vix.asc \
+		| awk -F: '$1 == "fpr" { print toupper($10); exit }')"
+	rm -rf "$tmp_gpg"
+
+	want_fpr="$(printf '%s' "$EXPECTED_FPR" | tr -d ' ' | tr '[:lower:]' '[:upper:]')"
+	if [ -n "$want_fpr" ] && [ "$want_fpr" != "NONE" ]; then
+		[ "$fpr_display" = "$want_fpr" ] ||
+			die "Exported GPG key fingerprint ${fpr_display:-none} does not match expected $want_fpr"
+	fi
+
+	deb_list_md=""
+	deb_list_html=""
+	for deb in ./*.deb; do
+		[ -e "$deb" ] || continue
+		fname="${deb#./}"
+		deb_list_md="${deb_list_md}- [${fname}](${PAGES_URL}/${fname})${NL}"
+		deb_list_html="${deb_list_html}<li><a href=\"${fname}\">${fname}</a></li>${NL}"
+	done
+
+	cat > README.md <<EOF
+# Vix APT Repository
+
+Official Debian/Ubuntu APT repository for **Vix** (latest: \`${PKG_VERSION}\`).
+
+Signing key fingerprint: \`${fpr_display}\`
+
+## Installation
+
+\`\`\`sh
+sudo install -d -m 0755 /etc/apt/keyrings
+curl -fsSL ${PAGES_URL}/vix.asc | sudo tee /etc/apt/keyrings/vix.asc >/dev/null
+sudo chmod 644 /etc/apt/keyrings/vix.asc
+
+cat <<'SOURCES' | sudo tee /etc/apt/sources.list.d/vix.sources >/dev/null
+Types: deb
+URIs: ${PAGES_URL}
+Suites: ./
+Signed-By: /etc/apt/keyrings/vix.asc
+SOURCES
+
+sudo apt update
+sudo apt install vix
+\`\`\`
+
+Desktop GUIs available in the same repository: \`vix-gpui\`, \`vix-egui\`,
+\`vix-iced\`, \`vix-slint\`, \`vix-bui\`, and \`vix-zgui\`.
+
+\`vix\` replaces \`vix-tui\`: \`sudo apt install vix-tui\` resolves to \`vix\`,
+and upgrading replaces an existing \`vix-tui\` installation cleanly.
+
+## Available Packages
+
+${deb_list_md}
+EOF
+
+	cat > index.html <<EOF
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vix APT Repository</title>
+<style>
+body { font-family: system-ui, -apple-system, sans-serif; max-width: 760px; margin: 2.5rem auto; padding: 0 1rem; line-height: 1.6; color: #1f2328; }
+pre { background: #f6f8fa; padding: 1rem; border-radius: 6px; overflow-x: auto; font-size: 0.9rem; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+h1, h2 { border-bottom: 1px solid #d0d7de; padding-bottom: 0.3rem; }
+</style>
+</head>
+<body>
+<h1>Vix APT Repository</h1>
+<p>Latest release: <strong>${PKG_VERSION}</strong> &middot; <a href="vix.asc">Download GPG Public Key</a></p>
+<p>Signing key fingerprint: <code>${fpr_display}</code></p>
+
+<h2>Quick Install (Debian / Ubuntu)</h2>
+<pre><code>sudo install -d -m 0755 /etc/apt/keyrings
+curl -fsSL ${PAGES_URL}/vix.asc | sudo tee /etc/apt/keyrings/vix.asc &gt;/dev/null
+sudo chmod 644 /etc/apt/keyrings/vix.asc
+
+cat &lt;&lt;'SOURCES' | sudo tee /etc/apt/sources.list.d/vix.sources &gt;/dev/null
+Types: deb
+URIs: ${PAGES_URL}
+Suites: ./
+Signed-By: /etc/apt/keyrings/vix.asc
+SOURCES
+
+sudo apt update
+sudo apt install vix</code></pre>
+
+<p>Desktop GUIs in the same repository: <code>vix-gpui</code>, <code>vix-egui</code>, <code>vix-iced</code>, <code>vix-slint</code>, <code>vix-bui</code>, and <code>vix-zgui</code>.</p>
+
+<h2>Available Packages</h2>
+<ul>
+${deb_list_html}</ul>
+</body>
+</html>
+EOF
+}
+
+generate_apt_metadata() {
+	rm -f Release Release.gpg InRelease Packages Packages.gz Release.tmp
+	apt_dir_abs="$(pwd)"
+
+	if [ "$HAS_NATIVE_APT" -eq 1 ]; then
+		dpkg-scanpackages --multiversion . /dev/null > Packages
+		gzip -9cn Packages > Packages.gz
+		apt-ftparchive \
+			-o "APT::FTPArchive::Release::Origin=${GIT_ORG}" \
+			-o "APT::FTPArchive::Release::Label=${GIT_ORG}" \
+			-o "APT::FTPArchive::Release::Suite=stable" \
+			-o "APT::FTPArchive::Release::Codename=stable" \
+			-o "APT::FTPArchive::Release::Architectures=amd64 arm64" \
+			-o "APT::FTPArchive::Release::Components=main" \
+			release . > Release.tmp
+		mv Release.tmp Release
+	else
+		"$CONTAINER_CLI" run --rm \
+			-v "$apt_dir_abs:/apt" \
+			-w /apt \
+			-e "GIT_ORG=$GIT_ORG" \
+			"$DEBIAN_IMAGE" \
+			sh -ec '
+				apt-get update -qq
+				DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends dpkg-dev apt-utils >/dev/null
+				dpkg-scanpackages --multiversion . /dev/null > Packages
+				gzip -9cn Packages > Packages.gz
+				apt-ftparchive \
+					-o "APT::FTPArchive::Release::Origin=${GIT_ORG}" \
+					-o "APT::FTPArchive::Release::Label=${GIT_ORG}" \
+					-o "APT::FTPArchive::Release::Suite=stable" \
+					-o "APT::FTPArchive::Release::Codename=stable" \
+					-o "APT::FTPArchive::Release::Architectures=amd64 arm64" \
+					-o "APT::FTPArchive::Release::Components=main" \
+					release . > Release.tmp
+				mv Release.tmp Release
+			'
+	fi
+
+	# Keep GPG signing strictly on the host.
+	if [ -t 0 ] && [ -z "${GPG_TTY:-}" ] && command_exists tty; then
+		GPG_TTY="$(tty || true)"
+		export GPG_TTY
+	fi
+	if [ ! -t 0 ] || [ "${VIX_GPG_BATCH:-0}" = "1" ]; then
+		gpg --batch --yes --default-key "$GPG_KEY_ID" -abs -o Release.gpg Release
+		gpg --batch --yes --default-key "$GPG_KEY_ID" --clearsign -o InRelease Release
+	else
+		gpg --yes --default-key "$GPG_KEY_ID" -abs -o Release.gpg Release
+		gpg --yes --default-key "$GPG_KEY_ID" --clearsign -o InRelease Release
+	fi
+}
+
+verify_apt_repo() {
+	if [ "$NO_VERIFY_APT" -eq 1 ] || [ "${VIX_SKIP_CONTAINER_VERIFY:-0}" = "1" ]; then
+		return 0
+	fi
+	if ! cli="$(detect_container_cli)"; then
+		return 0
+	fi
+	apt_dir_abs="$(pwd)"
+	"$cli" run --rm -v "$apt_dir_abs:/repo:ro" "$DEBIAN_IMAGE" sh -ec '
+		arch=$(dpkg --print-architecture)
+		install -d -m 0755 /etc/apt/keyrings
+		cp /repo/vix.asc /etc/apt/keyrings/vix.asc
+		chmod 644 /etc/apt/keyrings/vix.asc
+		printf "Types: deb\nURIs: file:///repo\nSuites: ./\nSigned-By: /etc/apt/keyrings/vix.asc\n" >/etc/apt/sources.list.d/vix.sources
+		apt-get update -qq -o Dir::Etc::sourcelist=/dev/null
+		if ls "/repo"/vix_*_"${arch}".deb >/dev/null 2>&1; then
+			apt-get install -y -qq --no-install-recommends vix >/dev/null
+			vix --version
+			apt-get install -y -qq --no-install-recommends vix-tui >/dev/null
+		fi
+	'
+}
+
+publish_git_repo() {
+	git add \
+		.nojekyll \
+		README.md \
+		index.html \
+		vix.asc \
+		Packages \
+		Packages.gz \
+		Release \
+		InRelease \
+		Release.gpg \
+		./*.deb
+
+	git commit -S -m "Publish vix ${PKG_VERSION} APT repository (amd64, arm64)"
+	if [ "$NO_PUSH" -eq 0 ]; then
+		git push -u origin main
+	fi
+}
+
+main() {
+	parse_options "$@"
+	preflight
+	resolve_config
+	mkdir -p "$APT_DIR"
+
+	if [ "$FROM_RELEASE" -eq 1 ]; then
+		stage_from_release
+	elif [ -n "$FROM_DIR" ]; then
+		stage_from_dir
+	else
+		build_packages
+	fi
+
+	cd "$APT_DIR"
+	verify_deb_files
+	restore_git_history
+	generate_docs
+	generate_apt_metadata
+	verify_apt_repo
+	publish_git_repo
+}
+
+main "$@"

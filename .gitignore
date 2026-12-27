@@ -8,6 +8,8 @@ target.par-doc/
 target.semver/
 # scripts/check-gui, when CARGO_TARGET_DIR is set (T974)
 target.gui/
+# scripts/check-fuzz, when CARGO_TARGET_DIR is set (T1079)
+target.fuzz/
 **/*.rs.bk
 *.pdb
 

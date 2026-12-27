@@ -98,15 +98,22 @@ On Windows, use PowerShell:
 powershell -ExecutionPolicy Bypass -c "irm https://github.com/vixide/vix/releases/latest/download/vix-tui-installer.ps1 | iex"
 ```
 
-On Linux, every release also has `.deb`, `.rpm` and Arch packages of
-`vix-tui` and six of the desktop GUIs (all but `vix-gtk4`) for x86_64 and
-aarch64, for glibc 2.35 or newer. Download yours from the
-[latest release](https://github.com/vixide/vix/releases/latest), then for
-example:
+On Linux, install `vix` (replacing `vix-tui`) and six of the desktop GUIs
+(all but `vix-gtk4`) from the signed APT repository at
+`https://vixide.github.io/apt` (GPG key fingerprint
+`82BF111F447042D14B08AF68D2724C1A0E3153FD`; setup in
+[Linux package repositories](https://github.com/vixide/vix/blob/main/docs/linux-repositories/index.md)):
 
 ```sh
-sudo apt install ./vix-tui_*_amd64.deb      # Debian, Ubuntu
-sudo dnf install ./vix-tui-*.x86_64.rpm     # Fedora, RHEL, Rocky
+sudo apt install vix       # Debian, Ubuntu (after adding vix.sources)
+```
+
+Or download a single `.deb`, `.rpm` or Arch package from the
+[latest release](https://github.com/vixide/vix/releases/latest), for example:
+
+```sh
+sudo apt install ./vix_*_amd64.deb      # Debian, Ubuntu
+sudo dnf install ./vix-*.x86_64.rpm     # Fedora, RHEL, Rocky
 ```
 
 `cargo binstall vix` is not supported: binstall the per-program crates

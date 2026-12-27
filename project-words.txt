@@ -992,8 +992,11 @@ GNUPGHOME
 gpgcheck
 gpgkey
 gpgv
+multiversion
 nojekyll
+nosignature
 repomd
+scanpackages
 zstd
 zeroized
 ZDOTDIR

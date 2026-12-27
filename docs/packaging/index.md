@@ -85,15 +85,33 @@ curl -L https://github.com/vixide/vix/releases/latest/download/vix-tui-$(uname -
 
 ### 5. Linux Packages
 
-**Status**: ✅ Published (built but distribution varies)
+**Status**: ✅ Published
+
+**Install from the signed APT repository** (Ed25519 GPG key fingerprint
+`82BF111F447042D14B08AF68D2724C1A0E3153FD`, see
+[Linux package repositories](../linux-repositories/index.md)):
+
+```sh
+# Debian / Ubuntu (apt)
+sudo install -d -m 0755 /etc/apt/keyrings
+curl -fsSL https://vixide.github.io/apt/vix.asc | sudo tee /etc/apt/keyrings/vix.asc >/dev/null
+sudo chmod 644 /etc/apt/keyrings/vix.asc
+
+cat <<'SOURCES' | sudo tee /etc/apt/sources.list.d/vix.sources >/dev/null
+Types: deb
+URIs: https://vixide.github.io/apt
+Suites: ./
+Signed-By: /etc/apt/keyrings/vix.asc
+SOURCES
+
+sudo apt update && sudo apt install vix
+```
 
 **Formats:**
-- `.deb` (Debian/Ubuntu) - x86_64, aarch64
-- `.rpm` (Fedora/RHEL) - x86_64, aarch64
+- `.deb` (Debian/Ubuntu) - x86_64, aarch64 (`vix`, replacing `vix-tui`, and six desktop GUIs)
+- `.rpm` (Fedora/RHEL) - x86_64, aarch64 (signed with GPG key `82BF111F447042D14B08AF68D2724C1A0E3153FD`)
 - Alpine `.apk` - x86_64 (static musl build)
-
-**Note:** These are built and attached to releases but may not be in official
-repositories yet.
+- Arch `.pkg.tar.zst` - x86_64, aarch64
 
 ---
 

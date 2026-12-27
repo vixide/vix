@@ -274,3 +274,14 @@ lint-markdown:
 .PHONY: publish-github-pages
 publish-github-pages:
 	bin/publish-github-pages
+
+# Default Ed25519 GPG key fingerprint for signing the Debian/Ubuntu APT repo.
+GPG_KEY_ID ?= 82BF111F447042D14B08AF68D2724C1A0E3153FD
+
+##
+# make publish-apt: Build or stage Vix .deb packages and sign + publish the
+# multi-version Debian APT repository to vixide/apt (spec/linux-packages/).
+##
+.PHONY: publish-apt
+publish-apt:
+	GPG_KEY_ID="$(GPG_KEY_ID)" sh scripts/cargo-dist-apt $(APT_ARGS)

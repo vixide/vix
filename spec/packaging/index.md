@@ -58,6 +58,12 @@ keeps three kinds of evidence apart:
 - **Registry integrity and provenance.** Homebrew's formula SHA-256, npm's
   registry signatures and (only for versions published through OIDC)
   provenance, and crates.io's index checksums.
+- **Signed APT repository (`vixide/apt`).** `InRelease`, `Release.gpg`,
+  `Packages`, `Packages.gz`, and `vix.asc` at `https://vixide.github.io/apt`
+  (flat DEB822 `Suites: ./`, published locally via `scripts/cargo-dist-apt`),
+  signed with Ed25519 GPG key `82BF111F447042D14B08AF68D2724C1A0E3153FD`
+  and checked against
+  [`packaging/gpg/vix-archive-keyring.asc`](../../packaging/gpg/vix-archive-keyring.asc).
 
 SBOMs are listed as dependency evidence, not as integrity material. The
 page's table gives each route's artifact, signer, trust source and command,

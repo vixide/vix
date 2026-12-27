@@ -33,7 +33,8 @@ stands behind the file.
 | Locally signed release (2.0.0 only) | the archives, `SHA256SUMS`, `SHA256SUMS.sig` | the maintainer's SSH key, namespace `vix-release` | an allowed-signers file from the maintainer (not published yet) | `scripts/verify-release DIR --allowed-signers FILE --require-signature` | 2.0.0 `vix-tui-aarch64-apple-darwin.tar.xz`: good signature, OK |
 | Shell and PowerShell installers | `vix-tui-installer.sh`, `vix-tui-installer.ps1` | none | **none**: no checksum on the release lists them | none for the script itself; the shell installer checks the archive it downloads against the SHA-256 written into it | 3.1.0: not covered, `scripts/verify-release` refuses them; the `.sh` holds the same archive SHA-256 as `sha256.sum`. 3.5.0: the same, but the `.sh` is attested; 3.5.1 `vix-egui-installer.sh`: attested |
 | Windows MSI | `vix-tui-<target>.msi` | none (no Authenticode signature) | the GitHub Release page | `Get-FileHash` against `<msi>.sha256`; `scripts/verify-release DIR` | 3.1.0 and 3.5.0 `vix-tui-x86_64-pc-windows-msvc.msi`: OK; 3.5.0 also attested |
-| Linux packages | `.deb`, `.rpm`, `.apk`, `.pkg.tar.zst` | none (no package signature) | the GitHub Release page | `sha256sum -c --ignore-missing linux-packages.sha256` | 3.1.0 `vix-tui_3.1.0-1_amd64.deb` and its 3.5.0 successor: OK, not attested. 3.5.1 `vix-bui_3.5.1-1_amd64.deb` and `vix-bui-3.5.1-1.aarch64.rpm`: OK, attested |
+| Linux packages | `.deb`, `.rpm`, `.apk`, `.pkg.tar.zst` | `.rpm` signed by GPG key `82BF111F447042D14B08AF68D2724C1A0E3153FD`; others unsigned | the GitHub Release page (and [`packaging/gpg/vix-archive-keyring.asc`](../../packaging/gpg/vix-archive-keyring.asc) for `.rpm`) | `sha256sum -c --ignore-missing linux-packages.sha256` | 3.1.0 `vix-tui_3.1.0-1_amd64.deb` and its 3.5.0 successor: OK, not attested. 3.5.1 `vix-bui_3.5.1-1_amd64.deb` and `vix-bui-3.5.1-1.aarch64.rpm`: OK, attested |
+| APT repository | `https://vixide.github.io/apt` (`InRelease`, `Release.gpg`, `Packages`, `Packages.gz`, `vix.asc`) | GPG key `82BF111F447042D14B08AF68D2724C1A0E3153FD` | [`packaging/gpg/vix-archive-keyring.asc`](../../packaging/gpg/vix-archive-keyring.asc) | `gpg --show-keys --with-fingerprint vix.asc` and `gpg --dearmor < vix.asc > k.gpg && gpgv --keyring ./k.gpg InRelease` | Published via `scripts/cargo-dist-apt` (T669a) |
 | Desktop app bundles and AppImages | `<app>-<target>.app.zip`, `<app>-<arch>.AppImage` | ad-hoc code signature on the `.app` (not notarized); none on the AppImage | the GitHub Release page | `scripts/verify-release DIR` (each has its `.sha256`) | 3.1.0 `vix-egui-universal-apple-darwin.app.zip`: OK. 3.5.1 `vix-bui-aarch64-apple-darwin.app.zip` and `vix-bui-aarch64.AppImage`: attested |
 | Minimal build | `vix-minimal-<target>.tar.gz` | none | the GitHub Release page | `sha256sum -c <archive>.sha256` | 3.5.0 `vix-minimal-x86_64-unknown-linux-musl.tar.gz`: OK, not attested; 3.5.1 `vix-minimal-aarch64-apple-darwin.tar.gz`: OK, attested; **not on 2.1.0 or 3.1.0** |
 | Homebrew | formula `vix`, a cask per desktop app | none | the `vixide/homebrew-tap` repository | `brew fetch --formula vixide/tap/vix`, then compare with `sha256.sum` | 3.1.0 formula: its `aarch64-apple-darwin` SHA-256 equals `sha256.sum`'s (read from the tap) |
@@ -157,20 +158,46 @@ route below also gives the plain command, for a machine without the script.
 
 ## Linux packages
 
-- **Files:** `.deb`, `.rpm`, `.apk` and `.pkg.tar.zst` of `vix-tui` and the GUIs
-  (`vix-bui` and `vix-zgui` built by the same workflow, the rest from the
-  release's archives)
-  ([`spec/linux-packages`](../../spec/linux-packages/index.md)). They carry no
-  package signature: the `.apk` needs `--allow-untrusted`, and there is no apt or
-  dnf repository key.
+- **Files:** `.deb`, `.rpm`, `.apk` and `.pkg.tar.zst` of `vix` (replacing
+  `vix-tui` from T669) and the GUIs (`vix-bui` and `vix-zgui` built by the
+  same workflow, the rest from the release's archives)
+  ([`spec/linux-packages`](../../spec/linux-packages/index.md)). `.rpm`
+  packages are signed with Ed25519 GPG key
+  `82BF111F447042D14B08AF68D2724C1A0E3153FD`; `.deb` files are authenticated
+  by the signed APT `Release` file below; `.apk` and `.pkg.tar.zst` carry no
+  package signature (`.apk` needs `--allow-untrusted`).
 - **Material:** `linux-packages.sha256`, written by the same job after its
-  install tests.
+  install tests, and the public GPG key at
+  [`packaging/gpg/vix-archive-keyring.asc`](../../packaging/gpg/vix-archive-keyring.asc).
 - **Command:** `sha256sum -c --ignore-missing linux-packages.sha256`.
 - **Expected:** `OK` for each package you downloaded.
 - **Evidence:** before uploading, the job installs the packages on Debian 12,
   Ubuntu 22.04, Fedora 41 and Arch (and the static ones on Alpine and Rocky
   8 and 9) and runs `vix --version` there; `scripts/test-build-linux-packages`
   tests which build each package takes.
+
+## APT repository
+
+- **Location:** `https://vixide.github.io/apt` (served by GitHub Pages
+  from `vixide/apt`, flat DEB822 `Suites: ./`; setup in
+  [Linux package repositories](../linux-repositories/index.md)).
+- **Material:** `vix.asc` (armored public key),
+  matching [`packaging/gpg/vix-archive-keyring.asc`](../../packaging/gpg/vix-archive-keyring.asc)
+  with fingerprint `82BF111F447042D14B08AF68D2724C1A0E3153FD`.
+- **Commands:**
+
+  ```sh
+  gpg --show-keys --with-fingerprint vix.asc
+  gpg --dearmor < vix.asc > vix-keyring.gpg
+  gpgv --keyring ./vix-keyring.gpg InRelease
+  gpgv --keyring ./vix-keyring.gpg Release.gpg Release
+  ```
+
+- **Expected:** fingerprint `82BF111F447042D14B08AF68D2724C1A0E3153FD` and
+  `Good signature` from `gpgv` on `InRelease` and `Release.gpg`. `apt`
+  verifies `InRelease` automatically through
+  `Signed-By: /etc/apt/keyrings/vix.asc`. A hosted DNF/YUM repository is not
+  published yet (T669).
 
 ## Minimal build
 

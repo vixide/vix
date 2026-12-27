@@ -1,0 +1,222 @@
+#!/bin/sh
+# Offline test for scripts/cargo-dist-apt (T669a; spec/linux-packages/index.md).
+#
+# Uses stub dpkg-scanpackages and apt-ftparchive, a bare local git remote, a
+# throwaway SSH commit-signing key, and a throwaway Ed25519 GPG key (when gpg
+# and gpgv are available) to test the full APT repository build, signing,
+# fingerprint check, and multi-version history restoration without network or
+# container access.
+set -eu
+
+repo_root="$(cd "$(dirname "$0")/.." && pwd)"
+script="$repo_root/scripts/cargo-dist-apt"
+
+fails=0
+ok() { printf '  ok   %s\n' "$1"; }
+bad() {
+	printf '  FAIL %s\n' "$1"
+	fails=$((fails + 1))
+}
+check() {
+	label=$1
+	shift
+	if "$@"; then ok "$label"; else bad "$label"; fi
+}
+
+work="$(mktemp -d "${TMPDIR:-/tmp}/vix-cda-test-XXXXXX")"
+trap '
+	if [ -n "${gpg_home:-}" ] && command -v gpgconf >/dev/null 2>&1; then
+		gpgconf --homedir "$gpg_home" --kill all >/dev/null 2>&1 || true
+	fi
+	rm -rf "$work"
+' EXIT
+
+printf '== CLI checks\n'
+check "--help exits 0" sh "$script" --help
+if sh "$script" --no-such-flag >/dev/null 2>&1; then
+	bad "unknown flag rejected"
+else
+	ok "unknown flag rejected"
+fi
+if env -u GPG_KEY_ID sh "$script" --from-dir "$work" >/dev/null 2>&1; then
+	bad "missing --gpg-key-id rejected"
+else
+	ok "missing --gpg-key-id rejected"
+fi
+
+# Stub apt-ftparchive and dpkg-scanpackages so tests run offline on macOS too.
+mkdir -p "$work/bin" "$work/proj" "$work/debs-1" "$work/debs-2" "$work/remote.git"
+cat > "$work/bin/dpkg-scanpackages" <<'EOF'
+#!/bin/sh
+for deb in ./*.deb; do
+	[ -e "$deb" ] || continue
+	base="${deb#./}"
+	pkg="${base%%_*}"
+	rest="${base#*_}"
+	ver="${rest%%_*}"
+	arch="${rest#*_}"
+	arch="${arch%.deb}"
+	printf 'Package: %s\nVersion: %s\nArchitecture: %s\nFilename: %s\n\n' "$pkg" "$ver" "$arch" "$base"
+done
+EOF
+cat > "$work/bin/apt-ftparchive" <<'EOF'
+#!/bin/sh
+origin="unknown"
+for arg in "$@"; do
+	case $arg in
+	APT::FTPArchive::Release::Origin=*) origin="${arg#*=}" ;;
+	esac
+done
+printf 'Origin: %s\nLabel: %s\nSuite: stable\nCodename: stable\nArchitectures: amd64 arm64\nComponents: main\n' "$origin" "$origin"
+printf 'SHA256:\n'
+for f in Packages Packages.gz; do
+	if [ -f "$f" ]; then
+		sz=$(wc -c < "$f" | tr -d ' ')
+		if command -v sha256sum >/dev/null 2>&1; then
+			h=$(sha256sum "$f" | awk '{print $1}')
+		else
+			h=$(shasum -a 256 "$f" | awk '{print $1}')
+		fi
+		printf ' %s %s %s\n' "$h" "$sz" "$f"
+	fi
+done
+EOF
+chmod +x "$work/bin/dpkg-scanpackages" "$work/bin/apt-ftparchive"
+
+cat > "$work/proj/Cargo.toml" <<'EOF'
+[workspace.package]
+version = "1.0.0"
+repository = "https://github.com/vixide/vix"
+EOF
+: > "$work/proj/Cargo.lock"
+
+git init --bare -q -b main "$work/remote.git"
+
+# Reject APT_DIR pointing at a Rust project.
+if (cd "$work/proj" && APT_DIR="$work/proj" GPG_KEY_ID=dummy PATH="$work/bin:$PATH" sh "$script" --from-dir "$work/debs-1" >/dev/null 2>&1); then
+	bad "APT_DIR with Cargo.toml refused"
+else
+	ok "APT_DIR with Cargo.toml refused"
+fi
+
+if ! command -v gpg >/dev/null 2>&1 || ! command -v gpgv >/dev/null 2>&1; then
+	printf '== skipped GPG end-to-end checks (gpg or gpgv not installed)\n'
+	if [ "$fails" -eq 0 ]; then
+		printf 'test-cargo-dist-apt: all passed\n'
+		exit 0
+	fi
+	printf 'test-cargo-dist-apt: %d failed\n' "$fails"
+	exit 1
+fi
+
+printf '== end-to-end publish, verification, and multi-version history\n'
+gpg_home="$work/gnupg"
+mkdir -m 700 "$gpg_home"
+export GNUPGHOME="$gpg_home"
+if ! gpg --batch --yes --passphrase '' --quick-generate-key "Vix Test <test@example.com>" ed25519 sign never >/dev/null 2>&1; then
+	printf '== skipped GPG end-to-end checks (gpg-agent unavailable in this environment)\n'
+	if [ "$fails" -eq 0 ]; then
+		printf 'test-cargo-dist-apt: all passed\n'
+		exit 0
+	fi
+	printf 'test-cargo-dist-apt: %d failed\n' "$fails"
+	exit 1
+fi
+
+fpr="$(gpg --with-colons --list-secret-keys | awk -F: '$1 == "fpr" { print $10; exit }')"
+ssh-keygen -q -t ed25519 -N '' -f "$work/commit_key"
+printf 'test@example.com %s\n' "$(cat "$work/commit_key.pub")" > "$work/allowed_signers"
+
+export GIT_CONFIG_GLOBAL="$work/gitconfig"
+export GIT_CONFIG_NOSYSTEM=1
+git config --global user.name "Vix Test"
+git config --global user.email "test@example.com"
+git config --global gpg.format ssh
+git config --global user.signingkey "$work/commit_key"
+git config --global gpg.ssh.allowedSignersFile "$work/allowed_signers"
+
+: > "$work/debs-1/vix_1.0.0-1_amd64.deb"
+: > "$work/debs-1/vix-egui_1.0.0-1_amd64.deb"
+: > "$work/debs-1/vix-tui_1.0.0-1_amd64.deb"
+: > "$work/debs-2/vix_1.1.0-1_amd64.deb"
+
+# Fingerprint mismatch must fail before committing.
+if (
+	cd "$work/proj"
+	PATH="$work/bin:$PATH" \
+	VIX_GPG_BATCH=1 \
+	VIX_SKIP_CONTAINER_VERIFY=1 \
+	VIX_APT_EXPECTED_FINGERPRINT="0000000000000000000000000000000000000000" \
+	REPO_URL="$work/remote.git" \
+	PAGES_URL="https://vixide.github.io/apt" \
+	APT_DIR="$work/apt-bad" \
+	sh "$script" --from-dir "$work/debs-1" --gpg-key-id "$fpr" --tag 1.0.0 >/dev/null 2>&1
+); then
+	bad "fingerprint mismatch rejected"
+else
+	ok "fingerprint mismatch rejected"
+fi
+
+# First publish (1.0.0)
+if (
+	cd "$work/proj"
+	PATH="$work/bin:$PATH" \
+	VIX_GPG_BATCH=1 \
+	VIX_SKIP_CONTAINER_VERIFY=1 \
+	VIX_APT_EXPECTED_FINGERPRINT="$fpr" \
+	REPO_URL="$work/remote.git" \
+	PAGES_URL="https://vixide.github.io/apt" \
+	APT_DIR="$work/apt-1" \
+	sh "$script" --from-dir "$work/debs-1" --gpg-key-id "$fpr" --tag 1.0.0 >"$work/out1" 2>&1
+); then
+	ok "first publish succeeds"
+else
+	cat "$work/out1" >&2
+	bad "first publish succeeds"
+fi
+
+check "nojekyll written" test -f "$work/apt-1/.nojekyll"
+check "vix.asc exported" test -s "$work/apt-1/vix.asc"
+check "vix-tui omitted when vix present" test ! -e "$work/apt-1/vix-tui_1.0.0-1_amd64.deb"
+check "README has Suites: ./" grep -q '^Suites: \./$' "$work/apt-1/README.md"
+check "README has Signed-By vix.asc" grep -q '^Signed-By: /etc/apt/keyrings/vix.asc$' "$work/apt-1/README.md"
+check "index.html lists vix deb" grep -q 'vix_1.0.0-1_amd64.deb' "$work/apt-1/index.html"
+check "Packages lists vix 1.0.0" grep -q '^Version: 1.0.0-1$' "$work/apt-1/Packages"
+check "Packages.gz written" test -s "$work/apt-1/Packages.gz"
+
+mkdir -p "$work/gpgv"
+gpg --dearmor -o "$work/keyring.gpg" "$work/apt-1/vix.asc"
+check "gpgv verifies InRelease" gpgv --homedir "$work/gpgv" --keyring "$work/keyring.gpg" "$work/apt-1/InRelease"
+check "gpgv verifies Release.gpg" gpgv --homedir "$work/gpgv" --keyring "$work/keyring.gpg" "$work/apt-1/Release.gpg" "$work/apt-1/Release"
+check "commit on remote is SSH-signed" git -C "$work/remote.git" verify-commit main
+
+# Second publish (1.1.0) from a fresh APT_DIR keeps 1.0.0 and appends history.
+if (
+	cd "$work/proj"
+	PATH="$work/bin:$PATH" \
+	VIX_GPG_BATCH=1 \
+	VIX_SKIP_CONTAINER_VERIFY=1 \
+	VIX_APT_EXPECTED_FINGERPRINT="$fpr" \
+	REPO_URL="$work/remote.git" \
+	PAGES_URL="https://vixide.github.io/apt" \
+	APT_DIR="$work/apt-2" \
+	sh "$script" --from-dir "$work/debs-2" --gpg-key-id "$fpr" --tag 1.1.0 >"$work/out2" 2>&1
+); then
+	ok "second publish succeeds"
+else
+	cat "$work/out2" >&2
+	bad "second publish succeeds"
+fi
+
+check "restored 1.0.0 vix deb" test -e "$work/apt-2/vix_1.0.0-1_amd64.deb"
+check "restored 1.0.0 vix-egui deb" test -e "$work/apt-2/vix-egui_1.0.0-1_amd64.deb"
+check "added 1.1.0 vix deb" test -e "$work/apt-2/vix_1.1.0-1_amd64.deb"
+check "Packages keeps both 1.0.0 and 1.1.0" sh -c 'grep -q "Version: 1.0.0-1" "$1" && grep -q "Version: 1.1.0-1" "$1"' _ "$work/apt-2/Packages"
+check "remote preserves 2-commit history" test "$(git -C "$work/remote.git" rev-list --count main)" -eq 2
+
+if [ "$fails" -eq 0 ]; then
+	printf 'test-cargo-dist-apt: all passed\n'
+else
+	printf 'test-cargo-dist-apt: %d failed\n' "$fails"
+	exit 1
+fi

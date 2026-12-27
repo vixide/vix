@@ -5,22 +5,37 @@ installers (T668), so Linux users can install with their own package manager:
 
 | Distribution | Format | Install |
 |---|---|---|
-| Debian, Ubuntu and derivatives | `.deb` | `sudo apt install ./vix-tui_<version>-1_amd64.deb` |
-| Fedora, RHEL, Rocky, Alma, openSUSE | `.rpm` | `sudo dnf install ./vix-tui-<version>-1.x86_64.rpm` |
-| Alpine | `.apk` (`vix-tui`, x86_64) | `sudo apk add --allow-untrusted ./vix-tui-<version>-r1.apk` |
-| Arch Linux | `.pkg.tar.zst` | `sudo pacman -U ./vix-tui-<version>-1-x86_64.pkg.tar.zst` |
+| Debian, Ubuntu and derivatives | `.deb` | `sudo apt install ./vix_<version>-1_amd64.deb` |
+| Fedora, RHEL, Rocky, Alma, openSUSE | `.rpm` | `sudo dnf install ./vix-<version>-1.x86_64.rpm` |
+| Alpine | `.apk` (`vix`, x86_64) | `sudo apk add --allow-untrusted ./vix_<version>-r1_x86_64.apk` |
+| Arch Linux | `.pkg.tar.zst` | `sudo pacman -U ./vix-<version>-1-x86_64.pkg.tar.zst` |
 
 `apt`, `dnf` and `pacman` also accept the release URL directly for `.rpm`
 (`dnf install https://…`); for `.deb` download the file first.
 
 ## What is packaged
 
-- **Packages:** `vix-tui` (the `vix` command) and six desktop GUIs:
-  `vix-gpui`, `vix-egui`, `vix-iced` and `vix-slint`, which dist releases,
-  and `vix-bui` and `vix-zgui` (T882), which it does not (`dist = false`).
-  `vix-gtk4` has no package: it links the system GTK 4, which differs too
-  much between distributions to build once for all of them
+- **Packages:** `vix` (the terminal editor, repackaged from dist's
+  `vix-tui-<target>.tar.xz` and `vix-tui-x86_64-unknown-linux-musl.tar.xz`
+  archives; matches Homebrew's `vix` formula and crates.io's `vix` crate) and
+  six desktop GUIs: `vix-gpui`, `vix-egui`, `vix-iced` and `vix-slint`, which
+  dist releases, and `vix-bui` and `vix-zgui` (T882), which it does not
+  (`dist = false`). `vix-gtk4` has no package: it links the system GTK 4,
+  which differs too much between distributions to build once for all of them
   (`cargo install --locked vix-gtk4`).
+- **Rename from `vix-tui` (T669).** Up to 3.5.1's initial build, the terminal
+  editor package was named `vix-tui`. The `vix` package declares per-format
+  transition metadata so `apt install vix-tui` / `dnf install vix-tui` still
+  resolve to `vix` and upgrading replaces any existing `vix-tui` install:
+  - `.deb`: `Provides: vix-tui`, `Conflicts: vix-tui`, `Replaces: vix-tui`
+    (Debian Policy §7.6.2).
+  - `.rpm`: `Provides: vix-tui = <version>-1`, `Obsoletes: vix-tui < <version>-1`
+    (Fedora Packaging Guidelines; no `Conflicts`, avoiding an RPM
+    self-conflict with `Provides`).
+  - Arch `.pkg.tar.zst`: `provides = vix-tui`, `conflicts = vix-tui`,
+    `replaces = vix-tui`.
+  - Alpine `.apk`: `provides = vix-tui`, `replaces = vix-tui` (no `conflicts`,
+    avoiding an APK self-conflict).
 - **Architectures:** x86_64 (`amd64`) and aarch64 (`arm64`).
 - **No rebuild.** `scripts/build-linux-packages` repackages the binaries in
   the release's own `<package>-<target>.tar.xz` archives with
@@ -47,7 +62,7 @@ installers (T668), so Linux users can install with their own package manager:
   - the license in `/usr/share/licenses/<package>/` (and, for `.deb`,
     `/usr/share/doc/<package>/copyright`)
   - README and CHANGELOG in `/usr/share/doc/<package>/`
-  - `vix(1)` in `/usr/share/man/man1/` (`vix-tui`)
+  - `vix(1)` in `/usr/share/man/man1/` (`vix`)
   - a `.desktop` launcher in `/usr/share/applications/` (each GUI), named
     by the package (`Name=vix-egui`, as the Homebrew casks name the app; see
     [`spec/brew/casks.md`](../brew/casks.md)), with `GenericName=Text Editor`
@@ -63,15 +78,20 @@ installers (T668), so Linux users can install with their own package manager:
 - **Most packages are glibc builds**, needing glibc 2.35 or newer: every
   `.deb`, every Arch package, every GUI package, and the aarch64 packages
   (Ubuntu 22.04+, Debian 12+, Fedora 36+, RHEL/Rocky 10).
-- **Static musl `vix-tui` (T670).** The release's
-  `x86_64-unknown-linux-musl` build is fully static (no libc dependency;
-  verified on real Alpine). `scripts/build-linux-packages` packages it as
-  the Alpine `.apk` and as the x86_64 `vix-tui` `.rpm`, so that `.rpm`
-  also installs on RHEL/Rocky 8 and 9 (older glibc). It declares no
-  dependencies. Only `vix-tui` has a musl build; if a release lacks the
-  archive, the x86_64 `.rpm` falls back to the glibc build and no `.apk`
-  is made. The `.apk` is unsigned (install with `--allow-untrusted`).
-  `scripts/test-build-linux-packages` tests this selection with a stub nfpm.
+- **Static musl `vix` (T670).** The release's
+  `x86_64-unknown-linux-musl` build (`vix-tui-x86_64-unknown-linux-musl.tar.xz`)
+  is fully static (no libc dependency; verified on real Alpine).
+  `scripts/build-linux-packages` packages it as the Alpine `.apk` and as the
+  x86_64 `vix` `.rpm`, so that `.rpm` also installs on RHEL/Rocky 8 and 9
+  (older glibc). RHEL/Rocky 9+ verifies the Ed25519-signed `.rpm` via `dnf`,
+  while RHEL/Rocky 8 (RPM 4.14, which predates Ed25519 OpenPGP support)
+  installs it with `rpm -Uvh --nosignature` after checking
+  `linux-packages.sha256` or GitHub build attestations. It declares no
+  dependencies. Only `vix` has a musl build; if
+  a release lacks the archive, the x86_64 `.rpm` falls back to the glibc build
+  and no `.apk` is made. The `.apk` is unsigned (install with
+  `--allow-untrusted`). `scripts/test-build-linux-packages` tests this
+  selection with a stub nfpm.
 - **Dependencies.** The packages declare glibc, plus each binary's directly
   linked libraries:
   - `vix-gpui`: xkbcommon, xkbcommon-x11, xcb
@@ -108,18 +128,29 @@ installers (T668), so Linux users can install with their own package manager:
   2. downloads the release's Linux archives and adds those two;
   3. builds the packages;
   4. install-tests them on Debian 12, Ubuntu 22.04, Fedora 41 and Arch. Each test checks that the package manager resolves the
-     dependencies, `vix --version` runs, and every GUI package built is
-     installed and its `ldd` has no "not found". The static `.apk` is
-     tested on `alpine:3` and the `vix-tui` `.rpm` also on Rocky 8 and 9;
+     dependencies, `vix --version` runs, `dpkg -s vix` includes
+     `Provides: vix-tui`, and every GUI package built is installed and its
+     `ldd` has no "not found". Fedora 41 and Rocky 9 import
+     `packaging/gpg/vix-archive-keyring.asc` before `dnf install` so signed
+     `.rpm` packages verify. The static `.apk` (`vix_[0-9]*.apk`) is tested
+     on `alpine:3` and the static `vix` `.rpm` (`vix-[0-9]*.x86_64.rpm`,
+     matching neither `vix-egui-*` nor other GUIs) also on Rocky 9 and on
+     Rocky 8 (RPM 4.14, before Ed25519 OpenPGP support, tested with
+     `rpm -Uvh --nosignature`);
   5. attests the packages and `linux-packages.sha256` as built by this
-     workflow (T1092) and uploads them to the release. The job holds an
-     identity token for that, and compiles nothing;
-  6. fails the run if any of the seven packages has no `.deb` for either
-     architecture, or `gui-archives` failed. This comes after the upload,
-     so a failed `vix-bui` or `vix-zgui` build leaves only that package
-     out of the release (the same choice as the AppImage job);
-  7. rebuilds and publishes the apt and dnf repositories, once a signing key
-     is configured (see "Package repositories").
+     workflow (T1092) and uploads them to the release, then deletes any
+     superseded `vix-tui_<version>-*.{deb,apk}` or
+     `vix-tui-<version>-*.{rpm,pkg.tar.zst}` assets on that release so
+     `linux-packages.sha256` and repository downloads stay clean. The job holds
+     an identity token for attesting, and compiles nothing;
+  6. fails the run if any of the seven packages (`vix` and the six GUIs) has
+     no `.deb` for either architecture, or `gui-archives` failed. This comes
+     after the upload, so a failed `vix-bui` or `vix-zgui` build leaves only
+     that package out of the release (the same choice as the AppImage job);
+  7. leaves APT publishing to the local `scripts/cargo-dist-apt` workflow
+     (`vixide/apt`, `https://vixide.github.io/apt`, see "Package
+     repositories"). The optional `package-repos` job prints a notice and
+     exits 0 unless `VIX_PACKAGES_GPG_KEY` is configured in GitHub Secrets.
 - **Manual run.** The same workflow can be run by hand (`workflow_dispatch`
   with a tag) to add packages to an existing release. `gui-archives`
   builds the tag's own sources, so for a tag older than T882 (without
@@ -131,96 +162,85 @@ installers (T668), so Linux users can install with their own package manager:
 
 ## Package repositories
 
-A signed APT repository and a signed RPM repository (T669), so
-`apt install vix-tui` and `dnf install vix-tui` work from a configured
-source and updates arrive through `apt upgrade` and `dnf upgrade`. The
-build and the CI job exist; they switch on once the maintainer adds a signing
-key and a host (see "Switching it on"). Until then nothing is published.
+### Signed Debian/Ubuntu APT repository (`vixide/apt`, T669a)
 
-- **Builder.** `python3 scripts/build-package-repos --packages <dir> --out
-  <dir> [--keep <published tree>] [--keep-versions 5] [--base-url <url>]`
-  writes a static tree from the release's `.deb` and `.rpm` files:
-  - `apt/`: `dists/stable/main/binary-{amd64,arm64}/Packages` and
-    `Packages.gz`, `dists/stable/Release` (`MD5Sum` and `SHA256` of every
-    index), `InRelease` (clearsigned) and `Release.gpg` (detached), and the
-    packages in `pool/main/v/<package>/`. The `Packages` entries are
-    written by the script from each package's own `control` file, read with
-    the Python standard library (`control.tar.gz`, `.xz`, or `.zst`
-    through Python 3.14, a `zstd` command or else `dpkg-deb`); no
-    `apt-ftparchive` is needed.
-  - `rpm/`: the packages in `rpm/packages/` and `rpm/repodata/` from
-    `createrepo_c`, with `repomd.xml.asc` (detached signature). The
-    script runs `createrepo_c` from `PATH`, or else in the pinned
-    `fedora:41` image through podman or docker (podman first;
-    `VIX_CONTAINER_CLI` picks the command).
-  - `vix-archive-keyring.gpg` (the public key, binary, for `Signed-By`),
-    `vix.asc` (armored, for dnf's `gpgkey`), `vix.sources` (a deb822
-    source with `Signed-By: /etc/apt/keyrings/vix-archive-keyring.gpg`),
-    `vix.repo` (`gpgcheck=1`, `repo_gpgcheck=1`), and `.nojekyll` so
-    GitHub Pages serves every file as it is.
-- **One suite.** `stable`, component `main`, for amd64 and arm64; the
-  `.rpm` repository holds x86_64 and aarch64 together and dnf picks the
-  architecture. The musl `vix-tui` `.rpm` is in it, so it also serves
-  RHEL/Rocky 8 and 9.
-- **Older versions.** `--keep` merges the packages of the published tree, so
-  a user can still install or downgrade to a recent version. Only the newest
-  `--keep-versions` (default 5) versions of each package and architecture
-  stay, per format, ordered as dpkg orders versions. A new file with the same
-  name as a kept one replaces it.
-- **Signing.** gpg, with the armored private key in `VIX_PACKAGES_GPG_KEY`
-  and its passphrase in `VIX_PACKAGES_GPG_PASSPHRASE`, imported into a
-  throwaway `GNUPGHOME` that is deleted afterwards; the script never uses
-  the caller's own keyring. Without a key it refuses to run unless given
-  `--unsigned` (for tests). The `.rpm` packages are signed when they are
-  built: with the same variables set, `scripts/build-linux-packages` adds
-  nfpm's `rpm.signature`, so the `.rpm` files attached to the release are
-  signed too. The `.deb` files stay unsigned, as usual for APT, where the
-  signed `Release` covers them by hash.
-- **CI.** The `package-repos` job of `linux-packages.yml` runs after the
-  upload. Without the secret `VIX_PACKAGES_GPG_KEY` it prints a notice and
-  does nothing. With it, it installs `createrepo-c` and `gnupg`, downloads
-  the release's `.deb` and `.rpm` files, clones the current tree of the
-  repository named by the Actions variable `VIX_PACKAGES_REPO` (for
-  `--keep`), builds, and pushes the tree to that repository's `main` as a
-  single commit (`--force`, so old package files don't stay in its history),
-  with the token secret `VIX_PACKAGES_TOKEN`. The job's own token only reads
-  (`contents: read`); the signing secrets are given only to the two steps
-  that sign. A key without the token or the variable fails the job. Optional
-  variables: `VIX_PACKAGES_URL` (default `https://vixide.github.io/packages/`)
-  and `VIX_PACKAGES_KEEP` (default 5). GitHub Pages serves at most 1 GB, so
-  lower `VIX_PACKAGES_KEEP` if the tree grows past it.
+A signed, multi-version Debian/Ubuntu APT repository is **published** at
+`https://vixide.github.io/apt` (served by GitHub Pages from `vixide/apt`)
+using the `cargo-dist-apt` flat DEB822 layout (`Suites: ./`), so
+`apt install vix` and `apt upgrade` work without storing any private GPG key
+in GitHub Actions secrets. It is signed with Ed25519 GPG key
+`82BF111F447042D14B08AF68D2724C1A0E3153FD` (public key committed at
+[`packaging/gpg/vix-archive-keyring.asc`](../../packaging/gpg/vix-archive-keyring.asc)).
+
+- **Package metadata.** All seven Linux-packaged manifests (`tui/Cargo.toml`
+  with `name = "vix"`, `provides = "vix-tui"`, `conflicts = "vix-tui"`,
+  `replaces = "vix-tui"`, plus `gui/vix-{gpui,egui,iced,slint,bui,zgui}/Cargo.toml`)
+  carry `[package.metadata.deb]` with explicit `depends` and `recommends`
+  matching `scripts/build-linux-packages`, so `cargo deb` and `cargo dist-apt`
+  produce accurate dependencies even when cross-compiling.
+- **Publisher.** `scripts/cargo-dist-apt` (or `make publish-apt`) accepts
+  `cargo-dist-apt`'s CLI flags and env vars (`--gpg-key-id`, `--git-org`,
+  `--pkg-name`, `--tag`, `APT_DIR`, `REPO_URL`, `PAGES_URL`) plus
+  `--from-release [TAG]`, `--from-dir DIR`, `--no-push`, and
+  `--no-verify-apt`:
+  - Default mode runs `cargo dist build` and `cargo deb --no-build --no-strip`.
+  - `--from-release [TAG]` downloads `*.deb` from the GitHub Release (and
+    repackages `vix` from `vix-tui-*-unknown-linux-gnu.tar.xz` via
+    `scripts/build-linux-packages` if the release predates the rename).
+  - Restores previous `*.deb` files from `origin/main` (omitting legacy
+    `vix-tui_*.deb` once `vix_*.deb` is present), exports `vix.asc` and
+    verifies its primary fingerprint against `VIX_APT_EXPECTED_FINGERPRINT`
+    (default `82BF111F447042D14B08AF68D2724C1A0E3153FD`), and writes
+    `.nojekyll`, `README.md`, and `index.html`.
+  - Runs `dpkg-scanpackages --multiversion`, `gzip -9cn`, and
+    `apt-ftparchive release` natively on Linux or inside a disposable
+    `debian:12` container (`podman`/`docker`) on macOS, while keeping GPG
+    signing (`Release.gpg`, `InRelease`) and `git commit -S` strictly on the
+    host.
+  - Verifies the built repository inside `debian:12` (`apt-get update` +
+    `apt-get install vix` + `vix-tui` alias) before pushing to `vixide/apt`.
+- **Key rotation (before `2028-12-26`).** Extend the key's expiry or generate
+  a new Ed25519 key, update `packaging/gpg/vix-archive-keyring.asc`,
+  `scripts/packaging`, `scripts/cargo-dist-apt`, `scripts/build-package-repos`,
+  `Makefile`, `.github/workflows/linux-packages.yml`, and the docs, then
+  re-run `make publish-apt APT_ARGS="--from-release <version>"`.
+
+### Optional CI pooled APT/DNF tree (`scripts/build-package-repos`, T669)
+
+`scripts/build-package-repos` remains in-tree as an optional CI builder for a
+pooled APT + `createrepo_c` RPM tree (`dists/stable`, `pool/main/`, `rpm/`,
+`vix-archive-keyring.gpg`, `vix.asc`, `vix.sources`, `vix.repo`, `README.md`,
+`.nojekyll`). In `linux-packages.yml`, the `package-repos` job intentionally
+prints a notice and exits 0 when `VIX_PACKAGES_GPG_KEY` is unset (the default,
+since APT publishing is done locally with `scripts/cargo-dist-apt`). If
+`VIX_PACKAGES_GPG_KEY`, `VIX_PACKAGES_REPO`, and `VIX_PACKAGES_TOKEN` are set,
+it builds with `--fingerprint "$FINGERPRINT"` (verifying against
+`VIX_PACKAGES_GPG_FINGERPRINT`) and force-pushes the newest
+`VIX_PACKAGES_KEEP` (default 5) versions.
+
 - **Tests.** `scripts/test-build-package-repos` (its own `scripts/check`
-  step, id `test-build-package-repos`, and a release check) builds tiny real
-  `.deb` files (one with `dpkg-deb` when installed, one in pure Python),
-  checks every `Packages` field and `Release` hash, the pool layout,
-  `--keep` and `--keep-versions`, and with a throwaway gpg key that
-  `InRelease`, `Release.gpg` and `repomd.xml.asc` verify with `gpgv`
-  against the published keyring (a stub `createrepo_c` stands in for the
-  real one). The signature checks are skipped with a message when gpg or
-  gpgv is missing; the APT checks always run.
+  step, id `test-build-package-repos`, and a release check) tests
+  `scripts/build-package-repos` and runs `scripts/test-cargo-dist-apt`, which
+  tests `scripts/cargo-dist-apt` end-to-end offline using stub
+  `dpkg-scanpackages`/`apt-ftparchive`, a bare git remote, a throwaway SSH
+  commit-signing key, and a throwaway Ed25519 GPG key (verifying `InRelease`,
+  `Release.gpg`, fingerprint mismatch rejection, `vix-tui` omission, and
+  multi-version history restoration). `scripts/packaging check` verifies
+  `packaging/gpg/vix-archive-keyring.asc` matches
+  `82BF111F447042D14B08AF68D2724C1A0E3153FD` and that all seven packaged
+  manifests declare `[package.metadata.deb]`.
 - **Users.** [`docs/linux-repositories/index.md`](../../docs/linux-repositories/index.md)
-  shows the apt and dnf setup.
-
-### Switching it on
-
-The maintainer, once:
-
-1. makes a signing key (for example `gpg --quick-gen-key "Vix packages
-   <…>" ed25519 sign 3y`) and stores `gpg --armor --export-secret-keys` as
-   the Actions secret `VIX_PACKAGES_GPG_KEY` and its passphrase as
-   `VIX_PACKAGES_GPG_PASSPHRASE`;
-2. creates the repository `vixide/packages`, turns on GitHub Pages for its
-   `main` branch, and sets the Actions variable `VIX_PACKAGES_REPO` to
-   `vixide/packages`;
-3. stores a token that may push to it (a fine-grained token with *Contents:
-   write* on that repository only) as `VIX_PACKAGES_TOKEN`;
-4. runs **Actions → Linux packages → Run workflow** for the latest release.
+  shows the apt setup and direct `.rpm` install.
 
 ## Not yet
 
+- **Hosted DNF/YUM repository (T669).** The Debian/Ubuntu APT repository is
+  published (`vixide/apt`), while a hosted DNF/YUM repository is not yet
+  published; RPM users install `.rpm` files from GitHub Releases directly.
 - **Distribution archives.** Getting Vix into Debian, Fedora, Alpine or the
   AUR proper is a packaging and maintenance commitment per distribution, not
   a build step.
-- **Signatures.** Until the signing key exists (see "Package
-  repositories"), the `.deb` and `.rpm` packages are unsigned. Use the
-  release's `linux-packages.sha256` to verify downloads.
+- **Alpine and Arch package signatures.** `.apk` and Arch `.pkg.tar.zst`
+  packages carry no package-level GPG signature (`.apk` installs with
+  `--allow-untrusted`). Use the release's `linux-packages.sha256` and GitHub
+  build attestations to verify downloads.
