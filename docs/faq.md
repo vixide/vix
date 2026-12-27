@@ -303,7 +303,8 @@ contrast pick High Contrast under **View → Theme**, and `theme = "auto"` follo
 
 ### My theme doesn't appear in the list
 
-Vix skips a theme file without a word when:
+Vix skips a theme file without a word (except on a reload that would have
+read the theme in use from it, which names the file and the error) when:
 
 - it is not in the `themes/` directory beside `config.toml`;
 - its name does not end in `.json`;

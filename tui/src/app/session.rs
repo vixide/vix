@@ -576,7 +576,8 @@ impl App {
                 // T627: the project file (when trusted) layers over it again.
                 let new = self.layer_project_settings(user);
                 let old = std::mem::take(&mut self.settings);
-                self.apply_settings(&old, new);
+                // Its file may have been edited, so read the theme again.
+                self.apply_settings_with(&old, new, true);
                 self.status = t!("status.settings_reloaded").to_string();
             }
             Err(e) => self
@@ -590,6 +591,12 @@ impl App {
     /// (theme and locale are process-global), the open-size limit (`large_file_mb`), read-only
     /// path globs and the Org TODO keywords, then rebuild the menus.
     pub(super) fn apply_settings(&mut self, old: &Settings, new: Settings) {
+        self.apply_settings_with(old, new, false);
+    }
+
+    /// [`App::apply_settings`]; with `reread_theme`, the theme is applied again
+    /// from its file even when its name did not change (T1128).
+    fn apply_settings_with(&mut self, old: &Settings, new: Settings, reread_theme: bool) {
         self.settings = new;
         self.org_apply_settings();
         // The editor keeps its own copies of these two (T847).
@@ -599,8 +606,11 @@ impl App {
                 vix_fileops::PathPatterns::new(&self.settings.editor_behavior.read_only_paths);
         }
         let themes = Self::available_custom_themes();
-        if Self::effective_theme(old) != Self::effective_theme(&self.settings) {
-            Self::apply_saved_theme_from(&Self::effective_theme(&self.settings), &themes);
+        let wanted = Self::effective_theme(&self.settings);
+        if (reread_theme || Self::effective_theme(old) != wanted)
+            && !self.keep_colors_for_broken_theme(&wanted)
+        {
+            Self::apply_saved_theme_from(&wanted, &themes);
             self.editor.refresh_theme();
             self.theme_preview = None;
         }
@@ -625,6 +635,42 @@ impl App {
         }
         crate::menu::set_theme_names(crate::theme_model::theme_names(&themes));
         crate::menu::set_action_filter(crate::capability::is_available);
+    }
+
+    /// Whether a broken theme file may be the one for the theme `wanted`, so
+    /// the colors in use are to stay; if so, each broken file is reported. A
+    /// bundled theme's name is affected only while a user's own theme of that
+    /// name is the live one.
+    fn keep_colors_for_broken_theme(&mut self, wanted: &str) -> bool {
+        use crate::theme_model::{broken_themes, single_color, to_json};
+        let Some(dir) = Settings::themes_dir() else {
+            return false;
+        };
+        let broken = broken_themes(&dir);
+        if broken.is_empty() {
+            return false;
+        }
+        let wanted = single_color::current_name(wanted);
+        let is_wanted = |t: &crate::theme::CustomTheme| t.name.eq_ignore_ascii_case(wanted);
+        if crate::theme_model::load_custom_themes(&dir)
+            .iter()
+            .any(is_wanted)
+        {
+            return false;
+        }
+        if let Some(bundled) = super::bundled_themes().into_iter().find(is_wanted) {
+            let overridden = crate::theme_model::custom().is_some_and(|live| {
+                is_wanted(&live) && to_json(&live).ok() != to_json(&bundled).ok()
+            });
+            if !overridden {
+                return false;
+            }
+        }
+        for (path, error) in broken {
+            let text = t!("msg.theme_broken", path = path.display(), error = error);
+            self.messages.error(text.to_string());
+        }
+        true
     }
 
     /// Open the **Vix → Export Settings…** prompt (T555).
@@ -712,6 +758,102 @@ mod tests {
     fn unwritable(dir: &Path) -> PathBuf {
         let blocker = file(dir, "blocker", "x");
         blocker.join("child.toml")
+    }
+
+    /// A theme file called `name` whose editor text is `[red, 2, 3]`.
+    fn theme_json(name: &str, red: u8) -> String {
+        format!(r#"{{ "name": "{name}", "editor": {{ "foreground": [{red}, 2, 3] }} }}"#)
+    }
+
+    fn editor_fg() -> ratatui::style::Color {
+        crate::theme::region_fg(crate::theme::Region::Editor)
+    }
+
+    /// Whether `scenario` passes in one of a few tries. The live theme is
+    /// process-global and every `App::new` of a test running beside this one
+    /// writes the default to it, whatever lock this test holds.
+    fn in_some_try(mut scenario: impl FnMut() -> Result<(), String>) -> Result<(), String> {
+        let mut last = scenario();
+        for _ in 0..20 {
+            if last.is_ok() {
+                break;
+            }
+            last = scenario();
+        }
+        last
+    }
+
+    fn check(ok: bool, what: &str) -> Result<(), String> {
+        if ok { Ok(()) } else { Err(what.to_string()) }
+    }
+
+    #[test]
+    fn reload_settings_rereads_the_active_theme_and_keeps_colors_on_a_broken_edit() {
+        let _theme = crate::test_scratch::live_theme_lock();
+        assert!(vix_fileops::user_dirs::is_isolated());
+        let themes = Settings::themes_dir().unwrap();
+        std::fs::create_dir_all(&themes).unwrap();
+        let theme = themes.join("t1128-mine.json");
+        let dir = temp("theme-reload");
+        let config = file(&dir, "config.toml", "theme = \"t1128-mine\"\n");
+        let mut app = app_at(&dir).with_settings_path(&config);
+        let rgb = |red| ratatui::style::Color::Rgb(red, 2, 3);
+
+        let outcome = in_some_try(|| {
+            std::fs::write(&theme, theme_json("t1128-mine", 1)).unwrap();
+            app.reload_settings_from_disk();
+            check(editor_fg() == rgb(1), "the chosen theme applies")?;
+            // The same name, edited: applied again.
+            std::fs::write(&theme, theme_json("t1128-mine", 4)).unwrap();
+            app.reload_settings_from_disk();
+            check(editor_fg() == rgb(4), "an edited theme applies")?;
+            // Broken: the colors stay, and the error names the file.
+            std::fs::write(&theme, "{ \"name\": ").unwrap();
+            let before = app.messages.items.len();
+            app.reload_settings_from_disk();
+            check(editor_fg() == rgb(4), "a broken edit keeps the colors")?;
+            let said = last_message(&app).unwrap_or_default();
+            check(
+                app.messages.items.len() == before + 1 && said.contains("t1128-mine.json"),
+                &format!("a broken edit is reported: {said}"),
+            )?;
+            // Mended: applied again.
+            std::fs::write(&theme, theme_json("t1128-mine", 5)).unwrap();
+            app.reload_settings_from_disk();
+            check(editor_fg() == rgb(5), "a mended theme applies")
+        });
+        assert_eq!(outcome, Ok(()));
+
+        // A user theme over a bundled one of the same name, broken: the colors
+        // stay rather than falling back to the bundled theme's.
+        let over = themes.join("t1128-nord.json");
+        std::fs::write(&config, "theme = \"Nord\"\n").unwrap();
+        let outcome = in_some_try(|| {
+            std::fs::write(&over, theme_json("Nord", 9)).unwrap();
+            app.reload_settings_from_disk();
+            check(editor_fg() == rgb(9), "the override applies")?;
+            std::fs::write(&over, "{").unwrap();
+            app.reload_settings_from_disk();
+            check(editor_fg() == rgb(9), "a broken override keeps the colors")
+        });
+        assert_eq!(outcome, Ok(()));
+
+        // A broken file that is not the theme in use is not this reload's news.
+        std::fs::remove_file(&over).unwrap();
+        std::fs::remove_file(&theme).unwrap();
+        app.reload_settings_from_disk();
+        std::fs::write(&theme, "{").unwrap();
+        let outcome = in_some_try(|| {
+            app.reload_settings_from_disk();
+            let before = app.messages.items.len();
+            app.reload_settings_from_disk();
+            check(
+                app.messages.items.len() == before,
+                "quiet for a bundled theme",
+            )
+        });
+        std::fs::remove_file(&theme).unwrap();
+        assert_eq!(outcome, Ok(()));
     }
 
     #[test]

@@ -235,7 +235,10 @@ re-reads it with `Settings::try_load_from`. **Vix → Reload Settings**
   posted, so a half-typed edit never resets everything to defaults.
 - **On success** `App::apply_settings(old, new)` installs the new settings and
   re-resolves what was derived from them at startup: the theme (including the
-  `theme_light`/`theme_dark` pair), the keymap (an unknown id falls back to
+  `theme_light`/`theme_dark` pair; a reload reads the theme's file again even
+  when its name did not change, see the
+  [theme model spec](../../vix-theme-model/spec/index.md#rereading-an-edited-theme-t1128)),
+  the keymap (an unknown id falls back to
   Apple with the same error as at startup, and a changed keymap resets
   per-keymap modal state), the UI locale (an unknown code is ignored), the
   time zone, the clipboard provider (T625), and the editor's own copies of

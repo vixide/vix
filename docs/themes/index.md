@@ -137,6 +137,11 @@ the list after Dark and Light. Selecting it saves its `name` to the `theme`
 setting, so it is restored on the next launch. If a saved custom theme name can
 no longer be found, Vix falls back to Dark.
 
+After editing the file of the theme in use, choose **Vix → Reload Settings** to
+apply it. If the file no longer parses, the colors stay as they were and the
+Messages dock names the file and the error. The themes directory is not
+watched.
+
 ## Theme editor
 
 **View → Edit Theme…** (T202) opens an in-app editor over a copy of the active

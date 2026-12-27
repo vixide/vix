@@ -66,7 +66,8 @@ Open a source file to see the syntax colors: keywords such as `fn` and
 
 ### When it doesn't show up
 
-Vix skips a theme file silently, so check these first:
+Vix skips a theme file silently, so check these first (a **Reload Settings**
+that cannot read the theme already in use does say so, and keeps its colors):
 
 - The file name ends in `.json` and the file is in the `themes/` directory
   beside `config.toml`, the file **Vix → Settings…** (`vix.settings`) opens.
