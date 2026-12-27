@@ -475,6 +475,18 @@ silent.
   the system opener (`open`, `xdg-open` or `cmd /c start`); any other scheme
   is refused with a message. A link with no `target` is dropped
   (`documentLink/resolve` is not used).
+- **Other computers (T1127).** Turned into a path on Windows,
+  `file://host/share` is a UNC path, and opening it signs in to `host` with
+  the user's credentials. So a `file:` link that
+  `vix_lsp_core::uri::remote_host` finds a host in is refused, naming the
+  host, on every platform (document links here, Org `file:` links in
+  `tui/src/app/org.rs`). A server message carrying such a URI (`uri`,
+  `targetUri`, `oldUri`, `newUri` or a workspace edit's `changes` keys) is not
+  acted on: a notification is dropped, a request is refused and a response
+  counts as empty, with `LspEvent::RefusedHost` naming the host
+  (`crates/vix-lsp/src/remote_hosts.rs`). The one exception is a host that a workspace
+  folder or an open document is already on, so a project on a network share
+  still works; a document link to that share is refused all the same.
 - **Editing a color.** `lsp.edit_color` (Tools → Language Server → Edit
   Color…) sends `textDocument/colorPresentation` for the color under the cursor
   (or the only color on its line) with the server's own unrounded red, green,

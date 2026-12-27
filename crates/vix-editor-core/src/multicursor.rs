@@ -34,6 +34,9 @@
 //! assert_eq!(ed.get_content(), "x x");
 //! ```
 
+mod occurrence;
+pub(crate) use occurrence::WordSearch;
+
 use std::ops::Range;
 
 use crate::actions::{MoveDown, MoveLeft, MoveRight, MoveUp};
@@ -244,10 +247,21 @@ impl Editor {
         // Later carets on an already-seen position are dropped, so when carets
         // collide the earliest one (and its anchor) wins.
         let mut seen = std::collections::HashSet::new();
-        let mut kept = carets
+        let code = self.code_ref();
+        // Never between the two characters of a CRLF (T1123).
+        let fit = |p: usize| {
+            let p = p.min(len);
+            if code.splits_crlf(p) {
+                sub_or(p, 1, 0)
+            } else {
+                p
+            }
+        };
+        let carets: Vec<_> = carets
             .into_iter()
-            .map(|(p, a)| (p.min(len), a.map(|a| a.min(len))))
-            .filter(|&(p, _)| seen.insert(p));
+            .map(|(p, a)| (fit(p), a.map(fit)))
+            .collect();
+        let mut kept = carets.into_iter().filter(|&(p, _)| seen.insert(p));
         // `carets` is never empty in practice; the fallback only keeps the
         // primary cursor valid if a caller hands in nothing.
         let (pos, anchor) = kept.next().unwrap_or((self.cursor.min(len), None));
@@ -271,6 +285,8 @@ impl Editor {
     /// order — as one undo step, leaving a bare caret after each inserted
     /// text. See [`Self::edit_selections`].
     fn multi_replace(&mut self, texts: &[&str]) {
+        // Line breaks take the buffer's ending (T1123).
+        let texts: Vec<_> = texts.iter().map(|t| self.with_line_ending(t)).collect();
         let edits: Vec<SelectionEdit> = self
             .gather()
             .into_iter()
@@ -278,7 +294,11 @@ impl Editor {
             .map(|(i, caret)| {
                 let (pos, anchor) = caret;
                 let end = anchor.map_or(pos, |a| a.max(pos));
-                SelectionEdit::new(range_start(caret), end, texts.get(i).copied().unwrap_or(""))
+                SelectionEdit::new(
+                    range_start(caret),
+                    end,
+                    texts.get(i).map_or("", |t| t.as_ref()),
+                )
             })
             .collect();
         self.edit_selections(&edits);
@@ -513,6 +533,19 @@ impl Editor {
     pub fn multi_delete(&mut self, forward: bool) {
         let len = self.code_ref().len_chars();
         let carets = self.gather();
+        // A bare caret deletes one character, or the whole CRLF (T1123).
+        let code = self.code_ref();
+        let spans: Vec<(usize, usize)> = carets
+            .iter()
+            .map(|&(pos, anchor)| {
+                let (pos, anchor) = (pos.min(len), anchor.map(|a| a.min(len)));
+                match anchor.filter(|&a| a != pos) {
+                    Some(a) => (a.min(pos), a.max(pos)),
+                    None if forward => (pos, code.next_char_boundary(pos)),
+                    None => (code.prev_char_boundary(pos), pos),
+                }
+            })
+            .collect();
         let mut items: Vec<(usize, (usize, Option<usize>))> =
             carets.into_iter().enumerate().collect();
         items.sort_by_key(|&(_, c)| range_start(c));
@@ -523,14 +556,11 @@ impl Editor {
         // caret already removed is merged into that caret.
         let mut prev_end = 0;
         code.batched(|code| {
-        for (i, (pos, anchor)) in items {
-            let (pos, anchor) = (pos.min(len), anchor.map(|a| a.min(len)));
+        for (i, _) in items {
             // Clamped at the buffer edges, so Backspace at 0 or Delete at the
             // end is an empty range (a no-op for that caret).
-            let (s, e) = match anchor.filter(|&a| a != pos) {
-                Some(a) => (a.min(pos), a.max(pos)),
-                None if forward => (pos, add_or(pos, 1, usize::MAX).min(len)),
-                None => (sub_or(pos, 1, 0), pos),
+            let Some(&(s, e)) = spans.get(i) else {
+                continue;
             };
             if s < prev_end {
                 continue;
@@ -693,144 +723,6 @@ impl Editor {
         } else {
             false
         }
-    }
-
-    /// Give the primary caret a selection to search for: keep a non-empty
-    /// selection, else select the word at the cursor. Returns the selected
-    /// range, or `None` when there is no word there.
-    fn ensure_word_selection(&mut self) -> Option<(usize, usize)> {
-        if self.selection.is_none_or(|s| s.is_empty()) {
-            let (s, e, _) = self.word_at(self.cursor)?;
-            self.selection = Some(Selection::new(s, e));
-            self.cursor = e;
-        }
-        let sel = self.selection?;
-        (sel.end > sel.start).then_some((sel.start, sel.end))
-    }
-
-    /// `Ctrl+D`: select the next occurrence of the current selection (or the word
-    /// at the cursor) and add it as a new caret, which becomes primary.
-    pub fn add_next_occurrence(&mut self) {
-        let Some((s, e)) = self.ensure_word_selection() else {
-            return;
-        };
-        // Compared as `char` vectors (not bytes) so offsets are char indices,
-        // the unit every caret position uses. O(buffer) per call, fine for an
-        // interactive command.
-        let needle: Vec<char> = self.get_content_slice(s, e).chars().collect();
-        let hay: Vec<char> = self.get_content().chars().collect();
-        // Furthest caret end, to search after.
-        let from = self
-            .caret_selections()
-            .iter()
-            .map(|&(_, end)| end)
-            .chain(self.caret_positions())
-            .max()
-            .unwrap_or(e);
-        // Search forward from the newest caret, wrapping to the buffer start.
-        let start = find_from(&hay, &needle, from)
-            .or_else(|| find_from(&hay, &needle, 0))
-            .unwrap_or(s);
-        let end = add_or(start, needle.len(), usize::MAX);
-        // Wrapped all the way round onto an existing caret: nothing new.
-        if self.caret_selections().contains(&(start, end)) {
-            return;
-        }
-        // Demote the current primary to an extra caret; promote the match.
-        self.carets.push(Caret {
-            pos: self.cursor,
-            anchor: self.primary_anchor(),
-        });
-        self.cursor = end;
-        self.selection = Some(Selection::new(start, end));
-    }
-
-    /// Skip the newest match: move the primary caret's selection to the next
-    /// occurrence of its text (`forward`) or the previous one, wrapping around
-    /// the buffer and passing over ranges another caret already holds. With
-    /// no selection it first selects the word at the cursor. No-op when there
-    /// is no other free occurrence.
-    pub fn skip_occurrence(&mut self, forward: bool) {
-        let Some((s, e)) = self.ensure_word_selection() else {
-            return;
-        };
-        let needle: Vec<char> = self.get_content_slice(s, e).chars().collect();
-        let hay: Vec<char> = self.get_content().chars().collect();
-        let n = needle.len();
-        let taken = self.caret_selections();
-        let starts: Vec<usize> = occurrences(&hay, &needle)
-            .into_iter()
-            .filter(|&st| !taken.contains(&(st, add_or(st, n, usize::MAX))))
-            .collect();
-        // `st >= e` / `st + n <= s`: strictly past the current match, so the
-        // current selection is never re-picked; the `or_else` arms wrap.
-        let pick = if forward {
-            starts
-                .iter()
-                .copied()
-                .find(|&st| st >= e)
-                .or_else(|| starts.iter().copied().find(|&st| st < s))
-        } else {
-            starts
-                .iter()
-                .rev()
-                .copied()
-                .find(|&st| add_or(st, n, usize::MAX) <= s)
-                .or_else(|| starts.iter().rev().copied().find(|&st| st > s))
-        };
-        if let Some(start) = pick {
-            self.cursor = add_or(start, n, usize::MAX);
-            self.goal_col = None;
-            self.selection = Some(Selection::new(start, add_or(start, n, usize::MAX)));
-        }
-    }
-
-    /// Remove the caret added last (the primary), promoting the previous one
-    /// to primary. Returns `false`, changing nothing, when there is only one
-    /// caret.
-    pub fn remove_last_caret(&mut self) -> bool {
-        let Some(last) = self.carets.pop() else {
-            return false;
-        };
-        self.cursor = last.pos;
-        self.goal_col = None;
-        self.selection = last
-            .anchor
-            .filter(|&a| a != last.pos)
-            .map(|a| Selection::from_anchor_and_cursor(a, last.pos));
-        self.reset_highlight_cache();
-        true
-    }
-
-    /// Select every occurrence of the current selection (or the word at the
-    /// cursor) in the buffer: replace any existing extra carets with one selected
-    /// caret per match, the last of which becomes primary. No-op when there is
-    /// only a single match.
-    pub fn add_all_occurrences(&mut self) {
-        let Some((s, e)) = self.ensure_word_selection() else {
-            return;
-        };
-        let needle: Vec<char> = self.get_content_slice(s, e).chars().collect();
-        let hay: Vec<char> = self.get_content().chars().collect();
-        let matches: Vec<(usize, usize)> = occurrences(&hay, &needle)
-            .into_iter()
-            .map(|st| (st, add_or(st, needle.len(), usize::MAX)))
-            .collect();
-        let Some((&(last_start, last_end), earlier)) = matches
-            .split_last()
-            .filter(|(_, earlier)| !earlier.is_empty())
-        else {
-            return;
-        };
-        self.carets.clear();
-        for &(start, end) in earlier {
-            self.carets.push(Caret {
-                pos: end,
-                anchor: Some(start),
-            });
-        }
-        self.cursor = last_end;
-        self.selection = Some(Selection::new(last_start, last_end));
     }
 
     /// Split every caret's selection into one selection per line it covers
@@ -1038,32 +930,6 @@ impl Editor {
         };
         self.add_caret_at(pos);
     }
-}
-
-/// First index `>= from` where `needle` occurs in `hay` (by character).
-fn find_from(hay: &[char], needle: &[char], from: usize) -> Option<usize> {
-    if needle.is_empty() || needle.len() > hay.len() {
-        return None;
-    }
-    // Naive scan: needles here are a selected word or short snippet. The
-    // `needle.len() > hay.len()` guard above keeps the range bound from
-    // underflowing.
-    let last_start = sub_or(hay.len(), needle.len(), 0);
-    (from..=last_start).find(|&i| {
-        hay.get(i..add_or(i, needle.len(), usize::MAX))
-            .is_some_and(|window| window == needle)
-    })
-}
-
-/// Every non-overlapping occurrence of `needle` in `hay`, as start indices.
-fn occurrences(hay: &[char], needle: &[char]) -> Vec<usize> {
-    let mut out = Vec::new();
-    let mut from = 0;
-    while let Some(start) = find_from(hay, needle, from) {
-        out.push(start);
-        from = add_or(start, needle.len(), usize::MAX);
-    }
-    out
 }
 
 #[cfg(test)]
@@ -1740,8 +1606,8 @@ mod edge_tests {
         let mut last = ed("one\ntwo", 5);
         last.add_caret_below();
         assert!(!last.has_multi_carets());
-        assert_eq!(super::find_from(&['a'], &[], 0), None);
-        assert_eq!(super::find_from(&['a'], &['a', 'b'], 0), None);
+        assert_eq!(super::occurrence::find_from(&['a'], &[], 0), None);
+        assert_eq!(super::occurrence::find_from(&['a'], &['a', 'b'], 0), None);
         // `add_next_occurrence` when every occurrence is already selected stops cleanly.
         let mut dup = ed("aa aa", 0);
         dup.set_selection_range(0, 2);

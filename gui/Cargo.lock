@@ -12560,7 +12560,6 @@ name = "vix-edit-table"
 version = "3.5.1"
 dependencies = [
  "vix-capped-stack",
- "vix-convert-tabular",
  "vix-data-grid",
  "vix-input",
 ]
@@ -12699,6 +12698,7 @@ dependencies = [
  "jiff",
  "nix 0.32.0",
  "serde",
+ "toml 1.2.3+spec-1.1.0",
  "trash",
  "vix-encoding",
 ]

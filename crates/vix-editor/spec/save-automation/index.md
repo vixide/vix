@@ -2,7 +2,7 @@
 
 Settings `format_on_save`, `auto_save`; plus external-change auto-reload.
 
-Format on save runs the configured LSP formatter after each save. Auto-reload detects files changed on disk by another process and reloads clean buffers (warning once on buffers with unsaved edits).
+Format on save runs the configured LSP formatter after each save. Auto-reload detects files changed on disk by another process and reloads clean buffers (warning once on buffers with unsaved edits). A deleted or moved file marks its tab, warns once, and counts as unsaved until it is back (T1119).
 
 ## Auto-save modes
 
@@ -23,6 +23,11 @@ on `"interval"`.
 Auto-save writes plainly (no format-on-save round trip). Untitled buffers,
 images, remote and read-only tabs are never auto-saved. A line holding a caret
 keeps its trailing blanks (T966, [trim on save](../trim-on-save/index.md#the-buffer-matches-the-file-t966)).
+
+An automatic save never overwrites a file that changed on disk and never
+recreates a deleted one: it skips the file, says so once in Messages, and the
+buffer stays unsaved until the user saves it and chooses (T1118, [save-conflict
+check](../index.md#save-conflict-check-t713-t1118-t1119)).
 
 ## Focus events
 

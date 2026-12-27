@@ -14652,7 +14652,7 @@ them first. Order: T1118 with T1119, then T1120, T1121, T1122, T1123, then the
 rest of the faults. T1129–T1135 are features. Each fault starts with a test that
 fails.
 
-- [ ] **T1118 — A save never silently overwrites a changed file.** Local saves
+- [x] **T1118 — A save never silently overwrites a changed file.** (Done 2026-12-27. Saves check the disk locally too, by length and full modification time; a touched, unchanged file does not ask. The editor spec lists every writer of an open file and the three not checked: config files that commands append to, interrupted-save recovery, Save As and exports.) Local saves
   have no disk check: `Flags::CHECK_CONFLICTS` is set only for a remote
   workspace (`tui/src/app/remote_session.rs`), so Ctrl+S, Save All and every
   auto-save replace whatever another program wrote. Acceptance: the check is on
@@ -14665,8 +14665,8 @@ fails.
   why not; the editor spec, the threat model's table and the FAQ answer are
   rewritten.
 
-- [ ] **T1119 — The change poll remembers Vix's own writes and notices a
-  deletion.** `disk_mtimes` is written only by the poll, so after a save the
+- [x] **T1119 — The change poll remembers Vix's own writes and notices a
+  deletion.** (Done 2026-12-27. Every save records what it wrote; a deleted file marks its tab and Close and Quit ask.) `disk_mtimes` is written only by the poll, so after a save the
   next look sees a new time: a clean buffer is read again, and one typed in
   meanwhile is reported as changed on disk. A failed stat is skipped, so a
   deleted file's tab stays clean and quitting loses the only copy. Acceptance:
@@ -14674,7 +14674,7 @@ fails.
   a file deleted or moved away marks its tab and warns once, and quitting asks;
   a file that returns unchanged clears the mark.
 
-- [ ] **T1120 — The table editor saves what it opened.** Saving rewrites cells
+- [x] **T1120 — The table editor saves what it opened.** (Done 2026-12-27. Dialect detection is a heuristic: a first row with no delimiter reads as comma-separated.) Saving rewrites cells
   that were not edited: `-5` and `+1` gain a leading apostrophe (the formula
   guard in `write_csv`), CRLF becomes LF, a `;` file is split on commas and
   gains a stray one, and needless quotes go. Acceptance: delimiter (`,`,
@@ -14684,7 +14684,7 @@ fails.
   dirty mark; a read-only tab is left as it is; a property test opens and saves
   generated files of each dialect and finds them equal.
 
-- [ ] **T1121 — A remote save installs the whole file or nothing.** The shell
+- [x] **T1121 — A remote save installs the whole file or nothing.** (Done 2026-12-27. The script checks the uploaded length before installing. Writes that are not atomic saves are T1137.) The shell
   save in `crates/vix-authority/src/ssh/authority.rs` runs `cat > "$t"` and
   then `mv`; if the link drops, `cat` sees end of file and succeeds.
   Acceptance: the script compares the temporary file's length with the number of
@@ -14693,7 +14693,7 @@ fails.
   input early leaves the target unchanged; the remote-editing spec's atomic-write
   sentence matches.
 
-- [ ] **T1122 — A hot-exit backup has an owner and a base version.** The backup
+- [x] **T1122 — A hot-exit backup has an owner and a base version.** (Done 2026-12-27. The owner is a lock file held by the running Vix, not a process id. Where locking is unavailable no owner counts as running. Not tried on Windows.) The backup
   is keyed by the file alone, so a second Vix is offered the first one's unsaved
   text and can delete it; and it records no version of the file, so recovering
   after the file changed and saving reverts the change. Acceptance: a backup
@@ -14702,14 +14702,14 @@ fails.
   backup records the base length and modification time, and the prompt says when
   the file has changed since, offering the diff first; old backups still load.
 
-- [ ] **T1123 — A CRLF file stays CRLF.** Enter inserts a bare `\n`, the final
+- [x] **T1123 — A CRLF file stays CRLF.** (Done 2026-12-27. Left: T1139 (server edits, formatter output, text transforms).) Enter inserts a bare `\n`, the final
   newline added on save is bare, and the status bar reads the first line only.
   Acceptance: a new line, a paste and the final newline use the file's ending;
   the status bar says Mixed when both occur; `end_of_line` from
   `.editorconfig` applies to new files and new lines; existing bytes are never
   converted without the person asking.
 
-- [ ] **T1124 — Ctrl+D reaches every match and respects words.**
+- [x] **T1124 — Ctrl+D reaches every match and respects words.** (Done 2026-12-27. Skip Occurrence follows the same word rule.)
   `add_next_occurrence` searches from the furthest caret and, on wrapping,
   stops at the first match even if it is already held. Acceptance: it searches
   from the newest caret and passes over held ranges, so repeated presses select
@@ -14717,25 +14717,25 @@ fails.
   cursor, this and Select All Occurrences match whole words only, and a hand-made
   selection matches anywhere; the editor-core spec says both.
 
-- [ ] **T1125 — A remote save keeps the file's owner and links.** The shell save
+- [x] **T1125 — A remote save keeps the file's owner and links.** (Done 2026-12-27. A remote save is now refused when it must write in place and the saver cannot write the file, or no recovery copy can be kept.) The shell save
   replaces the file with one owned by the saver and splits hard links, which the
   local save avoids (T663). Acceptance: where ownership or the link count would
   change, the script keeps them or writes in place after a recovery copy; tests
   cover a second hard link and a file the saver can write but does not own.
 
-- [ ] **T1126 — Settings and session files are written atomically.** `confy`
+- [x] **T1126 — Settings and session files are written atomically.** (Done 2026-12-27. One helper, `vix_fileops::config_store`, with a lint test against direct `confy` stores.) `confy`
   truncates, then writes. Acceptance: every `confy` store in the workspace
   goes through one helper that writes a temporary file and renames it, keeping
   permissions; a lint test fails on a new direct call; a simulated write failure
   leaves the old file readable.
 
-- [ ] **T1127 — A document link does not open a network share.** Acceptance: a
+- [x] **T1127 — A document link does not open a network share.** (Done 2026-12-27. Covers `file:` links. A server message is still accepted for a host a workspace folder or open document is already on. Not tried on Windows. Left: T1138.) Acceptance: a
   `file://` link with a host other than empty or `localhost` is refused with
   a message naming the host, on every platform, for document links and for any
   other link followed from server or file text; tests cover the URI forms
   without needing Windows.
 
-- [ ] **T1128 — An edited theme applies.** Reload Settings re-applies the theme
+- [x] **T1128 — An edited theme applies.** (Done 2026-12-27. Reload Settings re-applies the theme. The folder is not watched; the theme-model spec says why.) Reload Settings re-applies the theme
   only when its name changed. Acceptance: Reload Settings re-reads and re-applies
   the active theme; a broken edit keeps the current colors and names the error;
   decide whether to watch the themes folder, and record why.
@@ -14780,6 +14780,25 @@ fails.
   Fulgur remembers each device's key and warns when it changes. Options: keep
   as it is; or remember each sender's identity and mark a change. The
   maintainer's.
+
+- [ ] **T1137 — A plain remote write cannot shorten a file.** Found while
+  fixing T1121. `Authority::write` over SSH is still `cat >` onto the file, and
+  multi-file edits to closed files (`tui/src/app/edit_plan.rs`) and a few other
+  callers use it, so a dropped link can leave a short file. Acceptance: each
+  caller uses the atomic write, or `write` itself installs the whole upload or
+  nothing; a fake `ssh` that closes early shows it.
+
+- [ ] **T1138 — Network paths that are not `file:` links.** Found while fixing
+  T1127. A plain `\\host\share\a.rs:3` in terminal output or a task problem is
+  still followed, and the MCP server's `resources/read` accepts a
+  `file:////host` form. Acceptance: decide each case, refuse what a person did
+  not type, and test without needing Windows.
+
+- [ ] **T1139 — Text Vix inserts keeps the file's line ending.** Found while
+  fixing T1123, and not audited: language-server text edits, formatter output
+  and the Convert and text transforms may still put a bare LF into a CRLF file.
+  A file with only CR endings also gets LF for new lines. Acceptance: a test per
+  source on a CRLF file, and each fixed or recorded as intended.
 
 ## Run ALLOC — jemalloc for the MUSL build (2026-12-10)
 
@@ -14977,7 +14996,7 @@ scratch each time they come up.
 
 Generated by `cargo run --example list_commands -p vix-tui -- --write` (T888) from the checkboxes in this file, subtasks included: `- [x]` ticked, `- [ ]` open. A test fails when this block is stale.
 
-**704 tasks: 602 ticked, 102 open.**
+**707 tasks: 613 ticked, 94 open.**
 
 | Heading | Ticked | Open | Open tasks |
 |---|---:|---:|---|
@@ -15041,9 +15060,9 @@ Generated by `cargo run --example list_commands -p vix-tui -- --write` (T888) fr
 | Run CPH — lessons from c1ph3r-1337/rscode (2026-12-24) | 3 | 0 | — |
 | Run FLOE — from Codeberg to CodeFloe (2026-12-25) | 1 | 1 | T1104 |
 | Run ORGA — lessons from Orgamnesia (2026-12-27) | 0 | 12 | T1105, T1106, T1107, T1108, T1109, T1110, T1111, T1112, T1113, T1114, T1115, T1116 |
-| Run FULG — lessons from Fulgur (2026-12-27) | 0 | 19 | T1118, T1119, T1120, T1121, T1122, T1123, T1124, T1125, T1126, T1127, T1128, T1129, T1130, T1131, T1132, T1133, T1134, T1135, T1136 |
+| Run FULG — lessons from Fulgur (2026-12-27) | 11 | 11 | T1129, T1130, T1131, T1132, T1133, T1134, T1135, T1136, T1137, T1138, T1139 |
 | Run ALLOC — jemalloc for the MUSL build (2026-12-10) | 2 | 0 | — |
-| **All** | 602 | 102 | |
+| **All** | 613 | 94 | |
 
 <!-- status:end -->
 

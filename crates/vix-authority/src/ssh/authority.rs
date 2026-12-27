@@ -22,20 +22,24 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError, RwLock};
 
 use super::agent_boot::{AgentMode, AgentStatus};
 use super::quote::{bytes_path, envelope, glob_escape, os_bytes, path_bytes, quote_path, sh_quote};
-use super::stat::{StatFlavor, epoch_secs};
+use super::stat::StatFlavor;
 use super::target::SshTarget;
 use super::transport::Transport;
 use crate::agent::wire::{Expect as WireExpect, Op};
 use crate::agent::{AgentClient, Fail, Watch};
 use crate::{
-    Arg, Authority, DirEntry, FileKind, FileStat, HARD_MAX_TEXT_BYTES, ProcessSpec, TextFile,
-    TextReadError, WalkOptions, WriteConflict,
+    Arg, Authority, DirEntry, FileKind, FileStat, HARD_MAX_TEXT_BYTES, ProcessSpec,
+    RemoteSaveError, TextFile, TextReadError, WalkOptions, WriteConflict,
 };
+
+/// The remote save: its conflict check and its script.
+mod save;
+use save::Expect;
 
 /// Exit statuses the remote scripts use to report an error kind; anything
 /// else is reported with the remote's own error output.
 ///
-/// The 100–112 range avoids the statuses `sh` and common tools use (0, 1, 2,
+/// The 100–116 range avoids the statuses `sh` and common tools use (0, 1, 2,
 /// 126, 127, signals), and 255 is reserved for `ssh` itself.
 pub(super) mod code {
     /// The path does not exist (`ErrorKind::NotFound`).
@@ -59,6 +63,18 @@ pub(super) mod code {
     pub(super) const UNSUPPORTED: i32 = 108;
     /// Over the size limit ([`crate::TextReadError::TooLarge`]).
     pub(super) const TOO_LARGE: i32 = 109;
+    /// A save's upload arrived with the wrong length
+    /// ([`crate::RemoteSaveError::Incomplete`]).
+    pub(super) const INCOMPLETE: i32 = 113;
+    /// A save had to write in place and could keep no recovery copy
+    /// ([`crate::RemoteSaveError::NoRecoveryCopy`]).
+    pub(super) const NO_COPY: i32 = 114;
+    /// An in-place write failed and the file was put back
+    /// ([`crate::RemoteSaveError::PutBack`]).
+    pub(super) const PUT_BACK: i32 = 115;
+    /// An in-place write failed and so did putting the file back; stdout
+    /// names the copy ([`crate::RemoteSaveError::CopyKept`]).
+    pub(super) const COPY_KEPT: i32 = 116;
     /// The uploaded agent's SHA-256 did not match (T717).
     pub(in crate::ssh) const CHECKSUM: i32 = 110;
     /// The uploaded agent does not run, or reports another version.
@@ -635,50 +651,6 @@ impl<T: Transport> ShellAuthority<T> {
         )
     }
 
-    /// The atomic write, with the conflict check `expected` asks for.
-    ///
-    /// All of the check and the write happen in one remote script, so no
-    /// other process can slip in between them (unlike the default trait
-    /// method, which stats first and writes second).
-    fn write_atomic_checked(
-        &self,
-        path: &Path,
-        data: &[u8],
-        expected: Expect<'_>,
-    ) -> io::Result<()> {
-        let flavor = self.flavor()?;
-        let mut sh =
-            Sh::new()
-                .set("p", path)
-                .t(SAVE_RESOLVE_LINKS)
-                .t("[ -d \"$p\" ] && exit 103\n\
-             d=$(dirname -- \"$p\")\n\
-             [ -d \"$d\" ] || exit 100\n");
-        match expected {
-            Expect::Any => {}
-            Expect::Absent => sh = sh.t("[ -e \"$p\" ] && exit 106\n"),
-            Expect::Version(stat) => {
-                let mtime = stat.modified.and_then(epoch_secs);
-                sh = sh
-                    .t("[ -e \"$p\" ] || exit 106\ns=$(")
-                    .t(flavor.command(true))
-                    .t(" \"$p\") || exit 1\nset -- $s\n")
-                    .t(&format!("[ \"$2\" = {} ] || exit 106\n", stat.len));
-                if let Some(m) = mtime {
-                    sh = sh.t(&format!("[ \"$3\" = {m} ] || exit 106\n"));
-                }
-            }
-        }
-        let script = sh
-            .t("m=\nif [ -e \"$p\" ]; then m=$(")
-            .t(flavor.mode_command())
-            .t(" \"$p\") || exit 1; fi\n")
-            .t(&format!("t=\"$d\"/{}\n", self.token()))
-            .t(SAVE)
-            .done();
-        self.run(&script, Some(data)).map(drop)
-    }
-
     /// The remote script that runs `spec`: `cd`, environment changes, then
     /// `exec` the program with its arguments, every word quoted.
     ///
@@ -741,17 +713,6 @@ impl<T: Transport> ShellAuthority<T> {
 /// Environment variables passed by name, with their values (T718).
 type PassedEnv = Vec<(String, OsString)>;
 
-/// What a save expects to find before it overwrites.
-#[derive(Clone, Copy)]
-enum Expect<'a> {
-    /// Anything: no conflict check.
-    Any,
-    /// No file.
-    Absent,
-    /// A file with this length and modification time.
-    Version(&'a FileStat),
-}
-
 /// Follow `$p` through symbolic links (at most 40), so a save writes the
 /// link's target and keeps the link.
 const RESOLVE_LINKS: &str = "n=0\n\
@@ -760,58 +721,6 @@ while [ -h \"$p\" ]; do\n\
   case $l in /*) p=$l ;; *) p=$(dirname -- \"$p\")/$l ;; esac\n\
   n=$((n + 1)); [ \"$n\" -gt 40 ] && exit 1\n\
 done\n";
-
-/// [`RESOLVE_LINKS`] for a save, with the shared-sticky-directory rule
-/// that `vix_fileops::write_atomic` applies locally (T832, T857): before
-/// each hop, if `$p` or any of its ancestors is a symlink in a sticky,
-/// world-writable directory (such as `/tmp`) that neither this user nor the
-/// directory's owner owns, the save stops with permission denied. That is
-/// Linux's `fs.protected_symlinks` rule, which `readlink` does not apply, so
-/// without it another remote user could swap `/tmp/notes` for
-/// `/tmp/notes -> ~/.bashrc` and the save would replace `~/.bashrc`.
-/// Owners come from `ls -ldn` (`$e/.` names the directory itself even when
-/// `$e` is a link to it); `id -u` runs only when such a link is found.
-const SAVE_RESOLVE_LINKS: &str = r#"vix_foreign() {
-  q=$1
-  while :; do
-    case $q in */*) e=${q%/*}; [ -n "$e" ] || e=/ ;; *) e=. ;; esac
-    if [ -h "$q" ]; then
-      s=$(ls -ldn -- "$e/." | awk 'NR == 1 {print $1 " " $3}')
-      case ${s%% *} in
-        ????????w[tT]*)
-          u=${u:-$(id -u)}
-          o=$(ls -ldn -- "$q" | awk 'NR == 1 {print $3}')
-          [ -n "$o" ] && [ "$o" != "$u" ] && [ "$o" != "${s#* }" ] && return 0 ;;
-      esac
-    fi
-    [ "$q" = / ] || [ "$q" = . ] || [ "$e" = "$q" ] && return 1
-    q=$e
-  done
-}
-n=0
-while :; do
-  vix_foreign "$p" && exit 101
-  [ -h "$p" ] || break
-  l=$(readlink -- "$p") || exit 1
-  case $l in /*) p=$l ;; *) p=$(dirname -- "$p")/$l ;; esac
-  n=$((n + 1)); [ "$n" -gt 40 ] && exit 1
-done
-"#;
-
-/// The save itself: a temp file created exclusively (`set -C`) next to the
-/// target, filled from stdin, given the old file's mode, then renamed over
-/// it. Without write access to the directory, fall back to writing the
-/// file in place, as the local writer does.
-const SAVE: &str = "if [ -w \"$d\" ]; then\n\
-  if [ -n \"$m\" ]; then (umask 077; set -C; : > \"$t\") || exit 1\n\
-  else (set -C; : > \"$t\") || exit 1; fi\n\
-  cat > \"$t\" || { rm -f -- \"$t\"; exit 1; }\n\
-  if [ -n \"$m\" ]; then chmod \"$m\" \"$t\" || { rm -f -- \"$t\"; exit 1; }; fi\n\
-  mv -f -- \"$t\" \"$p\" || { rm -f -- \"$t\"; exit 1; }\n\
-else\n\
-  [ -e \"$p\" ] && [ -w \"$p\" ] || exit 101\n\
-  cat > \"$p\"\n\
-fi\n";
 
 /// A remote script under construction.
 ///
@@ -902,6 +811,14 @@ pub(crate) fn finish(transport: &impl Transport, out: &Output) -> io::Result<Vec
         code::CONFLICT => WriteConflict::error(),
         code::NOT_REGULAR => io::Error::new(K::InvalidData, TextReadError::NotRegular),
         code::TOO_LARGE => io::Error::new(K::InvalidData, TextReadError::TooLarge),
+        code::INCOMPLETE => RemoteSaveError::Incomplete.into_io_error(),
+        code::NO_COPY => RemoteSaveError::NoRecoveryCopy.into_io_error(),
+        code::PUT_BACK => RemoteSaveError::PutBack { reason: stderr }.into_io_error(),
+        code::COPY_KEPT => RemoteSaveError::CopyKept {
+            copy: bytes_path(&out.stdout),
+            reason: stderr,
+        }
+        .into_io_error(),
         code::UNSUPPORTED => err(K::Unsupported, "no trash command on the remote host"),
         code::CHECKSUM => err(
             K::InvalidData,

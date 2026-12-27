@@ -813,6 +813,7 @@ wezterm
 # T632 (problem matchers)
 mypy
 vixrecover
+vixcopy
 # T667 (project environment)
 pyvenv
 PYTHONHOME

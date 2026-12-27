@@ -53,6 +53,11 @@ const LOCAL: &[(&str, usize, &str)] = &[
         "`is_file()` of the authority's own `FileStat`",
     ),
     (
+        "crates/vix-editor/src/editor/disk.rs",
+        1,
+        "`is_dir()` of the authority's own `FileStat`",
+    ),
+    (
         "crates/vix-format-tool/src/prettier.rs",
         1,
         "looks along this machine's `PATH`",
@@ -108,7 +113,7 @@ const LOCAL: &[(&str, usize, &str)] = &[
         "the watched-file scan of a local workspace; a remote one is listed through the authority",
     ),
     (
-        "crates/vix-lsp/src/lib.rs",
+        "crates/vix-lsp/src/uri.rs",
         1,
         "Windows only: the spelling of a local path in a `file://` URI",
     ),
@@ -202,11 +207,15 @@ const LOCAL: &[(&str, usize, &str)] = &[
         3,
         "shell integration files in the user's cache",
     ),
-    ("crates/vix-theme-model/src/lib.rs", 2, "the user's themes"),
+    (
+        "crates/vix-theme-model/src/theme_files.rs",
+        2,
+        "the user's themes",
+    ),
     (
         "crates/vix-undo-store/src/hot_exit.rs",
-        6,
-        "unsaved text, kept for the user here",
+        19,
+        "unsaved text and its writers' lock files (T1122), kept for the user here",
     ),
     (
         "crates/vix-undo-store/src/lib.rs",
@@ -239,6 +248,11 @@ const LOCAL: &[(&str, usize, &str)] = &[
         "crash reports in the user's state folder",
     ),
     (
+        "tui/src/app/disk_watch.rs",
+        1,
+        "`is_dir()` of the authority's own `FileStat`",
+    ),
+    (
         "tui/src/app/emacs_lock.rs",
         5,
         "Emacs's lock, only when the authority is local",
@@ -251,7 +265,17 @@ const LOCAL: &[(&str, usize, &str)] = &[
     ("tui/src/app/hl7.rs", 1, "the user's TLS certificates"),
     (
         "tui/src/app/hot_exit.rs",
-        2,
+        1,
+        "unsaved text, kept for the user here",
+    ),
+    (
+        "tui/src/app/hot_exit/ownership.rs",
+        1,
+        "unsaved text, kept for the user here",
+    ),
+    (
+        "tui/src/app/hot_exit/recover.rs",
+        1,
         "unsaved text, kept for the user here",
     ),
     (

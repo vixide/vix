@@ -124,6 +124,83 @@ pub fn uri_path(uri: &str, windows: bool) -> Option<String> {
     }
 }
 
+/// The other computer a `file:` link would reach (T1127): the host it names,
+/// or the server of the UNC path in it. `None` for a local file, including one
+/// named through `localhost`, and for text that is not a `file:` link.
+///
+/// Both the URI form (`file://host/share`) and the path form that Org links use
+/// (`file:\\host\share`) are read, on every platform, since opening either on
+/// Windows connects to that computer.
+///
+/// ```
+/// use vix_lsp_core::uri::remote_host;
+///
+/// assert_eq!(remote_host("file://host/share").as_deref(), Some("host"));
+/// assert_eq!(remote_host("file:////host/share").as_deref(), Some("host"));
+/// assert_eq!(remote_host("file:///home/me/a.rs"), None);
+/// assert_eq!(remote_host("file://localhost/a.rs"), None);
+/// ```
+#[must_use]
+pub fn remote_host(target: &str) -> Option<String> {
+    let scheme = target.get(..5)?;
+    if !scheme.eq_ignore_ascii_case("file:") {
+        return None;
+    }
+    let text = percent_decode_lossy(target.get(5..)?).replace('\\', "/");
+    let path = match text.strip_prefix("//") {
+        Some(after) => {
+            let end = after.find(['/', '#']).unwrap_or(after.len());
+            let (authority, path) = after.split_at_checked(end)?;
+            if !is_this_computer(authority) {
+                return Some(authority.to_string());
+            }
+            path
+        }
+        None => &text,
+    };
+    unc_server(path).map(str::to_string)
+}
+
+/// Whether a URI's authority, or a UNC path's server, names this computer.
+fn is_this_computer(host: &str) -> bool {
+    host.is_empty() || host.eq_ignore_ascii_case("localhost")
+}
+
+/// The server of `path` (with `/` separators) when it is a UNC path to another
+/// computer: `//server/…`, or `//?/UNC/server/…`.
+fn unc_server(path: &str) -> Option<&str> {
+    let after = path.strip_prefix("//")?;
+    let mut parts = after.split(['/', '#']).filter(|p| !p.is_empty());
+    let mut server = parts.next()?;
+    // The Windows device namespace: a drive there is local.
+    if server == "?" || server == "." {
+        server = parts.next()?;
+        if server.eq_ignore_ascii_case("UNC") {
+            server = parts.next()?;
+        }
+    }
+    (!is_drive(server) && !is_this_computer(server)).then_some(server)
+}
+
+/// `text` with its percent escapes decoded; a bad escape is kept as written.
+fn percent_decode_lossy(text: &str) -> String {
+    let mut out = Vec::with_capacity(text.len());
+    let mut rest = text.as_bytes();
+    while let Some((&byte, tail)) = rest.split_first() {
+        let escaped = (byte == b'%')
+            .then(|| tail.split_at_checked(2))
+            .flatten()
+            .and_then(|(hex, after)| {
+                let hex = std::str::from_utf8(hex).ok()?;
+                Some((u8::from_str_radix(hex, 16).ok()?, after))
+            });
+        let (decoded, after) = escaped.unwrap_or((byte, tail));
+        out.push(decoded);
+        rest = after;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
 /// [`file_uri`] for this platform's paths.
 #[must_use]
 pub fn file_uri_native(path: &std::path::Path) -> String {
@@ -138,6 +215,50 @@ pub fn uri_path_native(uri: &str) -> Option<std::path::PathBuf> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn remote_host_reads_every_form_of_a_network_link() {
+        for (link, host) in [
+            ("file://host/share/a.txt", "host"),
+            ("FILE://Host/share", "Host"),
+            ("file://host", "host"),
+            ("file://host#L3", "host"),
+            ("file://127.0.0.1/x", "127.0.0.1"),
+            ("file://user@host:445/x", "user@host:445"),
+            ("file://%68ost/x", "host"),
+            ("file://host\\share", "host"),
+            ("file:////host/share", "host"),
+            ("file://///host/share", "host"),
+            ("file://localhost//host/share", "host"),
+            ("file:///%5C%5Chost%5Cshare", "host"),
+            ("file:////%3F/UNC/host/share", "host"),
+            ("file://?/C:/x", "?"),
+            ("file:\\\\host\\share", "host"),
+            ("file://wsl%24/Ubuntu/a", "wsl$"),
+        ] {
+            assert_eq!(super::remote_host(link).as_deref(), Some(host), "{link}");
+        }
+        for local in [
+            "file:///a/b.rs#L12",
+            "file:///C:/x/y.rs",
+            "file://localhost/a",
+            "file://LocalHost/a",
+            "file:////localhost/share",
+            "file:////C:/x",
+            "file:////%3F/C:/x",
+            "file:///",
+            "file://",
+            "file:notes.org",
+            "file:/etc/hosts",
+            "file:~/notes.org",
+            "https://host/x",
+            "//host/share",
+            "file",
+            "",
+        ] {
+            assert_eq!(super::remote_host(local), None, "{local}");
+        }
+    }
+
     use super::*;
 
     #[test]

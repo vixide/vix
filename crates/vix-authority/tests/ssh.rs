@@ -24,7 +24,7 @@ use vix_authority::{Authority, ProcessSpec, WriteConflict, conformance};
 static SEQ: AtomicUsize = AtomicUsize::new(0);
 
 /// A fresh, private scratch directory for one test.
-fn scratch(tag: &str) -> PathBuf {
+pub(crate) fn scratch(tag: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!(
         "vix-ssh-{tag}-{}-{}",
         std::process::id(),
@@ -40,7 +40,7 @@ fn scratch(tag: &str) -> PathBuf {
 /// it distinct from `dir` itself: where `TMPDIR` is `/tmp` (Linux CI) both
 /// would be the same path, and the 0755 scratch directory would fail the
 /// control directory's privacy check.
-fn control_dir(dir: &Path) -> PathBuf {
+pub(crate) fn control_dir(dir: &Path) -> PathBuf {
     Path::new("/tmp").join(format!(
         "ctl-{}",
         dir.file_name().unwrap().to_string_lossy()
@@ -48,7 +48,7 @@ fn control_dir(dir: &Path) -> PathBuf {
 }
 
 /// Remove a test's scratch and control directories.
-fn cleanup(dir: &Path) {
+pub(crate) fn cleanup(dir: &Path) {
     let _ = std::fs::remove_dir_all(dir);
     let _ = std::fs::remove_dir_all(control_dir(dir));
 }
@@ -62,10 +62,14 @@ fn fake_ssh(dir: &Path, login_shell: &str) -> PathBuf {
 /// [`fake_ssh`] that runs `prelude` (shell text, e.g. `export HOME=…`)
 /// before the remote command: the "remote" environment, set in the child
 /// script rather than in this process.
-fn fake_ssh_with(dir: &Path, login_shell: &str, prelude: &str) -> PathBuf {
+pub(crate) fn fake_ssh_with(dir: &Path, login_shell: &str, prelude: &str) -> PathBuf {
     let log = dir.join("argv.log");
+    // The "remote" state directory (in-place saves keep their recovery
+    // copies there) is inside `dir`, never the developer's own.
+    let state =
+        String::from_utf8(sh_quote(dir.join("state").to_str().unwrap().as_bytes())).unwrap();
     let script = format!(
-        "#!/bin/sh\n{prelude}\n\
+        "#!/bin/sh\nXDG_STATE_HOME={state}; export XDG_STATE_HOME\n{prelude}\n\
          printf '%s\\n' \"$@\" >> {log}\n\
          while [ $# -gt 0 ]; do\n\
            case $1 in\n\
@@ -84,7 +88,7 @@ fn fake_ssh_with(dir: &Path, login_shell: &str, prelude: &str) -> PathBuf {
     path
 }
 
-fn authority(dir: &Path, login_shell: &str) -> SshAuthority {
+pub(crate) fn authority(dir: &Path, login_shell: &str) -> SshAuthority {
     let target = SshTarget::parse("ssh://me@example.invalid:2222/srv").unwrap();
     let control = control_dir(dir);
     let options = SshOptions::default()

@@ -4100,7 +4100,7 @@ fn project_actions_open_a_command_prompt_or_report_no_command() {
 // ----- saving ----------------------------------------------------------------------------------
 
 #[test]
-fn save_all_writes_dirty_files_and_counts_what_it_skipped() {
+fn save_all_writes_dirty_files_and_names_what_it_skipped() {
     let dir = tmp("save-all");
     std::fs::write(dir.join("a.txt"), "a\n").unwrap();
     std::fs::write(dir.join("b.txt"), "b\n").unwrap();
@@ -4115,7 +4115,12 @@ fn save_all_writes_dirty_files_and_counts_what_it_skipped() {
     assert!(read(&dir.join("b.txt")).contains('2'));
     assert_eq!(
         a.status,
-        t!("status.saved_all_skipped", count = 2, skipped = 1).to_string()
+        t!(
+            "status.saved_all_skipped_names",
+            count = 2,
+            names = t!("ui.untitled")
+        )
+        .to_string()
     );
     // Nothing dirty and nothing skipped.
     let mut a = app_in(&dir);

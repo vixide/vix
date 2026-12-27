@@ -443,7 +443,7 @@ impl Session {
     /// directory (T132); [`Session::load`] is the normal entry point.
     #[must_use]
     pub fn load_from(path: &std::path::Path) -> Session {
-        confy::load_path(path).unwrap_or_default()
+        vix_fileops::config_store::load(path).unwrap_or_default()
     }
 
     /// Load the saved sessions **without ever writing**: unlike
@@ -532,7 +532,7 @@ impl Session {
             grid_widths: extras.grid_widths,
             trusted_files: extras.trusted_files,
         };
-        confy::store_path(path, stored)?;
+        vix_fileops::config_store::store(path, &stored)?;
         vix_fileops::restrict_to_owner(path);
         Ok(())
     }
@@ -604,7 +604,7 @@ impl Session {
             grid_widths: extras.grid_widths,
             trusted_files: extras.trusted_files,
         };
-        confy::store_path(path, stored)?;
+        vix_fileops::config_store::store(path, &stored)?;
         vix_fileops::restrict_to_owner(path);
         Ok(())
     }
@@ -684,7 +684,7 @@ impl Session {
             grid_widths: extras.grid_widths,
             trusted_files: extras.trusted_files,
         };
-        confy::store_path(path, stored)?;
+        vix_fileops::config_store::store(path, &stored)?;
         vix_fileops::restrict_to_owner(path);
         Ok(())
     }

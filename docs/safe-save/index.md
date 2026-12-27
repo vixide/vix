@@ -23,6 +23,17 @@ Before any in-place write, Vix copies the original to a recovery directory
 `*.vixrecover` file, and deletes the copy once the new data is flushed to
 disk.
 
+## Remote workspaces
+
+A save over SSH or into a container follows the same rule: a rename where the
+file keeps its links, owner and group, else a write in place after a copy to
+the recovery directory **on that machine** (`*.vixcopy`). If that copy cannot
+be made, for example because the remote user has no writable home directory,
+the save is refused and the file is left as it was. A file sent over a
+connection that drops part-way never replaces the original. These copies are
+not reported at start; a failed save names its copy. See
+[`crates/vix-authority/spec/ssh`](../../crates/vix-authority/spec/ssh/index.md#hard-links-and-owners-t1125).
+
 ## After an interrupted save
 
 If Vix is killed in the middle of an in-place write, the copy stays behind.

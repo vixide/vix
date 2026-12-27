@@ -33,8 +33,9 @@
 
 pub mod background;
 pub mod single_color;
+mod theme_files;
+pub use theme_files::{broken_themes, load_custom_themes};
 
-use std::path::Path;
 use std::sync::{RwLock, RwLockReadGuard, RwLockWriteGuard};
 
 use ratatui::style::{Color, Modifier, Style};
@@ -450,6 +451,12 @@ pub fn set_custom(theme: Option<CustomTheme>) {
     *write() = theme;
 }
 
+/// The active theme, if one is active.
+#[must_use]
+pub fn custom() -> Option<CustomTheme> {
+    read().clone()
+}
+
 /// Name of the active theme, if one is active.
 #[must_use]
 pub fn custom_name() -> Option<String> {
@@ -569,28 +576,6 @@ pub fn parse_theme(json: &str) -> Option<CustomTheme> {
 /// empty file saved as if it were the theme.
 pub fn to_json(theme: &CustomTheme) -> Result<String, serde_json::Error> {
     serde_json::to_string_pretty(theme)
-}
-
-/// Load all themes (`*.json`) from `dir`, sorted by name. Unreadable or malformed
-/// files are skipped.
-#[must_use]
-pub fn load_custom_themes(dir: &Path) -> Vec<CustomTheme> {
-    let mut out = Vec::new();
-    if let Ok(rd) = std::fs::read_dir(dir) {
-        for entry in rd.flatten() {
-            let path = entry.path();
-            if path.extension().and_then(|e| e.to_str()) != Some("json") {
-                continue;
-            }
-            if let Ok(text) = std::fs::read_to_string(&path)
-                && let Some(theme) = parse_theme(&text)
-            {
-                out.push(theme);
-            }
-        }
-    }
-    out.sort_by(|a, b| a.name.cmp(&b.name));
-    out
 }
 
 /// Apply `theme` as the active theme.

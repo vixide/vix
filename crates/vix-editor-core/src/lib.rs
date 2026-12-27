@@ -46,4 +46,6 @@ mod undo_steps;
 use shown::{control_picture, shown_char};
 #[cfg(test)]
 mod line_breaks_tests;
+#[cfg(test)]
+mod line_ending_tests;
 mod wrap;

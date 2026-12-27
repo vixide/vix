@@ -15,11 +15,17 @@ modelines and Emacs file variables (see "Modelines" below), controlled by
 - On save, `App::save_options` consults the active file's `.editorconfig` and lets
   `trim_trailing_whitespace` / `insert_final_newline` override the global
   `trim_trailing_whitespace` / `ensure_final_newline`.
+- `end_of_line` (`lf`/`crlf`/`cr`) is the ending of new files and new lines
+  (`editorconfig::end_of_line` → `Editor::set_preferred_line_ending`, on open
+  and before Save As). An untitled buffer saved under a name it applies to
+  takes it throughout; the bytes of an existing file are never converted by
+  it (T1123).
 
 ## Resolution
 
 - Recognized properties: `indent_style` (`tab`/`space`), `indent_size`,
-  `tab_width`, `trim_trailing_whitespace`, `insert_final_newline`.
+  `tab_width`, `trim_trailing_whitespace`, `insert_final_newline`,
+  `end_of_line` (read by its own function, `end_of_line(path)`).
 - Properties from a nearer `.editorconfig` win; within a file, a later matching
   section wins.
 - Glob support (in `editorconfig::glob_to_regex`): `*`, `**`, `?`, `[...]`/`[!...]`,

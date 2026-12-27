@@ -49,7 +49,9 @@ Export Selected Rows' path prompt and overwrite question (`GridQuestion`,
 T1052) have their own row above the grids they are asked from (the Table
 Editor, Column View, the database workbench and the context menu), since
 `Prompt` and `Confirm` stack below those; it hands keys to the prompt or
-the confirm and draws them over the grid.
+the confirm and draws them over the grid. A save's conflict question and Emacs
+lock question use the same row (T1118), since an edit surface's own Save can
+raise them.
 
 The workspace-trust question (`ScriptTrust`) is the topmost row, above even
 the first-run welcome: it guards project scripts, settings, environments and

@@ -303,7 +303,8 @@ contrast pick High Contrast under **View → Theme**, and `theme = "auto"` follo
 
 ### My theme doesn't appear in the list
 
-Vix skips a theme file without a word when:
+Vix skips a theme file without a word (except on a reload that would have
+read the theme in use from it, which names the file and the error) when:
 
 - it is not in the `themes/` directory beside `config.toml`;
 - its name does not end in `.json`;
@@ -342,15 +343,21 @@ you submit. See [Crash Reports](crash-reports/index.md).
 
 While `hot_exit` is on (the default), Vix backs up each unsaved buffer
 while you are idle and when you quit. The next time you open the file, it
-offers the backup with a diff. Saved versions are in
+offers the backup with a diff, and says if the file has changed since. A
+backup held by another Vix that is still running is not offered. Saved versions are in
 **File → Local History…** (`file.local_history`).
 
 ### The file changed on disk while I had it open
 
 Vix reloads a file that changed on disk while its tab has no unsaved edits.
 If you have edited it, Vix keeps your edits and warns that the file changed
-on disk; save to keep yours, or close the tab without saving and reopen it
-to take the file's.
+on disk. Saving then asks before it writes: `o` overwrites the file with your
+text, `c` shows the difference, `n` or Esc keeps both. Auto-save and
+**Save All** never overwrite it; they leave it unsaved and say so. To take the
+file's text instead, use **File → Revert**.
+
+If the file was deleted or moved away, its tab is marked `(deleted)` and counts
+as unsaved, so closing or quitting asks. Saving writes it again.
 
 ### A menu or command is missing
 

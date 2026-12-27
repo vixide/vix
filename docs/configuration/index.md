@@ -9,7 +9,9 @@ file in the platform configuration directory, under the application name `vix`.
 | macOS    | `~/.config/vix/config.toml`                                 |
 | Windows  | `%APPDATA%\vix\config\config.toml`                          |
 
-The exact location follows `confy`'s platform conventions. The file is created
+The exact location follows `confy`'s platform conventions. Vix replaces the file
+in one step (a temporary file renamed over it), so a crash or a full disk leaves
+the old one whole. The file is created
 with default values on first save (e.g. on quit) and missing keys fall back to
 their defaults, so it is safe to delete or hand-edit. If a typing error keeps the
 file from loading, Vix starts with the defaults, says so, and keeps your file as
@@ -80,7 +82,7 @@ copy and put it back.
 | `ai_api_key_command` | string | `""` | Command whose stdout is the HTTP provider's API key, tried before the OS keyring (same shape as the DB workbench's `password_command`). Ignored when `ai_provider` is `"cli"`. |
 | `ai_agents`     | list   | `[]`     | Agent Client Protocol coding agents (T635): each entry is a command line, e.g. `"gemini --experimental-acp"`, run without a shell. **AI → Start Agent** starts it (or asks which, when several are listed), only in a trusted workspace. See `crates/vix-acp/spec/index.md`. |
 | `ai_diff_review`| bool   | `true`   | Review AI replace transforms (Annotate / Improve) as an accept/reject diff before applying, instead of overwriting immediately. |
-| `editorconfig`  | bool   | `true`   | Apply `.editorconfig` rules (indent style/size, trim trailing whitespace, final newline) per opened file, overriding the global settings. |
+| `editorconfig`  | bool   | `true`   | Apply `.editorconfig` rules (indent style/size, trim trailing whitespace, final newline, and `end_of_line` for new files and new lines) per opened file, overriding the global settings. |
 | `modeline_lines` | int | `5` | Lines at the start and end of a file searched for Vim modelines (`vim: set sw=2 et:`); Emacs `-*- … -*-` lines and `Local Variables:` blocks are read too. A modeline wins over `.editorconfig` and these settings. `0` turns modelines off. See [Modelines](../modelines/index.md). |
 | `auto_pair`     | bool   | `true`   | Auto-insert the matching closer when typing `(` `[` `{` `"` `'` `` ` `` (wrap a selection; step over a closer; Backspace deletes an empty pair). Toggle via **View → Editor → Auto-Pair Brackets**. |
 | `inline_blame`  | bool   | `false`  | Show the cursor line's git blame (`author, date · summary`) dimmed at the end of the line. Toggle via **Git → Toggle Inline Blame**. |
@@ -104,7 +106,7 @@ copy and put it back.
 | `show_menu_tooltips` | bool | `true` | Show hover tooltips on menu names and items. |
 | `format_on_save` | bool  | `false`  | On save, run the language server's formatter when the file has one. |
 | `prettier_languages` | list of strings | `[]` | Languages formatted with your own Prettier by **Format Document** and format-on-save: any of `javascript`, `typescript`, `json`, `css`, `html`, `markdown`, `yaml`, `graphql`, `handlebars`. See [Format with Prettier](../prettier/index.md). |
-| `auto_save`     | string | `"off"`  | Save dirty file-backed buffers on their own: `"off"`, `"interval"` (the active buffer every few seconds) or `"focus_lost"` (every buffer Save All could write, when the terminal window loses focus). An old `true`/`false` still loads as `"interval"`/`"off"`. |
+| `auto_save`     | string | `"off"`  | Save dirty file-backed buffers on their own: `"off"`, `"interval"` (the active buffer every few seconds) or `"focus_lost"` (every buffer Save All could write, when the terminal window loses focus). A file that changed or was deleted on disk is skipped, never overwritten. An old `true`/`false` still loads as `"interval"`/`"off"`. |
 | `persistent_undo` | bool | `true`   | Persist each file's undo tree across sessions, restored when the content still matches. |
 | `hot_exit` | bool | `true` | Back up unsaved buffers while idle and on quit, and offer them back (with a diff) when the file is next opened. A clean save deletes the backup. See [Hot exit](../undo-store/index.md#hot-exit). |
 | `large_file_mb` | int | `50` | Ask before opening a file larger than this many megabytes (`0`: no limit of your own; a file over 500 MiB always asks, with a memory warning, and one over 1 GiB opens in the Large File Viewer). |

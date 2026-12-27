@@ -4,7 +4,8 @@ Unsaved text survives a crash, a killed terminal or a forced quit (T629).
 While Vix is idle, and again on quit, each dirty buffer is backed up to
 `<config>/backup/`; when its file is next opened, Vix asks **Recover unsaved
 changes?** and can show the difference first. A backup is never applied on
-its own, and a clean save deletes it. The `hot_exit` setting (default `true`)
+its own, and a clean save deletes it. A backup belongs to the Vix that wrote
+it and records the version of the file its text came from (T1122, below). The `hot_exit` setting (default `true`)
 turns the whole feature off.
 
 There is no action id or menu item: like persistent undo, this rides on the
@@ -85,15 +86,50 @@ path. An untitled buffer keeps its session id for as long as it is open, so
 later backups replace its file; the workspace hash in the name means a
 workspace only offers back its own untitled buffers.
 
-Each file holds the identity, the text and the text's hash. A file whose hash
-does not match its text (torn or edited by hand) is ignored. New files are
-owner-only, since unsaved text may be secret.
+Each file holds the identity, the text's hash, the writer and base version
+(below), and last the text, so what precedes the text is read without reading
+the text. A file whose hash does not match its text (torn or edited by hand)
+is ignored. New files are owner-only, since unsaved text may be secret.
+
+## Owner and base version (T1122)
+
+**Owner.** On its first backup a running Vix claims an owner id: a file
+`<config>/backup-owners/<id>.lock` that it holds locked until it exits, so
+the operating system releases it however the process ends. Each backup records
+its writer's id (the id holds the process id).
+
+- A backup whose writer is still running is **neither offered nor deleted nor
+  overwritten** by another Vix, for files and untitled buffers alike.
+- A second Vix editing the same file writes its own backup beside it,
+  `<sha(identity)>~<its id>.json`, and keeps to that file while it exists.
+- A backup whose writer is gone is offered as below. A Vix replaces or
+  deletes another writer's backup only after offering it, so two crashed
+  instances' texts are both kept: after one is recovered (or while it is
+  still undecided) the other waits for the next open.
+- Recovering takes the backup over: it is rewritten at once under the
+  recovering run's id.
+- Where locking is not possible, no writer counts as running and backups
+  behave as they did before owners.
+
+**Base version.** A backup of a file records the length and modification time
+(to the platform's full precision) of the file as the buffer last read or
+wrote it (`Tab::base_version`, kept whether or not save-conflict checking is
+on). When the file as opened now differs in either, the prompt says the file
+has changed since and offers the diff first. A file only touched also counts:
+the two figures are compared, not the contents. Recovering keeps the backup's
+base, so a second crash before saving still says so.
+
+A backup written before these fields has no owner and no base: it is offered,
+replaced and deleted as before, and says nothing about changes. An older Vix
+ignores the new fields.
 
 ## Recovering
 
 - **Opening a file** (not a preview) that has a backup: if the backup equals
   the file, it is stale and is deleted silently. Otherwise the prompt offers
-  `r` recover, `d` show the diff, `x` discard, `n`/`Esc` decide later.
+  `r` recover, `d` show the diff, `x` discard, `n`/`Esc` decide later. When
+  the file has changed since the backup's base version, it says so and names
+  `d` first.
 - **Starting** in a workspace with untitled backups: one prompt offers them
   all; `r` reopens each as an untitled, unsaved buffer with its old session id.
 - `r` puts the backup's text into the buffer and leaves it **dirty**: nothing
@@ -103,7 +139,7 @@ owner-only, since unsaved text may be secret.
   back at once, from the key that closed it rather than the next idle tick
   (T868), so nothing else can slip in first.
 - `x` deletes the backup. `n`/`Esc` keeps it, to be offered on the next open;
-  a later edit of the buffer replaces it.
+  a later edit of the buffer replaces it (not one whose writer is running).
 - Several offers queue and are shown one at a time, after any other open
   confirmation.
 - The prompt names a file inside the workspace by its workspace-relative
@@ -127,13 +163,18 @@ owner-only, since unsaved text may be secret.
   decision, so nothing should offer it back.
 - `x` in the recovery prompt, or a backup found equal to its file on open.
 
+Each of these deletes only backups that are this run's to delete: its own,
+ones it offered whose writer is gone, and ones with no recorded writer.
+
 A forced quit (Vi's `:q!`) keeps the backups: the next open offers them, and
 `x` throws them away.
 
 ## As implemented in Vix
 
 `vix_undo_store::hot_exit` is the store: `BackupStore` (`at`,
-`default_location`, `write`, `write_chunks`, `read`, `exists`, `remove`, `untitled_ids`),
+`default_location`, `write`, `write_chunks`, `write_chunks_at`, `read`, `read_at`,
+`origin_of`, `exists`, `remove`, `remove_at`, `paths_for`, `alternate_path_of`,
+`untitled_ids`, `claim`, `is_running`), `Owner`, `Origin`, `BaseVersion`,
 `BackupKey`, `local_identity` and `new_session_id`, unit tested against a
 temporary directory. The host is `tui/src/app/hot_exit.rs`: `poll_hot_exit`
 (the idle pass, from `App::tick`), `flush_hot_exit` (from `App::on_exit`),
@@ -146,7 +187,14 @@ paths) and the `ConfirmKind::RecoverBackup` prompt. The store directory is
 `App::with_backup_dir` when set, else `backup/` beside an overridden settings
 file, else beside an overridden session file, else `<config>/backup/`, so a
 test run never writes to the user's config. `vix_editor::editor::BackupMark`
-is the per-tab bookkeeping. Integration tests: `tui/tests/integration/hot_exit.rs`.
+is the per-tab bookkeeping. Integration tests: `tui/tests/integration/hot_exit.rs`
+(T1122: `a_running_instance_keeps_its_backup_to_itself`,
+`two_running_instances_back_up_one_file_separately`,
+`discarding_one_offered_backup_keeps_the_other`,
+`a_running_instance_keeps_its_untitled_backups_to_itself`,
+`a_backup_of_a_file_changed_since_says_so`,
+`a_recovered_backup_is_taken_over_with_its_base_version`,
+`an_old_backup_without_an_owner_still_loads`).
 
 ## Acceptance tests (T813)
 

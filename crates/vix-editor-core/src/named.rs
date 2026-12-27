@@ -277,7 +277,7 @@ impl Editor {
             end
         } else {
             // On a boundary/whitespace: skip one then to the next word end.
-            let after = add_or(pos, 1, usize::MAX);
+            let after = code.next_char_boundary(pos);
             let (_, e2) = code.word_boundaries(after);
             e2.max(after)
         }
@@ -289,7 +289,7 @@ impl Editor {
         if pos == 0 {
             return 0;
         }
-        let left = sub_or(pos, 1, 0);
+        let left = code.prev_char_boundary(pos);
         let (start, _) = code.word_boundaries(left);
         start.min(left)
     }
@@ -599,7 +599,7 @@ impl Editor {
         let to = if end > cur {
             end
         } else if end < self.code_ref().len_chars() {
-            add_or(end, 1, usize::MAX)
+            self.code_ref().next_char_boundary(end)
         } else {
             return;
         };
@@ -787,11 +787,11 @@ mod forward_delete_tests {
     }
 
     #[test]
-    fn at_the_end_of_a_crlf_line_removes_only_the_cr() {
-        // One character at a time, like the cursor moves.
+    fn at_the_end_of_a_crlf_line_removes_the_whole_break() {
+        // A CRLF is one break, as the cursor moves (T1123).
         let mut e = ed("ab\r\ncd", 2);
         e.delete();
-        assert_eq!(text(&e), "ab\ncd");
+        assert_eq!(text(&e), "abcd");
     }
 
     #[test]

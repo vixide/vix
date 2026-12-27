@@ -22,6 +22,9 @@
 //!
 //! See `crates/vix-editor-core/spec/index.md` and `spec/actions.tsv`.
 
+mod duplicate;
+pub use duplicate::Duplicate;
+
 use crate::code::EditKind;
 use crate::editor::Editor;
 use crate::selection::Selection;
@@ -83,7 +86,7 @@ impl Action for MoveRight {
         }
 
         if cursor < editor.code_mut().len() {
-            let new_cursor = add_or(cursor, 1, usize::MAX);
+            let new_cursor = editor.code_ref().next_char_boundary(cursor);
             if self.shift {
                 editor.extend_selection(new_cursor);
             } else {
@@ -120,7 +123,7 @@ impl Action for MoveLeft {
         }
 
         if cursor > 0 {
-            let new_cursor = sub_or(cursor, 1, 0);
+            let new_cursor = editor.code_ref().prev_char_boundary(cursor);
             if self.shift {
                 editor.extend_selection(new_cursor);
             } else {
@@ -243,6 +246,8 @@ impl Action for InsertText {
 
         // 2. Work with code
         let code = editor.code_mut();
+        // Line breaks take the buffer's ending (T1123).
+        let text = code.with_line_ending(&self.text);
         code.tx();
         code.set_state_before(cursor, selection);
 
@@ -257,8 +262,8 @@ impl Action for InsertText {
         selection = None;
 
         // 4. Insert the text at the cursor
-        code.insert(cursor, &self.text);
-        cursor = add_or(cursor, self.text.chars().count(), usize::MAX);
+        code.insert(cursor, &text);
+        cursor = add_or(cursor, text.chars().count(), usize::MAX);
 
         // 5. Update editor state
         code.set_state_after(cursor, selection);
@@ -337,8 +342,9 @@ impl Action for Delete {
                 code.remove(from, cursor);
                 cursor = from;
             } else {
-                code.remove(sub_or(cursor, 1, 0), cursor);
-                cursor = sub_or(cursor, 1, 0);
+                let from = code.prev_char_boundary(cursor);
+                code.remove(from, cursor);
+                cursor = from;
             }
         }
 
@@ -662,67 +668,6 @@ impl Action for SelectAll {
         let to = code.len_chars();
         let sel = Selection::new(from, to);
         editor.set_selection(Some(sel));
-    }
-}
-
-/// Duplicates the selected text or the current line if no selection exists.
-///
-/// If there is a selection, it duplicates the selected text immediately after it.
-/// If there is no selection, it duplicates the entire line under the cursor,
-/// preserving the cursor's relative column position.
-///
-/// With a selection the cursor ends after the copy and the selection is
-/// cleared. On a last line with no trailing newline the copy gets a leading
-/// newline so it does not join onto the original.
-pub struct Duplicate;
-
-impl Action for Duplicate {
-    fn apply(&mut self, editor: &mut Editor) {
-        // 1. Extract current cursor and selection
-        let mut cursor = editor.get_cursor();
-        let mut selection = editor.get_selection();
-        let code = editor.code_mut();
-
-        code.tx();
-        code.set_state_before(cursor, selection);
-
-        if let Some(sel) = &selection {
-            // Duplicate selected text (an empty selection duplicates nothing).
-            let text = code.slice(sel.start, sel.end);
-            let insert_pos = sel.end;
-            code.insert(insert_pos, &text);
-            cursor = add_or(insert_pos, text.chars().count(), usize::MAX);
-            selection = None;
-        } else {
-            // Duplicate the current line
-            let (line_start, line_end) = code.line_boundaries(cursor);
-            let line_text = code.slice(line_start, line_end);
-            let column = sub_or(cursor, line_start, 0);
-
-            let insert_pos = line_end;
-            // When the line ends in a newline, the duplicate goes at the start of
-            // the next line. The last line has no trailing newline, so insert a
-            // leading newline instead — otherwise the copy joins onto the original.
-            let (to_insert, line_base) = if line_text.ends_with('\n') {
-                (line_text, insert_pos)
-            } else {
-                (format!("\n{line_text}"), add_or(insert_pos, 1, usize::MAX))
-            };
-            code.insert(insert_pos, &to_insert);
-
-            // Keep cursor on the same relative column in the new line
-            let new_line_len = to_insert.trim_matches('\n').chars().count();
-            let new_column = column.min(new_line_len);
-            cursor = add_or(line_base, new_column, usize::MAX);
-        }
-
-        code.set_state_after(cursor, selection);
-        code.commit();
-
-        // Update editor state
-        editor.set_cursor(cursor);
-        editor.set_selection(selection);
-        editor.reset_highlight_cache();
     }
 }
 

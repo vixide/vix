@@ -457,3 +457,182 @@ fn a_truncated_interrupted_save_record_is_not_offered() {
     assert_eq!(fs::read_to_string(&file).unwrap(), "now\n");
     fs::remove_dir_all(&dir).ok();
 }
+
+/// T1122: a second Vix neither offers nor deletes the backup of one that is
+/// still running; once that one is gone, its backup is offered.
+#[test]
+fn a_running_instance_keeps_its_backup_to_itself() {
+    let (dir, file) = project("hot-exit-owner", "one\n");
+    let mut first = app_in(&dir);
+    edit(&mut first, &file, "first\n");
+    first.poll_hot_exit();
+
+    let mut second = app_in(&dir);
+    second.open_initial(&file);
+    assert!(!prompt_open(&second), "a running Vix's text is not offered");
+    edit(&mut second, &file, "second\n");
+    second.poll_hot_exit();
+    second.run_action("file.save");
+    assert_eq!(fs::read_to_string(&file).unwrap(), "second\n");
+    drop(second);
+    drop(first); // a crash
+
+    let mut third = app_in(&dir);
+    third.open_initial(&file);
+    assert!(prompt_open(&third), "the first one's text survived");
+    third.on_key(key('r'));
+    assert_eq!(active_text(&third), "first\n");
+}
+
+/// T1122: two running instances each keep their own backup of one file.
+#[test]
+fn two_running_instances_back_up_one_file_separately() {
+    let (dir, file) = project("hot-exit-two", "one\n");
+    let mut first = app_in(&dir);
+    edit(&mut first, &file, "first\n");
+    first.poll_hot_exit();
+    let mut second = app_in(&dir);
+    edit(&mut second, &file, "second\n");
+    second.poll_hot_exit();
+    drop(first);
+    drop(second);
+
+    // One is recovered and saved; the other waits for the next open.
+    let mut offered = Vec::new();
+    for _ in 0..2 {
+        let mut app = app_in(&dir);
+        app.open_initial(&file);
+        assert!(prompt_open(&app));
+        app.on_key(key('r'));
+        offered.push(active_text(&app));
+        assert!(!prompt_open(&app), "one at a time once one is recovered");
+        app.run_action("file.save");
+    }
+    offered.sort();
+    assert_eq!(offered, ["first\n", "second\n"]);
+    assert_eq!(backups(&dir), 0, "nothing left over");
+}
+
+/// T1122: discarding one of two offers leaves the other to be decided.
+#[test]
+fn discarding_one_offered_backup_keeps_the_other() {
+    let (dir, file) = project("hot-exit-discard-one", "one\n");
+    let mut first = app_in(&dir);
+    edit(&mut first, &file, "first\n");
+    first.poll_hot_exit();
+    let mut second = app_in(&dir);
+    edit(&mut second, &file, "second\n");
+    second.poll_hot_exit();
+    drop(first);
+    drop(second);
+
+    let mut app = app_in(&dir);
+    app.open_initial(&file);
+    app.on_key(key('x'));
+    assert!(prompt_open(&app), "the other one is offered");
+    assert_eq!(backups(&dir), 1);
+    app.on_key(key('r'));
+    assert!(["first\n", "second\n"].contains(&active_text(&app).as_str()));
+    assert_eq!(backups(&dir), 1, "rewritten as this run's");
+}
+
+/// T1122: a recovered backup is this run's from then on, and still says
+/// which version of the file its text came from.
+#[test]
+fn a_recovered_backup_is_taken_over_with_its_base_version() {
+    let (dir, file) = project("hot-exit-takeover", "one\n");
+    let mut crashed = app_in(&dir);
+    edit(&mut crashed, &file, "mine\n");
+    crashed.poll_hot_exit();
+    drop(crashed);
+    fs::write(&file, "one\npulled\n").unwrap();
+
+    let mut recovering = app_in(&dir);
+    recovering.open_initial(&file);
+    let changed = recovering.confirm.as_ref().unwrap().message.clone();
+    recovering.on_key(key('r'));
+    let mut other = app_in(&dir);
+    other.open_initial(&file);
+    assert!(!prompt_open(&other), "held by the recovering run");
+    drop(recovering);
+
+    let mut again = app_in(&dir);
+    again.open_initial(&file);
+    assert_eq!(again.confirm.as_ref().expect("offered").message, changed);
+}
+
+/// T1122: nor are a running instance's untitled buffers offered.
+#[test]
+fn a_running_instance_keeps_its_untitled_backups_to_itself() {
+    let dir = unique_dir("hot-exit-owner-untitled");
+    let _ = fs::remove_dir_all(dir.join("backup"));
+    let mut first = app_in(&dir);
+    first.open_stdin_buffer("draft\n");
+    first.poll_hot_exit();
+
+    let mut second = app_in(&dir);
+    second.offer_untitled_recovery();
+    assert!(!second.recovery_pending(), "still being edited elsewhere");
+    drop(first);
+    second.offer_untitled_recovery();
+    assert!(second.recovery_pending());
+}
+
+/// The recovery prompt for a backup of `disk`, after the file was
+/// rewritten as `later`.
+fn prompt_after(tag: &str, disk: &str, later: &str) -> (App, String) {
+    let (dir, file) = project(tag, disk);
+    let mut crashed = app_in(&dir);
+    edit(&mut crashed, &file, "mine\n");
+    crashed.poll_hot_exit();
+    drop(crashed);
+    if later != disk {
+        fs::write(&file, later).unwrap();
+    }
+    let mut app = app_in(&dir);
+    app.open_initial(&file);
+    let message = app.confirm.as_ref().expect("offered").message.clone();
+    (app, message)
+}
+
+/// T1122: the prompt says when the file changed after the backup's text was
+/// read from it, and the diff is there before anything is recovered.
+#[test]
+fn a_backup_of_a_file_changed_since_says_so() {
+    let (_, unchanged) = prompt_after("hot-exit-base-same", "one\n", "one\n");
+    let (mut app, changed) = prompt_after("hot-exit-base-moved", "one\n", "one\npulled\n");
+    assert_ne!(changed, unchanged, "{changed}");
+    app.on_key(key('d'));
+    assert!(app.diff_view.is_some(), "d shows the diff first");
+    app.on_key(esc());
+    assert_eq!(
+        app.confirm.as_ref().unwrap().message,
+        changed,
+        "asked again"
+    );
+}
+
+/// T1122: a backup written before owners and base versions still loads.
+#[test]
+fn an_old_backup_without_an_owner_still_loads() {
+    let (dir, file) = project("hot-exit-legacy", "one\n");
+    let store = vix::undo_store::hot_exit::BackupStore::at(dir.join("backup"));
+    let identity = vix::undo_store::hot_exit::local_identity(&file);
+    let path = store.path_of(vix::undo_store::hot_exit::BackupKey::File(&identity));
+    fs::create_dir_all(dir.join("backup")).unwrap();
+    fs::write(
+        &path,
+        format!(
+            "{{\"identity\":{},\"hash\":\"{}\",\"text\":\"old\\n\"}}",
+            serde_json::to_string(&identity).unwrap(),
+            // SHA-256 of "old\n"
+            "01d09d19c2139a46aebfb577780d123d7396e97201bc7ead210a2ebff8239dee",
+        ),
+    )
+    .unwrap();
+    let mut app = app_in(&dir);
+    app.open_initial(&file);
+    assert!(prompt_open(&app));
+    app.on_key(key('r'));
+    assert_eq!(active_text(&app), "old\n");
+}

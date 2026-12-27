@@ -107,6 +107,13 @@ the Windows rules are tested on every OS; `file_uri_native` and
 `vix-lsp`'s `uri_to_path` also canonicalizes a decoded Windows drive path
 that exists, so it matches the (verbatim) paths of open tabs.
 
+`remote_host(link)` (T1127) names the other computer a `file:` link would
+reach, on every platform: an authority other than empty or `localhost`
+(`file://host/share`), or the server of a UNC path inside the link
+(`file:////host/share`, percent-encoded separators, `file:\\host\share` as an
+Org link writes it, and `//?/UNC/host`). A drive is never a host, and text
+that is not a `file:` link has none.
+
 ## Frame size limits (T848)
 
 `frame::Decoder` used to accept any `Content-Length` and keep buffering

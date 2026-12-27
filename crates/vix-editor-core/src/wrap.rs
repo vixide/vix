@@ -166,7 +166,7 @@ impl Editor {
             return;
         }
         let line_start = code.line_to_char(vr.line);
-        let line_len = code.line_len(vr.line);
+        let line_len = code.line_drawn_len(vr.line);
         let is_first = vr.start == line_start;
 
         if self.flags.contains(Flags::SHOW_LINE_NUMBERS) {
@@ -419,7 +419,7 @@ impl Editor {
                 continue;
             }
             let line_start = code.line_to_char(line);
-            let line_len = code.line_len(line);
+            let line_len = code.line_drawn_len(line);
             if self.lens_row_above(line) {
                 rows.push(VRow {
                     line,

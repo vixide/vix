@@ -17,8 +17,12 @@ use crate::history::History;
 mod batch;
 mod coalesce;
 mod dormant;
+mod line_ending;
 mod offsets;
+mod paste;
 pub use coalesce::set_default_undo_pause;
+pub use line_ending::LineEnding;
+pub(crate) use line_ending::lone_cr_as_breaks;
 mod undo;
 use crate::selection::Selection;
 use crate::utils::{calculate_end_position, comment as lang_comment, count_indent_units, indent};
@@ -390,6 +394,10 @@ pub struct Code {
     recent_changes: std::collections::VecDeque<RecentChange>,
     /// Reparse scheduling mode for multi-edit batches (e.g. multi-cursor).
     batch_reparse: BatchReparse,
+    /// The buffer's CRLF and LF breaks, once somebody asked (T1123).
+    line_breaks: std::cell::Cell<Option<line_ending::Breaks>>,
+    /// The ending new breaks get, when configured (T1123).
+    preferred_ending: Option<LineEnding>,
 }
 
 /// How many content changes [`Code::changed_since`] can look back over.
@@ -581,6 +589,8 @@ impl Code {
             first_parse: dormant::FirstParse::Done,
             recent_changes: std::collections::VecDeque::new(),
             batch_reparse: BatchReparse::Immediate,
+            line_breaks: std::cell::Cell::new(None),
+            preferred_ending: None,
         };
 
         if len > SYNTAX_MAX_BYTES && Self::get_language(lang).is_some() {
@@ -1049,9 +1059,23 @@ impl Code {
         self.content.char_to_byte(char_idx)
     }
 
-    /// Return the length of line `idx` in characters, excluding the trailing newline.
+    /// Return the length of line `idx` in characters, excluding its line break
+    /// (both characters of a CRLF).
     #[must_use]
     pub fn line_len(&self, idx: usize) -> usize {
+        let len = self.line_drawn_len(idx);
+        let end = add_or(self.content.line_to_char(idx), len, usize::MAX);
+        if self.splits_crlf(end) {
+            sub_or(len, 1, 0)
+        } else {
+            len
+        }
+    }
+
+    /// The characters of line `idx` the view draws: all but the trailing `\n`,
+    /// so the `\r` of a CRLF line shows with whitespace marks on.
+    #[must_use]
+    pub(crate) fn line_drawn_len(&self, idx: usize) -> usize {
         let line = self.content.line(idx);
         let len = line.len_chars();
         if add_or(idx, 1, usize::MAX) == self.content.len_lines() {
@@ -1148,7 +1172,9 @@ impl Code {
             .fold(0, |total, n| add_or(total, n, usize::MAX));
 
         self.revision = add_u64_or(self.revision, 1, 0);
+        let breaks = self.breaks_before_edit(from, from);
         self.content.insert(from, text);
+        self.breaks_after_edit(breaks, from, add_or(from, text.chars().count(), usize::MAX));
         self.note_change(from, 0, text.chars().count());
         if !self.applying_remote
             && let Some(log) = self.edit_log.as_mut()
@@ -1201,7 +1227,9 @@ impl Code {
         let removed_text = self.content.slice(from..to).to_string();
 
         self.revision = add_u64_or(self.revision, 1, 0);
+        let breaks = self.breaks_before_edit(from, to);
         self.content.remove(from..to);
+        self.breaks_after_edit(breaks, from, from);
         self.note_change(from, sub_or(to, from, 0), 0);
         if !self.applying_remote
             && let Some(log) = self.edit_log.as_mut()
@@ -1817,84 +1845,6 @@ impl Code {
         let count_units = count_indent_units(line, &indent_unit, None);
         let col = mul_or(count_units, indent_unit.chars().count(), usize::MAX);
         if col > 0 { Some(col) } else { None }
-    }
-
-    /// Paste text with **indentation awareness**.
-    ///
-    /// 1. Determine the indentation level at the cursor (`base_level`).
-    /// 2. The first line of the pasted block is inserted at the cursor level (trimmed).
-    /// 3. Subsequent lines adjust their indentation **relative to the previous non-empty line in the pasted block**:
-    ///    - Compute `diff` = change in indentation from the previous non-empty line in the source block (clamped ±1).
-    ///    - Apply `diff` to `prev_nonempty_level` to calculate the new insertion level.
-    /// 4. Empty lines are inserted as-is and do not affect subsequent indentation.
-    ///
-    /// This ensures that pasted blocks keep their relative structure while aligning to the cursor.
-    ///
-    /// Inserts `text` with indentation-awareness at `offset`. Returns the number of characters inserted.
-    pub fn smart_paste(&mut self, offset: usize, text: &str) -> usize {
-        let (row, col) = self.point(offset);
-        let base_level = self.indentation_level(row, col);
-        let indent_unit = self.indent();
-
-        if indent_unit.is_empty() {
-            self.insert(offset, text);
-            return text.chars().count();
-        }
-
-        let lines: Vec<&str> = text.lines().collect();
-
-        // Compute indentation levels of all lines in the source block
-        let mut line_levels = Vec::with_capacity(lines.len());
-        for line in &lines {
-            let mut lvl = 0;
-            let mut rest = *line;
-            while let Some(after) = rest.strip_prefix(indent_unit.as_str()) {
-                lvl = add_or(lvl, 1, usize::MAX);
-                rest = after;
-            }
-            line_levels.push(lvl);
-        }
-
-        let mut result = Vec::with_capacity(lines.len());
-
-        let (Some(first_line), Some(&first_level)) = (lines.first(), line_levels.first()) else {
-            return 0;
-        };
-        result.push(first_line.trim_start().to_string());
-
-        let mut prev_nonempty_level = base_level;
-        let mut prev_line_level_in_block = first_level;
-
-        for (&line, &cur) in lines.iter().zip(line_levels.iter()).skip(1) {
-            if line.trim().is_empty() {
-                result.push(line.to_string());
-                continue;
-            }
-
-            // diff relative to previous non-empty line in the source block,
-            // clamped to a single step in either direction.
-            let new_level = match cur.cmp(&prev_line_level_in_block) {
-                std::cmp::Ordering::Greater => add_or(prev_nonempty_level, 1, usize::MAX),
-                std::cmp::Ordering::Less => sub_or(prev_nonempty_level, 1, 0),
-                std::cmp::Ordering::Equal => prev_nonempty_level,
-            };
-            let indents = indent_unit.repeat(new_level);
-            let result_line = format!("{}{}", indents, line.trim_start());
-            result.push(result_line);
-
-            // update levels only for non-empty line
-            prev_nonempty_level = new_level;
-            prev_line_level_in_block = cur;
-        }
-
-        // `lines()` drops the block's trailing newline; put it back, so pasting a
-        // whole line stays a whole line instead of running into the next paste.
-        let mut to_insert = result.join("\n");
-        if text.ends_with('\n') {
-            to_insert.push('\n');
-        }
-        self.insert(offset, &to_insert);
-        to_insert.chars().count()
     }
 
     /// Set the change callback function for handling document changes

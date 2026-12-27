@@ -22,6 +22,10 @@ use crate::utils;
 
 #[path = "editor_dormant.rs"]
 mod dormant;
+#[path = "editor_line_ending.rs"]
+mod line_ending;
+#[path = "editor_selection.rs"]
+mod selection;
 use anyhow::{Result, anyhow};
 use ratatui_core::layout::Rect;
 use ratatui_core::style::{Color, Modifier, Style};
@@ -385,6 +389,10 @@ pub struct Editor {
     /// Extra cursors beyond the primary one (multiple-cursor editing). Empty for
     /// the normal single-cursor case. See `multicursor.rs`.
     pub(crate) carets: Vec<crate::multicursor::Caret>,
+    /// The buffer revision and carets a whole-word occurrence search (Ctrl+D)
+    /// left: while they are the same, the next one matches whole words too
+    /// (T1124). Any selection set by hand drops it.
+    pub(crate) word_search: Option<crate::multicursor::WordSearch>,
 
     /// "Goal column" for vertical movement: the char column the caret tries to
     /// keep as it moves up/down across lines of differing length. `None` until a
@@ -481,6 +489,7 @@ impl Editor {
             selection_style: Style::default().add_modifier(Modifier::REVERSED),
             cursor_style: None,
             carets: Vec::new(),
+            word_search: None,
             goal_col: None,
             remote_carets: Vec::new(),
         }
@@ -764,30 +773,6 @@ impl Editor {
         Some(add_or(line_start_char, char_idx, usize::MAX))
     }
 
-    /// Clears any active selection.
-    pub fn clear_selection(&mut self) {
-        self.selection = None;
-    }
-
-    /// Extends or starts a selection from the current cursor to `new_cursor`.
-    pub fn extend_selection(&mut self, new_cursor: usize) {
-        // If there was already a selection, preserve the anchor (start point)
-        // otherwise, use the current cursor as the anchor.
-        let anchor = self.selection_anchor();
-        self.selection = Some(Selection::from_anchor_and_cursor(anchor, new_cursor));
-    }
-
-    /// Returns the selection anchor position, or the cursor if no selection exists.
-    pub fn selection_anchor(&self) -> usize {
-        self.selection.as_ref().map_or(self.cursor, |s| {
-            if self.cursor == s.start {
-                s.end
-            } else {
-                s.start
-            }
-        })
-    }
-
     /// Apply an editing action to the buffer.
     pub fn apply<A: Action>(&mut self, mut action: A) {
         action.apply(self);
@@ -911,15 +896,10 @@ impl Editor {
             self.selection = Some(Selection::from_anchor_and_cursor(anchor, cursor));
         }
         self.selection_snap = SelectionSnap::None;
+        self.word_search = None;
         self.goal_col = None;
         self.cursor = cursor;
         self.fit_cursor();
-    }
-
-    /// Clamp the cursor so it stays within the buffer.
-    pub fn fit_cursor(&mut self) {
-        let len = self.code.len_chars();
-        self.cursor = self.cursor.min(len);
     }
 
     /// Scroll the viewport up one line.
@@ -1035,6 +1015,10 @@ impl Editor {
         if text.is_empty() {
             return;
         }
+        // A terminal's paste may end lines with a lone CR: a break like any
+        // other, which then takes the buffer's ending (T1123).
+        let text = crate::code::lone_cr_as_breaks(text);
+        let text = text.as_ref();
         if self.has_multi_carets() {
             self.multi_paste(text);
             return;
@@ -1498,6 +1482,7 @@ impl Editor {
     /// Set (or clear) the current selection.
     pub fn set_selection(&mut self, selection: Option<Selection>) {
         self.selection = selection;
+        self.word_search = None;
     }
 
     /// Set the vertical scroll offset (first visible line).
@@ -1643,11 +1628,6 @@ impl Editor {
     /// The buffer's language identifier (e.g. `"rust"`, `"text"`).
     pub fn language(&self) -> &str {
         self.code.lang()
-    }
-
-    /// The buffer's line ending: `"LF"` or `"CRLF"`.
-    pub fn line_ending(&self) -> &'static str {
-        self.code.first_line_ending()
     }
 
     /// The current selection as a sorted `(start, end)` char range, or `None`
@@ -2632,11 +2612,11 @@ mod state_tests {
 
     #[test]
     fn fit_cursor_clamps_into_the_line_and_the_buffer() {
-        // The line length counts a `\r`, so the offset between the `\r` and the
-        // `\n` of a CRLF line is a valid cursor position.
+        // The offset between the `\r` and the `\n` of a CRLF line is not a
+        // cursor position (T1123).
         let mut e = ed("ab\r\ncd");
         e.set_cursor(3);
-        assert_eq!(e.get_cursor(), 3);
+        assert_eq!(e.get_cursor(), 2);
         e.set_cursor(4);
         assert_eq!(e.get_cursor(), 4, "the start of the next line");
         e.set_cursor(99);

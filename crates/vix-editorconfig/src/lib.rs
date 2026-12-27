@@ -10,7 +10,8 @@
 //! files nearer the file win; within a file, a later matching section wins.
 //!
 //! Recognized properties: `indent_style`, `indent_size`, `tab_width`,
-//! `trim_trailing_whitespace`, `insert_final_newline`. The glob matcher supports
+//! `trim_trailing_whitespace`, `insert_final_newline`, `end_of_line`
+//! ([`end_of_line`]). The glob matcher supports
 //! the common forms (`*`, `**`, `?`, `[...]`, `{a,b}`, `{s1,s2}` extension lists);
 //! exotic patterns (`{num1..num2}`) are not handled.
 //!
@@ -82,6 +83,37 @@ impl Resolved {
 /// are no applicable files.
 #[must_use]
 pub fn resolve(path: &Path) -> Resolved {
+    let mut out = Resolved::default();
+    for_each_property(path, |key, value| apply_kv(&mut out, key, value));
+    out
+}
+
+/// The line break `end_of_line` asks for in `path` (`"\n"`, `"\r\n"` or
+/// `"\r"`), resolved as [`resolve`] resolves the other properties; `None`
+/// when no file sets it, or sets something else (T1123).
+///
+/// It is a function of its own, not a field of [`Resolved`], so adding it
+/// breaks no code that builds one.
+#[must_use]
+pub fn end_of_line(path: &Path) -> Option<&'static str> {
+    let mut out = None;
+    for_each_property(path, |key, value| {
+        if key == "end_of_line" {
+            match value.to_ascii_lowercase().as_str() {
+                "lf" => out = Some("\n"),
+                "crlf" => out = Some("\r\n"),
+                "cr" => out = Some("\r"),
+                "unset" => out = None,
+                _ => {}
+            }
+        }
+    });
+    out
+}
+
+/// Call `apply` with every property that applies to `path`, a later call
+/// overriding an earlier one.
+fn for_each_property(path: &Path, mut apply: impl FnMut(&str, &str)) {
     // (directory, file text) pairs, nearest directory first as discovered.
     let mut chain: Vec<(std::path::PathBuf, String)> = Vec::new();
     let mut dir = path.parent();
@@ -97,12 +129,10 @@ pub fn resolve(path: &Path) -> Resolved {
         }
         dir = d.parent();
     }
-    let mut out = Resolved::default();
     // Farthest first so nearer files override.
     for (base, text) in chain.iter().rev() {
-        apply_file(&mut out, base, text, path);
+        apply_file(&mut apply, base, text, path);
     }
-    out
 }
 
 /// Whether the preamble (lines before the first `[section]`) sets `root = true`.
@@ -121,9 +151,9 @@ fn preamble_is_root(text: &str) -> bool {
     false
 }
 
-/// Apply every matching section of one `.editorconfig` (`text`, located at `base`)
-/// to `out`, in file order so later sections win.
-fn apply_file(out: &mut Resolved, base: &Path, text: &str, path: &Path) {
+/// Apply every matching section of one `.editorconfig` (`text`, located at `base`),
+/// in file order so later sections win.
+fn apply_file(apply: &mut impl FnMut(&str, &str), base: &Path, text: &str, path: &Path) {
     let rel = path.strip_prefix(base).unwrap_or(path);
     let rel = rel.to_string_lossy().replace('\\', "/");
     let mut matching = false;
@@ -142,7 +172,7 @@ fn apply_file(out: &mut Resolved, base: &Path, text: &str, path: &Path) {
             continue;
         }
         if let Some((k, v)) = split_kv(line) {
-            apply_kv(out, &k.to_ascii_lowercase(), v.trim());
+            apply(&k.to_ascii_lowercase(), v.trim());
         }
     }
 }
@@ -372,6 +402,25 @@ mod tests {
         assert_eq!(parse_bool("false"), Some(false));
         assert_eq!(parse_bool("False"), Some(false));
         assert_eq!(parse_bool("yes"), None);
+    }
+
+    #[test]
+    fn end_of_line_is_read_from_the_nearest_matching_section() {
+        let dir = std::env::temp_dir().join(format!("vix-ec-eol-{}", std::process::id()));
+        let sub = dir.join("sub");
+        std::fs::create_dir_all(&sub).unwrap();
+        std::fs::write(
+            dir.join(".editorconfig"),
+            "root = true\n[*]\nend_of_line = CRLF\n[*.sh]\nend_of_line = lf\n",
+        )
+        .unwrap();
+        std::fs::write(sub.join(".editorconfig"), "[*.cr]\nend_of_line = cr\n").unwrap();
+        assert_eq!(end_of_line(&sub.join("a.txt")), Some("\r\n"));
+        assert_eq!(end_of_line(&sub.join("a.sh")), Some("\n"));
+        assert_eq!(end_of_line(&sub.join("a.cr")), Some("\r"));
+        std::fs::write(sub.join(".editorconfig"), "[*]\nend_of_line = unset\n").unwrap();
+        assert_eq!(end_of_line(&sub.join("a.txt")), None);
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

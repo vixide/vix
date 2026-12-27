@@ -188,7 +188,7 @@ From left to right:
 - the latest **status message**, after an em-dash;
 - if the workspace is a git repository, the current **branch name** —
   clicking it opens the Git Changes panel;
-- on the right, the buffer's **language**, **line ending** (LF/CRLF),
+- on the right, the buffer's **language**, **line ending** (LF/CRLF, or Mixed),
   **encoding**, the **selection size** when text is selected, and the
   **cursor position** as `Ln <line>:Col <col>`;
 - a small **calendar icon** at the far right.

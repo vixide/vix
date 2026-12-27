@@ -1193,8 +1193,8 @@ it to. Advice: finish the first three rows before any new feature.
 | Tabs, swatches, Markdown toggles, dropped files, translation guards | Several, `gui/` | T1131–T1135 |
 | Decision: pin chat devices on first sight | `matrix/` | T1136 |
 
-T1118 changes a documented choice (the disk check was for remote workspaces
-only). Not adopted: a session database, a save queue for local files, an
+T1118–T1128 are done (2026-12-27); they left T1137–T1139. T1118 changed a
+documented choice (the disk check was for remote workspaces only). Not adopted: a session database, a save queue for local files, an
 in-process SSH stack, a sync server, portable mode, and any Fulgur code.
 
 ## Sequencing & dependencies

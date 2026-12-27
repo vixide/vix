@@ -268,15 +268,14 @@ Done 2026-10-30. The App side lives in `tui/src/app/remote_session.rs`.
   **File → Reconnect Remote** (`file.reconnect_remote`) connects again in the
   background and installs a fresh authority; nothing is reloaded or lost.
 - **Conflict-checked saves:** the App turns on `vix_editor`'s
-  `Flags::CHECK_CONFLICTS` for a remote workspace. Each tab then keeps a
-  `DiskStamp` (the file's stat before it was read, and after each save or
-  reload), and a save goes through `Authority::write_atomic_if_unchanged`.
+  `Flags::CHECK_CONFLICTS` for every workspace, local ones too (T1118). Each
+  tab keeps a `DiskStamp` (the file's stat before it was read, and after each
+  save or reload), and a save goes through
+  `Authority::write_atomic_if_unchanged`.
   A `WriteConflict` opens a confirmation (`ConfirmKind::SaveConflict`): `o`
   overwrites (`Editor::save_active_overwriting`), `c` opens a diff of the
-  file on disk against the buffer, `n`/Esc keeps both. **Local files are not
-  checked** (the flag stays off): a prompt where a save used to just work is
-  a behavior change, and the external-change poll already warns about a
-  dirty buffer whose file changed locally.
+  file on disk against the buffer, `n`/Esc keeps both. The full rules are in
+  [`crates/vix-editor`](../../crates/vix-editor/spec/index.md#save-conflict-check-t713-t1118-t1119).
 - **Session key:** a remote workspace's session, project state and trust
   are keyed by its canonical `ssh://` name, never its bare path.
 
@@ -323,7 +322,14 @@ is the minimal version, for remote workspaces only:
   general workspace trust is T627): no task execution, language servers or
   project tools.
 - Writes are atomic and detect remote change by mtime+size before saving,
-  reusing the external-change guard.
+  reusing the external-change guard. A save installs the whole file or
+  nothing: a shell save renames the uploaded temp file into place only when
+  it holds as many bytes as were sent (T1121). A file with more than one hard
+  link, or another owner or group, or in a directory the user cannot write, is
+  written over in place instead, after a recovery copy on the remote machine
+  (T1125); the upload is checked first, but that copy over the file is not
+  whole-or-nothing. See
+  [`crates/vix-authority/spec/ssh`](../../crates/vix-authority/spec/ssh/index.md#hard-links-and-owners-t1125).
 - A "connection lost" state is visible, buffers stay dirty-safe, and
   reconnect doesn't lose edits.
 - All user text via `t!`.

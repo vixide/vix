@@ -296,6 +296,9 @@ submenu opens JSON, YAML, outline and hex (**Edit → Mode → Bytes…**,
 2. Choose **Edit → Select → Select All Occurrences** (`edit.select_all_occurrences`).
 3. Type: every occurrence changes at once. **Esc** returns to one cursor.
 
+From a bare cursor only the whole word matches; text you select yourself
+matches anywhere, inside longer words too.
+
 See [Multiple Cursors](multiple-cursors/index.md).
 
 ### Edit a column of text
@@ -416,6 +419,8 @@ moves the focus between it and the editor. See [File Explorer](file-explorer/ind
 - **View → Editor → Auto Save** (`view.auto_save`) saves on its own. In
   `config.toml`, `auto_save = "interval"` saves the active buffer every few seconds
   and `auto_save = "focus_lost"` saves when the terminal loses focus.
+- A file another program changed is never overwritten without asking: auto-save
+  and Save All leave it unsaved and say so.
 
 Unsaved work is also backed up while you are idle (`hot_exit`, on by default)
 and offered back the next time you open the file.

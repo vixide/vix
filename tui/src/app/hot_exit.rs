@@ -21,8 +21,10 @@
     )
 )]
 
-use crate::geo::Geo;
-use std::collections::{HashMap, VecDeque};
+mod ownership;
+mod recover;
+
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -30,10 +32,10 @@ use std::sync::mpsc::{Receiver, Sender};
 use std::time::{Duration, Instant};
 
 use vix_input::{KeyCode, KeyEvent};
-use vix_undo_store::hot_exit::{self, BackupKey, BackupStore};
+use vix_undo_store::hot_exit::{self, BackupKey, BackupStore, BaseVersion, Origin, Owner};
 
 use super::{App, Confirm, ConfirmKind};
-use crate::editor::{BackupMark, Tab};
+use crate::editor::{BackupMark, DiskStamp, Tab};
 
 /// How often the idle pass looks for buffers to back up.
 const PASS_INTERVAL: Duration = Duration::from_secs(2);
@@ -53,9 +55,7 @@ enum WorkerMsg {
     Remove {
         /// Where the backup lives.
         store: BackupStore,
-        /// Which backup.
-        key: OwnedKey,
-        /// The backup file, as `store.path_of(key)`.
+        /// The backup file.
         path: PathBuf,
         /// This request's number.
         seq: u64,
@@ -68,10 +68,12 @@ enum WorkerMsg {
 struct WriteJob {
     /// Where the backup goes.
     store: BackupStore,
-    /// Which backup.
+    /// Which buffer.
     key: OwnedKey,
-    /// The backup file, as `store.path_of(key)`.
+    /// The backup file, one of the key's.
     path: PathBuf,
+    /// What the backup records about its text.
+    origin: Origin,
     /// This request's number.
     seq: u64,
     /// The text: an O(1) clone of the buffer's rope, sharing its chunks.
@@ -106,9 +108,13 @@ fn backup_worker_loop(requests: &Receiver<WorkerMsg>, done: &Sender<Done>) {
     while let Ok(msg) = requests.recv() {
         let report = match msg {
             WorkerMsg::Write(job) => {
-                let result =
-                    job.store
-                        .write_chunks(job.key.as_key(), job.rope.chunks(), &job.cancel);
+                let result = job.store.write_chunks_at(
+                    &job.path,
+                    job.key.as_key(),
+                    job.rope.chunks(),
+                    &job.cancel,
+                    &job.origin,
+                );
                 Done {
                     path: job.path,
                     seq: job.seq,
@@ -118,13 +124,8 @@ fn backup_worker_loop(requests: &Receiver<WorkerMsg>, done: &Sender<Done>) {
                     },
                 }
             }
-            WorkerMsg::Remove {
-                store,
-                key,
-                path,
-                seq,
-            } => {
-                store.remove(key.as_key());
+            WorkerMsg::Remove { store, path, seq } => {
+                store.remove_at(&path);
                 Done {
                     path,
                     seq,
@@ -150,6 +151,10 @@ enum Recovery {
         path: PathBuf,
         /// The backup's identity.
         identity: String,
+        /// The backup file: two editors may each have left one (T1122).
+        slot: PathBuf,
+        /// The file version the backup's text came from, when recorded.
+        base: Option<BaseVersion>,
     },
     /// The workspace's untitled backups, by session id.
     Untitled(Vec<String>),
@@ -178,6 +183,12 @@ pub(crate) struct HotExitState {
     in_flight: HashMap<PathBuf, (u64, Arc<AtomicBool>)>,
     /// The number of the last worker request.
     seq: u64,
+    /// This run's claim on the backups it writes, made on the first write
+    /// and held until the app drops (T1122).
+    owner: Option<Owner>,
+    /// Backup files offered to the person here: once their writer is gone,
+    /// this run may replace or delete them.
+    offered: HashSet<PathBuf>,
 }
 
 impl HotExitState {
@@ -339,6 +350,7 @@ impl App {
         key: OwnedKey,
         path: PathBuf,
         rope: ropey::Rope,
+        origin: Origin,
     ) -> bool {
         let Some(requests) = self.backup_worker() else {
             return false;
@@ -348,37 +360,12 @@ impl App {
             store: store.clone(),
             key,
             path,
+            origin,
             seq,
             rope,
             cancel,
         };
         self.send_to_backup_worker(&requests, WorkerMsg::Write(job))
-    }
-
-    /// Delete the backup `key`: through the worker when it still has a
-    /// request for it (cancelling that write and running after it), so a
-    /// write in flight cannot bring a deleted backup back; else at once.
-    fn remove_backup(&mut self, store: &BackupStore, key: OwnedKey) {
-        let path = store.path_of(key.as_key());
-        self.drain_backup_results();
-        if self.hot_exit.in_flight.contains_key(&path)
-            && let Some(requests) = self.backup_worker()
-        {
-            let (seq, _) = self.next_backup_request(&path);
-            let msg = WorkerMsg::Remove {
-                store: store.clone(),
-                key,
-                path: path.clone(),
-                seq,
-            };
-            if !self.send_to_backup_worker(&requests, msg) {
-                // No worker left to race with: delete it here, as
-                // `BackupStore::remove` does.
-                let _ = std::fs::remove_file(&path);
-            }
-            return;
-        }
-        store.remove(key.as_key());
     }
 
     /// Wait until the worker has handled every request so far, then take
@@ -442,7 +429,12 @@ impl App {
                 let Some(key) = self.tab_backup_key(idx, &workspace, false) else {
                     continue;
                 };
-                if store.path_of(key.as_key()) == path
+                let own = self
+                    .hot_exit
+                    .owner
+                    .as_ref()
+                    .map(|o| store.alternate_path_of(key.as_key(), o.id()));
+                if (store.path_of(key.as_key()) == path || own.as_ref() == Some(&path))
                     && let Some(tab) = self.editor.tabs.get_mut(idx)
                 {
                     tab.backup.revision = None;
@@ -494,24 +486,40 @@ impl App {
             let Some(key) = self.tab_backup_key(idx, &workspace, true) else {
                 continue;
             };
+            let (path, owner) = self.backup_slot(&store, key.as_key());
             let Some(tab) = self.editor.tabs.get(idx) else {
                 continue;
             };
             let revision = tab.editor.revision();
             let code = tab.editor.code_ref();
-            let path = store.path_of(key.as_key());
+            let origin = Self::backup_origin(tab, owner);
+            let write_here = |text: &str| {
+                store.write_chunks_at(
+                    &path,
+                    key.as_key(),
+                    std::iter::once(text),
+                    &AtomicBool::new(false),
+                    &origin,
+                )
+            };
             let written =
                 if code.len_bytes() > LARGE_BYTES || self.hot_exit.in_flight.contains_key(&path) {
                     let rope = code.rope().clone();
-                    if self.queue_backup_write(&store, key.clone(), path, rope.clone()) {
+                    if self.queue_backup_write(
+                        &store,
+                        key.clone(),
+                        path.clone(),
+                        rope.clone(),
+                        origin.clone(),
+                    ) {
                         Ok(())
                     } else {
-                        store.write(key.as_key(), &rope.to_string())
+                        write_here(&rope.to_string())
                     }
                 } else {
                     // Copying the text is the cost T749 cares about; it happens
                     // only for a buffer that changed since its last backup.
-                    store.write(key.as_key(), &tab.text())
+                    write_here(&tab.text())
                 };
             match written {
                 Ok(()) => {
@@ -545,25 +553,26 @@ impl App {
         let workspace = self.session_key();
         let idx = self.editor.active;
         if let Some(key) = self.tab_backup_key(idx, &workspace, false) {
-            self.remove_backup(&store, key);
+            self.remove_backup(&store, &key);
         }
         if let Some(prior) = prior {
             let identity = self.backup_identity(&prior);
-            self.remove_backup(&store, OwnedKey::File(identity));
+            self.remove_backup(&store, &OwnedKey::File(identity));
         }
         if let Some(tab) = self.editor.tabs.get_mut(idx) {
             let id = tab.backup.session_id.take();
             tab.backup = BackupMark::default();
             if let Some(id) = id {
-                self.remove_backup(&store, OwnedKey::Untitled(workspace, id));
+                self.remove_backup(&store, &OwnedKey::Untitled(workspace, id));
             }
         }
     }
 
-    /// After `path` opened in a new tab: queue its backup for the recovery
-    /// prompt when one exists and differs from the file. One that matches
-    /// the file is stale (the edits were saved some other way) and is
-    /// deleted. The buffer's text is copied only when a backup exists.
+    /// After `path` opened in a new tab: queue its backups for the recovery
+    /// prompt when they differ from the file. One that matches the file is
+    /// stale (the edits were saved some other way) and is deleted; one a
+    /// running editor holds is left to it (T1122). The buffer's text is
+    /// copied only when a backup exists.
     pub(super) fn check_backup_on_open(&mut self, path: &Path) {
         if !self.settings.startup.hot_exit {
             return;
@@ -574,30 +583,39 @@ impl App {
         let identity = self.backup_identity(path);
         let key = BackupKey::File(&identity);
         self.settle_backup(&store.path_of(key));
-        if !store.exists(key) {
+        let slots = store.paths_for(key);
+        if slots.is_empty() {
             return;
         }
-        let Some(tab) = self
+        let Some(text) = self
             .editor
             .tabs
             .iter()
             .find(|t| t.path.as_deref() == Some(path))
+            .map(Tab::text)
         else {
             return;
         };
-        match store.read(key) {
-            Some(backup) if backup.text != tab.text() => {
-                let item = Recovery::File {
-                    path: path.to_path_buf(),
-                    identity,
-                };
-                if !self.hot_exit.pending.contains(&item) {
-                    self.hot_exit.pending.push_back(item);
-                }
-                self.show_next_recovery();
+        for slot in slots {
+            if self.backup_held_elsewhere(&store, &slot) {
+                continue;
             }
-            _ => self.remove_backup(&store, OwnedKey::File(identity)),
+            match store.read_at(&slot) {
+                Some((backup, origin)) if backup.text != text => {
+                    let item = Recovery::File {
+                        path: path.to_path_buf(),
+                        identity: identity.clone(),
+                        slot,
+                        base: origin.base,
+                    };
+                    if !self.hot_exit.pending.contains(&item) {
+                        self.hot_exit.pending.push_back(item);
+                    }
+                }
+                _ => self.remove_backup_file(&store, &slot),
+            }
         }
+        self.show_next_recovery();
     }
 
     /// At startup: queue this workspace's untitled backups for one prompt.
@@ -615,10 +633,18 @@ impl App {
             .iter()
             .filter_map(|t| t.backup.session_id.as_deref())
             .collect();
+        let workspace = self.session_key();
         let ids: Vec<String> = store
-            .untitled_ids(&self.session_key())
+            .untitled_ids(&workspace)
             .into_iter()
             .filter(|id| !open.contains(&id.as_str()))
+            .filter(|id| {
+                let key = BackupKey::Untitled {
+                    workspace: &workspace,
+                    id,
+                };
+                !self.backup_held_elsewhere(&store, &store.path_of(key))
+            })
             .collect();
         if !ids.is_empty() {
             self.hot_exit.pending.push_back(Recovery::Untitled(ids));
@@ -639,26 +665,41 @@ impl App {
         }
         while let Some(front) = self.hot_exit.pending.front() {
             let message = match front {
-                Recovery::File { path, .. } => {
+                Recovery::File {
+                    path, slot, base, ..
+                } => {
                     // The tab was closed before the offer came up: offer it
                     // again on the next open instead.
-                    if !self
+                    let Some(tab) = self
                         .editor
                         .tabs
                         .iter()
-                        .any(|t| t.path.as_deref() == Some(path.as_path()))
-                    {
+                        .find(|t| t.path.as_deref() == Some(path.as_path()))
+                    else {
                         self.hot_exit.pending.pop_front();
                         continue;
-                    }
+                    };
+                    let changed = changed_since(*base, tab.base_version);
+                    self.hot_exit.offered.insert(slot.clone());
                     // Workspace-relative inside the workspace, absolute outside.
-                    t!(
-                        "confirm.hot_exit_file",
-                        path = printable(&self.root_relative(path))
-                    )
-                    .to_string()
+                    let path = printable(&self.root_relative(path));
+                    if changed {
+                        t!("confirm.hot_exit_file_changed", path = path).to_string()
+                    } else {
+                        t!("confirm.hot_exit_file", path = path).to_string()
+                    }
                 }
                 Recovery::Untitled(ids) => {
+                    if let Some(store) = self.backup_store() {
+                        let workspace = self.session_key();
+                        for id in ids {
+                            let key = BackupKey::Untitled {
+                                workspace: &workspace,
+                                id,
+                            };
+                            self.hot_exit.offered.insert(store.path_of(key));
+                        }
+                    }
                     t!("confirm.hot_exit_untitled", count = ids.len()).to_string()
                 }
                 Recovery::InterruptedSave(rec) => {
@@ -708,9 +749,9 @@ impl App {
                 self.recover(front);
             }
             KeyCode::Char('d' | 'D') => match &front {
-                Recovery::File { path, identity } => {
+                Recovery::File { path, slot, .. } => {
                     self.confirm = None;
-                    self.show_backup_diff(path, identity);
+                    self.show_backup_diff(path, slot);
                 }
                 Recovery::InterruptedSave(rec) => {
                     self.confirm = None;
@@ -742,59 +783,13 @@ impl App {
     fn recover(&mut self, item: Recovery) {
         match item {
             Recovery::InterruptedSave(rec) => self.restore_interrupted_save(&rec),
-            Recovery::File { path, identity } => {
-                let Some(store) = self.backup_store() else {
-                    return;
-                };
-                self.settle_backup(&store.path_of(BackupKey::File(&identity)));
-                let Some(backup) = store.read(BackupKey::File(&identity)) else {
-                    return;
-                };
-                let Some((i, tab)) = self
-                    .editor
-                    .tabs
-                    .iter_mut()
-                    .enumerate()
-                    .find(|(_, t)| t.path.as_deref() == Some(path.as_path()))
-                else {
-                    return;
-                };
-                let caret = tab.editor.get_cursor().min(backup.text.chars().count());
-                tab.editor.set_content(&backup.text);
-                tab.editor.set_selection(None);
-                tab.editor.set_cursor(caret);
-                tab.dirty = true;
-                tab.preview = false;
-                tab.backup.revision = Some(tab.editor.revision());
-                tab.backup.written_at = Some(Instant::now());
-                self.editor.active = i;
-                self.status = t!("status.hot_exit_recovered").to_string();
-            }
-            Recovery::Untitled(ids) => {
-                let Some(store) = self.backup_store() else {
-                    return;
-                };
-                let workspace = self.session_key();
-                let mut count = 0usize;
-                for id in ids {
-                    let key = BackupKey::Untitled {
-                        workspace: &workspace,
-                        id: &id,
-                    };
-                    self.settle_backup(&store.path_of(key));
-                    let Some(backup) = store.read(key) else {
-                        continue;
-                    };
-                    self.editor.new_tab_with_content(&backup.text);
-                    if let Some(tab) = self.editor.active_tab_mut() {
-                        tab.backup.revision = Some(tab.editor.revision());
-                        tab.backup.written_at = Some(Instant::now());
-                        tab.backup.session_id = Some(id);
-                    }
-                    count = count.plus(1);
-                }
-                self.status = t!("status.hot_exit_recovered_untitled", count = count).to_string();
-            }
+            Recovery::File {
+                path,
+                identity,
+                slot,
+                base,
+            } => self.recover_file(&path, &identity, &slot, base),
+            Recovery::Untitled(ids) => self.recover_untitled(ids),
         }
     }
 
@@ -809,9 +804,11 @@ impl App {
                     }
                 };
             }
-            Recovery::File { identity, .. } => {
-                if let Some(store) = self.backup_store() {
-                    self.remove_backup(&store, OwnedKey::File(identity.clone()));
+            Recovery::File { slot, .. } => {
+                if let Some(store) = self.backup_store()
+                    && self.may_take_backup(&store, slot)
+                {
+                    self.remove_backup_file(&store, slot);
                 }
             }
             Recovery::Untitled(ids) => {
@@ -820,7 +817,7 @@ impl App {
                     for id in ids {
                         self.remove_backup(
                             &store,
-                            OwnedKey::Untitled(workspace.clone(), id.clone()),
+                            &OwnedKey::Untitled(workspace.clone(), id.clone()),
                         );
                     }
                 }
@@ -914,40 +911,26 @@ impl App {
         });
     }
 
-    /// Show the file as opened against its backup in the diff overlay.
-    fn show_backup_diff(&mut self, path: &Path, identity: &str) {
-        let Some(store) = self.backup_store() else {
-            return;
-        };
-        self.settle_backup(&store.path_of(BackupKey::File(identity)));
-        let Some(backup) = store.read(BackupKey::File(identity)) else {
-            return;
-        };
-        let Some(current) = self
-            .editor
-            .tabs
-            .iter()
-            .find(|t| t.path.as_deref() == Some(path))
-            .map(Tab::text)
-        else {
-            return;
-        };
-        let lines = crate::diff_view::build(&current, &backup.text);
-        let name = path.file_name().map_or_else(
-            || path.display().to_string(),
-            |n| n.to_string_lossy().into_owned(),
-        );
-        self.diff_view = Some(super::DiffViewState {
-            title: t!("ui.hot_exit_diff", name = name).to_string(),
-            lines,
-            scroll: 0,
-        });
-    }
-
     /// Whether a recovery offer is open or waiting (tests, front ends).
     #[must_use]
     pub fn recovery_pending(&self) -> bool {
         !self.hot_exit.pending.is_empty()
+    }
+}
+
+/// Whether the file as this buffer read it (`now`) is no longer the version
+/// a backup's text came from (`base`). A backup that records none says
+/// nothing.
+fn changed_since(base: Option<BaseVersion>, now: DiskStamp) -> bool {
+    let Some(base) = base else {
+        return false;
+    };
+    match now {
+        DiskStamp::Seen(stat) => {
+            stat.len != base.len || (base.modified.is_some() && stat.modified != base.modified)
+        }
+        DiskStamp::Missing => true,
+        DiskStamp::Unknown => false,
     }
 }
 
@@ -996,7 +979,7 @@ mod k4_hot_exit_tests {
         app.hot_exit
             .in_flight
             .insert(path.clone(), (1, Arc::new(AtomicBool::new(false))));
-        app.remove_backup(&store, key);
+        app.remove_backup(&store, &key);
         assert!(!path.exists());
 
         // settle_backup when in_flight has an entry and worker is None.
@@ -1068,13 +1051,16 @@ mod k4_hot_exit_tests {
 
         // recover(Recovery::File) when the tab is no longer open -> early return.
         app.editor.tabs.clear();
+        let slot = store.path_of(BackupKey::File(&id));
         app.recover(Recovery::File {
             path: file.clone(),
-            identity: id.clone(),
+            identity: id,
+            slot: slot.clone(),
+            base: None,
         });
 
         // show_backup_diff when path is not open in tabs -> early return.
-        app.show_backup_diff(&file, &id);
+        app.show_backup_diff(&file, &slot);
         assert!(app.diff_view.is_none());
 
         // show_backup_diff with a path having no file_name() (e.g., `/`).
@@ -1085,7 +1071,7 @@ mod k4_hot_exit_tests {
             .expect("write root backup");
         app.editor.new_tab_with_content("current root");
         app.editor.active_tab_mut().expect("root tab").path = Some(root_path.clone());
-        app.show_backup_diff(&root_path, &root_id);
+        app.show_backup_diff(&root_path, &store.path_of(BackupKey::File(&root_id)));
         assert!(app.diff_view.is_some());
 
         // Large buffer with force=false and written_at=None hits LARGE_INTERVAL check,

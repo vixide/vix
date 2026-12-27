@@ -8,9 +8,10 @@ that owns its own keys and saves back to the buffer.
 ## Opening
 
 Open it from **Edit → Mode → Table…** or the command palette (*Edit Table*). The
-delimiter is chosen from the file extension — `.tsv` is tab-separated, everything
-else is parsed as CSV (RFC 4180 quoting). The first row is treated as the header
-and is pinned while you scroll.
+delimiter is chosen from the file: a `.tsv` file is tab-separated, and any other
+is read with RFC 4180 quoting and the delimiter its first rows use (`,`, `;`,
+tab or `|`). The first row is treated as the header and is pinned while you
+scroll.
 
 ## Moving around
 
@@ -56,6 +57,12 @@ under "Grid keys" in the [shared keybinding reference](../reference/keybindings-
 **Ctrl + S** serializes the grid back to delimited text in the active buffer and
 saves it (the normal Save / Save As flow applies). **Esc** or **q** closes the
 editor. A `*` in the title marks unsaved edits.
+
+The file is saved the way it was opened: the same delimiter, byte order mark,
+line endings, final newline and quoting. Only the cells you changed are written
+differently, so saving an unchanged table changes no byte. Such a save is not
+trimmed or formatted, and a cell beginning with `=`, `+`, `-` or `@` is
+written as typed. A read-only buffer is not saved.
 
 ## Large tables and wide characters
 

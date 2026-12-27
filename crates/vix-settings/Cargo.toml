@@ -15,7 +15,7 @@ vix-fileops = { workspace = true }
 
 # Tests never read or write the real ~/.config/vix (crates/vix-fileops user_dirs).
 [dev-dependencies]
-vix-fileops = { workspace = true, features = ["isolated-user-dirs"] }
+vix-fileops = { workspace = true, features = ["isolated-user-dirs", "fault-injection"] }
 
 [lints]
 workspace = true

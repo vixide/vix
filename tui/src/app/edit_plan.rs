@@ -188,6 +188,10 @@ impl Target for AppTarget<'_> {
                     if let Some(tab) = idx.and_then(|i| tabs.get_mut(i)) {
                         tab.editor.set_content(after);
                         tab.dirty = false;
+                        // Vix wrote it: not another program's change (T1119).
+                        if let Some(written) = tab.path.clone() {
+                            tab.record_disk_version(crate::editor::DiskStamp::capture(&written));
+                        }
                     }
                 }
                 self.changed.push(Step::edited(
