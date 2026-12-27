@@ -179,7 +179,9 @@ versions all work, and so does a `fish` or `csh` login shell.
 
 - **Saves are atomic**: Vix writes a temporary file next to the original and
   renames it into place, keeping the file's permissions and writing through a
-  symbolic link.
+  symbolic link. If the connection drops while the file is being sent, the
+  short copy is thrown away and the original stays as it was. (In a folder you
+  cannot write, the file is written over in place, and that is not promised.)
 - **Explorer, File → Open, the file finder, search, git and tasks** work on
   the remote machine, in the workspace. Find in Workspace, Search in
   Workspace (to dock), the TODO finder and Todo Tree, and go to definition

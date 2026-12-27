@@ -1,10 +1,25 @@
 //! The y/n questions before a file is replaced: Save As onto an existing
 //! file (T654) and Export Selected Rows onto one (T1052). Both name the
-//! file with `confirm.save_as_overwrite`; `n` or Esc writes nothing.
+//! file with `confirm.save_as_overwrite`; `n` or Esc writes nothing. Also
+//! what to say when replacing a file fails ([`save_failure_message`]).
+
+use std::io;
+use std::path::Path;
 
 use vix_input::{KeyCode, KeyEvent};
 
 use super::{App, ConfirmKind, PromptKind};
+use crate::authority::RemoteSaveError;
+
+/// What to say when saving `path` failed with `e`: a remote workspace's own
+/// refusals (T1121) in the user's language, else the error as it is.
+pub(super) fn save_failure_message(path: &Path, e: &io::Error) -> String {
+    let path = path.display();
+    match RemoteSaveError::of(e) {
+        Some(RemoteSaveError::Incomplete) => t!("msg.save_incomplete", path = path).to_string(),
+        _ => t!("msg.save_failed_path", path = path, error = e).to_string(),
+    }
+}
 
 impl App {
     /// A confirm raised over the tool surfaces (Cowork's terminal sharing):

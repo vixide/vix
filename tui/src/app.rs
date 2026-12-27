@@ -5192,7 +5192,7 @@ impl App {
                     .to_string(),
                     _ => path_before.map_or_else(
                         || t!("msg.save_failed", error = e).to_string(),
-                        |p| t!("msg.save_failed_path", path = p.display(), error = e).to_string(),
+                        |p| overwrite::save_failure_message(&p, &e),
                     ),
                 };
                 self.messages.error(msg);

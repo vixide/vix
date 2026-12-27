@@ -50,12 +50,14 @@ mod fake;
 mod local;
 mod process;
 pub mod remote;
+mod save_error;
 pub mod ssh;
 mod types;
 
 pub use fake::{Call, FakeAuthority};
 pub use local::LocalAuthority;
 pub use process::{Arg, ProcessSpec};
+pub use save_error::RemoteSaveError;
 pub use types::{AccessMode, DirEntry, FileKind, FileStat, WalkCancel, WalkOptions};
 pub use vix_fileops::{HARD_MAX_TEXT_BYTES, MAX_TEXT_BYTES, TextFile, TextReadError, TextStream};
 

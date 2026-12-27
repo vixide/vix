@@ -73,7 +73,8 @@ instead. The public API is unchanged.
 One short `sh` script per operation; the script's exit status names the error
 kind (100 `NotFound`, 101 `PermissionDenied`, 102 `AlreadyExists`, 103
 `IsADirectory`, 104 `NotADirectory`, 105 `DirectoryNotEmpty`, 106 conflict,
-107/109 `TextReadError::NotRegular`/`TooLarge`, 108 `Unsupported`), and `ssh`'s
+107/109 `TextReadError::NotRegular`/`TooLarge`, 108 `Unsupported`, 113
+`RemoteSaveError::Incomplete`), and `ssh`'s
 own 255 is `NotConnected` with its message. Other failures carry the remote's
 error output.
 
@@ -82,7 +83,7 @@ error output.
 | `read`, `read_limited` | `cat`, `head -c N` |
 | `read_text_guarded` | regular-file and size checks (`wc -c`) remotely, then `head -c max+1`; decoded locally with `vix_fileops::decode_text` |
 | `write` | `cat >` |
-| `write_atomic` | follow symlinks (`readlink`, at most 40), refusing (permission denied) a link on the path or any ancestor that sits in a sticky, world-writable directory and is owned by neither this user nor the directory's owner (T857: the `fs.protected_symlinks` rule local saves apply, T832; owners from `ls -ldn`, `id -u` only when such a link is met), exclusive temp file (`set -C`, umask 077 when replacing) in the same directory, `chmod` to the old mode, `mv -f`; without a writable directory, write in place like the local writer |
+| `write_atomic` | follow symlinks (`readlink`, at most 40), refusing (permission denied) a link on the path or any ancestor that sits in a sticky, world-writable directory and is owned by neither this user nor the directory's owner (T857: the `fs.protected_symlinks` rule local saves apply, T832; owners from `ls -ldn`, `id -u` only when such a link is met), exclusive temp file (`set -C`, umask 077 when replacing) in the same directory, filled from stdin, its length compared (`wc -c`) with the number of bytes sent (T1121, [below](#a-cut-upload-t1121)), `chmod` to the old mode, `mv -f`; without a writable directory, write in place like the local writer |
 | `write_atomic_if_unchanged` | the same, after checking the target's length and modification time (whole seconds) in the same script |
 | `metadata`, `symlink_metadata` | `stat -L`/`stat`: GNU/BusyBox `-c '%f %s %Y %W'` or BSD/macOS `-f '%p %z %m %B'`, picked by a one-time probe |
 | `canonicalize` | follow links, then `cd -P` and `pwd -P` |
@@ -108,6 +109,25 @@ error output.
 of this exact version, every operation in this table except `command` goes
 to the agent first, and falls back to the script above only when the agent
 is gone or the request is too large for a frame.
+
+### A cut upload (T1121)
+
+A connection that drops while a save is being sent ends the script's input
+early, and `cat` then succeeds. So the script is told how many bytes were
+sent, and a temp file of any other length is removed and reported
+(`RemoteSaveError::Incomplete`, kind `UnexpectedEof`; the App says it in the
+user's language) with the target untouched. A missing or failing `wc` counts
+as a wrong length. Tests:
+`ssh_save::a_save_whose_upload_is_cut_short_leaves_the_target_unchanged` (a
+fake `ssh` that closes the input early),
+`ssh_save::a_save_of_nothing_and_of_a_large_file_pass_the_length_check` and,
+through the App,
+`authority_ssh::the_app_opens_edits_and_saves_through_an_ssh_authority`.
+
+**The in-place branch cannot promise this.** Without a writable directory
+there is nowhere beside the file to stage the upload, so `cat` writes over
+the file as the input arrives, and a dropped connection leaves it short.
+`write` (not an atomic save) is the same.
 
 ### Processes
 
