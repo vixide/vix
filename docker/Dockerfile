@@ -48,10 +48,15 @@ RUN apt-get update \
  && useradd --create-home --uid 1000 --shell /bin/bash vix
 
 COPY --from=build /out/vix /usr/local/bin/vix
+# The crates inside the program, for vulnerability scanners.
+COPY --from=build /src/Cargo.lock /usr/share/doc/vix/Cargo.lock
 COPY --chown=vix:vix tui/examples/demo-workspace /home/vix/demo
 
 USER vix
 WORKDIR /home/vix/demo
+
+# Run the program once, so that a missing library fails the build.
+RUN ["vix", "--version"]
 
 # Make the demo workspace a git repository, so the Git menu has a history.
 RUN git init --quiet --initial-branch=main \
