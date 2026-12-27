@@ -41,7 +41,9 @@ the same dialog, and the OC menu.
   file's length or modification time (whole seconds) no longer matches the
   `FileStat` the caller saw, or it appeared or vanished (`same_version`).
   The default checks with `metadata` first; the SSH authority checks and
-  writes in one remote script. `write_atomic_within(root, path, data)` and
+  writes in one remote script, which also refuses with a `RemoteSaveError`
+  when the upload is cut short (T1121) or a save that must write in place
+  cannot (T1125). `write_atomic_within(root, path, data)` and
   `write_atomic_within_if_unchanged` (T832) write a file that must stay
   inside `root` (an ACP agent's proposed edit), checking and writing in one
   step so a symlink swapped in meanwhile is refused
@@ -103,8 +105,8 @@ the same dialog, and the OC menu.
   `read_text_guarded`, `remove_path`, `copy_recursive`, `move_path`,
   `trash_path`, `is_unwritable`, `which_on_path`) and to `std::fs`, and walks
   with the `ignore` crate. So every existing safety property holds unchanged:
-  atomic, symlink-preserving, mode-preserving saves (hard links and ownership
-  are not carried over, as before), the size/FIFO/binary read guards, copies
+  atomic, symlink-preserving, mode-preserving saves (a file with more than one
+  hard link, or another owner or group, is written in place instead, T663), the size/FIFO/binary read guards, copies
   and deletes that never follow a link, and `PATH`-only program lookup.
 - `FakeAuthority` (T711) maps a virtual absolute namespace (`/a/b`) onto a
   backing directory, refuses any path or symlink that escapes it

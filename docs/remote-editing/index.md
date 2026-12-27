@@ -174,14 +174,16 @@ confirmation on the terminal; after that, every command shares that one
 connection (OpenSSH's `ControlMaster`), and none of them can prompt.
 
 On the remote side it needs only a POSIX `sh` and the usual commands: `cat`,
-`head`, `stat`, `find`, `mv`, `cp`, `mkdir`, `rm`. GNU, BusyBox, BSD and macOS
-versions all work, and so does a `fish` or `csh` login shell.
+`head`, `stat`, `find`, `mv`, `cp`, `mkdir`, `rm`,
+`ls`, `awk`, `wc`, `cmp`. GNU, BusyBox, BSD and macOS versions all work, and so does a `fish` or `csh` login shell.
 
 - **Saves are atomic**: Vix writes a temporary file next to the original and
   renames it into place, keeping the file's permissions and writing through a
   symbolic link. If the connection drops while the file is being sent, the
-  short copy is thrown away and the original stays as it was. (In a folder you
-  cannot write, the file is written over in place, and that is not promised.)
+  short copy is thrown away and the original stays as it was. A file with a
+  second hard link or another owner or group, or in a folder you cannot write,
+  is written over in place, after a copy to the remote machine's recovery
+  directory (see [Safe Save](../safe-save/index.md#remote-workspaces)).
 - **Explorer, File → Open, the file finder, search, git and tasks** work on
   the remote machine, in the workspace. Find in Workspace, Search in
   Workspace (to dock), the TODO finder and Todo Tree, and go to definition

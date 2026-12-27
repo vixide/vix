@@ -12,11 +12,24 @@ use super::{App, ConfirmKind, PromptKind};
 use crate::authority::RemoteSaveError;
 
 /// What to say when saving `path` failed with `e`: a remote workspace's own
-/// refusals (T1121) in the user's language, else the error as it is.
+/// refusals (T1121, T1125) in the user's language, else the error as it is.
 pub(super) fn save_failure_message(path: &Path, e: &io::Error) -> String {
     let path = path.display();
     match RemoteSaveError::of(e) {
         Some(RemoteSaveError::Incomplete) => t!("msg.save_incomplete", path = path).to_string(),
+        Some(RemoteSaveError::NoRecoveryCopy) => {
+            t!("msg.save_no_recovery_copy", path = path).to_string()
+        }
+        Some(RemoteSaveError::PutBack { reason }) => {
+            t!("msg.save_put_back", path = path, error = reason).to_string()
+        }
+        Some(RemoteSaveError::CopyKept { copy, reason }) => t!(
+            "msg.save_copy_kept",
+            path = path,
+            copy = copy.display(),
+            error = reason
+        )
+        .to_string(),
         _ => t!("msg.save_failed_path", path = path, error = e).to_string(),
     }
 }

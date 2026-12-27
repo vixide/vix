@@ -59,8 +59,12 @@ impl<T: Transport> ShellAuthority<T> {
             .t("m=\nif [ -e \"$p\" ]; then m=$(")
             .t(flavor.mode_command())
             .t(" \"$p\") || exit 1; fi\n")
-            .t(&format!("t=\"$d\"/{}\n", self.token()))
-            .t(&format!("len={}\n", data.len()))
+            .t(&format!("len={}\n", data.len()));
+        let token = self.token();
+        let script = script
+            .t(&format!("t=\"$d\"/{token}\nk="))
+            .word(format!("{}-{}", token.trim_start_matches('.'), copy_label(path)).as_bytes())
+            .t("\n")
             .t(SAVE)
             .done();
         self.run(&script, Some(data)).map(drop)
@@ -104,22 +108,88 @@ while :; do
 done
 "#;
 
-/// The save itself: a temp file created exclusively (`set -C`) next to the
-/// target, filled from stdin, given the old file's mode, then renamed over
-/// it. A dropped connection ends the input early and `cat` still succeeds, so
-/// the temp file must hold the `$len` bytes that were sent, or it is removed
-/// and the target is left alone (T1121). Without write access to the
-/// directory, fall back to writing the file in place, as the local writer
-/// does.
-const SAVE: &str = "if [ -w \"$d\" ]; then\n\
-  if [ -n \"$m\" ]; then (umask 077; set -C; : > \"$t\") || exit 1\n\
-  else (set -C; : > \"$t\") || exit 1; fi\n\
-  cat > \"$t\" || { rm -f -- \"$t\"; exit 1; }\n\
-  set -- $(wc -c < \"$t\")\n\
-  [ \"$1\" = \"$len\" ] || { rm -f -- \"$t\"; exit 113; }\n\
-  if [ -n \"$m\" ]; then chmod \"$m\" \"$t\" || { rm -f -- \"$t\"; exit 1; }; fi\n\
-  mv -f -- \"$t\" \"$p\" || { rm -f -- \"$t\"; exit 1; }\n\
-else\n\
-  [ -e \"$p\" ] && [ -w \"$p\" ] || exit 101\n\
-  cat > \"$p\"\n\
-fi\n";
+/// The save itself (`$p` the resolved target, `$d` its directory, `$t` a
+/// temp name in `$d`, `$m` the old mode, `$len` the bytes sent, `$k` a
+/// unique name for files in the recovery directory).
+///
+/// The input is staged, in `$t` (created exclusively, `set -C`) or, when
+/// `$d` cannot be written, in the recovery directory. A dropped connection
+/// ends the input early and `cat` still succeeds, so the staged file must
+/// hold `$len` bytes, or it is removed and the target is left alone (T1121).
+///
+/// The staged file is then renamed over the target, after getting its mode,
+/// unless that would change what the file is (T1125, the local writer's T663
+/// rule): more than one hard link, or an owner or group (`ls -ldn`) other
+/// than the new file's. Then, and when `$d` cannot be written, the target is
+/// written over in place: it is first opened (for appending nothing, so a
+/// refusal that `[ -w ]` does not see, such as Linux's
+/// `fs.protected_regular`, stops the save here), then a copy of it is kept
+/// and compared (`cmp`) in
+/// `${XDG_STATE_HOME:-~/.local/state}/vix/recovery` on the other side. A
+/// failed write puts the copy back; if that fails too, the copy stays and its
+/// path is printed.
+const SAVE: &str = r#"vix_state() {
+  case ${XDG_STATE_HOME:-} in
+    /*) r=$XDG_STATE_HOME/vix/recovery ;;
+    *) case ${HOME:-} in /*) r=$HOME/.local/state/vix/recovery ;; *) return 1 ;; esac ;;
+  esac
+  (umask 077; mkdir -p -- "$r") 2>/dev/null && [ -d "$r" ] && [ -w "$r" ]
+}
+vix_owner() { ls -ldn -- "$1" | awk 'NR == 1 {print $2, $3, $4}'; }
+i=
+if [ -w "$d" ]; then
+  if [ -n "$m" ]; then (umask 077; set -C; : > "$t") || exit 1
+  else (set -C; : > "$t") || exit 1; fi
+  if [ -f "$p" ]; then
+    set -- $(vix_owner "$t")
+    new="1 $2 $3"
+    set -- $(vix_owner "$p")
+    [ "$1 $2 $3" = "$new" ] || i=1
+  fi
+else
+  [ -e "$p" ] && [ -w "$p" ] || exit 101
+  vix_state || exit 114
+  t=$r/$k.upload
+  (umask 077; set -C; : > "$t") || exit 114
+  i=1
+fi
+cat > "$t" || { rm -f -- "$t"; exit 1; }
+set -- $(wc -c < "$t")
+[ "$1" = "$len" ] || { rm -f -- "$t"; exit 113; }
+if [ -z "$i" ]; then
+  if [ -n "$m" ]; then chmod "$m" "$t" || { rm -f -- "$t"; exit 1; }; fi
+  mv -f -- "$t" "$p" || { rm -f -- "$t"; exit 1; }
+  exit 0
+fi
+[ -w "$p" ] || { rm -f -- "$t"; exit 101; }
+c=
+if [ -f "$p" ]; then
+  (: >> "$p") 2>/dev/null || { rm -f -- "$t"; exit 101; }
+  vix_state || { rm -f -- "$t"; exit 114; }
+  c=$r/$k.vixcopy
+  (umask 077; set -C; cat "$p" > "$c") && cmp -s "$p" "$c" || { rm -f -- "$t" "$c"; exit 114; }
+fi
+if cat "$t" > "$p"; then rm -f -- "$t" ${c:+"$c"}; exit 0; fi
+rm -f -- "$t"
+[ -n "$c" ] || exit 1
+if cat "$c" > "$p"; then rm -f -- "$c"; exit 115; fi
+printf %s "$c"
+exit 116
+"#;
+
+/// `path`'s file name, cut to what can go into another file's name: the name
+/// of a recovery copy is only for a person looking through the directory.
+fn copy_label(path: &Path) -> String {
+    path.file_name()
+        .map_or_default(|n| n.to_string_lossy())
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-') {
+                c
+            } else {
+                '_'
+            }
+        })
+        .take(80)
+        .collect()
+}

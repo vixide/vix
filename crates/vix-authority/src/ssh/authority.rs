@@ -39,7 +39,7 @@ use save::Expect;
 /// Exit statuses the remote scripts use to report an error kind; anything
 /// else is reported with the remote's own error output.
 ///
-/// The 100–113 range avoids the statuses `sh` and common tools use (0, 1, 2,
+/// The 100–116 range avoids the statuses `sh` and common tools use (0, 1, 2,
 /// 126, 127, signals), and 255 is reserved for `ssh` itself.
 pub(super) mod code {
     /// The path does not exist (`ErrorKind::NotFound`).
@@ -66,6 +66,15 @@ pub(super) mod code {
     /// A save's upload arrived with the wrong length
     /// ([`crate::RemoteSaveError::Incomplete`]).
     pub(super) const INCOMPLETE: i32 = 113;
+    /// A save had to write in place and could keep no recovery copy
+    /// ([`crate::RemoteSaveError::NoRecoveryCopy`]).
+    pub(super) const NO_COPY: i32 = 114;
+    /// An in-place write failed and the file was put back
+    /// ([`crate::RemoteSaveError::PutBack`]).
+    pub(super) const PUT_BACK: i32 = 115;
+    /// An in-place write failed and so did putting the file back; stdout
+    /// names the copy ([`crate::RemoteSaveError::CopyKept`]).
+    pub(super) const COPY_KEPT: i32 = 116;
     /// The uploaded agent's SHA-256 did not match (T717).
     pub(in crate::ssh) const CHECKSUM: i32 = 110;
     /// The uploaded agent does not run, or reports another version.
@@ -803,6 +812,13 @@ pub(crate) fn finish(transport: &impl Transport, out: &Output) -> io::Result<Vec
         code::NOT_REGULAR => io::Error::new(K::InvalidData, TextReadError::NotRegular),
         code::TOO_LARGE => io::Error::new(K::InvalidData, TextReadError::TooLarge),
         code::INCOMPLETE => RemoteSaveError::Incomplete.into_io_error(),
+        code::NO_COPY => RemoteSaveError::NoRecoveryCopy.into_io_error(),
+        code::PUT_BACK => RemoteSaveError::PutBack { reason: stderr }.into_io_error(),
+        code::COPY_KEPT => RemoteSaveError::CopyKept {
+            copy: bytes_path(&out.stdout),
+            reason: stderr,
+        }
+        .into_io_error(),
         code::UNSUPPORTED => err(K::Unsupported, "no trash command on the remote host"),
         code::CHECKSUM => err(
             K::InvalidData,

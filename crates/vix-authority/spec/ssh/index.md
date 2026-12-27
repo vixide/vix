@@ -73,8 +73,9 @@ instead. The public API is unchanged.
 One short `sh` script per operation; the script's exit status names the error
 kind (100 `NotFound`, 101 `PermissionDenied`, 102 `AlreadyExists`, 103
 `IsADirectory`, 104 `NotADirectory`, 105 `DirectoryNotEmpty`, 106 conflict,
-107/109 `TextReadError::NotRegular`/`TooLarge`, 108 `Unsupported`, 113
-`RemoteSaveError::Incomplete`), and `ssh`'s
+107/109 `TextReadError::NotRegular`/`TooLarge`, 108 `Unsupported`, 113 to
+116 the `RemoteSaveError`s `Incomplete`, `NoRecoveryCopy`, `PutBack` and
+`CopyKept`), and `ssh`'s
 own 255 is `NotConnected` with its message. Other failures carry the remote's
 error output.
 
@@ -83,7 +84,7 @@ error output.
 | `read`, `read_limited` | `cat`, `head -c N` |
 | `read_text_guarded` | regular-file and size checks (`wc -c`) remotely, then `head -c max+1`; decoded locally with `vix_fileops::decode_text` |
 | `write` | `cat >` |
-| `write_atomic` | follow symlinks (`readlink`, at most 40), refusing (permission denied) a link on the path or any ancestor that sits in a sticky, world-writable directory and is owned by neither this user nor the directory's owner (T857: the `fs.protected_symlinks` rule local saves apply, T832; owners from `ls -ldn`, `id -u` only when such a link is met), exclusive temp file (`set -C`, umask 077 when replacing) in the same directory, filled from stdin, its length compared (`wc -c`) with the number of bytes sent (T1121, [below](#a-cut-upload-t1121)), `chmod` to the old mode, `mv -f`; without a writable directory, write in place like the local writer |
+| `write_atomic` | follow symlinks (`readlink`, at most 40), refusing (permission denied) a link on the path or any ancestor that sits in a sticky, world-writable directory and is owned by neither this user nor the directory's owner (T857: the `fs.protected_symlinks` rule local saves apply, T832; owners from `ls -ldn`, `id -u` only when such a link is met), exclusive temp file (`set -C`, umask 077 when replacing) in the same directory, filled from stdin, its length compared (`wc -c`) with the number of bytes sent (T1121, [below](#a-cut-upload-t1121)), `chmod` to the old mode, `mv -f`; where a rename would change the file's hard links, owner or group, or without a writable directory, write in place after a recovery copy (T1125, [below](#hard-links-and-owners-t1125)) |
 | `write_atomic_if_unchanged` | the same, after checking the target's length and modification time (whole seconds) in the same script |
 | `metadata`, `symlink_metadata` | `stat -L`/`stat`: GNU/BusyBox `-c '%f %s %Y %W'` or BSD/macOS `-f '%p %z %m %B'`, picked by a one-time probe |
 | `canonicalize` | follow links, then `cd -P` and `pwd -P` |
@@ -124,10 +125,59 @@ fake `ssh` that closes the input early),
 through the App,
 `authority_ssh::the_app_opens_edits_and_saves_through_an_ssh_authority`.
 
-**The in-place branch cannot promise this.** Without a writable directory
-there is nowhere beside the file to stage the upload, so `cat` writes over
-the file as the input arrives, and a dropped connection leaves it short.
-`write` (not an atomic save) is the same.
+**The in-place branch cannot promise this.** A file that is written over
+(below) is never written from the network: the upload is staged and its
+length checked first, so a dropped connection leaves the file as it was. The
+copy over the file is still not whole-or-nothing: a full disk, or a script
+killed part-way, can leave it short, with its previous contents in the
+recovery copy. `write` (not a save of an open buffer's atomic route) is
+`cat >` over the file as the input arrives, and promises neither.
+
+### Hard links and owners (T1125)
+
+A rename replaces the file's inode. So, as the local writer does (T663), the
+script renames only when the target has one hard link and the owner and group
+(`ls -ldn`) a new file beside it gets; a new file, or a target that is not a
+regular file, is simply renamed into place. Otherwise, and when the directory
+cannot be written:
+
+1. the upload is staged (beside the file, or in the recovery directory) and
+   its length checked;
+2. the target must be writable by the remote user, and open for appending
+   (`: >>`, which writes nothing; this also catches Linux's
+   `fs.protected_regular`), else permission denied;
+3. it is copied to `${XDG_STATE_HOME:-$HOME/.local/state}/vix/recovery` on
+   the remote machine (directory 0700, file 0600, name
+   `vix-save-<pid>-<nanos>-<n>-<file name>.vixcopy`) and compared with
+   `cmp`. Without an absolute `HOME` or `XDG_STATE_HOME`, or when the
+   directory or copy cannot be made, the save is refused
+   (`RemoteSaveError::NoRecoveryCopy`) and the file is untouched. A container
+   user with no writable home is in this case;
+4. the staged upload is copied over the file, keeping its inode, links, owner
+   and mode. On success the copy is removed; on failure it is copied back
+   (`PutBack`), and if that fails too it stays and the error names it
+   (`CopyKept`).
+
+A file the remote user can write but does not own is therefore written in
+place; one they neither own nor may write is refused, where a rename in a
+writable directory used to replace it. The remote recovery copy is a plain
+copy, not the local writer's `*.vixrecover` record, so no Vix offers it at
+start; after a failure that loses the connection too, look in that directory.
+ACLs and extended attributes are still lost by a rename. The scripts need
+`ls`, `awk`, `wc` and `cmp` besides the commands above.
+
+Tests, in `crates/vix-authority/tests/ssh_save.rs` (a fake remote `ls`
+plays the other owner):
+`ssh_save::a_save_keeps_a_second_hard_link`,
+`ssh_save::a_save_of_a_file_the_saver_does_not_own_writes_it_in_place`,
+`ssh_save::a_save_keeps_a_group_other_than_the_new_files`,
+`ssh_save::a_file_the_saver_neither_owns_nor_may_write_is_left_alone`,
+`ssh_save::a_cut_upload_never_reaches_a_file_written_in_place`,
+`ssh_save::a_failed_in_place_write_puts_the_file_back`,
+`ssh_save::a_file_that_cannot_be_put_back_is_kept_in_the_recovery_copy` and
+`ssh_save::without_a_place_for_the_copy_nothing_is_written_in_place`.
+
+Untested: the `fs.protected_regular` refusal (Linux only; it needs two users).
 
 ### Processes
 
@@ -178,6 +228,7 @@ a real `sshd` whose login shell is BusyBox `ash`:
 | `mktemp` | no `--suffix`, different `-p` | not used: temporary names are exclusive creates (`set -C`) next to the target |
 | `[ -O ]`, `set -C`, `umask`, `printf %b`, `xargs -0`, `cp -RP`, `sha256sum` | as POSIX and GNU | used as is |
 | login shell `ash` | POSIX `sh` | the envelope (above) is plain POSIX, so any POSIX login shell runs it |
+| `ls -ldn`, `awk`, `wc -c`, `cmp -s` | all present | a save's owner, length and copy checks (T1121, T1125) |
 | `gio`, `trash-put` | absent | `trash` is `Unsupported`, as on any host without them |
 
 The agent's find step learns the C library the same way on every Linux
@@ -262,5 +313,6 @@ password-like values planted in the settings.
 - The remote `PATH` is that of a non-interactive `sh` (profile files are not
   read). The git-based walk applies git's ignore rules only (not `.ignore`
   files); the `find` walk outside a work tree applies none.
-- Modification times are whole seconds; hard links, ownership, ACLs and
-  extended attributes are not carried over by a save (as locally).
+- Modification times are whole seconds. A save keeps hard links, owner and
+  group (T1125); ACLs and extended attributes are not carried over by the
+  rename (as locally).

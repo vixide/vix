@@ -64,8 +64,12 @@ fn fake_ssh(dir: &Path, login_shell: &str) -> PathBuf {
 /// script rather than in this process.
 pub(crate) fn fake_ssh_with(dir: &Path, login_shell: &str, prelude: &str) -> PathBuf {
     let log = dir.join("argv.log");
+    // The "remote" state directory (in-place saves keep their recovery
+    // copies there) is inside `dir`, never the developer's own.
+    let state =
+        String::from_utf8(sh_quote(dir.join("state").to_str().unwrap().as_bytes())).unwrap();
     let script = format!(
-        "#!/bin/sh\n{prelude}\n\
+        "#!/bin/sh\nXDG_STATE_HOME={state}; export XDG_STATE_HOME\n{prelude}\n\
          printf '%s\\n' \"$@\" >> {log}\n\
          while [ $# -gt 0 ]; do\n\
            case $1 in\n\
