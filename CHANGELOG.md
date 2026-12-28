@@ -6,6 +6,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Added: signed multi-version Debian/Ubuntu APT repository at `https://vixide.github.io/apt` (`vixide/apt`, flat DEB822 `Suites: ./`, `sudo apt install vix`, signed with Ed25519 GPG key `82BF111F447042D14B08AF68D2724C1A0E3153FD`, public key in `packaging/gpg/vix-archive-keyring.asc`) via `scripts/cargo-dist-apt` / `make publish-apt` (compatible with `cargo dist-apt` using `[package.metadata.deb]` across `tui/Cargo.toml` and the six Linux-packaged GUI manifests), keeping private GPG keys off GitHub Actions; renamed the terminal editor's Linux package from `vix-tui` to `vix` (providing/replacing/obsoleting `vix-tui` so existing installs upgrade cleanly) (T669a).
 - Fixed: saving a local file that another program changed now asks: overwrite, compare or cancel. Auto-save leaves such a file alone and says so, and Save All names what it skipped (T1118).
 - Fixed: saving and then typing no longer warns that the file changed on disk, and a deleted or moved file marks its tab "(deleted)" and is asked about on Close and Quit (T1119).
 - Fixed: the table editor keeps the file's delimiter, byte order mark, line endings and quoting, changes only edited cells, and no longer adds an apostrophe before `=`, `+`, `-` or `@` (T1120).

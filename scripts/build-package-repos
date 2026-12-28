@@ -68,6 +68,8 @@ APT_ARCHES = ("amd64", "arm64")
 KEYRING = "vix-archive-keyring.gpg"
 # Where the user setup (docs/linux-repositories) puts the keyring.
 KEYRING_INSTALLED = "/etc/apt/keyrings/" + KEYRING
+# The project's Ed25519 repository signing key fingerprint (packaging/gpg/vix-archive-keyring.asc).
+SIGNING_KEY_FINGERPRINT = "82BF111F447042D14B08AF68D2724C1A0E3153FD"
 DIGITS = "0123456789"
 
 
@@ -308,7 +310,7 @@ def newest(entries, keep):
 class Signer:
     """gpg with one imported key in a throwaway home directory."""
 
-    def __init__(self, key, passphrase):
+    def __init__(self, key, passphrase, expected_fingerprint=""):
         if not shutil.which("gpg"):
             fail("signing needs gpg on PATH")
         self.home = tempfile.mkdtemp(prefix="vix-gpg-")
@@ -331,6 +333,11 @@ class Signer:
             self.close()
             fail(f"VIX_PACKAGES_GPG_KEY must hold exactly one secret key (found {len(fingerprints)})")
         self.fingerprint = fingerprints[0]
+        want = expected_fingerprint.replace(" ", "").upper()
+        if want and self.fingerprint.upper() != want:
+            got = self.fingerprint
+            self.close()
+            fail(f"signing key fingerprint {got} does not match expected {want}")
 
     def gpg(self, *args, data=None):
         """Run gpg on the throwaway home; its stdout."""
@@ -492,8 +499,8 @@ def build_rpm(rpms, out, signer):
 # --- Client files -----------------------------------------------------------
 
 
-def client_files(out, base):
-    """vix.sources (apt, deb822) and vix.repo (dnf)."""
+def client_files(out, base, fingerprint=None):
+    """vix.sources (apt, deb822), vix.repo (dnf), README.md, and .nojekyll."""
     with open(os.path.join(out, "vix.sources"), "w", encoding="utf-8") as f:
         f.write(
             "Types: deb\n"
@@ -513,6 +520,34 @@ def client_files(out, base):
             "repo_gpgcheck=1\n"
             f"gpgkey={base}vix.asc\n"
         )
+    key_line = (
+        f"Signing key fingerprint: `{fingerprint}`\n\n"
+        if fingerprint
+        else ""
+    )
+    with open(os.path.join(out, "README.md"), "w", encoding="utf-8") as f:
+        f.write(
+            "# Vix Linux package repositories\n\n"
+            "Signed APT (Debian/Ubuntu) and DNF (Fedora/RHEL/Rocky/Alma) repositories for Vix.\n\n"
+            f"{key_line}"
+            "## Debian and Ubuntu (apt)\n\n"
+            "```sh\n"
+            "sudo install -d -m 0755 /etc/apt/keyrings\n"
+            f"curl -fsSL {base}{KEYRING} \\\n"
+            f"  | sudo tee {KEYRING_INSTALLED} >/dev/null\n"
+            f"curl -fsSL {base}vix.sources \\\n"
+            "  | sudo tee /etc/apt/sources.list.d/vix.sources >/dev/null\n"
+            "sudo apt update\n"
+            "sudo apt install vix\n"
+            "```\n\n"
+            "## Fedora, RHEL, Rocky and Alma (dnf)\n\n"
+            "```sh\n"
+            f"sudo curl -fsSLo /etc/yum.repos.d/vix.repo {base}vix.repo\n"
+            "sudo dnf install vix\n"
+            "```\n\n"
+            "Full instructions and verification details:\n"
+            "https://vixide.github.io/vix/linux-repositories/index.html\n"
+        )
     open(os.path.join(out, ".nojekyll"), "w").close()
 
 
@@ -528,6 +563,11 @@ def main():
         help=f"newest versions kept per package and architecture (default {DEFAULT_KEEP_VERSIONS})",
     )
     parser.add_argument("--base-url", default=DEFAULT_BASE_URL, help="where the tree is served")
+    parser.add_argument(
+        "--fingerprint",
+        default=os.environ.get("VIX_PACKAGES_GPG_FINGERPRINT", ""),
+        help="expected primary GPG key fingerprint (default: VIX_PACKAGES_GPG_FINGERPRINT)",
+    )
     parser.add_argument("--unsigned", action="store_true", help="write no signatures (tests only)")
     args = parser.parse_args()
 
@@ -556,14 +596,18 @@ def main():
     rpms = newest([rpm_entry(p) for p in rpms], args.keep_versions)
 
     os.makedirs(out, exist_ok=True)
-    signer = None if args.unsigned else Signer(key, os.environ.get("VIX_PACKAGES_GPG_PASSPHRASE", ""))
+    signer = (
+        None
+        if args.unsigned
+        else Signer(key, os.environ.get("VIX_PACKAGES_GPG_PASSPHRASE", ""), args.fingerprint)
+    )
     try:
         n_deb = build_apt(debs, out, signer, date)
         n_rpm = build_rpm(rpms, out, signer)
         if signer:
             signer.export(os.path.join(out, KEYRING))
             signer.export(os.path.join(out, "vix.asc"), armor=True)
-        client_files(out, base)
+        client_files(out, base, signer.fingerprint if signer else None)
     finally:
         if signer:
             signer.close()

@@ -89,24 +89,48 @@ vix-gtk4`).
 [`gui/spec/index.md`](../../gui/spec/index.md) (Distribution) for platforms
 and run-time libraries.
 
-**Linux packages** (`.deb`, `.rpm`, Arch `.pkg.tar.zst`): every
-release carries native packages of `vix-tui` and the desktop GUIs
-(`vix-gpui`, `vix-egui`, `vix-iced`, `vix-slint`, `vix-bui` and
-`vix-zgui`; not `vix-gtk4`) for x86_64 and aarch64. Download the one for your distribution from the
+**Debian or Ubuntu, via apt** (signed repository at `https://vixide.github.io/apt`,
+GPG key fingerprint `82BF111F447042D14B08AF68D2724C1A0E3153FD`):
+
+```sh
+sudo install -d -m 0755 /etc/apt/keyrings
+curl -fsSL https://vixide.github.io/apt/vix.asc | sudo tee /etc/apt/keyrings/vix.asc >/dev/null
+sudo chmod 644 /etc/apt/keyrings/vix.asc
+
+cat <<'SOURCES' | sudo tee /etc/apt/sources.list.d/vix.sources >/dev/null
+Types: deb
+URIs: https://vixide.github.io/apt
+Suites: ./
+Signed-By: /etc/apt/keyrings/vix.asc
+SOURCES
+
+sudo apt update
+sudo apt install vix
+```
+
+The repository also serves `vix-egui`, `vix-gpui`, `vix-iced`, `vix-slint`,
+`vix-bui` and `vix-zgui`, keeping older release versions installable. See
+[Linux package repositories](../linux-repositories/index.md) for key
+verification, `vix-tui` upgrade compatibility, direct `.rpm` install, and
+removal.
+
+**Linux packages** (`.deb`, `.rpm`, Arch `.pkg.tar.zst`): every release
+carries native packages of `vix` (replacing `vix-tui`) and the desktop GUIs
+(`vix-gpui`, `vix-egui`, `vix-iced`, `vix-slint`, `vix-bui` and `vix-zgui`;
+not `vix-gtk4`) for x86_64 and aarch64. To install a single file directly,
+download it from the
 [latest release](https://github.com/vixide/vix/releases/latest), then:
 
 ```sh
-sudo apt install ./vix-tui_*_amd64.deb                 # Debian, Ubuntu
-sudo dnf install ./vix-tui-*.x86_64.rpm                # Fedora, RHEL, Rocky
-sudo pacman -U ./vix-tui-*-x86_64.pkg.tar.zst          # Arch
+sudo apt install ./vix_*_amd64.deb                     # Debian, Ubuntu
+sudo dnf install ./vix-*.x86_64.rpm                    # Fedora, RHEL, Rocky
+sudo pacman -U ./vix-*-x86_64.pkg.tar.zst              # Arch
 ```
 
 They need glibc 2.35 or newer (Ubuntu 22.04+, Debian 12+, Fedora 36+,
-RHEL/Rocky 10). On older distributions, and on Alpine, use `cargo install
-vix` for now.
-There is no apt or dnf repository yet, so updates mean installing the next
-release's package; [Linux package repositories](../linux-repositories/index.md)
-is the setup to use once one is published. See [`spec/linux-packages/index.md`](../../spec/linux-packages/index.md).
+RHEL/Rocky 10; `vix` on x86_64 is static musl for `.rpm` on RHEL/Rocky 8 and
+9). On older distributions, and on Alpine, use `cargo install vix` or the
+static `.apk`. See [`spec/linux-packages/index.md`](../../spec/linux-packages/index.md).
 
 **Direct download:** prebuilt archives (`.tar.xz` for macOS/Linux, `.msi`/
 `.zip` for Windows) are attached to every

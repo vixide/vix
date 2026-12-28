@@ -7,7 +7,7 @@ Repackages the Linux binaries a release already built (dist's
 - `.deb` for Debian, Ubuntu and derivatives (`apt install ./file.deb`)
 - `.rpm` for Fedora, RHEL/Rocky/Alma, openSUSE (`dnf install ./file.rpm`)
 - `.pkg.tar.zst` for Arch Linux (`pacman -U ./file.pkg.tar.zst`)
-- `.apk` for Alpine (`apk add --allow-untrusted ./file.apk`), `vix-tui` only
+- `.apk` for Alpine (`apk add --allow-untrusted ./file.apk`), `vix` only
 
 Nothing is recompiled: the packaged binary is byte-for-byte the one in the
 release archive. `vix-bui` and `vix-zgui` have no release archives
@@ -15,7 +15,8 @@ release archive. `vix-bui` and `vix-zgui` have no release archives
 archives of the same shape (T882), which the linux-packages workflow puts
 beside the release's own. The GUI packages, and every `.deb`, Arch and aarch64
 package, are glibc builds and need glibc 2.35 or newer (Ubuntu 22.04+,
-Debian 12+, Fedora 36+, RHEL/Rocky 10). `vix-tui` also has a static musl
+Debian 12+, Fedora 36+, RHEL/Rocky 10). `vix` (repackaged from dist's
+`vix-tui-*` archives, replacing `vix-tui`, T669) also has a static musl
 build (`x86_64-unknown-linux-musl`, T670), which has no libc dependency; it
 becomes the x86_64 `.rpm` (so RHEL/Rocky 8 and 9 work) and the Alpine `.apk`.
 When a release has no musl archive the x86_64 `.rpm` falls back to the glibc
@@ -90,7 +91,9 @@ def deps(fmt, *groups):
 # directly (its ELF NEEDED entries beyond libc/libgcc), `runtime` what it
 # loads with dlopen. `gui` adds a .desktop entry.
 PACKAGES = {
-    "vix-tui": {
+    "vix": {
+        "archive": "vix-tui",
+        "replaces": ["vix-tui"],
         "manifest": "tui/Cargo.toml",
         "binary": "vix",
         "summary": "Keyboard-friendly terminal text editor and IDE",
@@ -183,12 +186,12 @@ TARGETS = {
     "aarch64-unknown-linux-gnu": "arm64",
 }
 
-# The static musl build (T670): only `vix-tui` has one. It is packaged as the
-# x86_64 `.rpm` and the Alpine `.apk`, never as `.deb` or Arch (those keep the
-# glibc build, so the file names stay unique per format).
+# The static musl build (T670): only `vix` (from `vix-tui-*` archives) has one.
+# It is packaged as the x86_64 `.rpm` and the Alpine `.apk`, never as `.deb` or
+# Arch (those keep the glibc build, so the file names stay unique per format).
 MUSL_TARGET = "x86_64-unknown-linux-musl"
 MUSL_ARCH = "amd64"
-MUSL_PACKAGE = "vix-tui"
+MUSL_PACKAGE = "vix"
 MUSL_FORMATS = ("rpm", "apk")
 
 
@@ -217,9 +220,10 @@ def license_of(manifest):
 
 def builds(name, archives):
     """(target, archive path) pairs to package for `name`."""
+    archive_name = PACKAGES[name].get("archive", name)
     found = []
     for target in TARGETS:
-        archive = os.path.join(archives, f"{name}-{target}.tar.xz")
+        archive = os.path.join(archives, f"{archive_name}-{target}.tar.xz")
         if os.path.exists(archive):
             found.append((target, archive))
     return found
@@ -229,12 +233,13 @@ def jobs(name, archives):
     """The (target, arch, archive, formats) packages to build for `name`.
 
     glibc archives give `deb`, `archlinux` and, unless a static musl build
-    replaces it, `rpm`. The static musl archive of `vix-tui` gives the
-    x86_64 `rpm` (runs on RHEL/Rocky 8 and 9) and the Alpine `apk`.
+    replaces it, `rpm`. The static musl archive of `vix` (`vix-tui-*`) gives
+    the x86_64 `rpm` (runs on RHEL/Rocky 8 and 9) and the Alpine `apk`.
     """
     musl = None
     if name == MUSL_PACKAGE:
-        path = os.path.join(archives, f"{name}-{MUSL_TARGET}.tar.xz")
+        archive_name = PACKAGES[name].get("archive", name)
+        path = os.path.join(archives, f"{archive_name}-{MUSL_TARGET}.tar.xz")
         if os.path.exists(path):
             musl = path
     out = []
@@ -324,6 +329,27 @@ def nfpm_config(name, spec, version, arch, stage, fmt, static=False, signing_key
     if recommends:
         lines.append("recommends:")
         lines += [f'  - "{r}"' for r in recommends]
+    old = spec.get("replaces", [])
+    if old:
+        if fmt == "rpm":
+            provides = [f"{p} = {version}-1" for p in old]
+            replaces = [f"{p} < {version}-1" for p in old]
+            conflicts = []
+        elif fmt == "apk":
+            provides = list(old)
+            replaces = list(old)
+            conflicts = []
+        else:  # deb, archlinux
+            provides = list(old)
+            replaces = list(old)
+            conflicts = list(old)
+        lines.append("provides:")
+        lines += [f'  - "{p}"' for p in provides]
+        lines.append("replaces:")
+        lines += [f'  - "{r}"' for r in replaces]
+        if conflicts:
+            lines.append("conflicts:")
+            lines += [f'  - "{c}"' for c in conflicts]
     if fmt == "rpm" and signing_key:
         # nfpm reads the passphrase from NFPM_RPM_PASSPHRASE.
         lines += ["rpm:", "  signature:", f"    key_file: {signing_key}"]
@@ -386,6 +412,13 @@ def main():
     parser.add_argument("--out", required=True, help="directory for the packages")
     parser.add_argument("--packages", nargs="*", default=list(PACKAGES), help="subset of packages")
     args = parser.parse_args()
+    # Accept the pre-rename `vix-tui` package name as an alias for `vix`.
+    seen = []
+    for pkg in args.packages:
+        mapped = "vix" if pkg == "vix-tui" else pkg
+        if mapped not in seen:
+            seen.append(mapped)
+    args.packages = seen
 
     out = os.path.abspath(args.out)
     os.makedirs(out, exist_ok=True)

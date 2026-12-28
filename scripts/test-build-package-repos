@@ -159,12 +159,12 @@ build() { # packages-dir out-dir [args...]
 
 echo "== unsigned APT repository (always runs)"
 mkdir -p "$work/p1"
-mkdeb_py vix-tui 1.0.0 amd64 "$work/p1"
-if command -v dpkg-deb >/dev/null 2>&1 && mkdeb_dpkg vix-tui 1.0.0 arm64 "$work/p1"; then
+mkdeb_py vix 1.0.0 amd64 "$work/p1"
+if command -v dpkg-deb >/dev/null 2>&1 && mkdeb_dpkg vix 1.0.0 arm64 "$work/p1"; then
 	ok "built an arm64 .deb with dpkg-deb"
 else
 	echo "  skip dpkg-deb not installed: the arm64 .deb is built in Python"
-	mkdeb_py vix-tui 1.0.0 arm64 "$work/p1"
+	mkdeb_py vix 1.0.0 arm64 "$work/p1"
 fi
 mkdeb_py vix-egui 1.0.0 amd64 "$work/p1"
 fails_with "refuses to run unsigned without --unsigned" python3 scripts/build-package-repos \
@@ -172,15 +172,16 @@ fails_with "refuses to run unsigned without --unsigned" python3 scripts/build-pa
 check "...and says which variable to set" grep -q VIX_PACKAGES_GPG_KEY "$work/o"
 check "builds with --unsigned" build "$work/p1" "$work/r1" --unsigned
 check "Release hashes and Packages entries are right" verify "$work/r1/apt"
-printf '%s\n' "amd64 vix-egui 1.0.0-1" "amd64 vix-tui 1.0.0-1" "arm64 vix-tui 1.0.0-1" >"$work/want"
+printf '%s\n' "amd64 vix 1.0.0-1" "amd64 vix-egui 1.0.0-1" "arm64 vix 1.0.0-1" >"$work/want"
 check "every package is in its architecture's index" cmp -s "$work/entries" "$work/want"
-check "pool layout" test -f "$work/r1/apt/pool/main/v/vix-tui/vix-tui_1.0.0-1_amd64.deb"
+check "pool layout" test -f "$work/r1/apt/pool/main/v/vix/vix_1.0.0-1_amd64.deb"
 check "no signatures when unsigned" test ! -e "$work/r1/apt/dists/stable/InRelease" -a ! -e "$work/r1/apt/dists/stable/Release.gpg"
 check "no rpm tree without .rpm files" test ! -e "$work/r1/rpm"
 check "deb822 source with Signed-By" grep -q '^Signed-By: /etc/apt/keyrings/vix-archive-keyring.gpg$' "$work/r1/vix.sources"
 check "...and the base URL" grep -q '^URIs: https://example.invalid/packages/apt$' "$work/r1/vix.sources"
 check "dnf repo file" grep -q '^baseurl=https://example.invalid/packages/rpm/$' "$work/r1/vix.repo"
 check "...checks package and metadata signatures" grep -q '^repo_gpgcheck=1$' "$work/r1/vix.repo"
+check "README.md is generated with apt install vix" grep -q 'sudo apt install vix' "$work/r1/README.md"
 check "Release date honors SOURCE_DATE_EPOCH" grep -q '^Date: Tue, 14 Nov 2023 22:13:20 GMT$' "$work/r1/apt/dists/stable/Release"
 mkdir -p "$work/r-nonempty"
 : >"$work/r-nonempty/x"
@@ -190,23 +191,23 @@ fails_with "refuses a non-empty --out" python3 scripts/build-package-repos \
 echo "== --keep merges older versions, newest first"
 for v in 1.0.9 1.0.10; do
 	mkdir -p "$work/p-$v"
-	mkdeb_py vix-tui "$v" amd64 "$work/p-$v"
-	mkrpm vix-tui "$v" x86_64 "$work/p-$v"
+	mkdeb_py vix "$v" amd64 "$work/p-$v"
+	mkrpm vix "$v" x86_64 "$work/p-$v"
 done
-mkrpm vix-tui 1.0.0 x86_64 "$work/p1"
+mkrpm vix 1.0.0 x86_64 "$work/p1"
 check "builds the first tree" build "$work/p1" "$work/k1" --unsigned
-check "...with the rpm tree" test -f "$work/k1/rpm/packages/vix-tui-1.0.0-1.x86_64.rpm" -a -f "$work/k1/rpm/repodata/repomd.xml"
+check "...with the rpm tree" test -f "$work/k1/rpm/packages/vix-1.0.0-1.x86_64.rpm" -a -f "$work/k1/rpm/repodata/repomd.xml"
 check "keeps 1.0.0 when adding 1.0.9" build "$work/p-1.0.9" "$work/k2" --unsigned --keep "$work/k1"
 verify "$work/k2/apt"
-check "...both versions listed" test "$(grep -c '^amd64 vix-tui' "$work/entries")" = 2
+check "...both versions listed" test "$(grep -c '^amd64 vix ' "$work/entries")" = 2
 check "...other packages kept" grep -q '^amd64 vix-egui 1.0.0-1$' "$work/entries"
 check "--keep-versions 2 drops the oldest (1.0.10 > 1.0.9 > 1.0.0)" build "$work/p-1.0.10" "$work/k3" --unsigned --keep "$work/k2" --keep-versions 2
 verify "$work/k3/apt"
-printf '%s\n' "amd64 vix-egui 1.0.0-1" "amd64 vix-tui 1.0.10-1" "amd64 vix-tui 1.0.9-1" "arm64 vix-tui 1.0.0-1" >"$work/want"
+printf '%s\n' "amd64 vix 1.0.10-1" "amd64 vix 1.0.9-1" "amd64 vix-egui 1.0.0-1" "arm64 vix 1.0.0-1" >"$work/want"
 check "...index has the newest two" cmp -s "$work/entries" "$work/want"
-check "...pool no longer has 1.0.0 amd64" test ! -e "$work/k3/apt/pool/main/v/vix-tui/vix-tui_1.0.0-1_amd64.deb"
+check "...pool no longer has 1.0.0 amd64" test ! -e "$work/k3/apt/pool/main/v/vix/vix_1.0.0-1_amd64.deb"
 # shellcheck disable=SC2012 # plain package file names
-check "...rpm keeps the newest two" test "$(ls "$work/k3/rpm/packages" | tr '\n' ' ')" = "vix-tui-1.0.10-1.x86_64.rpm vix-tui-1.0.9-1.x86_64.rpm "
+check "...rpm keeps the newest two" test "$(ls "$work/k3/rpm/packages" | tr '\n' ' ')" = "vix-1.0.10-1.x86_64.rpm vix-1.0.9-1.x86_64.rpm "
 fails_with "--keep inside --out is refused" python3 scripts/build-package-repos \
 	--packages "$work/p1" --out "$work/k3/nested" --keep "$work/k3" --unsigned
 
@@ -236,6 +237,10 @@ else
 		check "vix.asc is the armored public key" grep -q 'BEGIN PGP PUBLIC KEY BLOCK' "$work/s1/vix.asc"
 		check "...and the keyring is binary" test -z "$(grep -l 'BEGIN PGP' "$work/s1/vix-archive-keyring.gpg")"
 		check "no private key in the tree" test -z "$(grep -rl 'PRIVATE KEY' "$work/s1")"
+		fpr=$(g --with-colons --list-keys | awk -F: '$1 == "fpr" { print $10; exit }')
+		check "accepts matching --fingerprint" build "$work/p1" "$work/s-fpr-ok" --fingerprint "$fpr"
+		check "README.md lists the signing fingerprint" grep -q "$fpr" "$work/s-fpr-ok/README.md"
+		fails_with "rejects mismatched --fingerprint" build "$work/p1" "$work/s-fpr-bad" --fingerprint 0000000000000000000000000000000000000000
 		VIX_PACKAGES_GPG_PASSPHRASE=wrong
 		fails_with "a wrong passphrase fails" build "$work/p1" "$work/s2"
 		unset VIX_PACKAGES_GPG_KEY VIX_PACKAGES_GPG_PASSPHRASE
@@ -245,4 +250,11 @@ else
 fi
 check "never created or used the user's GNUPGHOME" test ! -e "$GNUPGHOME"
 
-if [ "$fails" -eq 0 ]; then echo "test-build-package-repos: all passed"; else echo "test-build-package-repos: $fails failed"; exit 1; fi
+if [ "$fails" -eq 0 ]; then
+	echo "test-build-package-repos: all passed"
+else
+	echo "test-build-package-repos: $fails failed"
+	exit 1
+fi
+
+sh "$(dirname "$0")/test-cargo-dist-apt"

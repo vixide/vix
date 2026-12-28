@@ -13,8 +13,10 @@
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -25,6 +27,8 @@ WIN = {"x64": "x86_64-pc-windows-msvc", "arm64": "aarch64-pc-windows-msvc"}
 LINUX = {"x86_64": "x86_64-unknown-linux-gnu", "aarch64": "aarch64-unknown-linux-gnu"}
 HEX = re.compile(r"^[0-9a-fA-F]{64}$")
 PKGBUILD = os.path.join("packaging", "aur", "vix-tui-bin", "PKGBUILD")
+GPG_PUBLIC_KEY = ("packaging", "gpg", "vix-archive-keyring.asc")
+GPG_FINGERPRINT = "82BF111F447042D14B08AF68D2724C1A0E3153FD"
 
 
 def read(root, *parts):
@@ -140,13 +144,26 @@ def check(root):
     if len(versions) != 1:
         err(f"packaging versions disagree: {sorted(versions)}")
 
-    # cargo binstall
+    # cargo binstall & Debian metadata (cargo-deb / scripts/cargo-dist-apt, T669a)
     tui = read(root, "tui", "Cargo.toml")
     if "[package.metadata.binstall]" not in tui or "pkg-url" not in tui:
         err("tui/Cargo.toml: [package.metadata.binstall] missing")
     for t in WIN.values():
         if f"[package.metadata.binstall.overrides.{t}]" not in tui:
             err(f"tui/Cargo.toml: binstall override for {t} missing")
+    for needle in (
+        "[package.metadata.deb]",
+        'name = "vix"',
+        'provides = "vix-tui"',
+        'conflicts = "vix-tui"',
+        'replaces = "vix-tui"',
+    ):
+        if needle not in tui:
+            err(f"tui/Cargo.toml: Debian metadata missing {needle!r}")
+    for gui in ("vix-gpui", "vix-egui", "vix-iced", "vix-slint", "vix-bui", "vix-zgui"):
+        gpath = ("gui", gui, "Cargo.toml")
+        if "[package.metadata.deb]" not in read(root, *gpath):
+            err(f"{'/'.join(gpath)}: [package.metadata.deb] missing")
 
     # Nix flake
     flake = read(root, "flake.nix")
@@ -157,6 +174,34 @@ def check(root):
     for a, b in ("{}", "[]", "()"):
         if flake.count(a) != flake.count(b):
             err(f"flake.nix: unbalanced {a}{b}")
+
+    # Committed GPG public key for the signed APT/DNF repositories (T669)
+    key_path = os.path.join(root, *GPG_PUBLIC_KEY)
+    if not os.path.exists(key_path):
+        err(f"{'/'.join(GPG_PUBLIC_KEY)}: missing")
+    else:
+        key_text = read(root, *GPG_PUBLIC_KEY)
+        if "-----BEGIN PGP PUBLIC KEY BLOCK-----" not in key_text:
+            err(f"{'/'.join(GPG_PUBLIC_KEY)}: missing PGP public key header")
+        if "PRIVATE KEY" in key_text:
+            err(f"{'/'.join(GPG_PUBLIC_KEY)}: must not hold a private key")
+        if shutil.which("gpg"):
+            with tempfile.TemporaryDirectory(prefix="vix-gpg-check-") as tmp:
+                env = dict(os.environ, GNUPGHOME=tmp)
+                res = subprocess.run(
+                    ["gpg", "--homedir", tmp, "--batch", "--no-tty", "--with-colons", "--show-keys", key_path],
+                    capture_output=True,
+                    text=True,
+                    env=env,
+                    check=False,
+                )
+            if res.returncode != 0:
+                err(f"{'/'.join(GPG_PUBLIC_KEY)}: gpg --show-keys failed: {res.stderr.strip()}")
+            else:
+                fprs = [line.split(":")[9] for line in res.stdout.splitlines() if line.startswith("fpr:")]
+                if not fprs or fprs[0].upper() != GPG_FINGERPRINT:
+                    got = fprs[0] if fprs else "none"
+                    err(f"{'/'.join(GPG_PUBLIC_KEY)}: fingerprint {got} != expected {GPG_FINGERPRINT}")
 
     verification(root, dist, err)
 
@@ -182,6 +227,8 @@ FIXED_ROUTES = (
     "SHA256SUMS.sig",
     "sha256.sum",
     "linux-packages.sha256",
+    "vix.asc",
+    GPG_FINGERPRINT,
     "vix-minimal-",
     ".cdx.xml",
     "cargo install --locked",

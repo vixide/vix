@@ -74,5 +74,11 @@ path-guid = "8747B3BA-CB23-414F-B51F-1E77BC48486F"
 license = false
 eula = false
 
+[package.metadata.deb]
+section = "editors"
+priority = "optional"
+depends = "libc6 (>= 2.35), libgcc-s1, libxkbcommon0, libxkbcommon-x11-0, libxcb1"
+recommends = "libwayland-client0 | libx11-6, libxcursor1, libxrandr2, libxi6, libvulkan1"
+
 [lints]
 workspace = true

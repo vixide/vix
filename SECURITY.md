@@ -14,7 +14,9 @@ In scope:
 - The desktop GUIs in `gui/`.
 - The release artifacts this repository builds: the GitHub Release archives,
   the shell and PowerShell installers, the Homebrew formula and casks (with
-  the macOS app bundles they install), the npm package, and the `.deb`, `.rpm` and Arch packages.
+  the macOS app bundles they install), the npm package, the `.deb`, `.rpm`,
+  `.apk` and Arch packages, and the signed APT repository at
+  <https://vixide.github.io/apt>.
 - This repository's CI and release workflows (`.github/workflows/`,
   `.gitlab-ci.yml`, `.forgejo/`), where a flaw could tamper with what is
   built or published.
@@ -330,10 +332,16 @@ it.
   CycloneDX SBOM, `vix-tui.cdx.xml` (one per desktop GUI is planned; 3.1.0
   has none). Those
   checksums come from the release page itself, so they show a download is
-  intact, not who made it. Only a release made with `scripts/release-local`
+  intact, not who made it. The APT repository at
+  <https://vixide.github.io/apt> (`InRelease`, `Release.gpg`, `Packages`,
+  `Packages.gz`) is signed with Ed25519 GPG key
+  `82BF111F447042D14B08AF68D2724C1A0E3153FD` (public key at
+  [`packaging/gpg/vix-archive-keyring.asc`](https://github.com/vixide/vix/blob/main/packaging/gpg/vix-archive-keyring.asc)).
+  Only a release made with `scripts/release-local`
   (so far 2.0.0) also carries a `SHA256SUMS` signed with the maintainer's SSH
-  key; the tag-built releases (2.0.1 and later) are neither signed nor
-  attested, and the MSI and Linux packages carry no signature of their own.
+  key; the tag-built releases from 3.5.0/3.5.1 on carry GitHub build
+  attestations, and the MSI, `.apk` and Arch packages carry no signature of
+  their own.
   [Verifying a download](https://vixide.github.io/vix/verify-release/index.html) gives, per
   distribution route, the file, its verification material, what that is
   trusted through, the command and the expected result;

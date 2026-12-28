@@ -46,3 +46,9 @@ workspace = true
 # would otherwise ship every publishable binary.
 [package.metadata.dist]
 dist = false
+
+[package.metadata.deb]
+section = "editors"
+priority = "optional"
+depends = "libc6 (>= 2.35), libgcc-s1, libfontconfig1"
+recommends = "libxkbcommon0, libwayland-client0 | libx11-6, libxcursor1, libxrandr2, libxi6, libvulkan1"

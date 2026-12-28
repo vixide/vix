@@ -25,20 +25,28 @@
 
   <h2 id="linux">Linux packages (apt, dnf, pacman)</h2>
   <p>
-    Since 1.8.0, every release carries native
-    packages of <code>vix-tui</code> and the desktop GUIs for x86_64 and
-    aarch64. Download the one for your distribution from the
-    <a href="https://github.com/vixide/vix/releases/latest">latest release</a>,
-    then install it:
+    On Debian 12+ and Ubuntu 22.04+, install <code>vix</code> (replacing
+    <code>vix-tui</code>) and the desktop GUIs from the signed APT repository
+    (Ed25519 GPG key fingerprint
+    <code>82BF111F447042D14B08AF68D2724C1A0E3153FD</code>):
   </p>
-  <CopyCommand command="sudo apt install ./vix-tui_*_amd64.deb" label="Copy the Debian and Ubuntu install command" />
-  <CopyCommand command="sudo dnf install ./vix-tui-*.x86_64.rpm" label="Copy the Fedora and RHEL install command" />
-  <CopyCommand command="sudo pacman -U ./vix-tui-*-x86_64.pkg.tar.zst" label="Copy the Arch Linux install command" />
+  <CopyCommand
+    command="sudo install -d -m 0755 /etc/apt/keyrings && curl -fsSL https://vixide.github.io/apt/vix.asc | sudo tee /etc/apt/keyrings/vix.asc >/dev/null && sudo chmod 644 /etc/apt/keyrings/vix.asc && printf 'Types: deb\nURIs: https://vixide.github.io/apt\nSuites: ./\nSigned-By: /etc/apt/keyrings/vix.asc\n' | sudo tee /etc/apt/sources.list.d/vix.sources >/dev/null && sudo apt update && sudo apt install vix"
+    label="Copy the Debian and Ubuntu apt repository install command"
+  />
+  <p>
+    See <a href={`${docs}linux-repositories/index.html`}>Linux package repositories</a>
+    for key verification and removal. To install a single package file from the
+    <a href="https://github.com/vixide/vix/releases/latest">latest release</a>:
+  </p>
+  <CopyCommand command="sudo apt install ./vix_*_amd64.deb" label="Copy the Debian and Ubuntu package file install command" />
+  <CopyCommand command="sudo dnf install ./vix-*.x86_64.rpm" label="Copy the Fedora and RHEL package file install command" />
+  <CopyCommand command="sudo pacman -U ./vix-*-x86_64.pkg.tar.zst" label="Copy the Arch Linux install command" />
   <p>
     They need glibc 2.35 or newer (Ubuntu 22.04+, Debian 12+, Fedora 36+,
-    RHEL/Rocky 10); on older distributions, and on Alpine, use
-    <code>cargo install vix-tui</code>. There is no apt or dnf repository
-    yet, so updating means installing the next release's package.
+    RHEL/Rocky 10; <code>vix</code> on x86_64 is static musl for
+    <code>.rpm</code> on RHEL/Rocky 8 and 9); on older distributions, and on
+    Alpine, use <code>cargo install vix</code> or the static <code>.apk</code>.
   </p>
 
   <h2 id="windows">Windows (PowerShell)</h2>

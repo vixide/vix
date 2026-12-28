@@ -250,12 +250,34 @@ terminal editor by default and has one feature per desktop GUI (`gpui`,
 `vix` command, so install one or the other (Cargo refuses the second without
 `--force`). See [`gui/vix/README.md`](gui/vix/README.md).
 
+On Debian and Ubuntu (`apt`), add the signed repository at
+`https://vixide.github.io/apt` (GPG signing key fingerprint
+`82BF111F447042D14B08AF68D2724C1A0E3153FD`, see
+[`docs/linux-repositories/index.md`](docs/linux-repositories/index.md) for
+key verification and removal):
+
+```sh
+sudo install -d -m 0755 /etc/apt/keyrings
+curl -fsSL https://vixide.github.io/apt/vix.asc | sudo tee /etc/apt/keyrings/vix.asc >/dev/null
+sudo chmod 644 /etc/apt/keyrings/vix.asc
+
+cat <<'SOURCES' | sudo tee /etc/apt/sources.list.d/vix.sources >/dev/null
+Types: deb
+URIs: https://vixide.github.io/apt
+Suites: ./
+Signed-By: /etc/apt/keyrings/vix.asc
+SOURCES
+
+sudo apt update
+sudo apt install vix
+```
+
 On Linux, every release also has native packages (`.deb`, `.rpm`, Arch
-`.pkg.tar.zst`) of `vix-tui` and six of the desktop GUIs for x86_64 and
-aarch64. Download yours from the
+`.pkg.tar.zst`) of `vix` (replacing `vix-tui`) and six of the desktop GUIs
+for x86_64 and aarch64. Download yours from the
 [latest release](https://github.com/vixide/vix/releases/latest), then for
-example `sudo apt install ./vix-tui_*_amd64.deb` or
-`sudo dnf install ./vix-tui-*.x86_64.rpm`.
+example `sudo apt install ./vix_*_amd64.deb` or
+`sudo dnf install ./vix-*.x86_64.rpm`.
 
 On Windows, use PowerShell:
 
