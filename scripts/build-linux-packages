@@ -360,9 +360,10 @@ def nfpm_command():
     """How to run nfpm here: the binary on PATH, or the pinned image."""
     if shutil.which("nfpm"):
         return lambda work, args: ["nfpm", *args]
-    engine = shutil.which("docker") or shutil.which("podman")
+    override = os.environ.get("VIX_CONTAINER_CLI", "")
+    engine = shutil.which(override) if override else (shutil.which("podman") or shutil.which("docker"))
     if not engine:
-        sys.exit("needs nfpm, or docker/podman to run " + NFPM_IMAGE)
+        sys.exit("needs nfpm, or podman/docker to run " + NFPM_IMAGE)
     # `-e NFPM_RPM_PASSPHRASE` passes the signing passphrase through when set.
     return lambda work, args: [
         engine, "run", "--rm", "-e", "NFPM_RPM_PASSPHRASE", "-v", f"{work}:{work}", "-w", work, NFPM_IMAGE, *args
