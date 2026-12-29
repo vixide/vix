@@ -3,7 +3,7 @@
 //! `mock_server_round_trips_diagnostics_and_hover` drives the client against a
 //! tiny Python mock server, exercising the full path — spawn, `initialize`
 //! handshake, queued `didOpen` flush, `publishDiagnostics`, and a hover
-//! request/response — with no external toolchain (skips if `python3` is absent).
+//! request/response — with no external toolchain (requires Python 3).
 //!
 //! `rust_analyzer_publishes_diagnostics_for_a_broken_file` is ignored by default;
 //! run it with `cargo test --test main lsp_smoke:: -- --ignored` when rust-analyzer is
@@ -27,6 +27,20 @@ fn tool_available(program: &str) -> bool {
         .stderr(Stdio::null())
         .status()
         .is_ok_and(|s| s.success())
+}
+
+/// A required mock must exercise the handshake even on hosts where
+/// Python 3 is installed under the unversioned name.
+pub(super) fn python() -> &'static str {
+    ["python3", "python"]
+        .into_iter()
+        .find(|program| {
+            Command::new(program)
+                .args(["-c", "import sys; sys.exit(sys.version_info.major != 3)"])
+                .status()
+                .is_ok_and(|s| s.success())
+        })
+        .expect("Python 3 is required for the mock LSP tests")
 }
 
 /// A minimal LSP server: answers `initialize`, publishes one diagnostic for the
@@ -318,11 +332,6 @@ while True:
 
 #[test]
 fn mock_server_round_trips_diagnostics_and_hover() {
-    if !tool_available("python3") {
-        eprintln!("python3 not available; skipping");
-        return;
-    }
-
     let root =
         vix_fileops::user_dirs::temp_dir().join(format!("vix-lsp-mock-{}", std::process::id()));
     std::fs::create_dir_all(&root).unwrap();
@@ -334,7 +343,7 @@ fn mock_server_round_trips_diagnostics_and_hover() {
     let cfg = LspServer {
         language_id: "rust".into(),
         extensions: vec!["rs".into()],
-        command: vec!["python3".into(), mock.to_string_lossy().into_owned()],
+        command: vec![python().into(), mock.to_string_lossy().into_owned()],
     };
     let mut lsp = Lsp::new(true, vec![cfg], std::slice::from_ref(&root));
     lsp.did_open(&file, "abc\n");
@@ -376,11 +385,6 @@ fn mock_server_round_trips_diagnostics_and_hover() {
 /// error message instead.
 #[test]
 fn mock_server_error_response_surfaces_as_a_request_failed_event() {
-    if !tool_available("python3") {
-        eprintln!("python3 not available; skipping");
-        return;
-    }
-
     let root = vix_fileops::user_dirs::temp_dir()
         .join(format!("vix-lsp-mock-error-{}", std::process::id()));
     std::fs::create_dir_all(&root).unwrap();
@@ -392,7 +396,7 @@ fn mock_server_error_response_surfaces_as_a_request_failed_event() {
     let cfg = LspServer {
         language_id: "rust".into(),
         extensions: vec!["rs".into()],
-        command: vec!["python3".into(), mock.to_string_lossy().into_owned()],
+        command: vec![python().into(), mock.to_string_lossy().into_owned()],
     };
     let mut lsp = Lsp::new(true, vec![cfg], std::slice::from_ref(&root));
     lsp.did_open(&file, "abc\n");
@@ -428,10 +432,6 @@ fn mock_server_error_response_surfaces_as_a_request_failed_event() {
 /// server's own placeholder text, not just a bare "go ahead".
 #[test]
 fn mock_server_prepare_rename_surfaces_the_servers_placeholder() {
-    if !tool_available("python3") {
-        eprintln!("python3 not available; skipping");
-        return;
-    }
     let root = vix_fileops::user_dirs::temp_dir()
         .join(format!("vix-lsp-mock-rename-ok-{}", std::process::id()));
     std::fs::create_dir_all(&root).unwrap();
@@ -443,7 +443,7 @@ fn mock_server_prepare_rename_surfaces_the_servers_placeholder() {
     let cfg = LspServer {
         language_id: "rust".into(),
         extensions: vec!["rs".into()],
-        command: vec!["python3".into(), mock.to_string_lossy().into_owned()],
+        command: vec![python().into(), mock.to_string_lossy().into_owned()],
     };
     let mut lsp = Lsp::new(true, vec![cfg], std::slice::from_ref(&root));
     lsp.did_open(&file, "abc\n");
@@ -477,10 +477,6 @@ fn mock_server_prepare_rename_surfaces_the_servers_placeholder() {
 /// result) surfaces as `NotRenameable`, not silently nothing.
 #[test]
 fn mock_server_prepare_rename_null_surfaces_as_not_renameable() {
-    if !tool_available("python3") {
-        eprintln!("python3 not available; skipping");
-        return;
-    }
     let root = vix_fileops::user_dirs::temp_dir()
         .join(format!("vix-lsp-mock-rename-null-{}", std::process::id()));
     std::fs::create_dir_all(&root).unwrap();
@@ -492,7 +488,7 @@ fn mock_server_prepare_rename_null_surfaces_as_not_renameable() {
     let cfg = LspServer {
         language_id: "rust".into(),
         extensions: vec!["rs".into()],
-        command: vec!["python3".into(), mock.to_string_lossy().into_owned()],
+        command: vec![python().into(), mock.to_string_lossy().into_owned()],
     };
     let mut lsp = Lsp::new(true, vec![cfg], std::slice::from_ref(&root));
     lsp.did_open(&file, "abc\n");
@@ -527,10 +523,6 @@ fn mock_server_prepare_rename_null_surfaces_as_not_renameable() {
 /// second way to learn about files already tracked.
 #[test]
 fn mock_server_progress_and_pull_diagnostics_round_trip() {
-    if !tool_available("python3") {
-        eprintln!("python3 not available; skipping");
-        return;
-    }
     let root = vix_fileops::user_dirs::temp_dir()
         .join(format!("vix-lsp-mock-pull-{}", std::process::id()));
     std::fs::create_dir_all(&root).unwrap();
@@ -542,7 +534,7 @@ fn mock_server_progress_and_pull_diagnostics_round_trip() {
     let cfg = LspServer {
         language_id: "rust".into(),
         extensions: vec!["rs".into()],
-        command: vec!["python3".into(), mock.to_string_lossy().into_owned()],
+        command: vec![python().into(), mock.to_string_lossy().into_owned()],
     };
     let mut lsp = Lsp::new(true, vec![cfg], std::slice::from_ref(&root));
     lsp.did_open(&file, "abc\n");
@@ -585,10 +577,6 @@ fn mock_server_progress_and_pull_diagnostics_round_trip() {
 /// pipeline understands.
 #[test]
 fn mock_server_semantic_tokens_resolve_against_the_initialize_legend() {
-    if !tool_available("python3") {
-        eprintln!("python3 not available; skipping");
-        return;
-    }
     let root = vix_fileops::user_dirs::temp_dir()
         .join(format!("vix-lsp-mock-semtok-{}", std::process::id()));
     std::fs::create_dir_all(&root).unwrap();
@@ -600,7 +588,7 @@ fn mock_server_semantic_tokens_resolve_against_the_initialize_legend() {
     let cfg = LspServer {
         language_id: "rust".into(),
         extensions: vec!["rs".into()],
-        command: vec!["python3".into(), mock.to_string_lossy().into_owned()],
+        command: vec![python().into(), mock.to_string_lossy().into_owned()],
     };
     let mut lsp = Lsp::new(true, vec![cfg], std::slice::from_ref(&root));
     lsp.did_open(&file, "abc\n");
@@ -641,10 +629,6 @@ fn mock_server_semantic_tokens_resolve_against_the_initialize_legend() {
 /// rather than looping forever against a server that crash-loops.
 #[test]
 fn mock_server_crash_respawns_then_gives_up_after_max_attempts() {
-    if !tool_available("python3") {
-        eprintln!("python3 not available; skipping");
-        return;
-    }
     let root = vix_fileops::user_dirs::temp_dir()
         .join(format!("vix-lsp-mock-crash-{}", std::process::id()));
     std::fs::create_dir_all(&root).unwrap();
@@ -656,7 +640,7 @@ fn mock_server_crash_respawns_then_gives_up_after_max_attempts() {
     let cfg = LspServer {
         language_id: "rust".into(),
         extensions: vec!["rs".into()],
-        command: vec!["python3".into(), mock.to_string_lossy().into_owned()],
+        command: vec![python().into(), mock.to_string_lossy().into_owned()],
     };
     let mut lsp = Lsp::new(true, vec![cfg], std::slice::from_ref(&root));
     lsp.did_open(&file, "abc\n");
@@ -780,10 +764,6 @@ fn rustup_proxy_without_its_component_is_reported_not_installed() {
 /// fix, not just registering two servers.
 #[test]
 fn mock_server_two_servers_on_one_file_publish_independently() {
-    if !tool_available("python3") {
-        eprintln!("python3 not available; skipping");
-        return;
-    }
     let root = vix_fileops::user_dirs::temp_dir()
         .join(format!("vix-lsp-mock-multi-{}", std::process::id()));
     std::fs::create_dir_all(&root).unwrap();
@@ -798,15 +778,12 @@ fn mock_server_two_servers_on_one_file_publish_independently() {
         LspServer {
             language_id: "rust-type-checker".into(),
             extensions: vec!["rs".into()],
-            command: vec![
-                "python3".into(),
-                type_checker.to_string_lossy().into_owned(),
-            ],
+            command: vec![python().into(), type_checker.to_string_lossy().into_owned()],
         },
         LspServer {
             language_id: "rust-linter".into(),
             extensions: vec!["rs".into()],
-            command: vec!["python3".into(), linter.to_string_lossy().into_owned()],
+            command: vec![python().into(), linter.to_string_lossy().into_owned()],
         },
     ];
     let mut lsp = Lsp::new(true, cfgs, std::slice::from_ref(&root));
@@ -844,10 +821,6 @@ fn mock_server_two_servers_on_one_file_publish_independently() {
 /// response asked for it.
 #[test]
 fn mock_server_gets_every_folder_at_initialize_and_a_change_notification_when_one_is_added() {
-    if !tool_available("python3") {
-        eprintln!("python3 not available; skipping");
-        return;
-    }
     let root = vix_fileops::user_dirs::temp_dir()
         .join(format!("vix-lsp-mock-wsfolders-{}", std::process::id()));
     std::fs::create_dir_all(&root).unwrap();
@@ -866,7 +839,7 @@ fn mock_server_gets_every_folder_at_initialize_and_a_change_notification_when_on
         language_id: "rust".into(),
         extensions: vec!["rs".into()],
         command: vec![
-            "python3".into(),
+            python().into(),
             mock.to_string_lossy().into_owned(),
             log.to_string_lossy().into_owned(),
         ],
@@ -943,11 +916,6 @@ fn mock_server_gets_every_folder_at_initialize_and_a_change_notification_when_on
 /// covered, matching how a user would actually see it.
 #[test]
 fn typing_an_open_paren_auto_triggers_signature_help_in_a_live_app() {
-    if !tool_available("python3") {
-        eprintln!("python3 not available; skipping");
-        return;
-    }
-
     let root = vix_fileops::user_dirs::temp_dir()
         .join(format!("vix-lsp-app-sighelp-{}", std::process::id()));
     std::fs::create_dir_all(&root).unwrap();
@@ -960,7 +928,7 @@ fn typing_an_open_paren_auto_triggers_signature_help_in_a_live_app() {
     settings.lsp_servers.push(LspServer {
         language_id: "rust".into(),
         extensions: vec!["rs".into()],
-        command: vec!["python3".into(), mock.to_string_lossy().into_owned()],
+        command: vec![python().into(), mock.to_string_lossy().into_owned()],
     });
 
     let mut app = App::new(root.clone(), settings).with_backup_dir(root.join(".vix-test-backup"));
@@ -999,11 +967,6 @@ fn typing_an_open_paren_auto_triggers_signature_help_in_a_live_app() {
 /// path, as a user would hit it.
 #[test]
 fn typing_a_trigger_character_auto_opens_the_completion_popup() {
-    if !tool_available("python3") {
-        eprintln!("python3 not available; skipping");
-        return;
-    }
-
     let root = vix_fileops::user_dirs::temp_dir()
         .join(format!("vix-lsp-app-complete-{}", std::process::id()));
     std::fs::create_dir_all(&root).unwrap();
@@ -1016,7 +979,7 @@ fn typing_a_trigger_character_auto_opens_the_completion_popup() {
     settings.lsp_servers.push(LspServer {
         language_id: "rust".into(),
         extensions: vec!["rs".into()],
-        command: vec!["python3".into(), mock.to_string_lossy().into_owned()],
+        command: vec![python().into(), mock.to_string_lossy().into_owned()],
     });
 
     let mut app = App::new(root.clone(), settings).with_backup_dir(root.join(".vix-test-backup"));
@@ -1048,10 +1011,7 @@ fn typing_a_trigger_character_auto_opens_the_completion_popup() {
 #[test]
 #[ignore = "spawns rust-analyzer; run with --ignored"]
 fn rust_analyzer_publishes_diagnostics_for_a_broken_file() {
-    if !tool_available("rust-analyzer") {
-        eprintln!("rust-analyzer not installed; skipping");
-        return;
-    }
+    assert!(tool_available("rust-analyzer"), "rust-analyzer is required");
 
     let root: PathBuf =
         vix_fileops::user_dirs::temp_dir().join(format!("vix-lsp-ra-{}", std::process::id()));
@@ -1154,26 +1114,22 @@ while True:
 
 /// A scratch workspace with the formatting mock and two Rust files, plus an
 /// `App` (with `settings` tweaked by `tweak`) that has `a.rs` open and synced.
-fn formatting_app(tag: &str, tweak: impl FnOnce(&mut Settings)) -> Option<(App, PathBuf)> {
-    if !tool_available("python3") {
-        eprintln!("python3 not available; skipping");
-        return None;
-    }
+fn formatting_app(tag: &str, tweak: impl FnOnce(&mut Settings)) -> (App, PathBuf) {
     let root = vix_fileops::user_dirs::temp_dir()
         .join(format!("vix-lsp-fmt-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
-    std::fs::create_dir_all(&root).ok()?;
-    let root = dunce::canonicalize(&root).ok()?;
+    std::fs::create_dir_all(&root).unwrap();
+    let root = dunce::canonicalize(&root).unwrap();
     let mock = root.join("mock_lsp.py");
-    std::fs::write(&mock, MOCK_SERVER_FORMATTING).ok()?;
-    std::fs::write(root.join("a.rs"), "a\n").ok()?;
-    std::fs::write(root.join("b.rs"), "b\n").ok()?;
+    std::fs::write(&mock, MOCK_SERVER_FORMATTING).unwrap();
+    std::fs::write(root.join("a.rs"), "a\n").unwrap();
+    std::fs::write(root.join("b.rs"), "b\n").unwrap();
 
     let mut settings = Settings::default();
     settings.lsp_servers.push(LspServer {
         language_id: "rust".into(),
         extensions: vec!["rs".into()],
-        command: vec!["python3".into(), mock.to_string_lossy().into_owned()],
+        command: vec![python().into(), mock.to_string_lossy().into_owned()],
     });
     tweak(&mut settings);
     let mut app = App::new(root.clone(), settings).with_backup_dir(root.join(".vix-test-backup"));
@@ -1190,7 +1146,7 @@ fn formatting_app(tag: &str, tweak: impl FnOnce(&mut Settings)) -> Option<(App, 
         !app.lsp.diagnostics_for(&a).is_empty(),
         "the mock server should have opened a.rs"
     );
-    Some((app, root))
+    (app, root)
 }
 
 /// The text of the tab open on `path` (empty if none is).
@@ -1215,9 +1171,7 @@ fn settle(app: &mut App, until: impl Fn(&App) -> bool) {
 /// the file it was requested for, not the newly active one.
 #[test]
 fn formatting_reply_after_a_tab_switch_edits_the_requested_file() {
-    let Some((mut app, root)) = formatting_app("switch", |_| {}) else {
-        return;
-    };
+    let (mut app, root) = formatting_app("switch", |_| {});
     let (a, b) = (root.join("a.rs"), root.join("b.rs"));
     app.run_action("lsp.format");
     app.open_initial(&b); // switch before the reply is polled
@@ -1232,9 +1186,7 @@ fn formatting_reply_after_a_tab_switch_edits_the_requested_file() {
 /// is dropped, not applied at stale offsets.
 #[test]
 fn formatting_reply_for_an_edited_document_is_dropped() {
-    let Some((mut app, root)) = formatting_app("stale", |_| {}) else {
-        return;
-    };
+    let (mut app, root) = formatting_app("stale", |_| {});
     let a = root.join("a.rs");
     app.run_action("lsp.format");
     // Type before the reply is polled: the next sync bumps the version.
@@ -1259,9 +1211,7 @@ fn formatting_reply_for_an_edited_document_is_dropped() {
 /// saved file; the other file is neither edited nor written.
 #[test]
 fn format_on_save_then_tab_switch_formats_and_saves_the_saved_file() {
-    let Some((mut app, root)) = formatting_app("on-save", |s| s.save.format_on_save = true) else {
-        return;
-    };
+    let (mut app, root) = formatting_app("on-save", |s| s.save.format_on_save = true);
     let (a, b) = (root.join("a.rs"), root.join("b.rs"));
     app.run_action("file.save");
     app.open_initial(&b);
@@ -1291,10 +1241,7 @@ fn format_on_save_then_tab_switch_formats_and_saves_the_saved_file() {
 /// listed asks it for on-type formatting and applies the returned edits.
 #[test]
 fn typing_a_trigger_character_formats_on_type() {
-    let Some((mut app, root)) = formatting_app("on-type", |s| s.completion.format_on_type = true)
-    else {
-        return;
-    };
+    let (mut app, root) = formatting_app("on-type", |s| s.completion.format_on_type = true);
     let a = root.join("a.rs");
     app.on_key(KeyEvent::new(KeyCode::Char(';'), KeyModifiers::NONE));
     settle(&mut app, |app| tab_text(app, &a).starts_with("// ot:;"));
@@ -1312,10 +1259,7 @@ fn typing_a_trigger_character_formats_on_type() {
 #[test]
 fn on_type_formatting_stays_quiet_without_setting_or_trigger() {
     for (tag, on, ch) in [("ot-nontrig", true, 'x'), ("ot-off", false, ';')] {
-        let Some((mut app, root)) = formatting_app(tag, |s| s.completion.format_on_type = on)
-        else {
-            return;
-        };
+        let (mut app, root) = formatting_app(tag, |s| s.completion.format_on_type = on);
         let a = root.join("a.rs");
         app.on_key(KeyEvent::new(KeyCode::Char(ch), KeyModifiers::NONE));
         let deadline = Instant::now() + Duration::from_millis(1000);
@@ -1338,10 +1282,6 @@ fn on_type_formatting_stays_quiet_without_setting_or_trigger() {
 /// unchanged, `Stale` once the version moved on -- and never as an `LspEvent`.
 #[test]
 fn mock_server_formatting_replies_name_their_document_and_go_stale() {
-    if !tool_available("python3") {
-        eprintln!("python3 not available; skipping");
-        return;
-    }
     let root = vix_fileops::user_dirs::temp_dir()
         .join(format!("vix-lsp-fmt-client-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
@@ -1353,7 +1293,7 @@ fn mock_server_formatting_replies_name_their_document_and_go_stale() {
     let cfg = LspServer {
         language_id: "rust".into(),
         extensions: vec!["rs".into()],
-        command: vec!["python3".into(), mock.to_string_lossy().into_owned()],
+        command: vec![python().into(), mock.to_string_lossy().into_owned()],
     };
     let mut lsp = Lsp::new(true, vec![cfg], std::slice::from_ref(&root));
     lsp.did_open(&file, "a\n");
@@ -1475,10 +1415,6 @@ while True:
 /// unadvertised one.
 #[test]
 fn code_lenses_are_requested_resolved_refreshed_and_run_in_a_live_app() {
-    if !tool_available("python3") {
-        eprintln!("python3 not available; skipping");
-        return;
-    }
     let root =
         vix_fileops::user_dirs::temp_dir().join(format!("vix-lsp-lens-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
@@ -1494,7 +1430,7 @@ fn code_lenses_are_requested_resolved_refreshed_and_run_in_a_live_app() {
         language_id: "rust".into(),
         extensions: vec!["rs".into()],
         command: vec![
-            "python3".into(),
+            python().into(),
             mock.to_string_lossy().into_owned(),
             log.to_string_lossy().into_owned(),
         ],
@@ -1639,10 +1575,6 @@ fn document_colors_and_links_are_drawn_and_opened_in_a_live_app() {
     use vix::editor_core::virtual_text::VirtualTextLayer;
     use vix_input::{MouseButton, MouseEvent, MouseEventKind};
 
-    if !tool_available("python3") {
-        eprintln!("python3 not available; skipping");
-        return;
-    }
     let root =
         vix_fileops::user_dirs::temp_dir().join(format!("vix-lsp-docx-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
@@ -1661,7 +1593,7 @@ fn document_colors_and_links_are_drawn_and_opened_in_a_live_app() {
         language_id: "rust".into(),
         extensions: vec!["rs".into()],
         command: vec![
-            "python3".into(),
+            python().into(),
             mock.to_string_lossy().into_owned(),
             log.to_string_lossy().into_owned(),
             // The root as a URI, so the mock's link is a real one on Windows.
@@ -1740,10 +1672,6 @@ fn document_colors_and_links_are_drawn_and_opened_in_a_live_app() {
 /// picked one's `textEdit` and `additionalTextEdits`.
 #[test]
 fn edit_color_applies_the_picked_color_presentation() {
-    if !tool_available("python3") {
-        eprintln!("python3 not available; skipping");
-        return;
-    }
     let root =
         vix_fileops::user_dirs::temp_dir().join(format!("vix-lsp-colpres-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
@@ -1760,7 +1688,7 @@ fn edit_color_applies_the_picked_color_presentation() {
         language_id: "rust".into(),
         extensions: vec!["rs".into()],
         command: vec![
-            "python3".into(),
+            python().into(),
             mock.to_string_lossy().into_owned(),
             log.to_string_lossy().into_owned(),
             // The root as a URI, so the mock's link is a real one on Windows.
@@ -1823,10 +1751,6 @@ fn edit_color_applies_the_picked_color_presentation() {
 fn lsp_status_panel_and_status_bar_progress_in_a_live_app() {
     use ratatui::{Terminal, backend::TestBackend};
     use vix::lsp::ServerState;
-    if !tool_available("python3") {
-        eprintln!("python3 not available; skipping");
-        return;
-    }
     let root =
         vix_fileops::user_dirs::temp_dir().join(format!("vix-lsp-status-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
@@ -1840,7 +1764,7 @@ fn lsp_status_panel_and_status_bar_progress_in_a_live_app() {
     settings.lsp_servers.push(LspServer {
         language_id: "rust".into(),
         extensions: vec!["rs".into()],
-        command: vec!["python3".into(), mock.to_string_lossy().into_owned()],
+        command: vec![python().into(), mock.to_string_lossy().into_owned()],
     });
     let mut app = App::new(root.clone(), settings).with_backup_dir(root.join(".vix-test-backup"));
     app.layout.editor = ratatui::layout::Rect::new(0, 0, 80, 24);
@@ -1881,7 +1805,7 @@ fn lsp_status_panel_and_status_bar_progress_in_a_live_app() {
     app.run_action("lsp.status");
     let shown = screen(&mut app);
     assert!(shown.contains("semanticTokens"), "capabilities listed");
-    assert!(shown.contains(&mock.to_string_lossy().into_owned()) || shown.contains("python3"));
+    assert!(shown.contains(&mock.to_string_lossy().into_owned()) || shown.contains(python()));
 
     // `r` restarts the highlighted server: its progress goes with it.
     app.on_key(KeyEvent::new(KeyCode::Char('r'), KeyModifiers::NONE));
@@ -1958,10 +1882,6 @@ fn inline_diagnostic_lines(app: &App) -> Vec<(usize, String)> {
 #[test]
 fn inline_diagnostics_follow_the_setting_the_cursor_and_goto() {
     use ratatui::{Terminal, backend::TestBackend};
-    if !tool_available("python3") {
-        eprintln!("python3 not available; skipping");
-        return;
-    }
     let root =
         vix_fileops::user_dirs::temp_dir().join(format!("vix-lsp-inline-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
@@ -1976,7 +1896,7 @@ fn inline_diagnostics_follow_the_setting_the_cursor_and_goto() {
     settings.lsp_servers.push(LspServer {
         language_id: "rust".into(),
         extensions: vec!["rs".into()],
-        command: vec!["python3".into(), mock.to_string_lossy().into_owned()],
+        command: vec![python().into(), mock.to_string_lossy().into_owned()],
     });
     assert_eq!(settings.inline_diagnostics, "cursor-line", "the default");
     let mut app = App::new(root.clone(), settings).with_backup_dir(root.join(".vix-test-backup"));
@@ -2178,30 +2098,26 @@ fn parse_sync_report(hover: &str) -> Option<SyncReport> {
 
 /// A scratch dir with [`MOCK_SERVER_SYNC`] and `a.rs` holding `text`, plus
 /// the server config running it with `sync` and `range`.
-fn sync_fixture(tag: &str, text: &str, sync: u8, range: &str) -> Option<(PathBuf, LspServer)> {
-    if !tool_available("python3") {
-        eprintln!("python3 not available; skipping");
-        return None;
-    }
+fn sync_fixture(tag: &str, text: &str, sync: u8, range: &str) -> (PathBuf, LspServer) {
     let root = vix_fileops::user_dirs::temp_dir()
         .join(format!("vix-lsp-sync-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
-    std::fs::create_dir_all(&root).ok()?;
-    let root = dunce::canonicalize(&root).ok()?;
+    std::fs::create_dir_all(&root).unwrap();
+    let root = dunce::canonicalize(&root).unwrap();
     let mock = root.join("mock_lsp.py");
-    std::fs::write(&mock, MOCK_SERVER_SYNC).ok()?;
-    std::fs::write(root.join("a.rs"), text).ok()?;
+    std::fs::write(&mock, MOCK_SERVER_SYNC).unwrap();
+    std::fs::write(root.join("a.rs"), text).unwrap();
     let cfg = LspServer {
         language_id: "rust".into(),
         extensions: vec!["rs".into()],
         command: vec![
-            "python3".into(),
+            python().into(),
             mock.to_string_lossy().into_owned(),
             sync.to_string(),
             range.into(),
         ],
     };
-    Some((root, cfg))
+    (root, cfg)
 }
 
 /// Ask the `Lsp` for the mock's report on `file`.
@@ -2239,9 +2155,7 @@ fn lsp_wait_open(lsp: &mut Lsp, file: &std::path::Path) {
 #[test]
 fn incremental_did_change_keeps_the_servers_copy_exact() {
     let start = "fn main() {\n    let s = \"héllo 💡\";\n}\n";
-    let Some((root, cfg)) = sync_fixture("inc", start, 2, "full") else {
-        return;
-    };
+    let (root, cfg) = sync_fixture("inc", start, 2, "full");
     let file = root.join("a.rs");
     let mut lsp = Lsp::new(true, vec![cfg], std::slice::from_ref(&root));
     lsp.did_open(&file, start);
@@ -2275,9 +2189,7 @@ fn incremental_did_change_keeps_the_servers_copy_exact() {
 /// T615: a server that only takes full sync still gets the whole text.
 #[test]
 fn full_sync_server_still_gets_the_whole_text() {
-    let Some((root, cfg)) = sync_fixture("full", "abc\n", 1, "full") else {
-        return;
-    };
+    let (root, cfg) = sync_fixture("full", "abc\n", 1, "full");
     let file = root.join("a.rs");
     let mut lsp = Lsp::new(true, vec![cfg], std::slice::from_ref(&root));
     lsp.did_open(&file, "abc\n");
@@ -2322,9 +2234,7 @@ fn app_check_sync(app: &mut App, file: &std::path::Path, what: &str) -> usize {
 #[test]
 fn app_edits_of_every_kind_sync_incrementally() {
     let start = "let a = \"💡\";\nlet b = 2;\n";
-    let Some((root, cfg)) = sync_fixture("app", start, 2, "full") else {
-        return;
-    };
+    let (root, cfg) = sync_fixture("app", start, 2, "full");
     let file = root.join("a.rs");
     let mut settings = Settings::default();
     settings.lsp_servers.push(cfg);
@@ -2385,9 +2295,7 @@ fn app_requests_ranged_semantic_tokens_for_the_view() {
         let _ = writeln!(s, "let v{i} = {i};");
         s
     });
-    let Some((root, cfg)) = sync_fixture("range", &text, 2, "range") else {
-        return;
-    };
+    let (root, cfg) = sync_fixture("range", &text, 2, "range");
     let file = root.join("a.rs");
     let mut settings = Settings::default();
     settings.lsp_servers.push(cfg);
@@ -2510,10 +2418,6 @@ fn buffer_text(app: &App) -> String {
 /// the rest and Esc dismisses.
 #[test]
 fn lsp_ghost_text_is_drawn_dropped_when_stale_and_accepted() {
-    if !tool_available("python3") {
-        eprintln!("python3 not available; skipping");
-        return;
-    }
     let root =
         vix_fileops::user_dirs::temp_dir().join(format!("vix-lsp-ghost-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
@@ -2532,7 +2436,7 @@ fn lsp_ghost_text_is_drawn_dropped_when_stale_and_accepted() {
         language_id: "rust".into(),
         extensions: vec!["rs".into()],
         command: vec![
-            "python3".into(),
+            python().into(),
             mock.to_string_lossy().into_owned(),
             "1.5".into(),
             marker.to_string_lossy().into_owned(),
@@ -2668,29 +2572,25 @@ while True:
 ";
 
 /// A temp dir holding the pull-only mock and `a.rs`, and its server config
-/// (logging to `pulls.log`), or `None` without `python3`.
-fn pull_fixture(tag: &str) -> Option<(PathBuf, LspServer)> {
-    if !tool_available("python3") {
-        eprintln!("python3 not available; skipping");
-        return None;
-    }
+/// (logging to `pulls.log`).
+fn pull_fixture(tag: &str) -> (PathBuf, LspServer) {
     let root = vix_fileops::user_dirs::temp_dir()
         .join(format!("vix-lsp-pull-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
-    std::fs::create_dir_all(&root).ok()?;
+    std::fs::create_dir_all(&root).unwrap();
     let mock = root.join("mock_lsp.py");
-    std::fs::write(&mock, MOCK_SERVER_PULL_ONLY).ok()?;
-    std::fs::write(root.join("a.rs"), "abc\n").ok()?;
+    std::fs::write(&mock, MOCK_SERVER_PULL_ONLY).unwrap();
+    std::fs::write(root.join("a.rs"), "abc\n").unwrap();
     let cfg = LspServer {
         language_id: "rust".into(),
         extensions: vec!["rs".into()],
         command: vec![
-            "python3".into(),
+            python().into(),
             mock.to_string_lossy().into_owned(),
             root.join("pulls.log").to_string_lossy().into_owned(),
         ],
     };
-    Some((root, cfg))
+    (root, cfg)
 }
 
 /// The pulls the mock has logged so far, one `pull prev=...` line each.
@@ -2707,9 +2607,7 @@ fn pull_log(root: &std::path::Path) -> Vec<String> {
 /// into the same map push fills, drawn by the same per-tick refresh.
 #[test]
 fn pull_only_server_diagnostics_are_underlined_in_a_live_app() {
-    let Some((root, cfg)) = pull_fixture("app") else {
-        return;
-    };
+    let (root, cfg) = pull_fixture("app");
     let file = root.join("a.rs");
     let mut settings = Settings::default();
     settings.lsp_servers.push(cfg);
@@ -2761,9 +2659,7 @@ fn poll_until(lsp: &mut Lsp, mut done: impl FnMut(&Lsp) -> bool) -> Vec<LspEvent
 /// re-pulls (here getting a full, empty report that clears them).
 #[test]
 fn pull_diagnostics_track_result_ids_unchanged_reports_and_refresh() {
-    let Some((root, cfg)) = pull_fixture("ids") else {
-        return;
-    };
+    let (root, cfg) = pull_fixture("ids");
     let file = root.join("a.rs");
     let mut lsp = Lsp::new(true, vec![cfg], std::slice::from_ref(&root));
     lsp.did_open(&file, "abc\n");
@@ -2879,10 +2775,6 @@ while True:
 #[test]
 fn hierarchy_follow_ups_reach_the_server_that_prepared_each_item() {
     use vix::lsp::HierarchyDirection;
-    if !tool_available("python3") {
-        eprintln!("python3 not available; skipping");
-        return;
-    }
     let root = vix_fileops::user_dirs::temp_dir()
         .join(format!("vix-lsp-hierarchy-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
@@ -2895,7 +2787,7 @@ fn hierarchy_follow_ups_reach_the_server_that_prepared_each_item() {
         language_id: tag.into(),
         extensions: vec!["rs".into()],
         command: vec![
-            "python3".into(),
+            python().into(),
             mock.to_string_lossy().into_owned(),
             tag.into(),
         ],

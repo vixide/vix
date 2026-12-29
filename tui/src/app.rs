@@ -898,13 +898,7 @@ enum AiDest {
     /// its own; the user still reviews and presses Enter.
     #[cfg(feature = "git")]
     GitCommitMessage,
-    /// Insert the reply as its own line immediately before position `at` in
-    /// tab `tab` (T125's "Generate Doc Comment"). Unlike `Replace`/`Diff`,
-    /// which use the reply's text exactly as `poll_ai_replace` trimmed it
-    /// (right for every other dest, where a stray trailing blank line would
-    /// look wrong), this guarantees exactly one trailing newline is restored
-    /// before applying — otherwise the comment would run directly into the
-    /// code it documents with nothing separating them.
+    /// Insert the doc comment before `at`, restoring one trailing newline.
     InsertBeforeLine { tab: usize, at: usize },
 }
 
@@ -935,6 +929,7 @@ enum AiDiffState {}
 #[cfg(feature = "ai")]
 /// An open AI diff review: the proposed change plus where it applies.
 struct AiDiffState {
+    source: crate::editor::TabVersion,
     /// The reviewable, hunk-toggleable diff.
     review: crate::ai_diff::Review,
     /// Tab the change applies to.
@@ -952,6 +947,7 @@ enum AiReplace {}
 /// either replacing editor text (Annotate, Improve) or opening a new tab
 /// (Summarize, Explain, Define).
 struct AiReplace {
+    source: Option<crate::editor::TabVersion>,
     /// Receiver for the captured result.
     rx: std::sync::mpsc::Receiver<AiMsg>,
     /// Where to put the result.
@@ -2787,7 +2783,7 @@ pub struct App {
     /// was opened (T125), used to run the AI edit on submit: the tab and the
     /// exact range to replace.
     #[cfg(feature = "ai")]
-    ai_instruction_target: Option<(usize, AiTarget)>,
+    ai_instruction_target: Option<(usize, AiTarget, crate::editor::TabVersion)>,
     /// The last Org link stored with **Org → Hyperlinks → Store Link** (seeds
     /// the Insert Link… prompt).
     stored_org_link: Option<String>,

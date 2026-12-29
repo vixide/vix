@@ -56,10 +56,8 @@ pub struct Cli {
     #[arg(short, long)]
     pub locale: Option<String>,
 
-    /// Open a read-only unified-diff overlay comparing two files directly,
-    /// bypassing the active buffer — the shape a `git difftool` driver
-    /// invokes with (`$LOCAL $REMOTE`). See `docs/cli/index.md` for the git
-    /// config snippet.
+    /// Compare two files side by side, both sides editable. For use with
+    /// `git difftool` (`$LOCAL $REMOTE`), see `docs/cli/index.md`.
     #[arg(long, num_args = 2, value_names = ["OLD", "NEW"])]
     pub diff: Option<Vec<std::path::PathBuf>>,
 
@@ -68,8 +66,7 @@ pub struct Cli {
     #[arg(short = 'V', long)]
     pub version: bool,
 
-    /// With `--version`, print `{"name", "version"}` as JSON instead of
-    /// plain text.
+    /// With `--version`, print the name, version and capabilities as JSON.
     #[arg(long, requires = "version")]
     pub json: bool,
 

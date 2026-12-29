@@ -21,7 +21,65 @@ use super::{
     PromptKind, spawn_shell_on,
 };
 
+mod http;
+
+impl AiReplace {
+    pub(super) fn new(
+        app: &App,
+        rx: std::sync::mpsc::Receiver<AiMsg>,
+        dest: AiDest,
+        label: String,
+    ) -> Self {
+        let source = dest
+            .tab_index()
+            .and_then(|i| app.editor.tabs.get(i))
+            .map(crate::editor::Tab::version);
+        Self {
+            source,
+            rx,
+            dest,
+            label,
+        }
+    }
+}
+
+impl AiDest {
+    fn tab_index(self) -> Option<usize> {
+        match self {
+            Self::Replace { tab, .. }
+            | Self::Diff { tab, .. }
+            | Self::InsertBeforeLine { tab, .. } => Some(tab),
+            _ => None,
+        }
+    }
+}
+
 impl App {
+    fn ai_target_current(
+        &mut self,
+        index: usize,
+        source: Option<&crate::editor::TabVersion>,
+    ) -> bool {
+        if let Some(version) = source
+            && let Some(tab) = self.editor.tabs.get(index)
+            && version.matches(tab)
+            && !tab.read_only
+            && !tab.is_image()
+            && !tab.is_pdf()
+        {
+            return true;
+        }
+        let path = source
+            .and_then(crate::editor::TabVersion::path)
+            .map_or_else(
+                || t!("ui.untitled").to_string(),
+                |p| p.display().to_string(),
+            );
+        self.status = t!("msg.replace_target_changed", path = path).to_string();
+        self.messages.warn(self.status.clone());
+        false
+    }
+
     /// Dispatch an `ai.*` action (the AI menu / palette). Returns `true` if handled.
     pub(super) fn run_ai_action(&mut self, action: &str) -> bool {
         if self.run_acp_action(action) {
@@ -133,11 +191,7 @@ impl App {
         };
         let dest = self.ai_replace_or_diff_dest(tab_idx, target);
         if let Some(rx) = self.spawn_ai(prompt, &text) {
-            self.ai_replace = Some(AiReplace {
-                rx,
-                dest,
-                label: label.to_string(),
-            });
+            self.ai_replace = Some(AiReplace::new(self, rx, dest, label.to_string()));
             self.status = t!("status.ai_running", action = label).to_string();
         }
     }
@@ -153,14 +207,8 @@ impl App {
         }
     }
 
-    /// Begin "Edit selection with instruction" (T125): prompts for a
-    /// free-text instruction to apply to the current selection. Requires an
-    /// actual selection (unlike Annotate/Improve, this never silently
-    /// widens to the whole buffer -- a user-authored instruction is
-    /// unpredictable enough without also guessing the target). The result
-    /// always opens as a reviewable diff, regardless of `ai_diff_review`:
-    /// free-text instructions carry more risk than the fixed prompts the
-    /// setting was designed to let power users skip past.
+    /// Prompt for an instruction on the selected range (T125). Never widen
+    /// it to the whole buffer. Free-text edits always require diff review.
     pub(super) fn ai_begin_edit_with_instruction(&mut self) {
         if self.ai_replace.is_some() {
             self.status = t!("status.ai_busy").to_string();
@@ -178,7 +226,8 @@ impl App {
             self.status = t!("status.ai_selection_required").to_string();
             return;
         };
-        self.ai_instruction_target = Some((tab_idx, AiTarget::Range(sel.start, sel.end)));
+        self.ai_instruction_target =
+            Some((tab_idx, AiTarget::Range(sel.start, sel.end), tab.version()));
         self.prompt = Some(Prompt::new(
             PromptKind::AiInstruction,
             t!("prompt.ai_instruction").to_string(),
@@ -188,12 +237,15 @@ impl App {
     /// Run the instruction typed into the `AiInstruction` prompt over the
     /// selection captured by [`Self::ai_begin_edit_with_instruction`].
     pub(super) fn submit_ai_instruction(&mut self, instruction: &str) {
-        let Some((tab_idx, target)) = self.ai_instruction_target.take() else {
+        let Some((tab_idx, target, source)) = self.ai_instruction_target.take() else {
             return;
         };
         let instruction = instruction.trim();
         if instruction.is_empty() {
             self.status = t!("status.ai_no_input").to_string();
+            return;
+        }
+        if !self.ai_target_current(tab_idx, Some(&source)) {
             return;
         }
         let Some(tab) = self.editor.tabs.get_mut(tab_idx) else {
@@ -206,6 +258,7 @@ impl App {
         let label = t!("menu.item.ai.edit_with_instruction").to_string();
         if let Some(rx) = self.spawn_ai(instruction, &text) {
             self.ai_replace = Some(AiReplace {
+                source: Some(source),
                 rx,
                 dest: AiDest::Diff {
                     tab: tab_idx,
@@ -263,11 +316,7 @@ impl App {
              code fence, and none of the code itself.";
         let label = t!("menu.item.ai.generate_doc_comment").to_string();
         if let Some(rx) = self.spawn_ai(instruction, &context) {
-            self.ai_replace = Some(AiReplace {
-                rx,
-                dest,
-                label: label.clone(),
-            });
+            self.ai_replace = Some(AiReplace::new(self, rx, dest, label.clone()));
             self.status = t!("status.ai_running", action = label).to_string();
         }
     }
@@ -280,11 +329,7 @@ impl App {
             return;
         }
         if let Some(rx) = self.spawn_ai(prompt, text) {
-            self.ai_replace = Some(AiReplace {
-                rx,
-                dest: AiDest::NewTab,
-                label: label.to_string(),
-            });
+            self.ai_replace = Some(AiReplace::new(self, rx, AiDest::NewTab, label.to_string()));
             self.status = t!("status.ai_running", action = label).to_string();
         }
     }
@@ -334,25 +379,37 @@ impl App {
         Some(out)
     }
 
-    /// The spawn core shared by [`Self::spawn_ai`] and the chat panel: dispatch
-    /// on `Settings::ai_provider` (T124) to either the original CLI shell-out
-    /// ([`Self::spawn_ai_cli`], the `"cli"` default — every existing call site
-    /// is unaffected) or a direct HTTP provider ([`Self::spawn_ai_http`]).
-    /// Unlike [`Self::spawn_ai`] this does **not** reject empty input — a chat
-    /// turn may carry no editor context — so callers must guard that themselves.
+    /// Dispatch a transform via CLI or HTTP (T124), allowing empty input.
     pub(super) fn spawn_ai_cmd(
         &mut self,
         prompt: &str,
         text: &str,
     ) -> Option<std::sync::mpsc::Receiver<AiMsg>> {
-        // T730: every AI request ends here, so `ai = "off"` is enforced here
-        // too, whatever route led in (defense in depth).
+        self.spawn_ai_request(prompt, Some(text))
+    }
+
+    /// A transform supplies its input. Chat takes its history from the panel.
+    fn spawn_ai_request(
+        &mut self,
+        prompt: &str,
+        input: Option<&str>,
+    ) -> Option<std::sync::mpsc::Receiver<AiMsg>> {
         if self.ai_refused() {
             return None;
         }
-        match vix_ai_core::Provider::parse(&self.settings.ai_provider) {
-            Some(provider) => self.spawn_ai_http(provider, prompt, text),
-            None => self.spawn_ai_cli(prompt, text),
+        if let Some(provider) = vix_ai_core::Provider::parse(&self.settings.ai_provider) {
+            let request = match input {
+                Some(text) => http::Request::Transform {
+                    instruction: prompt.to_owned(),
+                    input: text.to_owned(),
+                },
+                None => http::Request::chat(self.ai_panel.as_ref()?, prompt),
+            };
+            self.spawn_ai_http(provider, request)
+        } else if let Some(text) = input {
+            self.spawn_ai_cli(prompt, text)
+        } else {
+            self.spawn_ai_cli(prompt, &self.ai_panel.as_ref()?.context())
         }
     }
 
@@ -438,69 +495,6 @@ impl App {
         Some(rx)
     }
 
-    /// Call `provider`'s HTTP API directly (T124) over `instruction`/`input`,
-    /// returning a receiver for its reply. Resolves the endpoint/model
-    /// (`Settings::ai_endpoint`/`ai_model`, falling back to the provider's own
-    /// defaults) and the API key (`vix_ai_core::secret::resolve`), then runs
-    /// the blocking request on a background thread — same shape as
-    /// [`Self::spawn_ai_cli`], so every downstream caller (`poll_ai_replace`)
-    /// handles both paths identically.
-    pub(super) fn spawn_ai_http(
-        &mut self,
-        provider: vix_ai_core::Provider,
-        instruction: &str,
-        input: &str,
-    ) -> Option<std::sync::mpsc::Receiver<AiMsg>> {
-        let endpoint = if self.settings.ai_endpoint.trim().is_empty() {
-            provider.default_endpoint().to_string()
-        } else {
-            self.settings.ai_endpoint.clone()
-        };
-        let model = if self.settings.ai_model.trim().is_empty() {
-            provider.default_model().to_string()
-        } else {
-            self.settings.ai_model.clone()
-        };
-        let key_cmd = self.settings.ai_api_key_command.clone();
-        // Fast path when no shell key-command is configured: check the OS
-        // keyring immediately so a missing key fails synchronously without
-        // starting a worker thread. When `ai_api_key_command` IS configured
-        // (e.g. `op read` or `pass`), run it inside the worker thread so a
-        // slow external command never freezes the UI thread (audit R4).
-        let pre_resolved_key = if key_cmd.trim().is_empty() {
-            let key = vix_ai_core::secret::resolve(provider.name(), "").unwrap_or_default();
-            if provider.requires_api_key() && key.is_empty() {
-                self.messages
-                    .error(t!("msg.ai_no_api_key", provider = provider.name()).to_string());
-                return None;
-            }
-            Some(key)
-        } else {
-            None
-        };
-        let no_key_msg = t!("msg.ai_no_api_key", provider = provider.name()).to_string();
-        let instruction = instruction.to_string();
-        let input = input.to_string();
-        let (tx, rx) = std::sync::mpsc::channel();
-        std::thread::spawn(move || {
-            let api_key = match pre_resolved_key {
-                Some(k) => k,
-                None => vix_ai_core::secret::resolve(provider.name(), &key_cmd).unwrap_or_default(),
-            };
-            if provider.requires_api_key() && api_key.is_empty() {
-                let _ = tx.send(AiMsg::Failed(Some(no_key_msg)));
-                return;
-            }
-            let result =
-                vix_ai_core::complete(provider, &endpoint, &model, &api_key, &instruction, &input);
-            let _ = tx.send(match result {
-                Ok(text) => AiMsg::Done(text),
-                Err(reason) => AiMsg::Failed(Some(reason.to_string())),
-            });
-        });
-        Some(rx)
-    }
-
     /// Drain a finished AI task and apply its result. Called once per event-loop
     /// iteration; cheap when none is running.
     pub fn poll_ai_replace(&mut self) {
@@ -522,6 +516,11 @@ impl App {
                     self.report_ai_failure(&ar, None);
                     return;
                 }
+                if let Some(index) = ar.dest.tab_index()
+                    && !self.ai_target_current(index, ar.source.as_ref())
+                {
+                    return;
+                }
                 match ar.dest {
                     AiDest::Replace { tab, target } => {
                         let text = self.with_original_line_breaks(tab, target, text);
@@ -539,7 +538,9 @@ impl App {
                     }
                     AiDest::Diff { tab, target } => {
                         let text = self.with_original_line_breaks(tab, target, text);
-                        self.open_ai_diff(tab, target, &text);
+                        if !self.open_ai_diff(tab, target, &text) {
+                            return;
+                        }
                     }
                     #[cfg(feature = "sql")]
                     AiDest::Db => {
@@ -560,7 +561,9 @@ impl App {
                         insert.push('\n');
                         let target = AiTarget::Range(at, at);
                         if self.settings.misc.ai_diff_review {
-                            self.open_ai_diff(tab, target, &insert);
+                            if !self.open_ai_diff(tab, target, &insert) {
+                                return;
+                            }
                         } else {
                             self.apply_ai_replace(tab, target, &insert);
                         }
@@ -758,19 +761,17 @@ impl App {
         if prompt.is_empty() {
             return;
         }
-        let context = panel.context();
+        let rx = self.spawn_ai_request(&prompt, None);
+        let Some(panel) = self.ai_panel.as_mut() else {
+            return;
+        };
         panel.input.clear();
-        panel.push(crate::ai_panel::Role::User, prompt.clone());
-        panel.busy = true;
-        if let Some(rx) = self.spawn_ai_cmd(&prompt, &context) {
+        panel.push(crate::ai_panel::Role::User, prompt);
+        panel.busy = rx.is_some();
+        if let Some(rx) = rx {
             let label = t!("menu.ai").to_string();
-            self.ai_replace = Some(AiReplace {
-                rx,
-                dest: AiDest::Panel,
-                label,
-            });
-        } else if let Some(panel) = self.ai_panel.as_mut() {
-            panel.busy = false;
+            self.ai_replace = Some(AiReplace::new(self, rx, AiDest::Panel, label));
+        } else {
             panel.push(
                 crate::ai_panel::Role::Error,
                 t!("msg.command_failed", error = "spawn").to_string(),
@@ -819,10 +820,15 @@ impl App {
     /// Open an accept/reject diff review for an AI transform whose `new_text`
     /// would replace `target` in tab `tab_idx`. No-ops (with a status note) when
     /// the assistant proposed no change.
-    pub(super) fn open_ai_diff(&mut self, tab_idx: usize, target: AiTarget, new_text: &str) {
+    pub(super) fn open_ai_diff(
+        &mut self,
+        tab_idx: usize,
+        target: AiTarget,
+        new_text: &str,
+    ) -> bool {
         self.ai_diff_plan = None;
         let Some(tab) = self.editor.tabs.get(tab_idx) else {
-            return;
+            return false;
         };
         let old = match target {
             AiTarget::Whole => tab.editor.get_content(),
@@ -831,16 +837,19 @@ impl App {
         match crate::ai_diff::Review::from_texts(&old, new_text) {
             Ok(Some(review)) => {
                 self.ai_diff = Some(AiDiffState {
+                    source: tab.version(),
                     review,
                     tab: tab_idx,
                     target,
                 });
+                return true;
             }
             Ok(None) => self.status = t!("status.ai_no_change").to_string(),
             Err(e) => self
                 .messages
                 .error(t!("msg.command_failed", error = e.to_string()).to_string()),
         }
+        false
     }
 
     /// Handle a key while the AI diff review is open. Enter applies the accepted
@@ -889,11 +898,19 @@ impl App {
         let Some(state) = self.ai_diff.take() else {
             return;
         };
+        let plan = self.ai_diff_plan.take();
+        if !self.ai_target_current(state.tab, Some(&state.source)) {
+            return;
+        }
         let text = state.review.result();
-        if let Some(plan) = self.ai_diff_plan.take().and_then(|p| {
-            let tab_path = self.editor.tabs.get(state.tab)?.path.clone()?;
-            agent_plan_with_text(&p, &tab_path, &text)
-        }) {
+        if let Some(original) = plan {
+            let Some(plan) = state
+                .source
+                .path()
+                .and_then(|path| agent_plan_with_text(&original, path, &text))
+            else {
+                return;
+            };
             let (outcome, _) = self.apply_plan(&plan, super::edit_plan::PlanMode::Agent);
             if let Some((path, _)) = outcome.skipped().next() {
                 self.status = t!("msg.replace_target_changed", path = path.display()).to_string();
@@ -1010,11 +1027,7 @@ mod tests {
     fn inject(app: &mut App, dest: AiDest, msg: AiMsg) {
         let (tx, rx) = mpsc::channel();
         tx.send(msg).unwrap();
-        app.ai_replace = Some(AiReplace {
-            rx,
-            dest,
-            label: "Fake".to_string(),
-        });
+        app.ai_replace = Some(AiReplace::new(app, rx, dest, "Fake".to_string()));
     }
 
     fn done(text: &str) -> AiMsg {
@@ -1034,11 +1047,7 @@ mod tests {
         app.poll_ai_replace();
         assert!(!app.ai_replace_running());
         let (tx, rx) = mpsc::channel::<AiMsg>();
-        app.ai_replace = Some(AiReplace {
-            rx,
-            dest: AiDest::NewTab,
-            label: "x".into(),
-        });
+        app.ai_replace = Some(AiReplace::new(&app, rx, AiDest::NewTab, "x".into()));
         app.poll_ai_replace();
         assert!(app.ai_replace_running(), "still waiting for the reply");
         drop(tx);
@@ -1465,11 +1474,7 @@ mod tests {
         assert!(app.ai_panel.as_ref().unwrap().turns.is_empty());
 
         let (_tx, rx) = mpsc::channel::<AiMsg>();
-        app.ai_replace = Some(AiReplace {
-            rx,
-            dest: AiDest::Panel,
-            label: "busy".into(),
-        });
+        app.ai_replace = Some(AiReplace::new(&app, rx, AiDest::Panel, "busy".into()));
         app.ai_panel.as_mut().unwrap().input = "hello".into();
         app.ai_panel_send();
         assert_eq!(app.status, t!("status.ai_busy").to_string());
@@ -1533,11 +1538,7 @@ mod tests {
         assert_eq!(app.status, t!("status.ai_no_input").to_string());
 
         let (_tx, rx) = mpsc::channel::<AiMsg>();
-        app.ai_replace = Some(AiReplace {
-            rx,
-            dest: AiDest::NewTab,
-            label: "busy".into(),
-        });
+        app.ai_replace = Some(AiReplace::new(&app, rx, AiDest::NewTab, "busy".into()));
         for action in [
             "ai.summarize",
             "ai.annotate",
@@ -1582,7 +1583,7 @@ mod tests {
         ));
         assert!(matches!(
             app.ai_instruction_target,
-            Some((0, AiTarget::Range(5, 9)))
+            Some((0, AiTarget::Range(5, 9), _))
         ));
         app.submit_ai_instruction("   ");
         assert_eq!(app.status, t!("status.ai_no_input").to_string());
@@ -1608,7 +1609,7 @@ mod tests {
         assert!(app.ai_replace.is_none());
         assert_eq!(last_message(&app), Some(t!("msg.ai_off").to_string()));
         // Stale tab index: nothing happens either.
-        app.ai_instruction_target = Some((9, AiTarget::Whole));
+        app.ai_instruction_target = Some((9, AiTarget::Whole, app.editor.tabs[0].version()));
         app.submit_ai_instruction("shout");
         assert!(app.ai_instruction_target.is_none());
     }
@@ -1775,11 +1776,7 @@ mod tests {
         let (tx, rx) = std::sync::mpsc::channel();
         tx.send(AiMsg::Done("reply".into())).expect("send");
         app.ai_panel = None;
-        app.ai_replace = Some(AiReplace {
-            rx,
-            dest: AiDest::Panel,
-            label: "ask".into(),
-        });
+        app.ai_replace = Some(AiReplace::new(&app, rx, AiDest::Panel, "ask".into()));
         let tabs = app.editor.tabs.len();
         app.poll_ai_replace();
         assert!(app.ai_replace.is_none());
@@ -1793,11 +1790,7 @@ mod tests {
             let (tx, rx) = std::sync::mpsc::channel();
             tx.send(AiMsg::Done("SELECT 1;".into())).expect("send");
             app.db = None;
-            app.ai_replace = Some(AiReplace {
-                rx,
-                dest: AiDest::Db,
-                label: "sql".into(),
-            });
+            app.ai_replace = Some(AiReplace::new(&app, rx, AiDest::Db, "sql".into()));
             app.poll_ai_replace();
             assert!(app.ai_replace.is_none());
             assert!(app.db.is_none());

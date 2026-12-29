@@ -10,6 +10,11 @@ it. Module `settings_bundle`.
 - `vix --export-settings <PATH>` / `vix --import-settings <PATH>` (CLI
   flags, `tui/src/cli.rs`)
 
+The CLI exits 1 on an export write or import read failure, including
+malformed JSON, and when an entry is skipped during import. It reports
+each outcome in the selected language. A successful transfer exits 0.
+See `tui/tests/script_smoke.rs::bundle_exit_status_distinguishes_io_failures_from_success`.
+
 ## What's bundled
 
 Every piece of the user's config-directory setup that isn't a live

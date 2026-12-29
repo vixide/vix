@@ -20,11 +20,7 @@ fn app_at(d: &std::path::Path) -> App {
 /// Install an in-flight request owned by the test and return its sender.
 fn pending(app: &mut App, dest: AiDest) -> mpsc::Sender<AiMsg> {
     let (tx, rx) = mpsc::channel();
-    app.ai_replace = Some(AiReplace {
-        rx,
-        dest,
-        label: "Label".to_string(),
-    });
+    app.ai_replace = Some(AiReplace::new(app, rx, dest, "Label".to_string()));
     tx
 }
 
@@ -385,7 +381,7 @@ fn replacing_actions_capture_the_selection_and_a_disabled_assistant_starts_nothi
     app.ai_begin_edit_with_instruction();
     assert!(matches!(
         app.ai_instruction_target,
-        Some((0, AiTarget::Range(0, 5)))
+        Some((0, AiTarget::Range(0, 5), _))
     ));
     assert!(matches!(
         app.prompt.as_ref().map(|p| p.kind),
@@ -395,13 +391,13 @@ fn replacing_actions_capture_the_selection_and_a_disabled_assistant_starts_nothi
     app.submit_ai_instruction("   ");
     assert_eq!(app.status, t!("status.ai_no_input").to_string());
     app.submit_ai_instruction("anything");
-    app.ai_instruction_target = Some((9, AiTarget::Whole));
+    app.ai_instruction_target = Some((9, AiTarget::Whole, app.editor.tabs[0].version()));
     app.submit_ai_instruction("make it louder");
     assert!(app.ai_replace.is_none());
     // A real target with the assistant off reports and starts nothing.
-    app.ai_instruction_target = Some((0, AiTarget::Whole));
+    app.ai_instruction_target = Some((0, AiTarget::Whole, app.editor.tabs[0].version()));
     app.submit_ai_instruction("make it louder");
-    app.ai_instruction_target = Some((0, AiTarget::Range(0, 5)));
+    app.ai_instruction_target = Some((0, AiTarget::Range(0, 5), app.editor.tabs[0].version()));
     app.submit_ai_instruction("make it louder");
     assert!(app.ai_replace.is_none());
     assert!(
@@ -439,4 +435,61 @@ fn blank_input_never_reaches_the_assistant() {
     app.ai_generate_doc_comment();
     assert!(app.ai_replace.is_none());
     assert!(app.spawn_ghost_ai("a", "b", "a").is_none());
+}
+
+#[test]
+fn delayed_edits_require_the_original_tab_and_revision() {
+    let d = temp("ai-stale");
+    for review in [false, true] {
+        for replace_tab in [false, true] {
+            let mut app = app_at(&d);
+            app.editor.tabs.clear();
+            app.editor.new_tab_with_content("original");
+            app.settings.misc.ai_diff_review = review;
+            let dest = app.ai_replace_or_diff_dest(0, AiTarget::Whole);
+            let tx = pending(&mut app, dest);
+            if replace_tab {
+                app.editor.tabs.clear();
+                app.editor.new_tab_with_content("original");
+            } else {
+                app.editor.tabs[0].editor.set_content("user edit");
+            }
+            app.editor.tabs[0].dirty = false;
+            let before = text(&mut app);
+            tx.send(AiMsg::Done("late edit".into())).unwrap();
+            app.poll_ai_replace();
+            assert_eq!(text(&mut app), before);
+            assert!(!app.editor.tabs[0].dirty);
+            assert!(app.ai_diff_review().is_none());
+            assert_ne!(app.status, t!("status.ai_done", action = "Label"));
+        }
+    }
+}
+
+#[test]
+fn accepting_a_stale_review_keeps_the_users_edit() {
+    let mut app = app_at(&temp("ai-stale-review"));
+    buffer_with(&mut app, "old", 0);
+    app.open_ai_diff(0, AiTarget::Whole, "proposal");
+    assert!(app.ai_diff_review().is_some());
+    app.editor.tabs[0].editor.set_content("new");
+    app.ai_diff_apply();
+    assert_eq!(text(&mut app), "new");
+}
+
+#[test]
+fn polling_an_unchanged_proposal_keeps_the_specific_status() {
+    let mut app = app_at(&temp("ai-unchanged"));
+    buffer_with(&mut app, "same", 0);
+    let tx = pending(
+        &mut app,
+        AiDest::Diff {
+            tab: 0,
+            target: AiTarget::Whole,
+        },
+    );
+    tx.send(AiMsg::Done("same".into())).unwrap();
+    app.poll_ai_replace();
+    assert!(app.ai_diff_review().is_none());
+    assert_eq!(app.status, t!("status.ai_no_change"));
 }

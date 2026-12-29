@@ -152,6 +152,10 @@ impl Provider {
 pub enum AiError {
     /// The request never got a reply: DNS, connection or TLS failure.
     Transport(String),
+    /// A non-success HTTP response without a provider error message.
+    Http(u16),
+    /// The provider indicated that generation stopped before completion.
+    Incomplete,
     /// The provider replied with something that isn't JSON.
     NotJson(String),
     /// The provider reported an error; this is its own message (a bad API
@@ -166,6 +170,8 @@ impl std::fmt::Display for AiError {
         match self {
             Self::Transport(why) | Self::NotJson(why) | Self::Api(why) => f.write_str(why),
             Self::NoContent(what) => f.write_str(what),
+            Self::Http(status) => write!(f, "HTTP {status}"),
+            Self::Incomplete => f.write_str("incomplete generation"),
         }
     }
 }
@@ -188,7 +194,8 @@ impl std::error::Error for AiError {}
 /// [`AiError::Transport`] on a transport failure (DNS, connection, TLS),
 /// [`AiError::NotJson`] for a non-JSON body, [`AiError::Api`] when the
 /// provider reports an error, and [`AiError::NoContent`] for a reply with no
-/// usable text.
+/// usable text. A failed status without provider details returns
+/// [`AiError::Http`]. Explicitly truncated output returns [`AiError::Incomplete`].
 pub fn complete(
     provider: Provider,
     endpoint: &str,
@@ -197,11 +204,81 @@ pub fn complete(
     instruction: &str,
     input: &str,
 ) -> Result<String, AiError> {
-    // Build the body first: it is pure and cannot fail, so all failure modes
-    // below are about the network or the reply.
     let body = provider.request_body(model, instruction, input);
-    // A provider's HTTP error status carries a JSON error body that
-    // `parse_response` reports, so a status is not a transport error.
+    send(provider, endpoint, api_key, &body)
+}
+
+/// A visible conversation message. Local error notices stay in the UI.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ChatTurn {
+    /// Text supplied by the user.
+    User(String),
+    /// A previous assistant response.
+    Assistant(String),
+}
+
+/// Send an ordered conversation including the current user question.
+/// The configured Ollama generate endpoint takes a single text prompt.
+///
+/// # Errors
+/// Returns the same provider and transport errors as [`complete`].
+pub fn complete_chat(
+    provider: Provider,
+    endpoint: &str,
+    model: &str,
+    api_key: &str,
+    turns: &[ChatTurn],
+) -> Result<String, AiError> {
+    send(
+        provider,
+        endpoint,
+        api_key,
+        &chat_body(provider, model, turns),
+    )
+}
+
+fn chat_body(provider: Provider, model: &str, turns: &[ChatTurn]) -> serde_json::Value {
+    use serde_json::json;
+    if provider == Provider::Ollama {
+        let mut prompt = String::new();
+        for turn in turns {
+            if !prompt.is_empty() {
+                prompt.push_str("\n\n");
+            }
+            let text = match turn {
+                ChatTurn::User(text) => {
+                    prompt.push_str("User: ");
+                    text
+                }
+                ChatTurn::Assistant(text) => {
+                    prompt.push_str("Assistant: ");
+                    text
+                }
+            };
+            prompt.push_str(text);
+        }
+        return json!({"model": model, "prompt": prompt, "stream": false});
+    }
+    let messages: Vec<_> = turns
+        .iter()
+        .map(|turn| match turn {
+            ChatTurn::User(text) => json!({"role":"user", "content":text}),
+            ChatTurn::Assistant(text) => json!({"role":"assistant", "content":text}),
+        })
+        .collect();
+    if provider == Provider::Anthropic {
+        json!({"model":model, "messages":messages, "max_tokens":anthropic::MAX_TOKENS})
+    } else {
+        json!({"model":model, "messages":messages})
+    }
+}
+
+fn send(
+    provider: Provider,
+    endpoint: &str,
+    api_key: &str,
+    body: &serde_json::Value,
+) -> Result<String, AiError> {
     // Enforce explicit connect/global timeouts so a hung endpoint cannot leak
     // background threads, and disable automatic redirects so provider API key
     // headers (`x-api-key`, `Authorization`) can never leak across origins.
@@ -228,21 +305,50 @@ pub fn complete(
     for (name, value) in provider.headers(api_key) {
         req = req.header(name, &value);
     }
-    // With `http_status_as_error(false)` a non-2xx reply arrives as `Ok`, so
-    // `Err` here really is a transport-level failure.
-    let json = match req.send(body.to_string()) {
-        Ok(mut resp) => resp
-            .body_mut()
-            .read_json::<serde_json::Value>()
-            .map_err(|e| AiError::NotJson(e.to_string()))?,
-        Err(e) => return Err(AiError::Transport(e.to_string())),
-    };
-    provider.parse_response(&json)
+    let mut response = req
+        .send(body.to_string())
+        .map_err(|e| AiError::Transport(e.to_string()))?;
+    let status = response.status();
+    let result = response
+        .body_mut()
+        .read_json::<serde_json::Value>()
+        .map_err(|e| AiError::NotJson(e.to_string()))
+        .and_then(|json| provider.parse_response(&json));
+    if status.is_success() || matches!(result, Err(AiError::Api(_))) {
+        result
+    } else {
+        Err(AiError::Http(status.as_u16()))
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn chat_keeps_the_current_question_out_of_system_instructions() {
+        use serde_json::json;
+        let turns = [
+            ChatTurn::User("one".into()),
+            ChatTurn::Assistant("two".into()),
+            ChatTurn::User("three".into()),
+        ];
+        for p in [Provider::OpenAi, Provider::Anthropic] {
+            let body = chat_body(p, "model", &turns);
+            assert_eq!(
+                body["messages"],
+                json!([{"role":"user","content":"one"},{"role":"assistant","content":"two"},{"role":"user","content":"three"}])
+            );
+            assert!(body.get("system").is_none());
+            if p == Provider::Anthropic {
+                assert_eq!(body["max_tokens"], anthropic::MAX_TOKENS);
+            }
+        }
+        let body = chat_body(Provider::Ollama, "model", &turns);
+        assert_eq!(body["prompt"], "User: one\n\nAssistant: two\n\nUser: three");
+        assert_eq!(body["stream"], false);
+        assert!(body.get("system").is_none());
+    }
 
     #[test]
     fn parse_round_trips_through_name() {

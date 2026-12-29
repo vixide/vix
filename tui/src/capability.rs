@@ -242,7 +242,10 @@ pub fn enabled_names() -> Vec<&'static str> {
 /// terminal color-depth row (T628).
 #[must_use]
 pub fn doctor_checks(settings: &crate::settings::Settings) -> Vec<vix_doctor::Check> {
-    let mut checks = vix_doctor::run(settings);
+    // Match the running spell checker, including a one-run locale override.
+    let mut effective = settings.clone();
+    effective.locale = rust_i18n::locale().to_string();
+    let mut checks = vix_doctor::run(&effective);
     checks.push(doctor_check());
     checks.push(crate::allocator::doctor_check());
     // The color depth frames are downsampled to (T628).

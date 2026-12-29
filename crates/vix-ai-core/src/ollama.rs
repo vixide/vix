@@ -36,11 +36,16 @@ pub fn headers(api_key: &str) -> Vec<(&'static str, String)> {
 ///
 /// # Errors
 ///
-/// Returns `Err` when the body carries an `error` string, has no usable
+/// Returns `Err` on explicit truncation or when the body carries an `error` string, has no usable
 /// `response` string, or that string is empty.
 pub fn parse_response(body: &Value) -> Result<String, crate::AiError> {
     if let Some(error) = body.get("error").and_then(Value::as_str) {
         return Err(crate::AiError::Api(error.to_string()));
+    }
+    if body.get("done").and_then(Value::as_bool) == Some(false)
+        || body.get("done_reason").and_then(Value::as_str) == Some("length")
+    {
+        return Err(crate::AiError::Incomplete);
     }
     let text = body
         .get("response")

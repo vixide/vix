@@ -186,3 +186,56 @@ fn l4_non_json_and_transport_errors_are_surfaced() {
         "{reply:?}"
     );
 }
+
+fn reply_from(
+    provider: Provider,
+    status: &'static str,
+    body: &'static str,
+) -> Result<String, vix_ai_core::AiError> {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let endpoint = format!("http://{}/test", listener.local_addr().unwrap());
+    let server = std::thread::spawn(move || serve_one(&listener, status, body));
+    let result = vix_ai_core::complete(provider, &endpoint, "model", "fixture", "edit", "old");
+    server.join().unwrap();
+    result
+}
+
+#[test]
+fn a_success_shaped_body_cannot_override_http_failure() {
+    let body = r#"{"response":"answer","done":true,"done_reason":"stop"}"#;
+    assert_eq!(
+        reply_from(Provider::Ollama, "HTTP/1.1 200 OK", body).unwrap(),
+        "answer"
+    );
+    for failed in [body, "gateway unavailable"] {
+        let err = reply_from(Provider::Ollama, "HTTP/1.1 503 Unavailable", failed).unwrap_err();
+        assert!(err.to_string().contains("503"), "{err}");
+    }
+}
+
+#[test]
+fn limited_replies_never_count_as_complete_edits() {
+    for (provider, body) in [
+        (
+            Provider::Anthropic,
+            r#"{"content":[{"type":"text","text":"partial"}],"stop_reason":"max_tokens"}"#,
+        ),
+        (
+            Provider::OpenAi,
+            r#"{"choices":[{"message":{"content":"partial"},"finish_reason":"length"}]}"#,
+        ),
+        (
+            Provider::Ollama,
+            r#"{"response":"partial","done_reason":"length","done":true}"#,
+        ),
+        (Provider::Ollama, r#"{"response":"partial","done":false}"#),
+    ] {
+        assert!(
+            matches!(
+                reply_from(provider, "HTTP/1.1 200 OK", body),
+                Err(vix_ai_core::AiError::Incomplete)
+            ),
+            "{provider:?}"
+        );
+    }
+}

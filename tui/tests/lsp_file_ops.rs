@@ -1,5 +1,5 @@
 //! End-to-end tests for T623 against a tiny Python mock language server over
-//! local pipes (skips if `python3` is absent): `will/didCreateFiles`,
+//! local pipes (requires Python 3): `will/didCreateFiles`,
 //! `will/didRenameFiles`, `will/didDeleteFiles` with file and folder filters,
 //! the explorer's delete and move, and recursive `didChangeWatchedFiles`.
 
@@ -10,23 +10,14 @@
     reason = "tests fail loudly on a broken fixture"
 )]
 
+use super::lsp_smoke::python;
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 use vix::app::App;
 use vix::lsp::{FileEdits, Lsp, LspEvent};
 use vix::lsp_core::file_ops::{FileChangeType, FileOp, FileOpItem};
 use vix::settings::{LspServer, Settings};
-
-fn tool_available(program: &str) -> bool {
-    Command::new(program)
-        .arg("--version")
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .is_ok_and(|s| s.success())
-}
 
 /// Wants every file operation for `*.rs` files and for folders named `pkg*`,
 /// registers recursive `Cargo.toml` and `*.cfg` watchers dynamically, answers
@@ -57,7 +48,7 @@ impl Fixture {
             language_id: "rust".into(),
             extensions: vec!["rs".into()],
             command: vec![
-                "python3".into(),
+                python().into(),
                 mock.to_string_lossy().into_owned(),
                 log.to_string_lossy().into_owned(),
                 vix::lsp::path_to_uri(&root),
@@ -121,10 +112,6 @@ fn next_will_reply(lsp: &mut Lsp) -> (Vec<FileEdits>, bool) {
 /// notification after, and the edits come back.
 #[test]
 fn will_and_did_file_operations_honor_file_and_folder_filters() {
-    if !tool_available("python3") {
-        eprintln!("python3 not available; skipping");
-        return;
-    }
     let fx = Fixture::new("filters");
     let file = fx.root.join("a.rs");
     std::fs::write(&file, "abc\n").unwrap();
@@ -236,10 +223,6 @@ fn will_and_did_file_operations_honor_file_and_folder_filters() {
 /// does not.
 #[test]
 fn mock_server_gets_rename_and_watched_file_notifications() {
-    if !tool_available("python3") {
-        eprintln!("python3 not available; skipping");
-        return;
-    }
     let fx = Fixture::new("rename");
     let file = fx.root.join("a.rs");
     std::fs::write(&file, "abc\n").unwrap();
@@ -302,10 +285,6 @@ fn wait_until(app: &mut App, what: &str, mut done: impl FnMut(&mut App) -> bool)
 /// and nothing for files that were already there at the start.
 #[test]
 fn recursive_scan_reports_nested_watched_files() {
-    if !tool_available("python3") {
-        eprintln!("python3 not available; skipping");
-        return;
-    }
     let fx = Fixture::new("scan");
     let file = fx.root.join("a.rs");
     std::fs::write(&file, "abc\n").unwrap();
@@ -359,10 +338,6 @@ fn recursive_scan_reports_nested_watched_files() {
 /// `package.json` no watcher covers does not.
 #[test]
 fn subproject_manifests_reach_a_server_watching_every_cargo_toml() {
-    if !tool_available("python3") {
-        eprintln!("python3 not available; skipping");
-        return;
-    }
     let fx = Fixture::new("subproject");
     let filler = fx.root.join("aaa");
     std::fs::create_dir_all(&filler).unwrap();

@@ -236,8 +236,8 @@ pub fn run() -> io::Result<()> {
         .unwrap_or_else(|| settings.locale.clone());
     rust_i18n::set_locale(&locale);
 
-    if run_post_settings_modes(&cli, &settings) {
-        return Ok(());
+    if let Some(ok) = run_post_settings_modes(&cli, &settings) {
+        std::process::exit(i32::from(!ok));
     }
     if let Some(args) = &cli.plugin {
         handle_plugin_command(args);
@@ -338,10 +338,10 @@ fn load_settings_or_default<E: std::fmt::Display>(
 }
 
 /// Run the headless flags that need loaded settings (`--doctor`, bundle export/import).
-fn run_post_settings_modes(cli: &Cli, settings: &Settings) -> bool {
+fn run_post_settings_modes(cli: &Cli, settings: &Settings) -> Option<bool> {
     if cli.doctor {
         print_doctor_report(settings);
-        return true;
+        return Some(true);
     }
     handle_settings_bundle_flags(cli, settings)
 }
@@ -716,47 +716,44 @@ fn handle_plugin_command(args: &[String]) -> ! {
     std::process::exit(i32::from(!ok));
 }
 
-/// Handle `--export-settings`/`--import-settings` (T555), printing a short
-/// report to stdout/stderr. Returns `true` if either flag was present (the
-/// caller should exit without starting the TUI); `false` otherwise.
-fn handle_settings_bundle_flags(cli: &Cli, settings: &Settings) -> bool {
+/// Return success or failure for a bundle command, or `None` to continue startup.
+fn handle_settings_bundle_flags(cli: &Cli, settings: &Settings) -> Option<bool> {
+    use crate::settings_bundle::{self, EntryOutcome};
     if let Some(path) = &cli.export_settings {
-        let bundle = crate::settings_bundle::collect(settings);
-        match crate::settings_bundle::write(&bundle, path) {
-            Ok(()) => println!("Wrote settings bundle to {}", path.display()),
-            Err(e) => eprintln!("Failed to write settings bundle to {}: {e}", path.display()),
+        if let Err(e) = settings_bundle::write(&settings_bundle::collect(settings), path) {
+            let message = t!("msg.settings_export_failed", error = e);
+            eprintln!("{}: {message}", path.display());
+            return Some(false);
         }
-        return true;
+        println!("{}", t!("status.settings_exported", path = path.display()));
+        return Some(true);
     }
-    if let Some(path) = &cli.import_settings {
-        match crate::settings_bundle::read(path) {
-            Ok(bundle) => {
-                for (name, outcome, preserved) in crate::settings_bundle::apply(&bundle) {
-                    let note = match outcome {
-                        crate::settings_bundle::EntryOutcome::Written => "written",
-                        crate::settings_bundle::EntryOutcome::WrittenAfterBackup => {
-                            "written (previous file backed up to .bak)"
-                        }
-                        crate::settings_bundle::EntryOutcome::Skipped => "skipped",
-                    };
-                    println!("{name}: {note}");
-                    if preserved {
-                        println!(
-                            "  (ai_command/ai_api_key_command/test_command/lsp_servers differed \
-                             from your current config and were NOT imported -- edit config.toml \
-                             by hand if you really want them)"
-                        );
-                    }
-                }
+    let path = cli.import_settings.as_ref()?;
+    let bundle = match settings_bundle::read(path) {
+        Ok(bundle) => bundle,
+        Err(e) => {
+            let message = t!("msg.settings_import_failed", error = e);
+            eprintln!("{}: {message}", path.display());
+            return Some(false);
+        }
+    };
+    let mut ok = true;
+    for (name, outcome, preserved) in settings_bundle::apply(&bundle) {
+        match outcome {
+            EntryOutcome::Written => println!("{name}: {}", t!("status.bundle_written")),
+            EntryOutcome::WrittenAfterBackup => {
+                println!("{name}: {}", t!("status.bundle_backed_up"));
             }
-            Err(e) => eprintln!(
-                "Failed to read settings bundle from {}: {e}",
-                path.display()
-            ),
+            EntryOutcome::Skipped => {
+                eprintln!("{name}: {}", t!("status.bundle_skipped"));
+                ok = false;
+            }
         }
-        return true;
+        if preserved {
+            println!("{}", t!("msg.settings_import_command_fields_preserved"));
+        }
     }
-    false
+    Some(ok)
 }
 
 #[cfg(test)]
@@ -947,12 +944,16 @@ mod tests {
         assert!(c.tutor && path.is_none());
     }
 
+    fn bundle_result(c: &Cli) -> Option<bool> {
+        handle_settings_bundle_flags(c, &Settings::default())
+    }
+
     #[test]
     fn export_settings_writes_a_bundle_and_reports_to_the_caller() {
         let dir = temp("export");
         let out = dir.join("bundle.json");
         let c = cli(&["--export-settings", out.to_str().unwrap()]);
-        assert!(handle_settings_bundle_flags(&c, &Settings::default()));
+        assert_eq!(bundle_result(&c), Some(true));
         assert!(out.is_file());
         assert!(
             crate::settings_bundle::read(&out).is_ok(),
@@ -961,7 +962,7 @@ mod tests {
         // An unwritable destination is reported (on stderr) but still handled.
         let bad = dir.join("no-dir").join("bundle.json");
         let c = cli(&["--export-settings", bad.to_str().unwrap()]);
-        assert!(handle_settings_bundle_flags(&c, &Settings::default()));
+        assert_eq!(bundle_result(&c), Some(false));
         assert!(!bad.exists());
     }
 
@@ -970,14 +971,11 @@ mod tests {
         let dir = temp("import");
         let missing = dir.join("nope.json");
         let c = cli(&["--import-settings", missing.to_str().unwrap()]);
-        assert!(handle_settings_bundle_flags(&c, &Settings::default()));
-        let c = cli(&[]);
-        assert!(!handle_settings_bundle_flags(&c, &Settings::default()));
+        assert_eq!(bundle_result(&c), Some(false));
+        assert_eq!(bundle_result(&cli(&[])), None);
     }
 
-    /// Importing a bundle writes each recognised entry to the config
-    /// directory (backing up what was there) and skips the rest. Only runs
-    /// when the config directory is a throwaway one.
+    /// A skipped entry fails the command even if another entry was written.
     #[test]
     fn importing_a_bundle_writes_backs_up_and_skips_entries() {
         assert!(vix_fileops::user_dirs::is_isolated());
@@ -994,11 +992,11 @@ mod tests {
         let _ = std::fs::remove_file(&backup);
 
         let c = cli(&["--import-settings", bundle.to_str().unwrap()]);
-        assert!(handle_settings_bundle_flags(&c, &Settings::default()));
+        assert_eq!(bundle_result(&c), Some(false));
         assert!(macros.is_file(), "the recognised entry was written");
         assert!(!backup.exists(), "nothing to back up the first time");
         // Again: the existing file is backed up first.
-        assert!(handle_settings_bundle_flags(&c, &Settings::default()));
+        assert_eq!(bundle_result(&c), Some(false));
         assert!(backup.is_file(), "the previous file moved aside as .bak");
         let _ = std::fs::remove_file(&macros);
         let _ = std::fs::remove_file(&backup);
@@ -1016,7 +1014,7 @@ mod tests {
         )
         .unwrap();
         let c = cli(&["--import-settings", bundle.to_str().unwrap()]);
-        assert!(handle_settings_bundle_flags(&c, &Settings::default()));
+        assert_eq!(bundle_result(&c), Some(true));
 
         // Background classification and the graphics query options, without
         // touching the real terminal (the probes themselves are not called).
@@ -1117,11 +1115,9 @@ mod tests {
         // left out: it runs every configured tool found on PATH).
         let settings = Settings::default();
         let export = dir.join("out.json");
-        assert!(run_post_settings_modes(
-            &cli(&["--export-settings", export.to_str().unwrap()]),
-            &settings
-        ));
-        assert!(!run_post_settings_modes(&cli(&[]), &settings));
+        let c = cli(&["--export-settings", export.to_str().unwrap()]);
+        assert_eq!(run_post_settings_modes(&c, &settings), Some(true));
+        assert_eq!(run_post_settings_modes(&cli(&[]), &settings), None);
 
         // Profiler helpers with profiler active and inactive.
         let mut prof = Profiler::new(dir.join("prof.txt"));

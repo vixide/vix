@@ -9,7 +9,7 @@ const ANTHROPIC_VERSION: &str = "2023-06-01";
 /// A reasonable ceiling on the reply length — generous for the summarize/
 /// explain/define/chat/NL-to-SQL use cases this crate serves, without
 /// risking a runaway response.
-const MAX_TOKENS: u32 = 4096;
+pub(super) const MAX_TOKENS: u32 = 4096;
 
 /// Build a Messages API request body: `instruction` becomes the top-level
 /// `system` prompt, `input` a single `user` turn.
@@ -40,7 +40,7 @@ pub fn headers(api_key: &str) -> Vec<(&'static str, String)> {
 ///
 /// # Errors
 ///
-/// Returns `Err` when the body carries an `error` object, has no usable
+/// Returns `Err` on explicit truncation or when the body carries an `error` object, has no usable
 /// `content` array, or the concatenated text is empty.
 pub fn parse_response(body: &Value) -> Result<String, crate::AiError> {
     if let Some(error) = body.get("error") {
@@ -50,6 +50,12 @@ pub fn parse_response(body: &Value) -> Result<String, crate::AiError> {
             .unwrap_or("the server returned an error");
         return Err(crate::AiError::Api(message.to_string()));
     }
+    if matches!(
+        body.get("stop_reason").and_then(Value::as_str),
+        Some("max_tokens" | "model_context_window_exceeded")
+    ) {
+        return Err(crate::AiError::Incomplete);
+    }
     let content = body
         .get("content")
         .and_then(Value::as_array)
@@ -58,7 +64,7 @@ pub fn parse_response(body: &Value) -> Result<String, crate::AiError> {
         .iter()
         .filter_map(|block| block.get("text").and_then(Value::as_str))
         .collect();
-    if text.is_empty() {
+    if text.trim().is_empty() {
         return Err(crate::AiError::NoContent("response had no text content"));
     }
     Ok(text)

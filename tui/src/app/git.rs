@@ -1065,11 +1065,8 @@ impl App {
         }
     }
 
-    /// Generate a commit message from the staged diff with the configured AI
-    /// backend (T125), opening the commit prompt pre-filled with the reply
-    /// once it arrives (`AiDest::GitCommitMessage` in `poll_ai_replace`) --
-    /// this only fills the message box, it never commits on its own; the
-    /// user still reviews the text and presses Enter (or Esc to discard).
+    /// Ask the AI for a message based on the staged diff (T125). The reply
+    /// fills the commit prompt for the user to review and confirm or discard.
     #[cfg(feature = "ai")]
     fn git_generate_commit_message(&mut self) {
         // T730: refuse before running `git diff` for a request never sent.
@@ -1093,11 +1090,12 @@ impl App {
              message text -- no explanation, no code fence, no surrounding quotes.";
         let label = t!("menu.item.git.generate_commit_message").to_string();
         if let Some(rx) = self.spawn_ai(instruction, &diff) {
-            self.ai_replace = Some(AiReplace {
+            self.ai_replace = Some(AiReplace::new(
+                self,
                 rx,
-                dest: AiDest::GitCommitMessage,
-                label: label.clone(),
-            });
+                AiDest::GitCommitMessage,
+                label.clone(),
+            ));
             self.status = t!("status.ai_running", action = label).to_string();
         }
     }

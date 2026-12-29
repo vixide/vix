@@ -8,8 +8,8 @@ fits alongside the original, still-default approach.
 ## Providers
 
 Three [`Provider`](../src/lib.rs) variants, each a pure request-builder /
-response-parser pair (`anthropic`, `openai`, `ollama` modules) plus the one
-function that actually performs the HTTP call, `complete` (blocking —
+response-parser pair (`anthropic`, `openai`, `ollama` modules) plus the
+shared transport behind `complete` and `complete_chat` (blocking —
 callers run it on a background thread, same as `vix-http-client::send`):
 
 | Provider | Default endpoint | Auth |
@@ -24,10 +24,23 @@ wire-compatible with the OpenAI Chat Completions API": a local gateway, a
 self-hosted model server, a proxy in front of another vendor.
 
 Every provider's response parser checks for a JSON `error` field *before*
-looking for the expected reply shape and surfaces its message as `Err` —
-`complete` treats an HTTP error status the same as a success for this
-purpose (the body is still parsed), since all three providers put a useful
-message in the error body rather than just a status code.
+looking for the expected reply shape and surfaces its message as `Err`.
+Only a successful HTTP status can return text. On failure, keep the
+provider's error message if available, otherwise report the HTTP status.
+Reject an explicitly incomplete generation even when the response
+contains text. This includes Anthropic's `max_tokens`, an OpenAI or Ollama
+`length` stop and Ollama's `done: false`. A missing completion marker
+remains compatible with providers that omit it.
+
+For chat, `complete_chat` sends user and assistant messages in order,
+ending with the current user question. The Ollama generate endpoint takes
+the conversation as one prompt. No chat turn becomes a system instruction.
+Fixed transforms keep their separate instruction and input.
+
+Tests cover the wire and the App in
+`crates/vix-ai-core/tests/http_smoke.rs::limited_replies_never_count_as_complete_edits`,
+`crates/vix-ai-core/tests/http_smoke.rs::a_success_shaped_body_cannot_override_http_failure`
+and `tui/tests/ai_provider_smoke.rs::chat_sends_the_question_last_with_the_original_roles`.
 
 ## Configuration
 
@@ -84,7 +97,7 @@ installed and already authenticated). That path needs no API key inside Vix
 at all and remains the default (`ai_provider = "cli"`) — this crate adds a
 second, opt-in path for talking to a provider's HTTP API directly, for
 users who would rather configure an endpoint/model/key once than depend on
-a separate CLI tool being installed. The host (`app.rs`'s `spawn_ai_cmd`)
+a separate CLI tool being installed. The host (`tui/src/app/ai.rs::spawn_ai_request`)
 branches on `ai_provider` and dispatches to whichever path is configured;
 every call site above is unaffected either way, since both paths return the
 same "reply text or a failure" shape.

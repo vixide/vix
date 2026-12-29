@@ -14,6 +14,11 @@ toggles. Search-and-replace, broader cursor navigation (position history, go to
 definition/symbol), and spell-checking each have their own pages and are
 cross-referenced rather than duplicated here.
 
+A `TabVersion` identifies one open tab at its current path and edit
+revision. A new tab gets a fresh identity even when the same file opens
+again or two untitled tabs contain identical text. Deferred edits check
+the version before changing text.
+
 ## The editor widget
 
 The editor is backed by the bundled `editor_core` crate. Each buffer is one
