@@ -290,3 +290,4 @@ that name (see [`spec/agents-directory-name-is-lowercase/index.md`](spec/agents-
 - [`agents/skills.md`](agents/skills.md) — the index of agent skills and their size budget.
 - [`agents/share/crate-map.md`](agents/share/crate-map.md) — every module and file.
 - [`agents/share/glossary.md`](agents/share/glossary.md) — shared terms.
+- [`agents/podman-disk-space/`](agents/podman-disk-space/index.md) — keeping the shared Podman VM from filling up.
