@@ -279,10 +279,10 @@ fn failed_or_incomplete_improvements_leave_the_file_clean() {
         app.run_action("ai.improve");
         wait_for_reply(&mut app);
         let sent = request.recv_timeout(Duration::from_secs(5)).unwrap();
-        let input = if provider == "ollama" {
-            &sent["prompt"]
-        } else {
-            &sent["messages"][0]["content"]
+        let input = match provider {
+            "ollama" => &sent["prompt"],
+            "openai" => &sent["messages"][1]["content"],
+            _ => &sent["messages"][0]["content"],
         };
         assert_eq!(input, "original");
         let tab = app.editor.active_tab().unwrap();
