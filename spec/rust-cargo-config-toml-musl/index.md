@@ -75,7 +75,7 @@ caught 2.0.1's dynamic archive, and the next release must confirm the fix
 
 **jemalloc on the shipped target (T1056).** On 2026-12-17 `vix-tui` was
 built for `x86_64-unknown-linux-musl` with the `dist` profile and dist's
-`CARGO_ENCODED_RUSTFLAGS`, in an amd64 `rust:1.100.0-alpine` container
+`CARGO_ENCODED_RUSTFLAGS`, in an amd64 `rust:1.101.0-alpine` container
 under emulation (jemalloc's `configure` and `make` used Alpine's musl
 `gcc`, symlinked to the `x86_64-linux-musl-*` names this file sets). In a
 plain amd64 `alpine:3` container the binary ran `--version` and

@@ -5,7 +5,7 @@
 Pick whichever fits how you work. All of these ship the same binary; none
 requires a Rust toolchain except building from source.
 
-**Any platform with a Rust toolchain (1.98 or newer), via Cargo:**
+**Any platform with a Rust toolchain (1.99 or newer), via Cargo:**
 
 ```sh
 cargo install vix                   # the vix command
@@ -151,7 +151,7 @@ source with `cargo build --profile minimal --no-default-features`, or keep what 
 with `--features sql,git,…` (see
 [`spec/cargo-features/index.md`](../../spec/cargo-features/index.md)).
 
-**From source** (needs a Rust toolchain, 1.98+):
+**From source** (needs a Rust toolchain, 1.99+):
 
 ```sh
 git clone https://github.com/vixide/vix.git

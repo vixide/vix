@@ -12,7 +12,7 @@ This crate, `vix`, installs Vix from source: the terminal editor by default,
 and any of its seven desktop GUIs with a feature flag.
 
 ```sh
-cargo install vix   # installs the `vix` command (Rust 1.98 or newer)
+cargo install vix   # installs the `vix` command (Rust 1.99 or newer)
 vix                 # open the current directory
 ```
 
