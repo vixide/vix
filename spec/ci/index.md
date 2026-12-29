@@ -727,6 +727,9 @@ month, so (T1103):
 - `ci.yml` is a **single job** that runs the whole gate rather than several jobs
   that each recompile the workspace, and it runs once a day, on pull requests,
   tags and dispatch, not on every push. GitHub checks every push.
+  It builds and tests on the MSRV, and formats and lints with the toolchain
+  `rust-toolchain.toml` pins (`VIX_LINT_TOOLCHAIN` of `scripts/ci`): clippy's
+  lints move between releases.
 - `docs.yml` (`check-docs`, lychee, the attestation) is short and runs on every
   push.
 - `security.yml` runs weekly and on pull requests.
