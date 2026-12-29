@@ -69,6 +69,8 @@ fuzz_target!(|data: &[u8]| {
         assert!(profile.link_request("https://evil.invalid/x").is_err());
     }
     let _ = vix_fhir::parse_token_response(text);
+    let _ = vix_fhir::parse_capability_statement(text);
+    let _ = vix_fhir::parse_smart_configuration(text);
 
     // Whatever command parses builds a request that stays under the profile's
     // base: ids and types are path-safe and parameters are percent-encoded.

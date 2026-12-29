@@ -687,12 +687,37 @@ mod net {
             .collect()
     }
 
+    /// Standard R4 `CapabilityStatement` allowing Patient CRUD + versioned
+    /// updates, used by T807 write tests that exercise pre-write discovery
+    /// (T1075).
+    const CAPABILITIES_R4: &str = r#"{
+        "resourceType": "CapabilityStatement",
+        "fhirVersion": "4.0.1",
+        "rest": [{
+            "mode": "server",
+            "resource": [{
+                "type": "Patient",
+                "versioning": "versioned-update",
+                "interaction": [
+                    {"code": "read"},
+                    {"code": "search-type"},
+                    {"code": "create"},
+                    {"code": "update"},
+                    {"code": "delete"}
+                ]
+            }]
+        }]
+    }"#;
+
     /// T807: a write shows its operation and destination and waits for a
     /// yes; `n` sends nothing, `y` sends it.
     #[test]
     fn a_write_names_its_destination_and_waits_for_yes() {
         let created = r#"{"resourceType":"Patient","id":"new1","meta":{"versionId":"1"}}"#;
-        let (base, server) = serve_writes(vec![answer("201 Created", Some("W/\"1\""), created)]);
+        let (base, server) = serve_writes(vec![
+            answer("200 OK", None, CAPABILITIES_R4),
+            answer("201 Created", Some("W/\"1\""), created),
+        ]);
         let dir = workspace(&base);
         let mut app = app_at(&dir);
         buffer_with(
@@ -703,15 +728,20 @@ mod net {
 
         app.run_action("tools.http_fhir_request");
         type_str(&mut app, "create Patient\n");
+        finish(&mut app);
         let confirm = app.confirm.as_ref().expect("a write asks first");
-        assert_eq!(
-            confirm.message,
-            t!(
-                "confirm.fhir_write",
-                operation = "create Patient",
-                destination = format!("{base}/fhir")
-            )
-            .to_string()
+        assert!(confirm.message.contains("4.0.1"), "{}", confirm.message);
+        assert!(
+            confirm.message.contains(
+                &t!(
+                    "confirm.fhir_write",
+                    operation = "create Patient",
+                    destination = format!("{base}/fhir")
+                )
+                .to_string()
+            ),
+            "{}",
+            confirm.message
         );
         assert!(!app.http_running(), "nothing is sent before the yes");
         let screen = draw_frame(&mut app, 160, 30);
@@ -721,8 +751,12 @@ mod net {
         assert!(!app.http_running());
         assert_eq!(app.status, t!("status.fhir_write_cancelled").to_string());
 
+        // Capabilities are cached in memory: the second write opens its
+        // confirmation immediately without another GET /metadata.
         app.run_action("tools.http_fhir_request");
         type_str(&mut app, "create Patient\n");
+        assert!(app.confirm.is_some());
+        assert!(!app.http_running());
         app.on_key(key('y'));
         assert!(app.http_running());
         assert_eq!(
@@ -745,11 +779,16 @@ mod net {
             .to_string()
         );
         let seen = server.join().unwrap();
-        assert_eq!(seen.len(), 1, "one write: {seen:?}");
+        assert_eq!(seen.len(), 2, "one metadata + one write: {seen:?}");
         assert!(
-            seen[0].starts_with("POST /fhir/Patient HTTP/1.1"),
+            seen[0].starts_with("GET /fhir/metadata HTTP/1.1"),
             "{}",
             seen[0]
+        );
+        assert!(
+            seen[1].starts_with("POST /fhir/Patient HTTP/1.1"),
+            "{}",
+            seen[1]
         );
     }
 
@@ -763,6 +802,7 @@ mod net {
         let oo = r#"{"resourceType":"OperationOutcome","issue":[{"severity":"error","code":"conflict","diagnostics":"version mismatch"}]}"#;
         let (base, server) = serve_writes(vec![
             answer("200 OK", Some("W/\"1\""), read),
+            answer("200 OK", None, CAPABILITIES_R4),
             answer("412 Precondition Failed", None, oo),
         ]);
         let dir = workspace(&base);
@@ -785,17 +825,20 @@ mod net {
         let edited_tab = app.editor.active;
         app.run_action("tools.http_fhir_request");
         type_str(&mut app, "update Patient/7\n");
-        assert_eq!(
-            app.confirm.as_ref().map(|c| c.message.clone()),
-            Some(
-                t!(
+        finish(&mut app);
+        let msg = app.confirm.as_ref().map(|c| c.message.clone()).unwrap();
+        assert!(msg.contains("4.0.1"), "{msg}");
+        assert!(
+            msg.contains(
+                &t!(
                     "confirm.fhir_write_version",
                     operation = "update Patient/7",
                     destination = format!("{base}/fhir"),
                     version = "W/\"1\""
                 )
                 .to_string()
-            )
+            ),
+            "{msg}"
         );
         app.on_key(key('y'));
         let logged = app.messages.items.len();
@@ -812,14 +855,19 @@ mod net {
         assert_eq!(app.editor.tabs[edited_tab].text(), edited, "edits intact");
         let seen = server.join().unwrap();
         assert!(
-            seen[1].starts_with("PUT /fhir/Patient/7 HTTP/1.1"),
+            seen[1].starts_with("GET /fhir/metadata HTTP/1.1"),
             "{}",
             seen[1]
         );
         assert!(
-            seen[1].to_ascii_lowercase().contains("if-match: w/\"1\""),
+            seen[2].starts_with("PUT /fhir/Patient/7 HTTP/1.1"),
             "{}",
-            seen[1]
+            seen[2]
+        );
+        assert!(
+            seen[2].to_ascii_lowercase().contains("if-match: w/\"1\""),
+            "{}",
+            seen[2]
         );
     }
 
@@ -843,6 +891,7 @@ mod net {
         );
         app.run_action("tools.http_fhir_request");
         type_str(&mut app, "update Patient/7\n");
+        finish(&mut app);
         let message = app.confirm.as_ref().unwrap().message.clone();
         assert!(message.contains("W/\"5\""), "{message}");
         app.on_key(esc());
@@ -850,6 +899,7 @@ mod net {
         buffer_with(&mut app, r#"{"resourceType":"Patient","id":"7"}"#, 0);
         app.run_action("tools.http_fhir_request");
         type_str(&mut app, "update Patient/7\n");
+        finish(&mut app);
         assert_eq!(
             app.confirm.as_ref().map(|c| c.message.clone()),
             Some(
@@ -874,13 +924,14 @@ mod net {
         let created = r#"{"resourceType":"Patient","id":"once"}"#;
         let mut slow = answer("201 Created", None, created);
         slow.delay = Duration::from_millis(600);
-        let (base, server) = serve_writes(vec![slow]);
+        let (base, server) = serve_writes(vec![answer("200 OK", None, CAPABILITIES_R4), slow]);
         let dir = workspace(&base);
         let mut app = app_at(&dir);
         buffer_with(&mut app, r#"{"resourceType":"Patient"}"#, 0);
 
         app.run_action("tools.http_fhir_request");
         type_str(&mut app, "create Patient\n");
+        finish(&mut app);
         app.on_key(key('y'));
         assert!(app.http_running());
 
@@ -900,7 +951,13 @@ mod net {
         assert_eq!(app.status, t!("status.fhir_done", status = 201).to_string());
         assert!(active_text(&app).contains("\"id\": \"once\""));
         let seen = server.join().unwrap();
-        assert_eq!(seen.len(), 1, "the server received one write: {seen:?}");
+        assert_eq!(
+            seen.len(),
+            2,
+            "the server received one metadata + one write: {seen:?}"
+        );
+        assert!(seen[0].starts_with("GET /fhir/metadata HTTP/1.1"));
+        assert!(seen[1].starts_with("POST /fhir/Patient HTTP/1.1"));
     }
 
     /// T807: a write that reached the server but got no reply is an unknown
@@ -911,6 +968,14 @@ mod net {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let base = format!("http://{}", listener.local_addr().unwrap());
         let server = std::thread::spawn(move || {
+            // Answer the pre-write metadata probe, then drop the DELETE.
+            let (mut meta, _) = listener.accept().unwrap();
+            let _ = read_request(&mut meta);
+            let _ = write!(
+                meta,
+                "HTTP/1.1 200 OK\r\nContent-Type: application/fhir+json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{CAPABILITIES_R4}",
+                CAPABILITIES_R4.len()
+            );
             let (mut stream, _) = listener.accept().unwrap();
             read_request(&mut stream)
         });
@@ -918,6 +983,7 @@ mod net {
         let mut app = app_at(&dir);
         app.run_action("tools.http_fhir_request");
         type_str(&mut app, "delete Patient/7\n");
+        finish(&mut app);
         app.on_key(key('y'));
         let logged = app.messages.items.len();
         finish(&mut app);
@@ -953,6 +1019,7 @@ mod net {
         .unwrap();
         app.run_action("tools.http_fhir_request");
         type_str(&mut app, "delete Patient/7\n");
+        finish(&mut app);
         app.on_key(key('y'));
         let logged = app.messages.items.len();
         finish(&mut app);
@@ -973,6 +1040,235 @@ mod net {
             app.status,
             t!("status.fhir_write_not_sent", operation = "delete Patient/7").to_string()
         );
+    }
+
+    // ---- T1075: CapabilityStatement and SMART discovery before writes ----
+
+    /// T1075: an authenticated profile reads `GET [base]/metadata` and
+    /// `GET [base]/.well-known/smart-configuration` once before writing,
+    /// displays the advertised FHIR version and auth methods, keeps them in
+    /// memory only (cleared by `tools.fhir_clear`), and re-fetches after clear.
+    #[test]
+    fn write_reads_and_caches_capabilities_and_smart_configuration_until_cleared() {
+        let marker = format!("CAP-T1075-{}", std::process::id());
+        let cap = format!(
+            r#"{{"resourceType":"CapabilityStatement","fhirVersion":"4.0.1","software":{{"name":"{marker}"}},"rest":[{{"mode":"server","security":{{"service":[{{"coding":[{{"code":"SMART-on-FHIR"}}]}}]}},"resource":[{{"type":"Patient","versioning":"versioned-update","interaction":[{{"code":"read"}},{{"code":"create"}},{{"code":"update"}},{{"code":"delete"}}]}}]}}]}}"#
+        );
+        let smart = r#"{"token_endpoint":"http://127.0.0.1/token","token_endpoint_auth_methods_supported":["client_secret_basic","private_key_jwt"]}"#;
+        let (base, server) = serve_writes(vec![
+            answer("200 OK", None, &cap),
+            answer("200 OK", None, smart),
+            answer("200 OK", None, &cap),
+            answer("200 OK", None, smart),
+        ]);
+        let dir = workspace(&base);
+        let state = dir.join("state");
+        fs::write(
+            dir.join(".vix/fhir.json"),
+            format!(
+                r#"{{"base_url":"{base}/fhir","auth":{{"type":"oauth_client_secret","token_url":"{base}/token","client_id_env":"FHIR_T1075_ID","client_secret_env":"FHIR_T1075_SECRET"}}}}"#
+            ),
+        )
+        .unwrap();
+        let mut app = isolated(&dir, &state)
+            .with_fhir_env(&[("FHIR_T1075_ID", "cid"), ("FHIR_T1075_SECRET", "csec")]);
+        buffer_with(&mut app, r#"{"resourceType":"Patient"}"#, 0);
+
+        // First write fetches metadata + SMART discovery.
+        let logged = app.messages.items.len();
+        app.run_action("tools.http_fhir_request");
+        type_str(&mut app, "create Patient\n");
+        finish(&mut app);
+        let msg = app.confirm.as_ref().expect("confirm opens").message.clone();
+        assert!(msg.contains("4.0.1"), "{msg}");
+        assert!(
+            msg.contains("client_secret_basic, private_key_jwt"),
+            "{msg}"
+        );
+        assert!(app.status.contains("4.0.1"), "{}", app.status);
+        assert!(
+            app.status.contains("client_secret_basic, private_key_jwt"),
+            "{}",
+            app.status
+        );
+        assert!(
+            errors_now(&app, logged).is_empty(),
+            "matching server emits no warnings: {:?}",
+            errors_now(&app, logged)
+        );
+        app.on_key(key('n'));
+
+        // Second write uses the cached entry with zero extra discovery requests.
+        app.run_action("tools.http_fhir_request");
+        type_str(&mut app, "create Patient\n");
+        assert!(app.confirm.is_some());
+        assert!(!app.http_running());
+        app.on_key(key('n'));
+
+        // Memory only: nothing from capabilities is persisted to disk.
+        app.poll_hot_exit();
+        app.on_exit();
+        assert_eq!(files_holding(&dir, &marker), Vec::<PathBuf>::new());
+
+        // `tools.fhir_clear` clears the cache, so the next write re-fetches.
+        app.run_action("tools.fhir_clear");
+        app.run_action("tools.http_fhir_request");
+        type_str(&mut app, "create Patient\n");
+        finish(&mut app);
+        assert!(app.confirm.is_some());
+        app.on_key(key('n'));
+
+        let seen = server.join().unwrap();
+        assert_eq!(seen.len(), 4, "{seen:?}");
+        assert!(seen[0].starts_with("GET /fhir/metadata HTTP/1.1"));
+        assert!(seen[1].starts_with("GET /fhir/.well-known/smart-configuration HTTP/1.1"));
+        assert!(seen[2].starts_with("GET /fhir/metadata HTTP/1.1"));
+        assert!(seen[3].starts_with("GET /fhir/.well-known/smart-configuration HTTP/1.1"));
+    }
+
+    /// T1075: warn before sending an unsupported write interaction, an
+    /// `If-Match` update on a resource whose `versioning` is not
+    /// `versioned-update`, or `oauth_client_secret` against a server that
+    /// advertises only `private_key_jwt`.
+    #[test]
+    fn write_warns_before_sending_unsupported_interaction_or_if_match_update() {
+        let cap = r#"{
+            "resourceType": "CapabilityStatement",
+            "fhirVersion": "4.0.1",
+            "rest": [{
+                "mode": "server",
+                "security": {"service": [{"coding": [{"code": "SMART-on-FHIR"}]}]},
+                "resource": [{
+                    "type": "Patient",
+                    "versioning": "no-version",
+                    "interaction": [{"code": "read"}, {"code": "update"}]
+                }]
+            }]
+        }"#;
+        let smart = r#"{"token_endpoint":"http://127.0.0.1/token","token_endpoint_auth_methods_supported":["private_key_jwt"]}"#;
+        let (base, server) = serve_writes(vec![
+            answer("200 OK", None, cap),
+            answer("200 OK", None, smart),
+        ]);
+        let dir = workspace(&base);
+        fs::write(
+            dir.join(".vix/fhir.json"),
+            format!(
+                r#"{{"base_url":"{base}/fhir","auth":{{"type":"oauth_client_secret","token_url":"{base}/token","client_id_env":"FHIR_T1075_ID","client_secret_env":"FHIR_T1075_SECRET"}}}}"#
+            ),
+        )
+        .unwrap();
+        let mut app =
+            app_at(&dir).with_fhir_env(&[("FHIR_T1075_ID", "cid"), ("FHIR_T1075_SECRET", "csec")]);
+
+        // Unsupported interaction (`delete`) + incompatible auth (`private_key_jwt`).
+        let logged = app.messages.items.len();
+        app.run_action("tools.http_fhir_request");
+        type_str(&mut app, "delete Patient/7\n");
+        finish(&mut app);
+        let msg = app.confirm.as_ref().expect("confirm opens").message.clone();
+        let warn_delete = t!(
+            "msg.fhir_warn_unsupported_interaction",
+            interaction = "delete",
+            resource_type = "Patient"
+        )
+        .to_string();
+        let warn_auth = t!(
+            "msg.fhir_warn_unsupported_auth",
+            configured = "client_secret_basic",
+            advertised = "private_key_jwt"
+        )
+        .to_string();
+        assert!(msg.contains(&warn_delete), "{msg}");
+        assert!(msg.contains(&warn_auth), "{msg}");
+        assert_eq!(app.status, warn_delete);
+        let warns = errors_now(&app, logged);
+        assert!(warns.contains(&warn_delete), "{warns:?}");
+        assert!(warns.contains(&warn_auth), "{warns:?}");
+        app.on_key(key('n'));
+
+        // `If-Match` update on `versioning: no-version` (reuses cache).
+        buffer_with(
+            &mut app,
+            r#"{"resourceType":"Patient","id":"7","meta":{"versionId":"3"}}"#,
+            0,
+        );
+        let logged = app.messages.items.len();
+        app.run_action("tools.http_fhir_request");
+        type_str(&mut app, "update Patient/7\n");
+        let msg = app.confirm.as_ref().expect("confirm opens").message.clone();
+        let warn_if_match = t!(
+            "msg.fhir_warn_if_match_policy",
+            resource_type = "Patient",
+            policy = "no-version"
+        )
+        .to_string();
+        assert!(msg.contains(&warn_if_match), "{msg}");
+        assert_eq!(app.status, warn_if_match);
+        assert!(errors_now(&app, logged).contains(&warn_if_match));
+        app.on_key(key('n'));
+
+        // Only discovery requests hit the server; zero writes sent.
+        let seen = server.join().unwrap();
+        assert_eq!(seen.len(), 2, "{seen:?}");
+    }
+
+    /// T1075: missing (404) or malformed `CapabilityStatement` / SMART
+    /// configuration warns clearly before sending while still letting the user
+    /// cancel or proceed.
+    #[test]
+    fn write_warns_when_capability_document_is_missing_or_malformed() {
+        let (base, server) = serve_writes(vec![
+            answer("404 Not Found", None, "{}"),
+            answer("200 OK", None, "not-json"),
+            answer("200 OK", None, r#"{"resourceType":"Patient","id":"1"}"#),
+            answer("200 OK", None, r#"{"error":"bad"}"#),
+        ]);
+        let dir = workspace(&base);
+        fs::write(
+            dir.join(".vix/fhir.json"),
+            format!(
+                r#"{{"base_url":"{base}/fhir","auth":{{"type":"bearer","token_env":"FHIR_T1075_TOKEN"}}}}"#
+            ),
+        )
+        .unwrap();
+        let mut app = app_at(&dir).with_fhir_env(&[("FHIR_T1075_TOKEN", "tok")]);
+        buffer_with(&mut app, r#"{"resourceType":"Patient"}"#, 0);
+
+        // Missing CapabilityStatement (404) + malformed SMART JSON.
+        let logged = app.messages.items.len();
+        app.run_action("tools.http_fhir_request");
+        type_str(&mut app, "create Patient\n");
+        finish(&mut app);
+        let msg = app.confirm.as_ref().expect("confirm opens").message.clone();
+        let warn_missing = t!("msg.fhir_warn_capability_missing", status = 404).to_string();
+        let warn_smart = t!("msg.fhir_warn_smart_malformed").to_string();
+        assert!(msg.contains(&warn_missing), "{msg}");
+        assert!(msg.contains(&warn_smart), "{msg}");
+        assert_eq!(app.status, warn_missing);
+        let warns = errors_now(&app, logged);
+        assert!(warns.contains(&warn_missing), "{warns:?}");
+        assert!(warns.contains(&warn_smart), "{warns:?}");
+        app.on_key(key('n'));
+
+        // Clear and test malformed CapabilityStatement + malformed SMART shape.
+        app.run_action("tools.fhir_clear");
+        let logged = app.messages.items.len();
+        app.run_action("tools.http_fhir_request");
+        type_str(&mut app, "create Patient\n");
+        finish(&mut app);
+        let msg = app.confirm.as_ref().expect("confirm opens").message.clone();
+        let warn_cap = t!("msg.fhir_warn_capability_malformed").to_string();
+        assert!(msg.contains(&warn_cap), "{msg}");
+        assert!(msg.contains(&warn_smart), "{msg}");
+        assert_eq!(app.status, warn_cap);
+        let warns = errors_now(&app, logged);
+        assert!(warns.contains(&warn_cap), "{warns:?}");
+        assert!(warns.contains(&warn_smart), "{warns:?}");
+        app.on_key(key('n'));
+
+        let seen = server.join().unwrap();
+        assert_eq!(seen.len(), 4, "{seen:?}");
     }
 
     /// T807: a body that does not match the command is rejected locally,

@@ -399,7 +399,7 @@ impl App {
     /// Whether an HTTP request is in flight (keeps the event loop polling fast).
     #[must_use]
     pub fn http_running(&self) -> bool {
-        self.http_rx.is_some() || self.fhir_rx.is_some()
+        self.http_rx.is_some() || self.fhir_rx.is_some() || self.fhir_probing()
     }
 
     /// Drain a finished HTTP response into a new tab. Called each event-loop
