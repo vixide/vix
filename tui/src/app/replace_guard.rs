@@ -58,6 +58,8 @@ pub(crate) enum ReviewOrigin {
     EditedResults,
     /// Links to notes being renamed or moved (T1044, `note_links.rs`).
     Links(super::note_links::LinkMoves),
+    /// Bare `[[Title]]` Org node links repaired to `[[id:…][Title]]` (T1105).
+    OrgLinks,
 }
 
 /// One planned target and the version of it the user saw.
@@ -251,6 +253,7 @@ impl App {
                 self.plan_structural_workspace(&pattern, &template, Some(conflicted))
             }
             ReviewOrigin::EditedResults => self.plan_wgrep_confirm(Some(conflicted)),
+            ReviewOrigin::OrgLinks => self.node_fix_title_links(),
             ReviewOrigin::Links(_) => false,
         };
         if opened {

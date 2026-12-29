@@ -54,10 +54,16 @@ impl App {
             });
         } else {
             let name = target.trim_start_matches('*').trim().to_lowercase();
-            let hit = crate::org::headlines(&text)
-                .into_iter()
-                .find(|(_, _, title)| title.to_lowercase().contains(&name))
-                .map(|(l, _, _)| l);
+            let headlines = crate::org::headlines(&text);
+            let hit = headlines
+                .iter()
+                .find(|(_, _, title)| title.trim().to_lowercase() == name)
+                .or_else(|| {
+                    headlines
+                        .iter()
+                        .find(|(_, _, title)| title.to_lowercase().contains(&name))
+                })
+                .map(|(l, _, _)| *l);
             if let Some(l) = hit {
                 if let Some(tab) = self.editor.active_tab_mut() {
                     tab.editor.set_cursor_line(l);

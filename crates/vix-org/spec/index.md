@@ -686,7 +686,7 @@ row in the same commit.
 | Babel | Partial | Edit a block in its own tab; evaluation in a Jupyter kernel (the opt-in `jupyter` build) with Org's `#+RESULTS:` forms; no other languages' backends, no tangling, no noweb. `org::org_edit_src_round_trips_a_block_body`, `jupyter::org_results_insert_replace_append_and_silent`, `jupyter::org_eval_never_refuses_and_query_always_asks` |
 | Export | Partial | Markdown, HTML, LaTeX and iCalendar into a new tab ([Export mapping](#export-mapping-pragmatic)); no `#+OPTIONS:`, no ODT or PDF, no publishing. `tui/src/app/org/tests.rs::exports_open_a_new_tab_with_the_converted_text`, `org::org_menu_edits_headlines_and_exports` |
 | Search and sparse trees | Partial | A sparse tree of `TODO`s, of a text match or of a tag query (own tags, not inherited); no sparse tree by property or regular expression. `tui/src/app/org/tests.rs::sparse_trees_fold_and_prompt`, `tui/src/app/org/sparse_tags.rs::a_tag_query_folds_the_rest_of_the_buffer` |
-| Roam | Partial | Nodes, `id:` links, backlinks, dailies, tags, aliases, refs, a graph and org-node's subtree nodes, by rescanning the files; no database, no node capture templates. `crates/vix-roam/src/lib.rs::backlinks_separate_linked_and_unlinked`, `crates/vix-roam/src/lib.rs::nodeify_adds_id_drawer`, `org::org_node_nodeify_extract_and_dead_links` |
+| Roam | Partial | Nodes, `id:` links, backlinks, dailies, tags, aliases, refs, a graph and org-node's subtree nodes, by rescanning the files; no database, no node capture templates. `crates/vix-roam/src/tests.rs::backlinks_separate_linked_and_unlinked`, `crates/vix-roam/src/tests.rs::nodeify_adds_id_drawer`, `org::org_node_nodeify_extract_and_dead_links` |
 
 ## Writing statistics (T1017)
 

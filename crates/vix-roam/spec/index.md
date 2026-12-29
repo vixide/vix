@@ -20,6 +20,17 @@ filesystem.
 - [live-backlinks](live-backlinks/index.md)
 - [wiki-link-completion](wiki-link-completion/index.md)
 
+## Org node links and repair (T1105)
+
+`vix_roam::org_links` indexes `.org` nodes (both `:ID:`-bearing Roam nodes and
+plain `.org` files by `#+title:` or file stem) for `[[` completion and link
+repair. Completion writes `[[id:<id>][Title]]` when the target has an `:ID:`
+and `[[file:<relative-path>][Title]]` otherwise; `dead_links` also reports
+bare `[[Title]]` links that match a node and no headline of their own file,
+and **Org → Roam → Fix Bare Title Links…** (`node.fix_links`) rewrites them
+through the Replace in Files preview so they can be reviewed and reverted as
+one change. See [wiki-link-completion](wiki-link-completion/index.md).
+
 ## Markdown links
 
 `vix_roam::markdown_links` (T1044) is the pure core for Markdown notes'

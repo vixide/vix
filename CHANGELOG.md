@@ -6,6 +6,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Fixed: Org `[[` wiki-link completion now writes `[[id:…][Title]]` (or `[[file:…][Title]]` when the target node has no `:ID:`) without doubling auto-paired `]]` brackets, disambiguates nodes with duplicate titles by path, and prefers exact headline matches when following internal links. **Org → Roam → List Dead Links** also flags bare `[[Title]]` links that name another node, and **Org → Roam → Fix Bare Title Links…** (`node.fix_links`) rewrites them through the Replace in Files preview so they can be reviewed and reverted as one change (T1105).
 - Fixed: AI edits check the original buffer before review and application. Failed HTTP requests and explicitly incomplete replies leave the buffer alone. Unchanged proposals keep their status message (T1117).
 - Fixed: HTTP chat sends the latest question as user input and keeps earlier turns in order (T1117).
 - Fixed: settings transfer failures return exit status 1 and report in the selected language. Diagnostics check the dictionary for the active locale. The `--diff` help now describes both editable panes (T1117).

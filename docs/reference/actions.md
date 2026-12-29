@@ -524,6 +524,7 @@ A handful of ids are dynamically suffixed (`view.theme:Dark`, `script:my_script`
 | `next_tab` | Next Tab | Catalog |
 | `node.dead_links` | List Dead Links | Menu |
 | `node.extract_subtree` | Extract Subtree to Node | Menu |
+| `node.fix_links` | Fix Bare Title Links… | Menu |
 | `node.insert_transclusion` | Insert Transclusion… | Menu |
 | `node.nodeify` | Nodeify Entry | Menu |
 | `node.rename_by_title` | Rename File by Title | Menu |
@@ -1079,4 +1080,4 @@ A handful of ids are dynamically suffixed (`view.theme:Dark`, `script:my_script`
 | `workspace.open` | Open Workspace from File… | Menu |
 | `workspace.save` | Save Workspace into File… | Menu |
 
-**1072 actions.**
+**1073 actions.**
