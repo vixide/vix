@@ -15,7 +15,7 @@ use crate::{FhirError, Secret};
 /// How to authenticate. Secrets are *named* (by environment variable), never
 /// written in the file; a literal `token` / `client_secret` key is rejected as
 /// an unknown field.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Auth {
     /// No `Authorization` header (open servers, local test servers).
@@ -61,7 +61,7 @@ struct Raw {
 }
 
 /// A FHIR server profile: where it is and how to authenticate.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Profile {
     /// The server's base URL, without a trailing slash.
     pub base_url: String,
@@ -149,6 +149,32 @@ impl Profile {
             base_url,
             auth: raw.auth,
         })
+    }
+
+    /// Check that every environment variable required by [`Self::auth`] is
+    /// allowed and set in `env`, without building a token request or reading
+    /// the network (T1075).
+    ///
+    /// # Errors
+    /// [`FhirError::EnvNotAllowed`] or [`FhirError::EnvMissing`] when a
+    /// required credential variable is forbidden or unset.
+    pub fn validate_env(&self, env: &dyn Fn(&str) -> Option<String>) -> Result<(), FhirError> {
+        match &self.auth {
+            Auth::None => Ok(()),
+            Auth::Bearer { token_env } => {
+                let _ = read_env(token_env, env)?;
+                Ok(())
+            }
+            Auth::SmartBackend {
+                client_id_env,
+                client_secret_env,
+                ..
+            } => {
+                let _ = read_env(client_id_env, env)?;
+                let _ = read_env(client_secret_env, env)?;
+                Ok(())
+            }
+        }
     }
 
     /// The bearer token for [`Auth::Bearer`], read from the environment.
@@ -399,6 +425,34 @@ mod tests {
             Err(FhirError::BadTokenResponse)
         );
         assert_eq!(parse_token_response("x"), Err(FhirError::BadTokenResponse));
+    }
+
+    #[test]
+    fn validate_env_checks_required_variables() {
+        let open = Profile::parse(r#"{"base_url":"https://e.com/fhir"}"#).unwrap();
+        assert_eq!(open.validate_env(&env), Ok(()));
+
+        let bearer = Profile::parse(
+            r#"{"base_url":"https://e.com/fhir","auth":{"type":"bearer","token_env":"FHIR_TOKEN"}}"#,
+        )
+        .unwrap();
+        assert_eq!(bearer.validate_env(&env), Ok(()));
+        assert_eq!(
+            bearer.validate_env(&|_| None),
+            Err(FhirError::EnvMissing("FHIR_TOKEN".into()))
+        );
+
+        let oauth = Profile::parse(
+            r#"{"base_url":"https://e.com/fhir","auth":{"type":"oauth_client_secret",
+            "token_url":"https://auth.e.com/token","client_id_env":"FHIR_ID",
+            "client_secret_env":"FHIR_SECRET"}}"#,
+        )
+        .unwrap();
+        assert_eq!(oauth.validate_env(&env), Ok(()));
+        assert_eq!(
+            oauth.validate_env(&|n| (n == "FHIR_ID").then(|| "cid".into())),
+            Err(FhirError::EnvMissing("FHIR_SECRET".into()))
+        );
     }
 
     #[test]

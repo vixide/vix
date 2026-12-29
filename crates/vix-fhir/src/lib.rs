@@ -44,6 +44,7 @@
 )]
 
 mod bundle;
+mod capabilities;
 mod outcome;
 mod panel;
 mod profile;
@@ -57,6 +58,11 @@ pub mod net;
 
 pub use bundle::{
     Bundle, Entry, EntryContext, Identifier, PersonName, parse_bundle, parse_bundle_lazy,
+};
+pub use capabilities::{
+    CapabilityDoc, CapabilityStatement, CapabilityWarning, DiscoveredCapabilities,
+    ResourceCapability, SmartConfiguration, SmartDoc, parse_capability_statement,
+    parse_smart_configuration,
 };
 pub use outcome::{Issue, OperationOutcome, parse_operation_outcome};
 pub use panel::BundlePanel;
@@ -161,6 +167,10 @@ pub enum FhirError {
     NotBundle,
     /// The text is a FHIR resource but not an `OperationOutcome`.
     NotOperationOutcome,
+    /// The text is a FHIR resource but not a `CapabilityStatement` (T1075).
+    NotCapabilityStatement,
+    /// The text is JSON but not a valid SMART configuration document (T1075).
+    BadSmartConfiguration,
     /// A paging link points at a different origin than the profile's server;
     /// following it would send the credential to a third party.
     ForeignLink,
@@ -207,6 +217,8 @@ impl std::fmt::Display for FhirError {
             Self::NotFhir => f.write_str("not a FHIR resource (no resourceType)"),
             Self::NotBundle => f.write_str("not a FHIR Bundle"),
             Self::NotOperationOutcome => f.write_str("not a FHIR OperationOutcome"),
+            Self::NotCapabilityStatement => f.write_str("not a FHIR CapabilityStatement"),
+            Self::BadSmartConfiguration => f.write_str("not a valid SMART configuration document"),
             Self::ForeignLink => f.write_str("paging link points at a different server"),
             Self::BadTokenResponse => f.write_str("the token endpoint returned no access_token"),
             Self::Transport => f.write_str("the server could not be reached; nothing was sent"),
@@ -294,6 +306,8 @@ mod tests {
             FhirError::NotFhir,
             FhirError::NotBundle,
             FhirError::NotOperationOutcome,
+            FhirError::NotCapabilityStatement,
+            FhirError::BadSmartConfiguration,
             FhirError::ForeignLink,
             FhirError::BadTokenResponse,
             FhirError::Transport,

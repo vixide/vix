@@ -78,10 +78,22 @@ validated, and a create/update body must be a JSON object whose `resourceType`
 matches the line (and, for update, whose `id` matches the URL) before anything
 is sent.
 
-**Writes ask first.** `create`, `update` and `delete` show the operation and
-the server's base URL and wait for `y` (`n` or Esc sends nothing), for example
-`Send update Patient/7 to https://fhir.example.com/r4, applied only if it is
-still at version W/"3"? (y: send, n: cancel)`.
+**Writes ask first.** `create`, `update` and `delete` first fetch and cache
+`GET [base]/metadata` (and `GET [base]/.well-known/smart-configuration` when
+the profile is authenticated) in memory for the current server profile, then
+show the advertised FHIR version, auth methods, any compatibility warnings,
+the operation, and the server's base URL, waiting for `y` (`n` or Esc sends
+nothing), for example `Server advertises FHIR 4.0.1 (auth: client_secret_basic,
+private_key_jwt). Send update Patient/7 to https://fhir.example.com/r4, applied
+only if it is still at version W/"3"? (y: send, n: cancel)`. Running
+`capabilities` (or `metadata`) explicitly also populates the cache.
+
+Vix warns in the confirmation, on the status line, and in Messages before
+sending if the interaction is not advertised for that resource type, if an
+`If-Match` update targets a resource whose `versioning` is not
+`versioned-update`, if an `oauth_client_secret` profile talks to a server
+whose `token_endpoint_auth_methods_supported` excludes `client_secret_basic`,
+or if the capability / SMART discovery document is missing or malformed.
 
 **Version-aware updates.** Vix keeps the `ETag` a server sends with a resource
 (shown on the status line as `version W/"3"`) and sends it back as `If-Match`
@@ -187,10 +199,11 @@ ordinary file. **Edit → Copy** and **Cut** are the other deliberate export:
 they put the selection on the system clipboard, where your system's clipboard
 history may keep it.
 
-**Tools → Clear Last FHIR Bundle** forgets the last response, its Bundle rows
-and the versions seen; open result tabs stay until you close them. Vix does
-the same on its own when you open another workspace, or send a request to a
-different server than the last one (Messages says so).
+**Tools → Clear Last FHIR Bundle** forgets the last response, its Bundle rows,
+cached capability and SMART discovery documents, and the versions seen; open
+result tabs stay until you close them. Vix does the same on its own when you
+open another workspace, or send a request to a different server than the last
+one (Messages says so).
 
 ## See also
 

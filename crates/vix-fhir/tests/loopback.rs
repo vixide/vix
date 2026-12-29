@@ -9,8 +9,8 @@
 use std::io::{Read, Write};
 use std::net::TcpListener;
 
-use vix_fhir::net::{BodyState, execute, execute_capped, fetch_token};
-use vix_fhir::{Profile, Spec, parse_bundle};
+use vix_fhir::net::{BodyState, discover_capabilities, execute, execute_capped, fetch_token};
+use vix_fhir::{CapabilityDoc, Profile, SmartDoc, Spec, parse_bundle};
 
 /// Read one full HTTP request (headers, then `Content-Length` body bytes).
 fn read_request(stream: &mut std::net::TcpStream) -> String {
@@ -331,4 +331,70 @@ fn a_silent_server_past_the_read_timeout_is_an_unknown_outcome() {
     done_tx.send(()).unwrap();
     assert_eq!(err, vix_fhir::FhirError::OutcomeUnknown);
     assert!(server.join().unwrap().starts_with("POST /Patient"));
+}
+
+#[test]
+fn discover_capabilities_reads_open_and_authenticated_servers() {
+    let cap = r#"{"resourceType":"CapabilityStatement","fhirVersion":"4.0.1","rest":[{"mode":"server","security":{"service":[{"coding":[{"code":"SMART-on-FHIR"}]}]},"resource":[{"type":"Patient","versioning":"versioned-update","interaction":[{"code":"read"},{"code":"create"}]}]}]}"#;
+    let smart = r#"{"token_endpoint":"http://127.0.0.1/token","token_endpoint_auth_methods_supported":["client_secret_basic","private_key_jwt"]}"#;
+
+    // Open profile fetches /metadata only (no SMART request).
+    let (base, server) = serve(vec![("200 OK", cap.to_string())]);
+    let open = Profile::parse(&format!(r#"{{"base_url":"{base}/fhir"}}"#)).unwrap();
+    let disc = discover_capabilities(&open, &no_env);
+    assert!(matches!(disc.capability, CapabilityDoc::Loaded(_)));
+    assert_eq!(disc.smart, SmartDoc::Skipped);
+    assert_eq!(disc.fhir_version(), Some("4.0.1"));
+    let seen = server.join().unwrap();
+    assert_eq!(seen.len(), 1);
+    assert!(seen[0].starts_with("GET /fhir/metadata HTTP/1.1"));
+
+    // Authenticated profile retries /metadata on 401 with bearer, then reads SMART config.
+    let (base, server) = serve(vec![
+        ("401 Unauthorized", "{}".to_string()),
+        ("200 OK", cap.to_string()),
+        ("200 OK", smart.to_string()),
+    ]);
+    let bearer = Profile::parse(&format!(
+        r#"{{"base_url":"{base}/fhir","auth":{{"type":"bearer","token_env":"FHIR_TOKEN"}}}}"#
+    ))
+    .unwrap();
+    let env = |n: &str| (n == "FHIR_TOKEN").then(|| "tok".to_string());
+    let disc = discover_capabilities(&bearer, &env);
+    assert!(matches!(disc.capability, CapabilityDoc::Loaded(_)));
+    assert!(matches!(disc.smart, SmartDoc::Loaded(_)));
+    assert_eq!(
+        disc.advertised_auth_methods().as_deref(),
+        Some("client_secret_basic, private_key_jwt")
+    );
+    let seen = server.join().unwrap();
+    assert_eq!(seen.len(), 3);
+    assert!(seen[0].starts_with("GET /fhir/metadata HTTP/1.1"));
+    assert!(seen[1].contains("Bearer tok"));
+    assert!(seen[2].starts_with("GET /fhir/.well-known/smart-configuration HTTP/1.1"));
+
+    // Missing (404) and malformed documents are distinct non-fatal states.
+    let (base, server) = serve(vec![
+        ("404 Not Found", "{}".to_string()),
+        ("200 OK", "not-json".to_string()),
+    ]);
+    let bearer = Profile::parse(&format!(
+        r#"{{"base_url":"{base}/fhir","auth":{{"type":"bearer","token_env":"FHIR_TOKEN"}}}}"#
+    ))
+    .unwrap();
+    let disc = discover_capabilities(&bearer, &env);
+    assert_eq!(disc.capability, CapabilityDoc::Missing { status: 404 });
+    assert_eq!(disc.smart, SmartDoc::Malformed);
+    server.join().unwrap();
+
+    // Non-CapabilityStatement 200 OK is malformed.
+    let (base, server) = serve(vec![(
+        "200 OK",
+        r#"{"resourceType":"Patient","id":"1"}"#.to_string(),
+    )]);
+    let open = Profile::parse(&format!(r#"{{"base_url":"{base}/fhir"}}"#)).unwrap();
+    let disc = discover_capabilities(&open, &no_env);
+    assert_eq!(disc.capability, CapabilityDoc::Malformed);
+    assert_eq!(disc.smart, SmartDoc::Skipped);
+    server.join().unwrap();
 }

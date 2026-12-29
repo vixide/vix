@@ -22,12 +22,15 @@ use vix_input::{KeyCode, KeyEvent};
 
 use crate::fhir::net::BodyState;
 use crate::fhir::{
-    BuiltRequest, Content, FhirError, Interaction, MAX_REPLY_BYTES, OperationOutcome, Profile,
-    Spec, body_version, classify, etag, is_version_conflict, net, parse_bundle_lazy,
-    parse_operation_outcome, pretty,
+    BuiltRequest, Content, DiscoveredCapabilities, FhirError, Interaction, MAX_REPLY_BYTES,
+    OperationOutcome, Profile, Spec, body_version, classify, etag, is_version_conflict, net,
+    parse_bundle_lazy, parse_operation_outcome, pretty,
 };
 
-use super::{App, Confirm, ConfirmKind, Focus};
+use super::{App, ConfirmKind, Focus};
+
+#[path = "fhir_capabilities.rs"]
+mod capabilities;
 
 /// What one FHIR exchange is (T807): the interaction, what it addresses and
 /// where it goes, so the confirmation, the busy message and the result can
@@ -53,6 +56,13 @@ impl Exchange {
         } else {
             format!("{word} {}", self.target)
         }
+    }
+
+    /// The resource type segment of [`Self::target`] (without `/id`).
+    fn resource_type(&self) -> &str {
+        self.target
+            .split_once('/')
+            .map_or(self.target.as_str(), |(t, _)| t)
     }
 }
 
@@ -80,12 +90,25 @@ pub(crate) struct FhirNet {
     inflight: Option<(Exchange, std::time::Instant)>,
     /// A write built and waiting for the user's yes.
     pending_write: Option<(Profile, BuiltRequest, Exchange)>,
+    /// A write waiting for its pre-write capability/SMART discovery probe
+    /// (T1075).
+    pending_probe: Option<(Profile, BuiltRequest, Exchange)>,
+    /// Receiver for an in-flight capability/SMART discovery probe (T1075).
+    probe_rx: Option<std::sync::mpsc::Receiver<DiscoveredCapabilities>>,
+    /// Cached `CapabilityStatement` and SMART configuration per profile, in
+    /// memory only (T1075).
+    capabilities: std::collections::HashMap<Profile, DiscoveredCapabilities>,
     /// The last version (`ETag`) seen per `Type/id`, in memory only: sent as
     /// `If-Match` on an update whose body names no `meta.versionId`.
     versions: std::collections::HashMap<String, String>,
     /// The base URL the last request went to (T805): a request to another
     /// server is a change of context, and clears what the last one left.
     last_destination: Option<String>,
+    /// The profile used by the last request (for explicit `capabilities`
+    /// cache updates, T1075).
+    last_profile: Option<Profile>,
+    /// Optional environment variable overrides for hermetic tests (T1075).
+    env_overrides: Option<std::sync::Arc<std::collections::HashMap<String, String>>>,
 }
 
 /// The process environment, for the profile's `*_env` secret references.
@@ -155,7 +178,13 @@ impl App {
         let Some(profile) = self.fhir_profile() else {
             return;
         };
+        let env_fn = self.fhir_env_fn();
+        if let Err(e) = profile.validate_env(&env_fn) {
+            self.fhir_not_sent(&e);
+            return;
+        }
         self.fhir_note_destination(&profile.base_url);
+        self.fhir_net.last_profile = Some(profile.clone());
         let mut built = match spec.build(&profile) {
             Ok(built) => built,
             Err(e) => {
@@ -175,7 +204,7 @@ impl App {
             if_match: built.if_match().map(String::from),
         };
         if spec.interaction.is_write() {
-            self.fhir_confirm_write(profile, built, exchange);
+            self.fhir_prepare_write(profile, built, exchange);
         } else {
             self.fhir_spawn(profile, built, false, exchange);
         }
@@ -203,7 +232,13 @@ impl App {
     /// its yes (whose body came from a buffer).
     pub(super) fn fhir_net_forget(&mut self) {
         self.fhir_net.versions.clear();
+        self.fhir_net.capabilities.clear();
         self.fhir_net.last_destination = None;
+        self.fhir_net.last_profile = None;
+        if self.fhir_net.probe_rx.take().is_some() && self.fhir_rx.is_none() {
+            self.fhir_net.inflight = None;
+        }
+        self.fhir_net.pending_probe = None;
         if self.fhir_net.pending_write.take().is_some()
             && self.confirm.as_ref().map(|c| c.kind) == Some(ConfirmKind::FhirWrite)
         {
@@ -223,33 +258,9 @@ impl App {
 
     /// Show a write's operation and destination (and the version an update
     /// is conditional on) and wait for a yes before sending it (T807).
+    #[cfg(test)]
     fn fhir_confirm_write(&mut self, profile: Profile, built: BuiltRequest, exchange: Exchange) {
-        let operation = exchange.operation();
-        let destination = exchange.destination.clone();
-        let message = match (&exchange.if_match, exchange.interaction) {
-            (Some(version), _) => t!(
-                "confirm.fhir_write_version",
-                operation = operation,
-                destination = destination,
-                version = version
-            ),
-            (None, Interaction::Update) => t!(
-                "confirm.fhir_write_unversioned",
-                operation = operation,
-                destination = destination
-            ),
-            (None, _) => t!(
-                "confirm.fhir_write",
-                operation = operation,
-                destination = destination
-            ),
-        };
-        self.confirm = Some(Confirm {
-            message: message.to_string(),
-            paths: Vec::new(),
-            kind: ConfirmKind::FhirWrite,
-        });
-        self.fhir_net.pending_write = Some((profile, built, exchange));
+        self.fhir_open_write_confirm(profile, built, exchange, None);
     }
 
     /// Keys for the write confirmation (T807): `y` sends, `n`/Esc cancels
@@ -280,7 +291,7 @@ impl App {
     /// sent: replacing the receiver would hide a completed write and invite
     /// the user to repeat it.
     fn fhir_busy(&mut self) -> bool {
-        if self.fhir_rx.is_none() {
+        if self.fhir_rx.is_none() && !self.fhir_probing() {
             return false;
         }
         self.status = match &self.fhir_net.inflight {
@@ -342,18 +353,17 @@ impl App {
         )
         .to_string();
         self.fhir_net.inflight = Some((exchange.clone(), std::time::Instant::now()));
+        let env_fn = self.fhir_env_fn();
         let (tx, rx) = std::sync::mpsc::channel();
         std::thread::spawn(move || {
             let result =
-                net::execute_capped(&profile, &built, &process_env, MAX_REPLY_BYTES).map(|r| {
-                    Reply {
-                        status: r.response.status,
-                        etag: etag(&r.response.headers),
-                        body: r.response.body,
-                        paging,
-                        state: r.state,
-                        exchange: Some(exchange),
-                    }
+                net::execute_capped(&profile, &built, &env_fn, MAX_REPLY_BYTES).map(|r| Reply {
+                    status: r.response.status,
+                    etag: etag(&r.response.headers),
+                    body: r.response.body,
+                    paging,
+                    state: r.state,
+                    exchange: Some(exchange),
                 });
             let _ = tx.send(result);
         });
@@ -362,6 +372,9 @@ impl App {
 
     /// Drain a finished FHIR exchange. Called from `poll_http` each iteration.
     pub(super) fn poll_fhir(&mut self) {
+        if self.poll_fhir_probe() {
+            return;
+        }
         let result = {
             let Some(rx) = self.fhir_rx.as_ref() else {
                 return;
@@ -492,6 +505,7 @@ impl App {
     fn fhir_show(&mut self, reply: Reply) {
         self.focus = Focus::Editor;
         self.fhir_note_version(&reply);
+        self.fhir_note_capabilities_reply(&reply);
         let conflict = reply
             .exchange
             .clone()

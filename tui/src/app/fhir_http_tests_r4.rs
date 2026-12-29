@@ -633,13 +633,29 @@ fn clear_last_bundle_forgets_the_result_but_keeps_open_tabs() {
     a.fhir_show(reply(200, BUNDLE, false));
     a.run_action("tools.http_fhir_bundle");
     a.fhir_net.last_destination = Some("https://example.org/fhir".to_string());
+    let cap_profile = Profile::parse(r#"{"base_url":"https://example.org/fhir"}"#).unwrap();
+    a.fhir_net.capabilities.insert(
+        cap_profile,
+        DiscoveredCapabilities {
+            capability: crate::fhir::CapabilityDoc::Missing { status: 404 },
+            smart: crate::fhir::SmartDoc::Skipped,
+        },
+    );
     assert!(a.fhir_last.is_some() && a.fhir_bundle.is_some());
     assert!(!a.fhir_net.versions.is_empty());
+    assert!(!a.fhir_net.capabilities.is_empty());
     let tabs = a.editor.tabs.len();
 
     a.run_action("tools.http_fhir_clear");
     assert!(a.fhir_last.is_none() && a.fhir_bundle.is_none() && a.fhir_rows.is_none());
-    assert!(a.fhir_net.versions.is_empty() && a.fhir_net.last_destination.is_none());
+    assert!(
+        a.fhir_net.versions.is_empty()
+            && a.fhir_net.capabilities.is_empty()
+            && a.fhir_net.last_destination.is_none()
+            && a.fhir_net.last_profile.is_none()
+            && a.fhir_net.probe_rx.is_none()
+            && a.fhir_net.pending_probe.is_none()
+    );
     assert_eq!(a.fhir_retention, crate::editor::Retention::Ordinary);
     assert_eq!(a.status, t!("status.fhir_cleared").to_string());
     assert_eq!(a.editor.tabs.len(), tabs, "open result tabs stay");
@@ -670,9 +686,23 @@ fn another_server_or_workspace_is_a_change_of_context() {
         Some("https://two.example/fhir")
     );
 
-    // A write waiting for its yes is dropped with its confirmation.
+    // A write waiting for its yes is dropped with its confirmation, and
+    // cached capabilities / pending probes are cleared too.
     a.fhir_show(reply(200, BUNDLE, false));
     let profile = Profile::parse(r#"{"base_url":"https://two.example/fhir"}"#).unwrap();
+    a.fhir_net.capabilities.insert(
+        profile.clone(),
+        DiscoveredCapabilities {
+            capability: crate::fhir::CapabilityDoc::Missing { status: 404 },
+            smart: crate::fhir::SmartDoc::Skipped,
+        },
+    );
+    let (_tx, rx) = std::sync::mpsc::channel();
+    a.fhir_net.probe_rx = Some(rx);
+    a.fhir_net.inflight = Some((
+        exchange(Interaction::Capabilities, ""),
+        std::time::Instant::now(),
+    ));
     let spec = Spec::parse_command("delete Patient/a").unwrap();
     let built = spec.build(&profile).unwrap();
     a.fhir_confirm_write(profile, built, exchange(Interaction::Delete, "Patient/a"));
@@ -681,6 +711,9 @@ fn another_server_or_workspace_is_a_change_of_context() {
     a.reroot_workspace(&other, &[]);
     assert!(a.fhir_last.is_none(), "another workspace clears it");
     assert!(a.fhir_net.pending_write.is_none() && a.confirm.is_none());
+    assert!(a.fhir_net.capabilities.is_empty());
+    assert!(a.fhir_net.probe_rx.is_none() && a.fhir_net.pending_probe.is_none());
+    assert!(a.fhir_net.inflight.is_none());
 }
 
 #[test]
