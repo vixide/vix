@@ -113,6 +113,9 @@ impl App {
             }
             "node.rename_by_title" => self.node_rename_by_title(),
             "node.dead_links" => self.node_dead_links(),
+            "node.fix_links" => {
+                let _ = self.node_fix_title_links();
+            }
             "node.reset" => self.node_reset(),
             "roam.link_complete" => self.open_node_link_completion(),
             "notes.health_check" => self.notes_health_check(),
@@ -598,6 +601,8 @@ impl App {
         self.visible.set(crate::app::Visible::BOTTOM_DOCK, true);
     }
 }
+
+mod completion;
 
 #[cfg(test)]
 mod tests;

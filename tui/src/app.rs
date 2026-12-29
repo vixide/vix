@@ -16070,10 +16070,8 @@ mod tests {
             "node title offered"
         );
         // Auto-pair already inserted `]]`, so the insertion must not re-close.
-        assert!(
-            popup.items.iter().any(|i| i.insert_text == "Alpha Notes"),
-            "no double close"
-        );
+        let want = "file:alpha.org][Alpha Notes";
+        assert!(popup.items.iter().any(|i| i.insert_text == want));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
