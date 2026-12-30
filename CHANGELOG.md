@@ -6,6 +6,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Fixed: plain remote `Authority::write` over SSH/exec now delegates to `write_atomic`, staging the upload and checking its byte length before installing so a dropped connection cannot truncate a remote file during multi-file edits or other non-buffer writes (T1137).
 - Fixed: Org `[[` wiki-link completion now writes `[[id:…][Title]]` (or `[[file:…][Title]]` when the target node has no `:ID:`) without doubling auto-paired `]]` brackets, disambiguates nodes with duplicate titles by path, and prefers exact headline matches when following internal links. **Org → Roam → List Dead Links** also flags bare `[[Title]]` links that name another node, and **Org → Roam → Fix Bare Title Links…** (`node.fix_links`) rewrites them through the Replace in Files preview so they can be reviewed and reverted as one change (T1105).
 - Fixed: AI edits check the original buffer before review and application. Failed HTTP requests and explicitly incomplete replies leave the buffer alone. Unchanged proposals keep their status message (T1117).
 - Fixed: HTTP chat sends the latest question as user input and keeps earlier turns in order (T1117).
