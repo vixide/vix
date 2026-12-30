@@ -377,6 +377,19 @@ fn table() -> Vec<ByHand> {
             },
         );
     }));
+    // Conversations need a trusted workspace; the chooser's first row starts
+    // a new one, which runs nothing until a prompt is sent.
+    #[cfg(feature = "ai-agents")]
+    rows.push(ByHand {
+        id: OverlayId::AgentConversation,
+        setup: |a| {
+            a.run_action("ai.agent_conversations");
+            a.script_trust_opened_at = None;
+            a.on_key(KeyEvent::new(KeyCode::Char('y'), KeyModifiers::NONE));
+        },
+        open: |a| crate::app::native_agents::tests::choose(a, 0),
+        editor_only: false,
+    });
     rows.sort_by_key(|r| r.id as usize);
     rows
 }
@@ -456,6 +469,10 @@ fn the_sweep_lists_exactly_the_overlays_opened_here() {
             Some(name.to_string())
         })
         .collect();
+    // Its overlay exists only with the opt-in `ai-agents` feature.
+    if !cfg!(feature = "ai-agents") {
+        listed.retain(|name| name != "AgentConversation");
+    }
     listed.sort();
     let mut here: Vec<String> = table().iter().map(|r| format!("{:?}", r.id)).collect();
     here.sort();

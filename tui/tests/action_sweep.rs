@@ -455,6 +455,7 @@ const OPENED_BY_HAND: &[&str] = &[
     "Paste",
     "CodeActions",
     "ScriptTrust",
+    "AgentConversation",
 ];
 
 /// Give `focus` to its pane, as a person would before opening an overlay:
@@ -521,6 +522,11 @@ fn escape_sweep(progress: &Path) {
                 .entry(top.clone())
                 .or_default()
                 .insert(format!("{from:?}"));
+            // The trust question drops keys typed ahead of it (T655): wait
+            // out its guard, or the Esc never reaches it.
+            if top == "ScriptTrust" {
+                std::thread::sleep(vix::app::SCRIPT_TRUST_KEY_GUARD);
+            }
             app.on_key(esc);
             app.poll_command();
             let left = app.open_overlay_names();
@@ -576,6 +582,9 @@ fn escape_sweep(progress: &Path) {
         let both: Vec<&str> = OPENED_BY_HAND
             .iter()
             .copied()
+            // With `ai-agents`, `ai.agent_conversations` opens the trust
+            // question too; other builds open it by hand only.
+            .filter(|name| !(cfg!(feature = "ai-agents") && *name == "ScriptTrust"))
             .filter(|name| reached.contains_key(*name))
             .collect();
         assert!(
