@@ -14877,6 +14877,43 @@ fails.
   `docs/remote-editing`, the vix-authority container spec and the
   `ipykernel_smoke` doc comment name `--test main` and the module path.)
 
+## Handoff — 2026-12-29
+
+Nothing is in flight: all reviewed WIP branches and completed tasks are merged
+onto `main` and pushed (`T1075`, `agents/podman-disk-space`, `T1104` CodeFloe
+lint-toolchain prep, `container-crate-list`, `T1117`, `T1105`, `T1137`), and
+`origin/main`'s Rust `1.101.0` / MSRV `1.99` update (`2ecccd38`) is merged and
+verified with `cargo clippy`, `scripts/test-ci`, `scripts/test-check-fuzz`, and
+`scripts/check-docs`. No WIP branches or temporary worktrees remain.
+
+Remaining work in suggested order:
+
+- **T1138 — Network paths that are not `file:` links.** Reuse
+  `vix_lsp_core::uri::remote_host` in `crates/vix-mcp-server/src/lib.rs::uri_path`
+  (refuse `file:////host/...` and foreign-host forms), terminal output path
+  clicks/jumps, and task problem-matcher jumps (`\\host\share\a.rs:3` /
+  `//host/share/a.rs:3`), refusing unprompted network paths unless the
+  workspace root is on that host/share, with cross-platform unit tests.
+- **T1139 — Text Vix inserts keeps the file's line ending.** Audit and add a
+  test per source in `tui/tests/integration/text_fidelity.rs` on CRLF and
+  CR-only files: LSP `TextEdit` / formatting / completion edits, external
+  formatter output (`vix-format-tool`), Convert / `vix-textops` transforms, and
+  new lines in pure-CR files; normalize inserted multi-line text to the target
+  buffer's line ending (without double-converting CRLF) or document deliberate
+  exemptions in the owning specs.
+- **T1106 — Notes answer to their aliases, and an accent is one letter.**
+  `unicode-normalization` `0.1.26` is already in `Cargo.lock`. Add failing
+  tests first for NFC comparison (NFD `"cafe\u{301}"` == NFC `"café"`, while
+  `"cafe"` != `"café"`), `:ROAM_ALIASES:` (quoted names), and Markdown front
+  matter `aliases:` (`- item`, `[a, b]`, scalar). Wire aliases into unlinked
+  mentions, `notes.link_mention` (`[[Note|alias]]`), `roam.node_find`,
+  `roam.node_insert` (`[[id:…][alias]]`), and Org `[[` completion; keep bare
+  `[[alias]]` unresolved in Markdown, name the target note in Notes Health
+  Check, and offer that note in `nav.goto_definition` before offering to create
+  a new note.
+- **Next backlog items:** continue `Run ORGA` (`T1107`–`T1116`), `Run FULG`
+  (`T1129`–`T1136`), and remaining open tasks in the status table below.
+
 ## Handoff — 2026-12-27
 
 - [x] **T1117 — Verify the December code audit fixes.** (Done 2026-12-29:
