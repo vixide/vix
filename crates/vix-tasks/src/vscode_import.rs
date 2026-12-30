@@ -1,5 +1,5 @@
 //! Importing VS Code's `.vscode/tasks.json` and `.vscode/launch.json` (T821) into `.vix/run.toml`: a documented subset of fields becomes
-//! [`RunConfig`](crate::run_config::RunConfig)s and [`DebugTarget`](crate::debug_target::DebugTarget)s, and everything that could not come across is listed as an [`Issue`](crate::vscode_import::Issue) for the host's preview, so nothing is
+//! [`RunConfig`]s and [`DebugTarget`]s, and everything that could not come across is listed as an [`Issue`] for the host's preview, so nothing is
 //! saved before the user has seen what was dropped.
 //!
 //! The subset (see `crates/vix-tasks/spec`): tasks of type `shell` or `process` with `label`, `command`, `args`, `options.cwd`,

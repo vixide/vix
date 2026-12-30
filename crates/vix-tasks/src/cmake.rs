@@ -7,21 +7,21 @@
 //! workspace reads its own build tree). Nothing here starts a process: the
 //! host runs every command line through its one shell pipeline.
 //!
-//! - **Presets**: [`presets_from`](crate::cmake::presets_from) reads `CMakePresets.json` and
+//! - **Presets**: [`presets_from`] reads `CMakePresets.json` and
 //!   `CMakeUserPresets.json` (the files `cmake --list-presets` lists),
 //!   resolving `inherits` and the `${sourceDir}`-style macros of
 //!   `binaryDir`.
-//! - **Settings**: [`CmakeSettings`](crate::cmake::CmakeSettings) is the `[cmake]` table of
+//! - **Settings**: [`CmakeSettings`] is the `[cmake]` table of
 //!   `.vix/project.toml`: the configure preset, build type, build directory,
 //!   the build and launch target per preset, and each launch target's
 //!   arguments, working directory and environment.
-//! - **File API**: [`write_queries`](crate::cmake::write_queries) asks for the `codemodel-v2` and
-//!   `cache-v2` objects; [`load_reply`](crate::cmake::load_reply) reads the newest reply into a
-//!   [`Reply`](crate::cmake::Reply) of [`Target`](crate::cmake::Target)s (type, sources, artifacts) and cache entries.
-//! - **Commands**: [`Resolved`](crate::cmake::Resolved) turns the settings and presets into the
+//! - **File API**: [`write_queries`] asks for the `codemodel-v2` and
+//!   `cache-v2` objects; [`load_reply`] reads the newest reply into a
+//!   [`Reply`] of [`Target`]s (type, sources, artifacts) and cache entries.
+//! - **Commands**: [`Resolved`] turns the settings and presets into the
 //!   `cmake`/`ctest`/`cpack` command lines, and the lifecycle slots.
-//! - **Tests**: [`list_tests`](crate::cmake::list_tests) reads the `CTestTestfile.cmake` tree, and
-//!   [`test_name_at`](crate::cmake::test_name_at) finds the GoogleTest, Catch2/doctest or Boost.Test case
+//! - **Tests**: [`list_tests`] reads the `CTestTestfile.cmake` tree, and
+//!   [`test_name_at`] finds the GoogleTest, Catch2/doctest or Boost.Test case
 //!   at the cursor.
 
 use std::collections::BTreeMap;

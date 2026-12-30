@@ -1,6 +1,6 @@
 //! Discovery of `npm`/`yarn`/`pnpm`/`bun` `package.json` scripts.
 //!
-//! [`PackageManager`](crate::project_type::PackageManager) and
+//! [`PackageManager`] and
 //! [`detect_package_manager`](crate::project_type::detect_package_manager)
 //! live in [`crate::project_type`] rather than here, since directory-level
 //! project-type detection needs them too; this module just uses them.

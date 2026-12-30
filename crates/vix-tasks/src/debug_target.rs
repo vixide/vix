@@ -13,10 +13,10 @@
 //! env = { RUST_LOG = "debug" }
 //! ```
 //!
-//! Pure apart from [`load`](crate::debug_target::load): [`parse`](crate::debug_target::parse) validates, [`prerequisite`](crate::debug_target::prerequisite) plans
+//! Pure apart from [`load`]: [`parse`] validates, [`prerequisite`] plans
 //! the `before` steps with the run-configuration planner, and
 //! [`DebugTarget::launch_arguments`](crate::debug_target::DebugTarget::launch_arguments) builds the DAP `launch` arguments the
-//! host merges in. [`cargo_executable`](crate::debug_target::cargo_executable) reads the artifact a cargo build
+//! host merges in. [`cargo_executable`] reads the artifact a cargo build
 //! printed, for the rust-analyzer Debug lens.
 
 use std::collections::{BTreeMap, BTreeSet};

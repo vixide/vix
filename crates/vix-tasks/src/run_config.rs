@@ -17,9 +17,9 @@
 //! compound = ["api", "web"]     # run together
 //! ```
 //!
-//! This module is pure: [`parse`](run_config::parse) reads the file, [`plan`](run_config::plan) flattens a
-//! configuration into ordered [`Plan`](run_config::Plan) stages (before-launch steps first;
-//! the members of a compound together), and [`Plan::shell_command`](run_config::Plan::shell_command) renders
+//! This module is pure: [`parse`] reads the file, [`plan`] flattens a
+//! configuration into ordered [`Plan`] stages (before-launch steps first;
+//! the members of a compound together), and [`Plan::shell_command`] renders
 //! one shell line for the host's single-command pipeline.
 
 use std::collections::{BTreeMap, BTreeSet};
