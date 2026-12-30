@@ -551,7 +551,7 @@ jobs:
       matrix:
         # Keep in sync with `workspace.package.rust-version` in Cargo.toml.
         # The floor is current stable minus two; see spec/rust-msrv-n-minus-2.
-        rust: ["1.98"]
+        rust: ["1.99"]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -563,7 +563,7 @@ jobs:
         with:
           key: msrv-${{ matrix.rust }}
       - name: cargo check --all-targets
-        # rust-toolchain.toml pins 1.100.1; RUSTUP_TOOLCHAIN overrides it, so this checks the floor.
+        # rust-toolchain.toml pins 1.101.0; RUSTUP_TOOLCHAIN overrides it, so this checks the floor.
         env:
           RUSTUP_TOOLCHAIN: ${{ matrix.rust }}
         run: cargo check --workspace --all-targets

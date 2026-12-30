@@ -11,6 +11,10 @@
 //! at `warn` and above only, and never include message bodies, tokens, keys
 //! or passwords.
 
+// matrix-sdk's nested futures overflow the default limit of 128 on the
+// minimum supported Rust, 1.99.
+#![recursion_limit = "256"]
+
 mod events;
 mod lines;
 mod secrets;
@@ -51,6 +55,8 @@ fn main() -> ExitCode {
         secrets: Arc::new(secrets::OsKeyring::new()),
         data_dir: store::data_dir(),
     };
+    // `serve` reads on another thread, and `StdinLock` is not `Send`.
+    #[allow(clippy::bufreader_stdin, reason = "serve needs a Send reader")]
     runtime.block_on(serve::serve(
         BufReader::new(std::io::stdin()),
         std::io::stdout(),

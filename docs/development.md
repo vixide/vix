@@ -7,10 +7,10 @@ This guide helps you set up your development environment for contributing to Vix
 ### Required Tools
 
 1. **Rust**, through [rustup](https://rustup.rs). The repository's
-   `rust-toolchain.toml` pins the toolchain it builds with (1.100.0 today, with
+   `rust-toolchain.toml` pins the toolchain it builds with (1.101.0 today, with
    `clippy`, `rustfmt` and `llvm-tools`), and rustup installs it the first
    time you run `cargo` in the checkout. The minimum supported Rust version
-   for users is `rust-version` in the root `Cargo.toml` (1.98 today).
+   for users is `rust-version` in the root `Cargo.toml` (1.99 today).
    ```sh
    # Install Rust
    curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh

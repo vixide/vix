@@ -23,7 +23,7 @@ default-members = ["vix-gpui", "vix-egui", "vix-iced", "vix-gtk4", "vix-slint", 
 [workspace.package]
 version = "3.5.1"
 edition = "2024"
-rust-version = "1.98"
+rust-version = "1.99"
 # Each front end's binary license (T648, spec/license): the subset of Vix's
 # five source licenses that every crate it links allows. GPUI Kit / GPUI are
 # Apache-2.0 only, and every front end links Apache-2.0-only crates, which

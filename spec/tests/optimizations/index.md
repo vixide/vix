@@ -96,7 +96,7 @@ Measured on `/usr/bin/time -p` with `vix_clean_room` active (`kache` stripped):
 
 | Check | Before / Baseline | After / `--tier smoke` | Notes |
 | ----- | ----------------- | ---------------------- | ----- |
-| Clean `HEAD` (`scripts/check --tier fast` vs `--tier smoke`) | `7.51s` real (`3.46s` user, `0.32s` sys); warm rerun `4.07s` real (`3.70s` user, `0.33s` sys) | `1.98s` real (`1.70s` user, `0.29s` sys) | Baseline `fast` ran `cargo fmt --all --check` (`2s`–`6s`); `smoke` ran `identifier-scan` only (`0` Cargo calls) |
+| Clean `HEAD` (`scripts/check --tier fast` vs `--tier smoke`) | `7.51s` real (`3.46s` user, `0.32s` sys); warm rerun `4.07s` real (`3.70s` user, `0.33s` sys) | `1.99s` real (`1.70s` user, `0.29s` sys) | Baseline `fast` ran `cargo fmt --all --check` (`2s`–`6s`); `smoke` ran `identifier-scan` only (`0` Cargo calls) |
 | Docs-only smoke (`VIX_SMOKE_DOCS=1 scripts/check --tier smoke`) | `3.24s` real (`3.18s` user, `0.45s` sys) for `check-docs` alone (`fast` also runs `cargo fmt`) | `5.48s` real (`5.62s` user, `0.67s` sys) | Runs `identifier-scan` + `check-docs`; skips `test-impact`, `cargo fmt`, `cargo clippy`, `cargo nextest` (`0` Cargo calls) |
 | Crate-scoped (`vix-git`, 92 lib tests) | `fast` runs `--all-targets` clippy + transitive tests | `2.03s` clippy (`3.71s` user, `0.56s` sys) + `0.93s` nextest `smoke` (`0.99s` user, `0.74s` sys; `0.286s` suite) | `cargo test --lib` warm: `0.38s` real (`0.40s` user, `0.36s` sys) |
 | Crate-scoped (`vix-editor-core`, 382 lib tests) | `fast` runs `--all-targets` clippy + transitive tests | `2.02s` clippy (`4.39s` user, `0.83s` sys) + `3.10s` nextest `smoke` (`11.06s` user, `1.63s` sys; `2.491s` suite) | `cargo test --lib` warm: `2.74s` real (`9.03s` user, `0.12s` sys) |

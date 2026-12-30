@@ -76,6 +76,6 @@ between releases, so clippy at the MSRV reports lines the gate accepts.
 ## Current value
 
 As of the most recent update to this document, stable Rust is **1.100**, so the
-MSRV is **1.98**. If stable has moved on since, this document is stale in its
+MSRV is **1.99**. If stable has moved on since, this document is stale in its
 example only — the rule above is what binds, and `Cargo.toml` must be brought
 back in line with it.

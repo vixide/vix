@@ -2,6 +2,7 @@
 name = "vim-exercise"
 version = "0.1.0"
 edition = "2021"
+rust-version = "1.99"
 publish = false
 
 # Its own workspace: this exercise lives inside the Vix repository, whose root
