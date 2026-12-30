@@ -986,17 +986,9 @@ impl<T: Transport> Authority for ShellAuthority<T> {
     }
 
     fn write(&self, path: &Path, data: &[u8]) -> io::Result<()> {
-        if let Some(r) = self.via(|a| a.write(path, data)) {
-            return r;
-        }
-        let parent = path.parent().unwrap_or(path);
-        let script = Sh::new()
-            .set("p", path)
-            .set("d", parent)
-            .t("[ -d \"$p\" ] && exit 103\n[ -d \"$d\" ] || exit 100\n\
-                 [ -e \"$p\" ] && ! [ -w \"$p\" ] && exit 101\nexec cat > \"$p\"\n")
-            .done();
-        self.run(&script, Some(data)).map(drop)
+        // Stage and verify upload length before installing (T1137): a dropped
+        // connection must never leave a truncated remote file.
+        self.write_atomic(path, data)
     }
 
     fn write_atomic(&self, path: &Path, data: &[u8]) -> io::Result<()> {

@@ -83,7 +83,7 @@ error output.
 | --- | --- |
 | `read`, `read_limited` | `cat`, `head -c N` |
 | `read_text_guarded` | regular-file and size checks (`wc -c`) remotely, then `head -c max+1`; decoded locally with `vix_fileops::decode_text` |
-| `write` | `cat >` |
+| `write` | delegates to `write_atomic` so a dropped upload never shortens or truncates the remote file (T1137) |
 | `write_atomic` | follow symlinks (`readlink`, at most 40), refusing (permission denied) a link on the path or any ancestor that sits in a sticky, world-writable directory and is owned by neither this user nor the directory's owner (T857: the `fs.protected_symlinks` rule local saves apply, T832; owners from `ls -ldn`, `id -u` only when such a link is met), exclusive temp file (`set -C`, umask 077 when replacing) in the same directory, filled from stdin, its length compared (`wc -c`) with the number of bytes sent (T1121, [below](#a-cut-upload-t1121)), `chmod` to the old mode, `mv -f`; where a rename would change the file's hard links, owner or group, or without a writable directory, write in place after a recovery copy (T1125, [below](#hard-links-and-owners-t1125)) |
 | `write_atomic_if_unchanged` | the same, after checking the target's length and modification time (whole seconds) in the same script |
 | `metadata`, `symlink_metadata` | `stat -L`/`stat`: GNU/BusyBox `-c '%f %s %Y %W'` or BSD/macOS `-f '%p %z %m %B'`, picked by a one-time probe |
@@ -130,8 +130,8 @@ through the App,
 length checked first, so a dropped connection leaves the file as it was. The
 copy over the file is still not whole-or-nothing: a full disk, or a script
 killed part-way, can leave it short, with its previous contents in the
-recovery copy. `write` (not a save of an open buffer's atomic route) is
-`cat >` over the file as the input arrives, and promises neither.
+recovery copy. Plain `write` delegates to `write_atomic` (T1137), so it
+carries the same upload-length check and atomic install.
 
 ### Hard links and owners (T1125)
 

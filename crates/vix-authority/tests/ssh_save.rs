@@ -54,6 +54,8 @@ fn a_save_whose_upload_is_cut_short_leaves_the_target_unchanged() {
 
     let seen = auth.metadata(&file).unwrap();
     for (what, saved) in [
+        ("write", auth.write(&file, b"the new contents\n")),
+        ("write new", auth.write(&new, b"the new contents\n")),
         ("any", auth.write_atomic(&file, b"the new contents\n")),
         (
             "unchanged",
