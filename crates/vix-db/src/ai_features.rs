@@ -25,7 +25,7 @@
 
 use vix_input::{KeyCode, KeyEvent};
 
-use super::{Browser, Outcome, Pane, View, ai, catalog, editor, object_triples};
+use super::{Browser, Outcome, Pane, View, ai, catalog, editor, mcp_share, object_triples};
 
 /// Where an assistant reply is routed once it lands. Recorded at queue time
 /// (not derived from the reply) so the same CLI output is interpreted by the
@@ -246,10 +246,12 @@ impl Browser {
             self.message = Some(t!("msg.db_no_statement").to_string());
             return;
         };
-        // A failed EXPLAIN (e.g. syntax error) yields an empty plan; the model
-        // still gets the query and schema, just without plan hints.
-        let plan = self
-            .run_catalog(&catalog::explain_sql(kind, &stmt, false))
+        // A failed EXPLAIN (e.g. syntax error), or a text it must not be put
+        // before, yields an empty plan; the model still gets the query and
+        // schema, just without plan hints.
+        let plan = editor::explain_only_plans(&stmt, kind)
+            .then(|| self.run_catalog(&catalog::explain_sql(kind, &stmt, false)))
+            .and_then(Result::ok)
             .map_or_default(|(_, rows)| {
                 rows.iter()
                     .map(|r| r.join(" | "))
@@ -262,7 +264,8 @@ impl Browser {
     }
 
     /// Apply the assistant's reply, routed by the request kind: SQL replies land
-    /// in the editor (validated with `EXPLAIN`); prose replies open in the
+    /// in the editor (one read-only statement is validated with `EXPLAIN`,
+    /// anything else waits there unexecuted); prose replies open in the
     /// scrollable text viewer.
     ///
     /// A SQL reply *replaces* the editor buffer. If the request state was not
@@ -284,19 +287,7 @@ impl Browser {
                 self.query = editor::Query::default();
                 self.insert_statement(&sql);
                 self.focus = Pane::Editor;
-                // Validate with EXPLAIN synchronously (never ANALYZE, so it is
-                // read-only even if the model drafted a write). Not the async
-                // user path — the reply is applied outside the event loop.
-                if let Some(kind) = self.conn.as_ref().map(|c| c.kind) {
-                    let wrapped = catalog::explain_sql(kind, &sql, false);
-                    if let Ok((headers, rows)) = self.run_catalog(&wrapped) {
-                        self.set_results(headers, rows);
-                        self.grid_source = Some((wrapped, None));
-                        self.focus = Pane::Results;
-                        self.set_uneditable();
-                    }
-                }
-                self.message = Some(t!("msg.db_ai_ready").to_string());
+                self.check_ai_sql(&sql);
             }
             AiReply::Prose => {
                 let text = reply.trim();
@@ -311,6 +302,37 @@ impl Browser {
                 self.message = Some(t!("msg.db_ai_answer").to_string());
             }
         }
+    }
+
+    /// Validate the assistant's `sql`, now in the editor, with `EXPLAIN`, and
+    /// say whether it was checked.
+    ///
+    /// Nothing the assistant wrote runs before the user presses F5: `EXPLAIN`
+    /// is sent only for one read-only statement
+    /// ([`mcp_share::check_query_for`], the strict reader the MCP tools use),
+    /// since it covers the first statement alone and any other would execute.
+    /// Runs on the session, not the async user path: the reply is applied
+    /// outside the event loop.
+    fn check_ai_sql(&mut self, sql: &str) {
+        let Some(kind) = self.conn.as_ref().map(|c| c.kind) else {
+            self.message = Some(t!("msg.db_ai_ready").to_string());
+            return;
+        };
+        let Some(read) = mcp_share::check_query_for(sql, kind)
+            .ok()
+            .filter(|_| !self.query_running())
+        else {
+            self.message = Some(t!("msg.db_ai_unchecked").to_string());
+            return;
+        };
+        let wrapped = catalog::explain_sql(kind, &read, false);
+        if let Ok((headers, rows)) = self.run_catalog(&wrapped) {
+            self.set_results(headers, rows);
+            self.grid_source = Some((wrapped, None));
+            self.focus = Pane::Results;
+            self.set_uneditable();
+        }
+        self.message = Some(t!("msg.db_ai_ready").to_string());
     }
 
     /// Report that the AI request failed (spawn error or empty output).
@@ -487,6 +509,71 @@ mod tests {
         assert_eq!(b.query.text(), "SELECT * FROM nowhere");
         assert_eq!(b.focus, Pane::Editor);
         assert_eq!(b.message, Some(t!("msg.db_ai_ready").to_string()));
+    }
+
+    /// How many rows `child` holds (the fixture starts with two).
+    fn children(b: &mut Browser) -> String {
+        let session = b.session.as_mut().expect("a session");
+        let (_, rows) = session.run("SELECT count(*) FROM child").expect("a count");
+        rows[0][0].clone()
+    }
+
+    /// A reply is only ever text for the editor: whatever it holds, and on a
+    /// writable or a read-only connection, applying it runs none of it.
+    #[test]
+    fn a_sql_reply_that_is_not_one_read_is_never_executed() {
+        let lifts_the_guard = "SELECT 1; PRAGMA query_only=OFF; DELETE FROM child";
+        for reply in [
+            "SELECT 1; DELETE FROM child",
+            "INSERT INTO child VALUES (12,1,'open');\nINSERT INTO child VALUES (13,1,'open');",
+            lifts_the_guard,
+            "SELECT 1 /* /* */; DELETE FROM child; -- */",
+            "DELETE FROM child",
+            "ANALYZE SELECT 1",
+        ] {
+            for writable in [true, false] {
+                let mut b = family(writable);
+                if !writable {
+                    let session = b.session.as_mut().expect("a session");
+                    session.run("PRAGMA query_only = ON").expect("read-only");
+                }
+                let logged = b.log.entries.len();
+                b.apply_ai_reply(reply);
+                assert_eq!(children(&mut b), "2", "writable={writable}: {reply}");
+                assert_eq!(b.log.entries.len(), logged, "nothing was sent: {reply}");
+                assert_eq!(b.query.text(), reply.trim(), "it waits in the editor");
+                assert_eq!(b.focus, Pane::Editor);
+                assert_eq!(
+                    b.message,
+                    Some(t!("msg.db_ai_unchecked").to_string()),
+                    "and says it was not checked: {reply}"
+                );
+            }
+        }
+    }
+
+    /// The plan `optimize_current` and F6 fetch must not run the text either:
+    /// `PostgreSQL` nests block comments, so it reads this as one statement,
+    /// and `SQLite` does not, so it would run the second one.
+    #[test]
+    fn fetching_a_plan_never_runs_a_statement_hidden_from_the_splitter() {
+        let hidden = "SELECT 1 /* /* */; DELETE FROM child; -- */";
+        let mut b = family(true);
+        b.query = editor::Query::from_text(hidden);
+        b.optimize_current();
+        assert_eq!(children(&mut b), "2", "optimize");
+        assert!(queued(&mut b).context.contains("SELECT 1"), "still asked");
+        b.ai_failed();
+        b.explain(false);
+        while b.query_running() {
+            b.poll_query();
+        }
+        assert_eq!(children(&mut b), "2", "explain");
+        assert_eq!(b.view, View::Confirm, "a write F6 would run is asked about");
+        b.view = View::Workbench;
+        b.write_enabled = false;
+        b.explain(false);
+        assert_eq!(b.message, Some(t!("msg.db_read_only").to_string()));
     }
 
     #[test]

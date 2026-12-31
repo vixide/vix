@@ -277,10 +277,17 @@ keeps surus's three safety principles, fitted to Vix's assistant model:
 - **Read-only by default.** A connection opens read-only (see *Read-only,
   query log & ERD* below), and the brief tells the model "READ-ONLY: answer with
   a single `SELECT`." Defense in depth: if the model ignores that, the generated
-  write is still refused at the read-only gate on `F5`, and the validation step
-  uses `EXPLAIN` (never `EXPLAIN ANALYZE`), which cannot execute a write.
-- **Draft → EXPLAIN → iterate.** Generated SQL is dropped into the editor and
-  immediately validated with `EXPLAIN`; the plan-doctor insight flags full
+  write is still refused at the read-only gate on `F5`. Applying a reply never
+  executes any of it, on a writable connection too: the validation step sends
+  `EXPLAIN` (never `EXPLAIN ANALYZE`) only when the reply is exactly one
+  read-only statement by the strict reader the MCP tools use
+  (`mcp_share::check_query_for`, under every way the engine may read the text),
+  because `EXPLAIN` covers the first statement only and the rest would run.
+  Anything else (several statements, a write, a `PRAGMA` or `SET`) waits in the
+  editor unexecuted, and the message says it was not checked
+  (`ai_features::tests::a_sql_reply_that_is_not_one_read_is_never_executed`).
+- **Draft → EXPLAIN → iterate.** Generated SQL is dropped into the editor and,
+  when it is one read-only statement, immediately validated with `EXPLAIN`; the plan-doctor insight flags full
   scans, and `Ctrl+O` feeds the query *plus its own plan* back to the assistant
   for a faster rewrite — surus's tight text-to-SQL loop.
 
@@ -292,7 +299,10 @@ Keys, in the Workbench:
   the input with `?` ("`?which tables reference users`") switches to a
   **schema question** answered in plain English instead of SQL.
 - **`Ctrl+O` — Optimize.** Sends the statement at the cursor together with its
-  `EXPLAIN` plan, asking for an equivalent query that avoids full scans.
+  `EXPLAIN` plan, asking for an equivalent query that avoids full scans. A text
+  the engine reads as more than one statement is sent without a plan, and `F6`
+  on one that holds a write needs write mode and confirmation, as `F7` does
+  (`ai_features::tests::fetching_a_plan_never_runs_a_statement_hidden_from_the_splitter`).
 - **`Ctrl+F` — Fix error.** After a query fails, sends the failed statement and
   the database's error message (with the schema) and drops the corrected query
   in the editor.
@@ -302,8 +312,8 @@ Keys, in the Workbench:
 With `ai = "off"` (T730) every one of these requests fails in the workbench
 unsent, and Vix warns that AI is off (`crates/vix-ai-panel/spec/ai/index.md`).
 
-SQL replies (Ask / Optimize / Fix) route to the editor and are validated with
-`EXPLAIN`; prose replies (schema question / Explain) open in the scrollable text
+SQL replies (Ask / Optimize / Fix) route to the editor and, when they are one
+read-only statement, are validated with `EXPLAIN`; prose replies (schema question / Explain) open in the scrollable text
 viewer. The reply destination is tracked as an `AiReply` on the request so one
 `AiDest::Db` path serves both.
 

@@ -422,6 +422,22 @@ pub(crate) fn has_unclosed_sql(text: &str, lexer: Lexer) -> bool {
     lex(&chars, lexer).1
 }
 
+/// Whether a plain `EXPLAIN` put before `sql` only plans it: under every way
+/// an engine of `kind` may read the text it is one statement, and it holds no
+/// `ANALYZE`. The prefix reaches the first statement only, so any other would
+/// run; and `EXPLAIN` before `ANALYZE …` is `EXPLAIN ANALYZE`, which runs too.
+pub(crate) fn explain_only_plans(sql: &str, kind: crate::connect::Kind) -> bool {
+    let chars: Vec<char> = sql.chars().collect();
+    Lexer::all_for(kind).iter().all(|lexer| {
+        let statements = statement_spans_with(sql, *lexer)
+            .into_iter()
+            .map(|(from, to)| span(&chars, from, to).iter().collect::<String>())
+            .filter(|piece| first_word(piece, *lexer).is_some())
+            .count();
+        statements <= 1 && !has_keyword_with(sql, &["analyze", "analyse"], *lexer)
+    })
+}
+
 /// The first word of `sql`, lowercased, after whitespace, comments and
 /// opening parentheses under `lexer`'s rules; `None` when there is none (a
 /// comment-only piece). Anything that starts no word (a quote, a symbol) is

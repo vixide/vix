@@ -74,6 +74,8 @@ These keys work in any pane:
     **Enter**; the SQL lands in the editor with its plan, and **F5** runs it.
     Start the question with `?` to get a plain-English answer about the
     schema instead.
+    No reply runs by itself: one that is not a single read-only statement
+    waits in the editor, unchecked, until you press **F5**.
   - **Ctrl+O** asks for a faster version of the statement at the cursor,
     sending it with its plan.
   - **Ctrl+F** fixes the last error: it sends the failed statement and the

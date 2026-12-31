@@ -422,7 +422,9 @@ impl Browser {
     /// with the plan-doctor full-scan insight; on `PostgreSQL` the plan comes
     /// back structured and is shown as a tree (T776, see [`crate::plan`]).
     /// `EXPLAIN ANALYZE` really executes the statement, so a write inside
-    /// still needs write mode and confirmation.
+    /// still needs write mode and confirmation. So does a plain `EXPLAIN` of
+    /// a text this engine reads as more than one statement
+    /// ([`editor::explain_only_plans`]): it would execute the rest.
     pub fn explain(&mut self, analyze: bool) {
         let Some(kind) = self.conn.as_ref().map(|c| c.kind) else {
             self.message = Some(t!("msg.db_not_connected").to_string());
@@ -433,7 +435,8 @@ impl Browser {
             return;
         };
         let wrapped = catalog::explain_tree_sql(kind, &stmt, analyze);
-        if analyze && editor::is_write_statement(&stmt) {
+        let executes = analyze || !editor::explain_only_plans(&stmt, kind);
+        if executes && editor::is_write_statement(&stmt) {
             if !self.write_enabled {
                 self.message = Some(t!("msg.db_read_only").to_string());
                 return;

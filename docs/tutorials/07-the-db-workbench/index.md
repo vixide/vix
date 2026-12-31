@@ -275,7 +275,9 @@ In the workbench (not the menu — these are editor-focused keys):
 
 - **Ctrl+A** — **Ask**. Type a question, e.g. `people with more than one
   task`, Enter. The generated SQL lands in the editor with its `EXPLAIN`
-  plan shown; **F5** runs it. Prefix with `?` (e.g. `?which tables reference
+  plan shown; **F5** runs it. Nothing in a reply runs before that: a reply
+  that isn't one read-only statement just waits in the editor, and the message
+  says it wasn't checked. Prefix with `?` (e.g. `?which tables reference
   people`) to ask a schema question answered in plain English instead.
 - **Ctrl+O** — **Optimize**. Sends the statement at the cursor plus its plan,
   asking for a rewrite that avoids full scans (try it on the join above).
