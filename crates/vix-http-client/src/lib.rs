@@ -44,6 +44,7 @@ pub mod aad;
 pub mod env;
 mod key_exchange;
 mod plain_cookie;
+mod redirects;
 pub mod rest;
 mod xpath;
 
@@ -438,17 +439,6 @@ fn run_request(
     // the UI, but ureq itself would wait forever (T848): the lookup and the
     // connection get `timeouts.connect`, and every transport read and write
     // after that gets `timeouts.read` (an inactivity bound, not a total).
-    // Avoid leaking custom secret headers (Cookie, X-API-Key, etc.) across
-    // cross-origin redirects; ureq strips `Authorization` automatically, but
-    // custom credential headers would otherwise be forwarded to the redirect
-    // target.
-    let has_custom_secret_header = req.headers.iter().any(|(name, _)| {
-        let lower = name.to_ascii_lowercase();
-        matches!(
-            lower.as_str(),
-            "cookie" | "x-api-key" | "api-key" | "x-auth-token" | "proxy-authorization"
-        )
-    });
     let mut cfg = ureq::Agent::config_builder()
         .http_status_as_error(false)
         .timeout_resolve(Some(timeouts.connect))
@@ -463,7 +453,8 @@ fn run_request(
                 .unversioned_rustls_crypto_provider(key_exchange::provider())
                 .build(),
         );
-    if has_custom_secret_header {
+    // A header the request wrote itself may be a credential (T1142).
+    if !redirects::may_follow(&req.headers) {
         cfg = cfg.max_redirects(0);
     }
     let agent: ureq::Agent = cfg.build().into();

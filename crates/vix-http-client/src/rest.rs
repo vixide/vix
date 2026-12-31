@@ -22,6 +22,8 @@
 //!
 //! Owning spec: `crates/vix-http-client/spec/index.md`.
 
+mod nesting;
+
 use crate::{Request, Response};
 use std::collections::HashMap;
 use std::path::{Component, Path, PathBuf};
@@ -154,6 +156,8 @@ pub enum VarError {
     BadArguments(String),
     /// Variables refer to each other too deeply (probably a cycle).
     TooDeep(String),
+    /// References multiplied past what is worth sending (T1142).
+    TooLarge,
     /// `{{$aadToken}}` needs the Azure CLI (`az`), which is not installed.
     AzureCliMissing,
     /// The Azure CLI ran but gave no token (not signed in, bad resource).
@@ -171,6 +175,7 @@ impl std::fmt::Display for VarError {
             Self::BadReference(n) => write!(f, "cannot resolve {{{{{n}}}}}"),
             Self::BadArguments(n) => write!(f, "bad arguments for {{{{{n}}}}}"),
             Self::TooDeep(n) => write!(f, "variable {{{{{n}}}}} nests too deeply"),
+            Self::TooLarge => f.write_str("the variables expand to too much text"),
             Self::AzureCliMissing => f.write_str("the Azure CLI (az) is not installed"),
             Self::AzureTokenFailed => f.write_str("the Azure CLI could not get a token"),
             Self::Unterminated => f.write_str("unterminated {{ in request"),
@@ -196,15 +201,12 @@ pub struct Context<'a> {
     pub local_offset_min: i32,
 }
 
-/// Deepest chain of variables referring to variables.
-const MAX_DEPTH: usize = 8;
-
 /// Replace every `{{...}}` in `text`.
 ///
 /// # Errors
 /// A [`VarError`] for the first reference that cannot be resolved.
 pub fn expand(text: &str, ctx: &Context<'_>) -> Result<String, VarError> {
-    expand_depth(text, ctx, 0, &mut None)
+    nesting::expand_all(text, ctx, &mut None)
 }
 
 /// The system variables that read a secret from outside the `.http` file:
@@ -252,76 +254,8 @@ pub struct Masked {
 /// ```
 pub fn expand_masked(text: &str, ctx: &Context<'_>) -> Result<Masked, VarError> {
     let mut secrets = Vec::new();
-    let text = expand_depth(text, ctx, 0, &mut Some(&mut secrets))?;
+    let text = nesting::expand_all(text, ctx, &mut Some(&mut secrets))?;
     Ok(Masked { text, secrets })
-}
-
-/// [`expand`] with the current nesting `depth` (variables referencing
-/// variables); `depth` is capped at `MAX_DEPTH`. With `secrets`, secret
-/// variables are masked and recorded there instead of read.
-fn expand_depth(
-    text: &str,
-    ctx: &Context<'_>,
-    depth: usize,
-    secrets: &mut Option<&mut Vec<String>>,
-) -> Result<String, VarError> {
-    let mut out = String::new();
-    let mut rest = text;
-    while let Some((before, after)) = rest.split_once("{{") {
-        out.push_str(before);
-        // A lone `{{` is an error rather than literal text, so a typo'd
-        // variable fails loudly instead of being sent verbatim.
-        let (inner, tail) = after.split_once("}}").ok_or(VarError::Unterminated)?;
-        let name = inner.trim();
-        if depth >= MAX_DEPTH {
-            return Err(VarError::TooDeep(name.to_string()));
-        }
-        out.push_str(&resolve(name, ctx, depth, secrets)?);
-        rest = tail;
-    }
-    out.push_str(rest);
-    Ok(out)
-}
-
-/// Resolve one `{{name}}` body: system variable, named-response reference, or
-/// file/environment variable, in that order.
-fn resolve(
-    name: &str,
-    ctx: &Context<'_>,
-    depth: usize,
-    secrets: &mut Option<&mut Vec<String>>,
-) -> Result<String, VarError> {
-    if let Some(sys) = name.strip_prefix('$') {
-        if let Some(found) = secrets.as_deref_mut()
-            && sys
-                .split_whitespace()
-                .next()
-                .is_some_and(|n| SECRET_VARIABLES.contains(&n))
-        {
-            let written = format!("${}", sys.split_whitespace().collect::<Vec<_>>().join(" "));
-            if !found.contains(&written) {
-                found.push(written);
-            }
-            return Ok(MASK.to_string());
-        }
-        return system_variable(sys, name, ctx);
-    }
-    if let Some((req, tail)) = name.split_once(".response.") {
-        let resp = ctx
-            .named
-            .get(req)
-            .ok_or_else(|| VarError::NotSent(req.to_string()))?;
-        return response_part(resp, tail).ok_or_else(|| VarError::BadReference(name.to_string()));
-    }
-    // The last definition of a name wins.
-    let value = ctx
-        .vars
-        .iter()
-        .rev()
-        .find(|(n, _)| n == name)
-        .map(|(_, v)| v.as_str())
-        .ok_or_else(|| VarError::Unknown(name.to_string()))?;
-    expand_depth(value, ctx, add_or(depth, 1, usize::MAX), secrets)
 }
 
 /// `body`, `body.$.path` (JSON), `body.*`, or `headers.Name`. A body path
@@ -1202,6 +1136,7 @@ mod cov_tests {
                 VarError::TooDeep("v".into()),
                 "variable {{v}} nests too deeply",
             ),
+            (VarError::TooLarge, "the variables expand to too much text"),
             (
                 VarError::AzureCliMissing,
                 "the Azure CLI (az) is not installed",

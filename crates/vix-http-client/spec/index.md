@@ -26,11 +26,20 @@ Not yet: `$aadToken` blocks the UI thread for the CLI call (about a second; see 
 ## Redirects and credential headers
 
 `send_response_with` follows redirects as `ureq` does by default, and
-`ureq` drops `Authorization` when a redirect leaves the origin. A request
-that carries any other credential header -- `Cookie`, `X-API-Key`,
-`Api-Key`, `X-Auth-Token` or `Proxy-Authorization` (any case) -- is sent
-with redirects turned off (`max_redirects(0)`), so the header can never be
-forwarded to a redirect target; the 3xx response itself is returned and shown.
+`ureq` drops `Authorization` when a redirect leaves the origin and forwards
+every other header. A request may keep a secret in a header of any name, so
+one that carries a header outside the list known to hold none
+(`src/redirects.rs`: `Accept*`, `Authorization`, `Cache-Control`,
+`Content-Type`, the `If-*` conditionals, `Pragma`, `Prefer`, `Range`,
+`User-Agent`) is sent with redirects turned off (`max_redirects(0)`), so it
+can never be forwarded to a redirect target; the 3xx response itself is
+returned and shown (`redirects::tests`).
+
+## Variables that multiply
+
+Besides the depth limit, one text replaces at most 10,000 references and
+builds at most 4 MiB from them; past either, sending stops with
+`VarError::TooLarge` (`rest::nesting::tests`).
 An `< file` body is canonicalized (symbolic links resolved) and must still lie
 inside the `.http` file's folder (`BodyFileError::Outside` otherwise).
 
