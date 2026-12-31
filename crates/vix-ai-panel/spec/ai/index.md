@@ -66,6 +66,11 @@ The setting is read when Vix starts. It is separate from the `ai` Cargo feature
 | Annotate  | `Annotate this text.` | selection, else the whole file         | **replaces** the text   |
 | Improve   | `Improve this text.`  | selection, else the whole file         | **replaces** the text   |
 
+Annotate, Improve and Edit Selection with Instruction add to the instruction:
+"Reply with the resulting text only, with no preamble, explanation or code
+fence." An HTTP provider's reply that opens with a `<think>…</think>` block
+has it removed, unless the text sent opened with `<think>` itself.
+
 A separator groups the new-tab commands (Summarize / Explain / Define) from the
 replace commands (Annotate / Improve). **Chat…** sits above them and opens the
 interactive [AI chat panel](../vix-agent-panel/index.md) instead of running a
@@ -96,6 +101,22 @@ reports that the edit could not be applied. An unchanged proposal keeps
 the no-change status. See
 `tui/src/app/ai/cov_r3.rs::delayed_edits_require_the_original_tab_and_revision`
 and `tui/src/app/ai/cov_r3.rs::accepting_a_stale_review_keeps_the_users_edit`.
+
+## Stopping a request
+
+**Cancel AI Request** (`ai.cancel`) gives up the request in flight and frees
+the slot. A request is also given up after 10 minutes. Either way an assistant
+command is killed; a request to a provider is left to end unheard. A command
+that fails says why with the end of its error output. Ghost text says a failure
+once and sends nothing more until a suggestion is asked for again.
+
+## Late replies
+
+A reply goes only to the place it was asked for. Tabs are checked by revision
+(above); the chat panel must still hold the same conversation, the database
+workbench the same editor text, and a commit message needs the same repository
+and no other prompt open. Otherwise the reply is discarded, and Vix says so.
+Tests: `tui/src/app/ai_task.rs`.
 
 ## Reviewing AI edits
 

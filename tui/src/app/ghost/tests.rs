@@ -280,7 +280,7 @@ fn ai_replies_are_collected_when_still_current_and_discarded_otherwise() {
     assert!(app.ghost.ghost.is_none());
 
     // A reply for the current state becomes the suggestion.
-    tx.send(Some("done".to_string())).unwrap();
+    tx.send(Ok(Some("done".to_string()))).unwrap();
     app.collect_ghost_ai(&c);
     assert!(app.ghost.ai.is_none());
     assert_eq!(app.ghost.ghost.as_ref().map(Ghost::text), Some("done"));
@@ -293,12 +293,12 @@ fn ai_replies_are_collected_when_still_current_and_discarded_otherwise() {
         revision: c.revision.wrapping_add(1),
         cursor: c.cursor,
     });
-    tx.send(Some("old".to_string())).unwrap();
+    tx.send(Ok(Some("old".to_string()))).unwrap();
     app.collect_ghost_ai(&c);
     assert!(app.ghost.ghost.is_none());
 
     // A worker that died without replying leaves no suggestion.
-    let (tx, rx) = std::sync::mpsc::channel::<Option<String>>();
+    let (tx, rx) = std::sync::mpsc::channel::<AiReply>();
     drop(tx);
     app.ghost.ai = Some(AiRequest {
         rx,
@@ -308,6 +308,23 @@ fn ai_replies_are_collected_when_still_current_and_discarded_otherwise() {
     app.collect_ghost_ai(&c);
     assert!(app.ghost.ai.is_none());
     assert!(app.ghost.ghost.is_none());
+}
+
+#[test]
+fn a_failed_ai_request_is_said_once_and_not_repeated() {
+    let mut app = lsp_app("ghost-ai-failed", "ab ");
+    app.settings.inline_completion = "ai".to_string();
+    let c = app.ghost_cursor().unwrap();
+    let (tx, rx) = std::sync::mpsc::channel();
+    app.ghost.ai = Some(AiRequest {
+        rx,
+        revision: c.revision,
+        cursor: c.cursor,
+    });
+    tx.send(Err(Some("invalid x-api-key".to_string()))).unwrap();
+    app.collect_ghost_ai(&c);
+    assert!(app.status.contains("invalid x-api-key"), "{}", app.status);
+    assert!(!app.request_ghost(Source::Ai, &c, true), "not sent again");
 }
 
 #[test]

@@ -16,35 +16,26 @@
 
 use crate::geo::Geo;
 
+use super::ai_task::{AI_DEADLINE, kill};
 use super::{
     AiDest, AiDiffState, AiMsg, AiReplace, AiTarget, App, Focus, KeyCode, KeyEvent, Prompt,
-    PromptKind, spawn_shell_on,
+    PromptKind,
 };
 
+mod cli;
 mod http;
 
-impl AiReplace {
-    pub(super) fn new(
-        app: &App,
-        rx: std::sync::mpsc::Receiver<AiMsg>,
-        dest: AiDest,
-        label: String,
-    ) -> Self {
-        let source = dest
-            .tab_index()
-            .and_then(|i| app.editor.tabs.get(i))
-            .map(crate::editor::Tab::version);
-        Self {
-            source,
-            rx,
-            dest,
-            label,
-        }
-    }
+/// Added to the fixed instructions of a reply that is written into a file.
+const OUTPUT_ONLY: &str =
+    "Reply with the resulting text only, with no preamble, explanation or code fence.";
+
+/// A typed instruction with [`OUTPUT_ONLY`] after it, on one line.
+fn with_output_only(instruction: &str) -> String {
+    format!("{}. {OUTPUT_ONLY}", instruction.trim_end_matches('.'))
 }
 
 impl AiDest {
-    fn tab_index(self) -> Option<usize> {
+    pub(super) fn tab_index(self) -> Option<usize> {
         match self {
             Self::Replace { tab, .. }
             | Self::Diff { tab, .. }
@@ -96,6 +87,7 @@ impl App {
             "ai.improve" => self.ai_improve(),
             "ai.edit_with_instruction" => self.ai_begin_edit_with_instruction(),
             "ai.generate_doc_comment" => self.ai_generate_doc_comment(),
+            "ai.cancel" => self.ai_cancel(),
             _ => return false,
         }
         true
@@ -154,13 +146,15 @@ impl App {
     /// Annotate the selection (or the whole file when nothing is selected) with
     /// `claude`, replacing it with the result.
     pub(super) fn ai_annotate(&mut self) {
-        self.ai_replace_text("Annotate this text.", &t!("menu.item.ai.annotate"));
+        let prompt = format!("Annotate this text. {OUTPUT_ONLY}");
+        self.ai_replace_text(&prompt, &t!("menu.item.ai.annotate"));
     }
 
     /// Improve the selection (or the whole file when nothing is selected) with
     /// `claude`, replacing it with the result.
     pub(super) fn ai_improve(&mut self) {
-        self.ai_replace_text("Improve this text.", &t!("menu.item.ai.improve"));
+        let prompt = format!("Improve this text. {OUTPUT_ONLY}");
+        self.ai_replace_text(&prompt, &t!("menu.item.ai.improve"));
     }
 
     /// Launch `claude -p <prompt>` over the selection (or the whole buffer when
@@ -256,16 +250,14 @@ impl App {
             AiTarget::Range(start, end) => tab.editor.get_content_slice(start, end),
         };
         let label = t!("menu.item.ai.edit_with_instruction").to_string();
-        if let Some(rx) = self.spawn_ai(instruction, &text) {
-            self.ai_replace = Some(AiReplace {
-                source: Some(source),
-                rx,
-                dest: AiDest::Diff {
-                    tab: tab_idx,
-                    target,
-                },
-                label: label.clone(),
-            });
+        if let Some(rx) = self.spawn_ai(&with_output_only(instruction), &text) {
+            let dest = AiDest::Diff {
+                tab: tab_idx,
+                target,
+            };
+            let mut task = AiReplace::new(self, rx, dest, label.clone());
+            task.source = Some(source);
+            self.ai_replace = Some(task);
             self.status = t!("status.ai_running", action = label).to_string();
         }
     }
@@ -298,8 +290,12 @@ impl App {
         let cursor = tab.editor.get_cursor();
         let line = code.char_to_line(cursor);
         let line_start = code.line_to_char(line);
-        let context_end_line = line.plus(CONTEXT_LINES).min(code.len_lines().minus(1));
-        let context_end = code.line_to_char(context_end_line);
+        let after = line.plus(CONTEXT_LINES);
+        let context_end = if after < code.len_lines() {
+            code.line_to_char(after)
+        } else {
+            code.len_chars()
+        };
         let context = code.slice(line_start, context_end);
         if context.trim().is_empty() {
             self.status = t!("status.ai_no_input").to_string();
@@ -362,17 +358,24 @@ impl App {
         before: &str,
         after: &str,
         line_prefix: &str,
-    ) -> Option<std::sync::mpsc::Receiver<Option<String>>> {
+    ) -> Option<std::sync::mpsc::Receiver<super::ghost::AiReply>> {
         let input = vix_ai_core::fim::input(before, after);
         let rx = self.spawn_ai_cmd(vix_ai_core::fim::INSTRUCTION, &input)?;
+        let child = self.ai_cli.take_latest();
         let line_prefix = line_prefix.to_string();
         let (tx, out) = std::sync::mpsc::channel();
         std::thread::spawn(move || {
-            let reply = match rx.recv() {
-                Ok(AiMsg::Done(text)) => {
+            let reply = match rx.recv_timeout(AI_DEADLINE) {
+                Ok(AiMsg::Done(text)) => Ok(
                     Some(vix_ai_core::fim::clean(&text, &line_prefix)).filter(|t| !t.is_empty())
+                ),
+                Ok(AiMsg::Failed(reason)) => Err(reason),
+                Err(_) => {
+                    if let Some(child) = &child {
+                        kill(child);
+                    }
+                    Err(None)
                 }
-                _ => None,
             };
             let _ = tx.send(reply);
         });
@@ -397,6 +400,8 @@ impl App {
         if self.ai_refused() {
             return None;
         }
+        // The CLI of an earlier request is not this one's.
+        self.ai_cli.take_latest();
         if let Some(provider) = vix_ai_core::Provider::parse(&self.settings.ai_provider) {
             let request = match input {
                 Some(text) => http::Request::Transform {
@@ -413,88 +418,6 @@ impl App {
         }
     }
 
-    /// Run the configured CLI (see `Settings::ai_command`) over `text`,
-    /// returning a receiver for its captured stdout (or `None` after reporting a
-    /// spawn failure). The reader thread sends one [`AiMsg`] when the CLI exits.
-    /// The command is built from the `ai_command` template so the AI menu can
-    /// drive any assistant CLI, not just `claude`. This is the original AI
-    /// spawn path (predates T124's HTTP providers) and its behavior is
-    /// unchanged — it is still what `ai_provider = "cli"` (the default) uses.
-    #[expect(
-        clippy::expect_used,
-        reason = "stdout was configured as piped when the child was spawned"
-    )]
-    /// Spawn the configured assistant CLI (`ai_command`) in a background thread and return the
-    /// receiver its output streams over.
-    ///
-    /// Returns `None` (with a status message set) when the private temp input file cannot be
-    /// written. `prompt` is the instruction and `text` the buffer or selection text passed to
-    /// the command through a temp file.
-    pub(super) fn spawn_ai_cli(
-        &mut self,
-        prompt: &str,
-        text: &str,
-    ) -> Option<std::sync::mpsc::Receiver<AiMsg>> {
-        // A private, unpredictable temp file (0600, O_EXCL) so a local attacker
-        // can't pre-plant a symlink at the name and redirect the write, nor read
-        // the buffer contents left behind in a shared /tmp.
-        // The guard deletes the file when the reader thread is done with it,
-        // when the spawn below fails, or (`App::on_exit`) on quit.
-        let Ok(tmp) = crate::fileops::PrivateTempFile::create("vix-ai", text.as_bytes()) else {
-            self.status = t!("status.ai_no_input").to_string();
-            return None;
-        };
-        let tmp = std::sync::Arc::new(tmp);
-        let path = tmp.path().display().to_string();
-        let cmd = self.settings.ai_command_line(prompt, &path);
-        // `ai_command_line` always redirects the shell's own stdin from
-        // `path` (`< "…"`) unless the template uses `{file}` instead, so
-        // this process's own stdin is never actually read either way --
-        // explicitly closed rather than left to the default of inheriting
-        // this process's own stdin, which is never what a background
-        // command should be reading from regardless of platform (T547).
-        // The AI CLI is the user's own tool, signed in on this machine, and
-        // its prompt file is a local temp file: it always runs here, even
-        // when the workspace is remote (T712). There, it runs in the temp
-        // directory, since the workspace root is not a local directory.
-        let local = crate::authority::LocalAuthority;
-        let dir = if crate::authority::current().name() == "local" {
-            self.root.clone()
-        } else {
-            std::env::temp_dir()
-        };
-        let mut child = match spawn_shell_on(&local, &cmd, &dir, false) {
-            Ok(c) => c,
-            Err(e) => {
-                self.messages
-                    .error(t!("msg.command_failed", error = e).to_string());
-                return None;
-            }
-        };
-        let stdout = child.stdout.take().expect("piped stdout");
-        let child = std::sync::Arc::new(std::sync::Mutex::new(child));
-        self.ai_cli_child = Some(std::sync::Arc::clone(&child));
-        self.ai_cli_temp = std::sync::Arc::downgrade(&tmp);
-        let (tx, rx) = std::sync::mpsc::channel();
-        let reader_child = child;
-        std::thread::spawn(move || {
-            let (out, status) = read_capped_and_reap(stdout, &reader_child, MAX_AI_CLI_OUTPUT);
-            // The input file is no longer needed once the CLI has exited.
-            drop(tmp);
-            let success = status.and_then(|s| s.code()) == Some(0);
-            // Normalize CRLF to LF unconditionally, not `cfg(windows)`-gated:
-            // a Windows console command's text-mode output can be
-            // CRLF-terminated regardless of what actually produced it (T547),
-            // and no downstream consumer (the diff view, the buffer) wants a
-            // visible `\r` in text that's conceptually just lines.
-            let _ = tx.send(match out {
-                Some(out) if success => AiMsg::Done(out.replace("\r\n", "\n")),
-                _ => AiMsg::Failed(None),
-            });
-        });
-        Some(rx)
-    }
-
     /// Drain a finished AI task and apply its result. Called once per event-loop
     /// iteration; cheap when none is running.
     pub fn poll_ai_replace(&mut self) {
@@ -504,11 +427,18 @@ impl App {
         let msg = match ar.rx.try_recv() {
             Ok(m) => m,
             Err(std::sync::mpsc::TryRecvError::Empty) => {
-                self.ai_replace = Some(ar);
-                return;
+                if std::time::Instant::now() < ar.deadline {
+                    self.ai_replace = Some(ar);
+                    return;
+                }
+                ar.stop();
+                AiMsg::Failed(Some(t!("msg.ai_timed_out").to_string()))
             }
             Err(std::sync::mpsc::TryRecvError::Disconnected) => AiMsg::Failed(None),
         };
+        if !self.ai_surface_current(&ar) {
+            return;
+        }
         match msg {
             AiMsg::Done(out) => {
                 let text = out.trim_end_matches('\n');
@@ -963,57 +893,6 @@ fn agent_plan_with_text(
     Some(out)
 }
 
-/// Cap on an AI CLI's captured stdout, so a runaway command cannot exhaust RAM.
-const MAX_AI_CLI_OUTPUT: u64 = 16 * 1024 * 1024;
-
-/// How long [`read_capped_and_reap`] sleeps between `try_wait` polls.
-const AI_CLI_REAP_POLL: std::time::Duration = std::time::Duration::from_millis(20);
-
-/// Read an AI CLI's `stdout` (at most `cap` bytes), then reap `child`.
-///
-/// Returns the output -- `None` when reading failed, it was not UTF-8, or it
-/// went past `cap` -- and the exit status (`None` when it could not be read).
-/// Past the cap the child is killed: it would otherwise block writing to a
-/// pipe nobody reads and never exit. The child's lock is never held across a
-/// blocking call (it polls `try_wait`, sleeping between polls with the lock
-/// released), so [`App::on_exit`] can always take it to `kill()` the child --
-/// the same rule [`App::cancel_command`] documents for shell commands.
-fn read_capped_and_reap(
-    stdout: impl std::io::Read,
-    child: &std::sync::Mutex<std::process::Child>,
-    cap: u64,
-) -> (Option<String>, Option<std::process::ExitStatus>) {
-    use std::io::Read;
-    let lock = || {
-        child
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-    };
-    let mut bytes = Vec::new();
-    // One byte past the cap tells "exactly `cap` bytes" from "more".
-    let read_ok = stdout
-        .take(cap.saturating_add(1))
-        .read_to_end(&mut bytes)
-        .is_ok();
-    let over_cap = u64::try_from(bytes.len()).map_or(true, |n| n > cap);
-    if over_cap {
-        let _ = lock().kill();
-    }
-    let status = loop {
-        // Bound first, so the guard is dropped before the sleep below.
-        let polled = lock().try_wait();
-        match polled {
-            Ok(Some(status)) => break Some(status),
-            Ok(None) => std::thread::sleep(AI_CLI_REAP_POLL),
-            Err(_) => break None,
-        }
-    };
-    let out = (read_ok && !over_cap)
-        .then(|| String::from_utf8(bytes).ok())
-        .flatten();
-    (out, status)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1047,7 +926,7 @@ mod tests {
         app.poll_ai_replace();
         assert!(!app.ai_replace_running());
         let (tx, rx) = mpsc::channel::<AiMsg>();
-        app.ai_replace = Some(AiReplace::new(&app, rx, AiDest::NewTab, "x".into()));
+        app.ai_replace = Some(AiReplace::new(&mut app, rx, AiDest::NewTab, "x".into()));
         app.poll_ai_replace();
         assert!(app.ai_replace_running(), "still waiting for the reply");
         drop(tx);
@@ -1474,7 +1353,7 @@ mod tests {
         assert!(app.ai_panel.as_ref().unwrap().turns.is_empty());
 
         let (_tx, rx) = mpsc::channel::<AiMsg>();
-        app.ai_replace = Some(AiReplace::new(&app, rx, AiDest::Panel, "busy".into()));
+        app.ai_replace = Some(AiReplace::new(&mut app, rx, AiDest::Panel, "busy".into()));
         app.ai_panel.as_mut().unwrap().input = "hello".into();
         app.ai_panel_send();
         assert_eq!(app.status, t!("status.ai_busy").to_string());
@@ -1538,7 +1417,7 @@ mod tests {
         assert_eq!(app.status, t!("status.ai_no_input").to_string());
 
         let (_tx, rx) = mpsc::channel::<AiMsg>();
-        app.ai_replace = Some(AiReplace::new(&app, rx, AiDest::NewTab, "busy".into()));
+        app.ai_replace = Some(AiReplace::new(&mut app, rx, AiDest::NewTab, "busy".into()));
         for action in [
             "ai.summarize",
             "ai.annotate",
@@ -1652,120 +1531,6 @@ mod tests {
         assert_eq!(app.selected_or_word_text(), "");
     }
 
-    /// A child running `script` under `sh`, its stdout piped, started the
-    /// way `spawn_ai_cli` starts the AI CLI (`spawn_shell_on`).
-    #[cfg(all(unix, feature = "tasks"))]
-    fn sh_child(
-        script: &str,
-    ) -> (
-        std::process::ChildStdout,
-        std::sync::Mutex<std::process::Child>,
-    ) {
-        let mut child = spawn_shell_on(
-            &crate::authority::LocalAuthority,
-            script,
-            &vix_fileops::user_dirs::temp_dir(),
-            false,
-        )
-        .unwrap();
-        let stdout = child.stdout.take().unwrap();
-        (stdout, std::sync::Mutex::new(child))
-    }
-
-    #[cfg(all(unix, feature = "tasks"))]
-    #[test]
-    fn ai_cli_reader_returns_output_and_status_of_a_normal_run() {
-        let (stdout, child) = sh_child("printf 'hi\\n'");
-        let (out, status) = read_capped_and_reap(stdout, &child, 1024);
-        assert_eq!(out.as_deref(), Some("hi\n"));
-        assert_eq!(status.and_then(|s| s.code()), Some(0));
-    }
-
-    #[cfg(all(unix, feature = "tasks"))]
-    #[test]
-    fn ai_cli_reader_kills_a_child_that_writes_past_the_cap() {
-        // `yes` never stops on its own: without the kill this never returns.
-        let (stdout, child) = sh_child("exec yes");
-        let (tx, rx) = mpsc::channel();
-        std::thread::spawn(move || {
-            let _ = tx.send(read_capped_and_reap(stdout, &child, 4096));
-        });
-        let (out, status) = rx
-            .recv_timeout(std::time::Duration::from_secs(20))
-            .expect("the capped child is killed and reaped");
-        assert_eq!(out, None, "output past the cap is not used");
-        assert_ne!(status.and_then(|s| s.code()), Some(0));
-    }
-
-    #[cfg(all(unix, feature = "tasks"))]
-    #[test]
-    fn ai_cli_reader_never_holds_the_child_lock_while_waiting() {
-        // Closes its stdout and keeps running: the reader is then reaping.
-        let (stdout, child) = sh_child("exec >&-; exec sleep 30");
-        let child = std::sync::Arc::new(child);
-        let reader_child = std::sync::Arc::clone(&child);
-        let (tx, rx) = mpsc::channel();
-        std::thread::spawn(move || {
-            let _ = tx.send(read_capped_and_reap(stdout, &reader_child, 1024));
-        });
-        // Give the reader time to reach its reaping loop.
-        std::thread::sleep(std::time::Duration::from_millis(300));
-        // What `App::on_exit` does: take the lock and kill. Polled with
-        // `try_lock` so a reader that held the lock fails here, not hangs.
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
-        loop {
-            if let Ok(mut guard) = child.try_lock() {
-                guard.kill().unwrap();
-                break;
-            }
-            assert!(
-                std::time::Instant::now() < deadline,
-                "the reader held the child lock while waiting"
-            );
-            std::thread::sleep(std::time::Duration::from_millis(5));
-        }
-        let (_, status) = rx
-            .recv_timeout(std::time::Duration::from_secs(20))
-            .expect("the killed child is reaped");
-        assert_ne!(status.and_then(|s| s.code()), Some(0));
-    }
-
-    /// An AI command that waits for `stop` to exist, then prints its input.
-    #[cfg(all(unix, feature = "tasks"))]
-    fn ai_waiting_on(app: &mut App, stop: &std::path::Path) {
-        let stop = stop.display().to_string().replace('\'', "'\\''");
-        app.settings.ai_command =
-            format!("while [ ! -e '{stop}' ]; do sleep 0.05; done; cat {{file}}");
-    }
-
-    #[cfg(all(unix, feature = "tasks"))]
-    #[test]
-    fn the_ai_prompt_file_goes_when_the_cli_ends_and_on_exit() {
-        let dir = temp("ai-temp");
-        let stop = dir.join("stop");
-        let mut app = app_at(&dir);
-        ai_waiting_on(&mut app, &stop);
-        let rx = app.spawn_ai_cli("p", "hello").expect("the CLI starts");
-        let path = app.ai_cli_temp.upgrade().unwrap().path().to_path_buf();
-        assert!(path.exists(), "the CLI reads it while it runs");
-        std::fs::write(&stop, "").unwrap();
-        let msg = rx
-            .recv_timeout(std::time::Duration::from_secs(30))
-            .expect("the CLI finishes");
-        assert!(matches!(msg, AiMsg::Done(ref s) if s == "hello"));
-        assert!(!path.exists(), "removed once the CLI has exited");
-        assert!(app.ai_cli_temp.upgrade().is_none());
-
-        // Quitting while the CLI still runs removes it too.
-        std::fs::remove_file(&stop).unwrap();
-        let _rx = app.spawn_ai_cli("p", "again").expect("the CLI starts");
-        let path = app.ai_cli_temp.upgrade().unwrap().path().to_path_buf();
-        assert!(path.exists());
-        app.on_exit();
-        assert!(!path.exists(), "removed on exit");
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
     #[test]
     fn k4_ai_edge_branches() {
         let dir = temp("k4-ai");
@@ -1776,7 +1541,7 @@ mod tests {
         let (tx, rx) = std::sync::mpsc::channel();
         tx.send(AiMsg::Done("reply".into())).expect("send");
         app.ai_panel = None;
-        app.ai_replace = Some(AiReplace::new(&app, rx, AiDest::Panel, "ask".into()));
+        app.ai_replace = Some(AiReplace::new(&mut app, rx, AiDest::Panel, "ask".into()));
         let tabs = app.editor.tabs.len();
         app.poll_ai_replace();
         assert!(app.ai_replace.is_none());
@@ -1790,7 +1555,7 @@ mod tests {
             let (tx, rx) = std::sync::mpsc::channel();
             tx.send(AiMsg::Done("SELECT 1;".into())).expect("send");
             app.db = None;
-            app.ai_replace = Some(AiReplace::new(&app, rx, AiDest::Db, "sql".into()));
+            app.ai_replace = Some(AiReplace::new(&mut app, rx, AiDest::Db, "sql".into()));
             app.poll_ai_replace();
             assert!(app.ai_replace.is_none());
             assert!(app.db.is_none());

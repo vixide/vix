@@ -29,6 +29,16 @@ const ALLOWED: &[(&str, &str, &str)] = &[
         "`tasks` feature (without it Vix starts no shell)",
     ),
     (
+        "tui/src/app/ai/cli.rs",
+        "the AI `cli` provider: starts `ai_command` through `shell.rs`, reads its output and the end of its error text",
+        "`ai` feature; without `tasks` Vix starts no shell",
+    ),
+    (
+        "tui/src/app/ai_task.rs",
+        "holds the AI command's process, to stop it (`ai.cancel`, the deadline, quitting); starts none",
+        "`ai` feature",
+    ),
+    (
         "tui/src/app/pipe.rs",
         "`run_shell_filter`: Pipe Selection Through Command and Insert Command Output (T659), the user's own command line in the platform shell, killed after 10 s, output capped (T1004)",
         "`tasks` feature (without it the filter reports the capability missing)",

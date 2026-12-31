@@ -25,6 +25,10 @@ use argv::{ProgramNotFound, missing_program_message, spawn_argv};
 mod acp;
 #[cfg(feature = "ai")]
 mod ai;
+#[cfg(feature = "ai")]
+mod ai_task;
+#[cfg(feature = "ai")]
+use ai_task::{AiProcesses, AiReplace};
 #[cfg(not(feature = "ai"))]
 mod ai_off;
 pub(crate) mod bookmarks;
@@ -942,20 +946,6 @@ struct AiDiffState {
 /// Stand-in for `AiReplace` in a build without the `ai` feature; never constructed.
 #[cfg(not(feature = "ai"))]
 enum AiReplace {}
-
-#[cfg(feature = "ai")]
-/// A background AI task whose captured output is applied when it finishes —
-/// either replacing editor text (Annotate, Improve) or opening a new tab
-/// (Summarize, Explain, Define).
-struct AiReplace {
-    source: Option<crate::editor::TabVersion>,
-    /// Receiver for the captured result.
-    rx: std::sync::mpsc::Receiver<AiMsg>,
-    /// Where to put the result.
-    dest: AiDest,
-    /// Localized action label, for status messages.
-    label: String,
-}
 
 /// An in-progress paste, processed one source at a time so a name conflict can
 /// pause for an (o)verwrite / (s)kip / (c)ancel decision.
@@ -2275,7 +2265,7 @@ pub struct App {
     /// `.vix/settings.toml` was merged into [`App::settings`]; `None` when
     /// [`App::settings`] is the user settings alone.
     project_settings: Option<Box<project_settings::ProjectLayer>>,
-    /// The user settings as last read or written (settings_store).
+    /// The user settings as last read or written (`settings_store`).
     saved_settings: Box<Settings>,
     /// Project-wide replace preview awaiting confirmation, when open.
     pub(crate) replace_confirm: Option<ReplaceConfirm>,
@@ -3008,14 +2998,9 @@ pub struct App {
     compare: Option<compare::CompareState>,
     /// A background AI transform whose result will replace editor text, if any.
     ai_replace: Option<AiReplace>,
-    /// Handle to the latest spawned AI CLI child process so `App::on_exit` can
-    /// terminate it cleanly instead of orphaning it on quit.
+    /// The assistant CLIs that may still be running, for `App::on_exit`.
     #[cfg(feature = "ai")]
-    ai_cli_child: Option<std::sync::Arc<std::sync::Mutex<std::process::Child>>>,
-    /// The latest AI CLI's prompt file, owned by its reader thread (which
-    /// deletes it when the CLI exits); `App::on_exit` deletes one still in use.
-    #[cfg(feature = "ai")]
-    ai_cli_temp: std::sync::Weak<crate::fileops::PrivateTempFile>,
+    ai_cli: AiProcesses,
     /// The theme name currently applied as a menu hover/keyboard preview (reverted
     /// to the committed theme when the menu closes or the pointer leaves it).
     theme_preview: Option<String>,
@@ -3541,9 +3526,7 @@ impl App {
             compare: None,
             ai_replace: None,
             #[cfg(feature = "ai")]
-            ai_cli_child: None,
-            #[cfg(feature = "ai")]
-            ai_cli_temp: std::sync::Weak::new(),
+            ai_cli: AiProcesses::default(),
             ai_panel: None,
             terminals: crate::terminal::Tabs::default(),
             #[cfg(feature = "terminal")]
@@ -14745,16 +14728,7 @@ impl App {
             t.remove();
         }
         #[cfg(feature = "ai")]
-        if let Some(child) = self.ai_cli_child.take() {
-            let _ = child
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .kill();
-        }
-        #[cfg(feature = "ai")]
-        if let Some(t) = self.ai_cli_temp.upgrade() {
-            t.remove();
-        }
+        self.ai_cli.stop_all();
         // A native agent's turn is interrupted, and it and its tools stopped.
         #[cfg(feature = "ai-agents")]
         self.close_native_agents();
@@ -14916,7 +14890,8 @@ fn apply_project_env(auth: &dyn crate::authority::Authority, command: &mut std::
 /// without `tasks` has none.
 #[cfg(feature = "tasks")]
 fn spawn_shell(script: &str, dir: &Path, no_tty: bool) -> std::io::Result<std::process::Child> {
-    spawn_shell_on(&*crate::authority::current(), script, dir, no_tty)
+    let stderr = std::process::Stdio::null();
+    spawn_shell_on(&*crate::authority::current(), script, dir, no_tty, stderr)
 }
 
 /// Without `tasks` Vix never starts a shell.
@@ -14934,6 +14909,7 @@ fn spawn_shell_on(
     _script: &str,
     _dir: &Path,
     _no_tty: bool,
+    _stderr: std::process::Stdio,
 ) -> std::io::Result<std::process::Child> {
     Err(std::io::Error::other(
         t!("msg.capability_missing", name = "tasks").to_string(),

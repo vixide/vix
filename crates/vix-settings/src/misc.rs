@@ -1,0 +1,35 @@
+//! The settings that belong to no other group.
+
+use serde::{Deserialize, Serialize};
+
+/// Independent toggles that don't share a natural sibling group (T149):
+/// ephemeral preview tabs, sticky search highlights, and two about AI replies.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+#[non_exhaustive]
+pub struct MiscSettings {
+    /// Open single-clicked / arrow-scanned files in an ephemeral preview tab.
+    pub preview_tabs: bool,
+    /// Keep search-match highlights visible after the Find box closes ("sticky"
+    /// highlights), until they are explicitly toggled off. When false, closing
+    /// Find clears the highlights.
+    pub sticky_search_highlight: bool,
+    /// Review AI replace transforms (Annotate / Improve) as an accept/reject diff
+    /// before applying, instead of overwriting the text immediately. On by default.
+    pub ai_diff_review: bool,
+    /// The longest reply an AI HTTP provider may send, in tokens. `0` (the
+    /// default) leaves the provider's own limit; Anthropic needs one, and gets
+    /// 16,000. The `cli` provider has its own settings for this.
+    pub ai_max_tokens: u32,
+}
+
+impl Default for MiscSettings {
+    fn default() -> Self {
+        MiscSettings {
+            preview_tabs: true,
+            sticky_search_highlight: true,
+            ai_diff_review: true,
+            ai_max_tokens: 0,
+        }
+    }
+}

@@ -14,6 +14,10 @@ pub fn request_body(model: &str, instruction: &str, input: &str) -> Value {
         "system": instruction,
         "prompt": input,
         "stream": false,
+        // By default Ollama drops what does not fit its context and says so
+        // only in its own log; ask for an error instead.
+        "truncate": false,
+        "shift": false,
     })
 }
 
@@ -42,11 +46,10 @@ pub fn parse_response(body: &Value) -> Result<String, crate::AiError> {
     if let Some(error) = body.get("error").and_then(Value::as_str) {
         return Err(crate::AiError::Api(error.to_string()));
     }
-    if body.get("done").and_then(Value::as_bool) == Some(false)
-        || body.get("done_reason").and_then(Value::as_str) == Some("length")
-    {
+    if body.get("done").and_then(Value::as_bool) == Some(false) {
         return Err(crate::AiError::Incomplete);
     }
+    crate::whole_reply(body.get("done_reason"), &["stop"])?;
     let text = body
         .get("response")
         .and_then(Value::as_str)

@@ -27,10 +27,25 @@ Every provider's response parser checks for a JSON `error` field *before*
 looking for the expected reply shape and surfaces its message as `Err`.
 Only a successful HTTP status can return text. On failure, keep the
 provider's error message if available, otherwise report the HTTP status.
-Reject an explicitly incomplete generation even when the response
-contains text. This includes Anthropic's `max_tokens`, an OpenAI or Ollama
-`length` stop and Ollama's `done: false`. A missing completion marker
-remains compatible with providers that omit it.
+A reply is whole only when its stop reason means "finished" or is missing
+(some providers omit it): Anthropic `end_turn` or `stop_sequence`, OpenAI
+`stop` or `eos`, Ollama `stop`. Anything else is `AiError::Incomplete`, even
+with text: a limit, a filter, a refusal, a tool call or a reason this crate
+does not know. So is Ollama's `done: false`. Test:
+`crates/vix-ai-core/tests/http_smoke.rs::only_a_known_complete_stop_reason_makes_a_reply_whole`.
+
+`complete_with_limit` and `complete_chat_with_limit` set the longest reply, in
+tokens: Anthropic `max_tokens`, OpenAI `max_completion_tokens`, Ollama
+`options.num_predict`. Zero (and `complete`, `complete_chat`) leaves the
+provider's default, except that Anthropic requires a value and gets 16,000,
+enough to rewrite a file without a streaming request.
+
+Ollama by default drops what does not fit its context window and reports that
+only in its server log, so every Ollama request sends `truncate: false` and
+`shift: false` to get an error instead
+(`crates/vix-ai-core/tests/http_smoke.rs::ollama_is_asked_to_fail_rather_than_cut_the_prompt`).
+
+A request has 15 seconds to connect and 10 minutes in all.
 
 For chat, `complete_chat` sends user and assistant messages in order,
 ending with the current user question. The Ollama generate endpoint takes
@@ -44,7 +59,7 @@ and `tui/tests/ai_provider_smoke.rs::chat_sends_the_question_last_with_the_origi
 
 ## Configuration
 
-Four `Settings` fields (`crates/vix-settings/src/lib.rs`, documented in
+Five settings (`crates/vix-settings`, documented in
 `docs/configuration/index.md`):
 
 - `ai_provider` — `"cli"` (default) or one of `"anthropic"`/`"openai"`/
@@ -53,6 +68,8 @@ Four `Settings` fields (`crates/vix-settings/src/lib.rs`, documented in
 - `ai_model` — overrides a provider's default model id; empty uses it.
 - `ai_api_key_command` — a command whose stdout is the API key (see §
   API-key resolution); empty relies on the OS keyring alone.
+- `ai_max_tokens` — the longest reply; `0` (the default) leaves the
+  provider's.
 
 ## API-key resolution
 

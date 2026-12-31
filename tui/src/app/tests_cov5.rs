@@ -1232,7 +1232,7 @@ fn ui_popups_calendar_preview_beyond_and_lsp_events_cover_remaining_branches() {
         // Busy AI request hits `status.ai_busy`.
         let (_tx, rx) = std::sync::mpsc::channel();
         rapp.ai_replace = Some(super::AiReplace::new(
-            &rapp,
+            &mut rapp,
             rx,
             super::AiDest::Panel,
             "busy".into(),
@@ -1528,12 +1528,7 @@ fn wave_b_app_rs_and_guards_sweep() {
             {
                 app.db = Some(crate::db::Browser::new(Vec::new()));
                 let (_tx, rx) = std::sync::mpsc::channel();
-                let ar = super::AiReplace {
-                    source: None,
-                    rx,
-                    dest: super::AiDest::Db,
-                    label: "SQL".into(),
-                };
+                let ar = super::AiReplace::new(&mut app, rx, super::AiDest::Db, "SQL".into());
                 app.report_ai_failure(&ar, Some("failed"));
                 app.db = None;
             }

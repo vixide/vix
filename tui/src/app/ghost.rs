@@ -32,9 +32,13 @@ use crate::lsp::ghost::{Ghost, Source};
 /// requested on its own.
 pub(crate) const GHOST_DEBOUNCE: Duration = Duration::from_millis(350);
 
+/// What a ghost-text request came back with: the suggestion, if the model made
+/// one, or why it failed, when the provider said.
+pub(super) type AiReply = Result<Option<String>, Option<String>>;
+
 /// An in-flight AI request and the buffer state it was made for.
 struct AiRequest {
-    rx: Receiver<Option<String>>,
+    rx: Receiver<AiReply>,
     revision: u64,
     cursor: usize,
 }
@@ -157,9 +161,16 @@ impl App {
                 self.ghost.ai = Some(req);
                 return;
             }
-            Err(TryRecvError::Disconnected) => None,
+            Err(TryRecvError::Disconnected) => Err(None),
         };
         self.request_frame();
+        // A failure is said once; no more are sent until ghost text is asked
+        // for again.
+        let reply = reply.unwrap_or_else(|reason| {
+            self.ghost.ai_failed = true;
+            self.ghost_ai_failed(reason.as_deref());
+            None
+        });
         if req.revision == c.revision
             && req.cursor == c.cursor
             && c.rest_blank
@@ -167,6 +178,18 @@ impl App {
         {
             self.ghost.ghost = reply.and_then(|t| Ghost::new(t, c.revision, c.cursor));
         }
+    }
+
+    /// Say why an AI suggestion could not be had.
+    fn ghost_ai_failed(&mut self, reason: Option<&str>) {
+        let action = t!("menu.ai");
+        let message = if let Some(reason) = reason {
+            t!("status.ai_failed_detail", action = action, reason = reason)
+        } else {
+            t!("status.ai_failed", action = action)
+        };
+        self.status = message.to_string();
+        self.messages.warn(self.status.clone());
     }
 
     /// Ask the `source` for a suggestion at the cursor `c`. Returns whether a

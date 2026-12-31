@@ -293,3 +293,60 @@ fn failed_or_incomplete_improvements_leave_the_file_clean() {
         std::fs::remove_dir_all(root).unwrap();
     }
 }
+
+/// Finding 10 of the 31 December audit: the longest reply Anthropic may send
+/// was a constant 4,096 tokens, too short to rewrite a longer file.
+#[test]
+fn the_reply_limit_is_a_setting_and_its_default_fits_a_whole_file() {
+    let finished = [
+        (
+            "anthropic",
+            r#"{"content":[{"type":"text","text":"new"}],"stop_reason":"end_turn"}"#,
+        ),
+        (
+            "openai",
+            r#"{"choices":[{"message":{"content":"new"},"finish_reason":"stop"}]}"#,
+        ),
+        ("ollama", r#"{"response":"new","done":true}"#),
+    ];
+    let limit = |provider: &str, sent: &serde_json::Value| match provider {
+        "anthropic" => sent["max_tokens"].clone(),
+        "openai" => sent["max_completion_tokens"].clone(),
+        _ => sent["options"]["num_predict"].clone(),
+    };
+    for (provider, body) in finished {
+        for (configured, expected) in [
+            (0, (provider == "anthropic").then_some(16_000)),
+            (1234, Some(1234)),
+        ] {
+            let (mut app, listener, root) = fixture("ai-limit", provider);
+            let text = format!("ai_max_tokens = {configured}");
+            let from_file: toml::Value = toml::from_str(&text).unwrap();
+            app.settings = merged(&app.settings, &from_file);
+            let file = root.join("original.txt");
+            std::fs::write(&file, "original").unwrap();
+            app.open_initial(&file);
+            let request = reply(&listener, "200 OK", body);
+            app.run_action("ai.improve");
+            wait_for_reply(&mut app);
+            let sent = request.recv_timeout(Duration::from_secs(5)).unwrap();
+            assert_eq!(
+                limit(provider, &sent),
+                serde_json::json!(expected),
+                "{provider} with ai_max_tokens = {configured}"
+            );
+            std::fs::remove_dir_all(root).unwrap();
+        }
+    }
+}
+
+/// `settings` with the keys of `over` on top, as a config file sets them.
+fn merged(settings: &Settings, over: &toml::Value) -> Settings {
+    let mut all = toml::Value::try_from(settings).unwrap();
+    for (key, value) in over.as_table().unwrap() {
+        all.as_table_mut()
+            .unwrap()
+            .insert(key.clone(), value.clone());
+    }
+    all.try_into().unwrap()
+}

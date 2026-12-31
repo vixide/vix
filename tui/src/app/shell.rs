@@ -144,7 +144,7 @@ pub(super) fn shell_command(
 
 /// Start `script` in the platform shell of `auth` (the AI `cli` provider
 /// always runs on this machine, T712, wherever the workspace is): in `dir`,
-/// with stdin closed, stdout piped and stderr discarded; `no_tty` also
+/// with stdin closed, stdout piped and stderr sent to `stderr`; `no_tty` also
 /// applies [`super::no_tty_prompts`]. A local shell that is not on `PATH`
 /// is named (T997, rule 3 of `spec/external-programs`): the error then says
 /// `sh` (or `cmd`) is not installed, where it said only "No such file or
@@ -155,6 +155,7 @@ pub(super) fn spawn_shell_on(
     script: &str,
     dir: &std::path::Path,
     no_tty: bool,
+    stderr: std::process::Stdio,
 ) -> std::io::Result<std::process::Child> {
     let posix = auth.shell_is_posix();
     let mut spec = shell_command_for(posix, script).current_dir(dir);
@@ -169,7 +170,7 @@ pub(super) fn spawn_shell_on(
     command
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::null())
+        .stderr(stderr)
         .spawn()
         .map_err(|e| {
             let shell = if posix { "sh" } else { "cmd" };

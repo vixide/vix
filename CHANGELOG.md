@@ -6,6 +6,10 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Added: **AI → Cancel AI Request** (`ai.cancel`), a 10-minute limit on every AI request, and an `ai_max_tokens` setting (T1140).
+- Fixed: a late AI reply no longer lands in a reopened chat, over SQL you have typed, or over an open prompt; a filtered, refused or otherwise unfinished reply no longer edits your file (T1140).
+- Fixed: long Anthropic replies are no longer cut at 4,096 tokens (the default is now 16,000); Ollama reports a prompt that does not fit instead of cutting it (T1140).
+- Fixed: a failed AI command says why, ghost text reports a failure once, quitting stops every assistant process, and Generate Doc Comment sees the last line (T1140).
 - Fixed: a shared-session guest that stops reading is dropped after a few seconds instead of freezing the host (T1142).
 - Security: an HTTP request with a header of its own, whatever its name, no longer follows redirects, so the header cannot reach another host (T1142).
 - Fixed: `.http` variables that multiply into an enormous request are refused instead of freezing Vix (T1142).

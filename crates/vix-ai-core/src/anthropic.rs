@@ -6,10 +6,9 @@ use serde_json::{Value, json};
 /// The API version header Anthropic's Messages API requires.
 const ANTHROPIC_VERSION: &str = "2023-06-01";
 
-/// A reasonable ceiling on the reply length — generous for the summarize/
-/// explain/define/chat/NL-to-SQL use cases this crate serves, without
-/// risking a runaway response.
-pub(super) const MAX_TOKENS: u32 = 4096;
+/// The reply limit when none is set. Improve and Annotate rewrite a whole file,
+/// so it has to fit one; much larger replies need a streaming request.
+pub(super) const MAX_TOKENS: u32 = 16_000;
 
 /// Build a Messages API request body: `instruction` becomes the top-level
 /// `system` prompt, `input` a single `user` turn.
@@ -50,12 +49,7 @@ pub fn parse_response(body: &Value) -> Result<String, crate::AiError> {
             .unwrap_or("the server returned an error");
         return Err(crate::AiError::Api(message.to_string()));
     }
-    if matches!(
-        body.get("stop_reason").and_then(Value::as_str),
-        Some("max_tokens" | "model_context_window_exceeded")
-    ) {
-        return Err(crate::AiError::Incomplete);
-    }
+    crate::whole_reply(body.get("stop_reason"), &["end_turn", "stop_sequence"])?;
     let content = body
         .get("content")
         .and_then(Value::as_array)

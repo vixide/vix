@@ -43,13 +43,11 @@ pub fn parse_response(body: &Value) -> Result<String, crate::AiError> {
         .get("choices")
         .and_then(Value::as_array)
         .and_then(|choices| choices.first());
-    if choice
-        .and_then(|c| c.get("finish_reason"))
-        .and_then(Value::as_str)
-        == Some("length")
-    {
-        return Err(crate::AiError::Incomplete);
-    }
+    // `eos` is how some compatible servers say the model finished.
+    crate::whole_reply(
+        choice.and_then(|c| c.get("finish_reason")),
+        &["stop", "eos"],
+    )?;
     let text = choice
         .and_then(|c| c.get("message"))
         .and_then(|message| message.get("content"))

@@ -15,6 +15,7 @@ A handful of ids are dynamically suffixed (`view.theme:Dark`, `script:my_script`
 | `ai.agent_start` | Start Agent | Menu |
 | `ai.agent_stop` | Stop Agent | Menu |
 | `ai.annotate` | Annotate | Menu |
+| `ai.cancel` | Cancel AI Request | Menu |
 | `ai.chat` | Chat… | Menu |
 | `ai.define` | Define | Menu |
 | `ai.edit_with_instruction` | Edit Selection with Instruction… | Menu |

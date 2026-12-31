@@ -204,8 +204,58 @@ pub fn complete(
     instruction: &str,
     input: &str,
 ) -> Result<String, AiError> {
-    let body = provider.request_body(model, instruction, input);
+    complete_with_limit(provider, endpoint, model, api_key, instruction, input, 0)
+}
+
+/// [`complete`], asking for at most `max_tokens` of reply. Zero leaves the
+/// provider's own default (Anthropic needs a limit, so it gets one that fits a
+/// whole file).
+///
+/// # Errors
+///
+/// As [`complete`].
+pub fn complete_with_limit(
+    provider: Provider,
+    endpoint: &str,
+    model: &str,
+    api_key: &str,
+    instruction: &str,
+    input: &str,
+    max_tokens: u32,
+) -> Result<String, AiError> {
+    let mut body = provider.request_body(model, instruction, input);
+    limit_reply(provider, &mut body, max_tokens);
     send(provider, endpoint, api_key, &body)
+}
+
+/// Put the reply limit, when there is one, where `provider` reads it.
+fn limit_reply(provider: Provider, body: &mut serde_json::Value, max_tokens: u32) {
+    use serde_json::json;
+    if max_tokens == 0 {
+        return;
+    }
+    let (key, value) = match provider {
+        Provider::Anthropic => ("max_tokens", json!(max_tokens)),
+        Provider::OpenAi => ("max_completion_tokens", json!(max_tokens)),
+        Provider::Ollama => ("options", json!({ "num_predict": max_tokens })),
+    };
+    if let Some(body) = body.as_object_mut() {
+        body.insert(key.to_string(), value);
+    }
+}
+
+/// Only a stop reason known to mean "finished", or none at all, makes a reply
+/// whole: after a filter, a refusal, a limit or anything unknown, the text is
+/// not the answer, and an edit command would write it over the file.
+pub(crate) fn whole_reply(
+    reason: Option<&serde_json::Value>,
+    finished: &[&str],
+) -> Result<(), AiError> {
+    match reason {
+        None | Some(serde_json::Value::Null) => Ok(()),
+        Some(reason) if reason.as_str().is_some_and(|r| finished.contains(&r)) => Ok(()),
+        Some(_) => Err(AiError::Incomplete),
+    }
 }
 
 /// A visible conversation message. Local error notices stay in the UI.
@@ -229,12 +279,25 @@ pub fn complete_chat(
     api_key: &str,
     turns: &[ChatTurn],
 ) -> Result<String, AiError> {
-    send(
-        provider,
-        endpoint,
-        api_key,
-        &chat_body(provider, model, turns),
-    )
+    complete_chat_with_limit(provider, endpoint, model, api_key, turns, 0)
+}
+
+/// [`complete_chat`] with a reply limit, as in [`complete_with_limit`].
+///
+/// # Errors
+///
+/// As [`complete`].
+pub fn complete_chat_with_limit(
+    provider: Provider,
+    endpoint: &str,
+    model: &str,
+    api_key: &str,
+    turns: &[ChatTurn],
+    max_tokens: u32,
+) -> Result<String, AiError> {
+    let mut body = chat_body(provider, model, turns);
+    limit_reply(provider, &mut body, max_tokens);
+    send(provider, endpoint, api_key, &body)
 }
 
 fn chat_body(provider: Provider, model: &str, turns: &[ChatTurn]) -> serde_json::Value {
@@ -257,7 +320,8 @@ fn chat_body(provider: Provider, model: &str, turns: &[ChatTurn]) -> serde_json:
             };
             prompt.push_str(text);
         }
-        return json!({"model": model, "prompt": prompt, "stream": false});
+        return json!({"model": model, "prompt": prompt, "stream": false,
+            "truncate": false, "shift": false});
     }
     let messages: Vec<_> = turns
         .iter()
@@ -285,7 +349,9 @@ fn send(
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .http_status_as_error(false)
         .timeout_connect(Some(std::time::Duration::from_secs(15)))
-        .timeout_global(Some(std::time::Duration::from_secs(120)))
+        // A reply that rewrites a whole file takes minutes to arrive. The
+        // caller can stop waiting before this (Vix: `ai.cancel`).
+        .timeout_global(Some(std::time::Duration::from_secs(600)))
         .max_redirects(0)
         .tls_config(
             ureq::tls::TlsConfig::builder()

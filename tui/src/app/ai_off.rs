@@ -75,7 +75,7 @@ impl App {
         _before: &str,
         _after: &str,
         _line_prefix: &str,
-    ) -> Option<std::sync::mpsc::Receiver<Option<String>>> {
+    ) -> Option<std::sync::mpsc::Receiver<super::ghost::AiReply>> {
         debug_assert!(self.ai_panel.is_none());
         None
     }

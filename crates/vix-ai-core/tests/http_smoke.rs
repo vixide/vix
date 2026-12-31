@@ -239,3 +239,76 @@ fn limited_replies_never_count_as_complete_edits() {
         );
     }
 }
+
+/// Only a stop reason known to mean "finished", or none, makes a reply whole:
+/// a filtered, refused, paused or unknown stop carries text that is not the
+/// answer, and an edit command would write it over the file.
+#[test]
+fn only_a_known_complete_stop_reason_makes_a_reply_whole() {
+    let body = |provider, reason: &str| match provider {
+        Provider::Anthropic => format!(
+            r#"{{"content":[{{"type":"text","text":"one.txt orig"}}],"stop_reason":{reason}}}"#
+        ),
+        Provider::OpenAi => format!(
+            r#"{{"choices":[{{"message":{{"content":"one.txt orig"}},"finish_reason":{reason}}}]}}"#
+        ),
+        Provider::Ollama => {
+            format!(r#"{{"response":"one.txt orig","done":true,"done_reason":{reason}}}"#)
+        }
+    };
+    let ask = |provider, reason: &str| {
+        let body: &'static str = Box::leak(body(provider, reason).into_boxed_str());
+        reply_from(provider, "HTTP/1.1 200 OK", body)
+    };
+    for (provider, whole, cut) in [
+        (
+            Provider::Anthropic,
+            &["null", r#""end_turn""#, r#""stop_sequence""#][..],
+            &[
+                r#""refusal""#,
+                r#""tool_use""#,
+                r#""pause_turn""#,
+                r#""new""#,
+            ][..],
+        ),
+        (
+            Provider::OpenAi,
+            &["null", r#""stop""#][..],
+            &[r#""content_filter""#, r#""tool_calls""#, r#""new""#][..],
+        ),
+        (
+            Provider::Ollama,
+            &["null", r#""stop""#][..],
+            &[r#""load""#, r#""new""#][..],
+        ),
+    ] {
+        for reason in whole {
+            assert_eq!(ask(provider, reason).unwrap(), "one.txt orig", "{reason}");
+        }
+        for reason in cut {
+            let got = ask(provider, reason);
+            assert!(got.is_err(), "{provider:?} {reason}: {got:?}");
+        }
+    }
+}
+
+/// Ollama drops the middle of a prompt that does not fit its context, and the
+/// start of the text while it writes, telling only its own log. Vix asks for
+/// an error instead.
+#[test]
+fn ollama_is_asked_to_fail_rather_than_cut_the_prompt() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let endpoint = format!("http://{}/api/generate", listener.local_addr().unwrap());
+    let server = std::thread::spawn(move || {
+        serve_one(
+            &listener,
+            "HTTP/1.1 413 Request Entity Too Large",
+            r#"{"error":"the input length exceeds the context length"}"#,
+        )
+    });
+    let got = vix_ai_core::complete(Provider::Ollama, &endpoint, "m", "", "edit", "long");
+    let sent = server.join().unwrap();
+    assert!(sent.contains(r#""truncate":false"#), "{sent}");
+    assert!(sent.contains(r#""shift":false"#), "{sent}");
+    assert!(got.unwrap_err().to_string().contains("context length"));
+}
