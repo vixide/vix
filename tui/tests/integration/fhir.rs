@@ -217,6 +217,46 @@ mod net {
         dir
     }
 
+    /// Answer yes to the trust question ahead of time, as a user who has
+    /// trusted this workspace and its `.vix/fhir.json` already.
+    fn trusted_app(dir: &Path) -> App {
+        let session = isolated_session_path();
+        let mut s = vix_session::Session::default();
+        let key = dunce::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
+        s.set_scripts_trusted(&key.to_string_lossy(), Some(true));
+        s.save_to(&session).unwrap();
+        app_at(dir).with_session_path(session)
+    }
+
+    /// The repository says where the credentials go, so nothing is sent until
+    /// the workspace is trusted (T1142).
+    #[test]
+    fn credentials_wait_for_the_workspace_to_be_trusted() {
+        let (base, requests) = serve(vec![(200, r#"{"resourceType":"Patient"}"#.into())]);
+        let dir = workspace(&base);
+        fs::write(
+            dir.join(".vix/fhir.json"),
+            format!(
+                r#"{{"base_url":"{base}/fhir","auth":{{"type":"bearer","token_env":"FHIR_T1142_TOKEN"}}}}"#
+            ),
+        )
+        .unwrap();
+        let mut app = app_at(&dir)
+            .with_session_path(isolated_session_path())
+            .with_fhir_env(&[("FHIR_T1142_TOKEN", "t0ken")]);
+
+        app.run_action("tools.http_fhir_request");
+        type_str(&mut app, "read Patient/1\n");
+
+        assert!(!app.http_running(), "nothing is sent");
+        let prompt = app.script_trust.as_ref().expect("asked first");
+        let server = prompt.fhir.clone().unwrap();
+        assert_eq!(server, format!("{base}/fhir"));
+        assert!(prompt.message().contains(&server), "{}", prompt.message());
+        drop(requests);
+        fs::remove_dir_all(&dir).ok();
+    }
+
     fn finish(app: &mut App) {
         wait_until(
             app,
@@ -276,7 +316,7 @@ mod net {
                 ),
             )
             .unwrap();
-            let mut app = app_at(&dir);
+            let mut app = trusted_app(&dir);
             let before = app.messages.items.len();
             app.run_action("tools.http_fhir_request");
             type_str(&mut app, "read Patient/1\n");
@@ -1158,8 +1198,8 @@ mod net {
             ),
         )
         .unwrap();
-        let mut app =
-            app_at(&dir).with_fhir_env(&[("FHIR_T1075_ID", "cid"), ("FHIR_T1075_SECRET", "csec")]);
+        let mut app = trusted_app(&dir)
+            .with_fhir_env(&[("FHIR_T1075_ID", "cid"), ("FHIR_T1075_SECRET", "csec")]);
 
         // Unsupported interaction (`delete`) + incompatible auth (`private_key_jwt`).
         let logged = app.messages.items.len();
@@ -1232,7 +1272,7 @@ mod net {
             ),
         )
         .unwrap();
-        let mut app = app_at(&dir).with_fhir_env(&[("FHIR_T1075_TOKEN", "tok")]);
+        let mut app = trusted_app(&dir).with_fhir_env(&[("FHIR_T1075_TOKEN", "tok")]);
         buffer_with(&mut app, r#"{"resourceType":"Patient"}"#, 0);
 
         // Missing CapabilityStatement (404) + malformed SMART JSON.
@@ -1305,6 +1345,11 @@ mod net {
     /// An app whose every store (session, settings, hot-exit backups, local
     /// history) is inside `state`, the isolated application storage.
     fn isolated(root: &Path, state: &Path) -> App {
+        // Trusted already, so an authenticated profile is used.
+        let mut session = vix_session::Session::default();
+        let key = dunce::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
+        session.set_scripts_trusted(&key.to_string_lossy(), Some(true));
+        session.save_to(&state.join("session.toml")).unwrap();
         let mut app = App::new(root.to_path_buf(), Settings::default())
             .with_session_path(state.join("session.toml"))
             .with_settings_path(state.join("config.toml"))

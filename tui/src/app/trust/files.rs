@@ -2,8 +2,9 @@
 //! Vix run something by themselves, each with its SHA-256. A `git pull` that
 //! changes one brings the question back before anything from it runs.
 //!
-//! Covered are `.vix/settings.toml`, `.vix/env.toml` and the scripts Vix
-//! loads, `.vix/scripts/*.rhai`. direnv and mise keep their own record of what
+//! Covered are `.vix/settings.toml`, `.vix/env.toml`, `.vix/fhir.json` (it
+//! says where FHIR credentials go) and the scripts Vix loads,
+//! `.vix/scripts/*.rhai`. direnv and mise keep their own record of what
 //! was allowed. A file that is gone asks nothing. Files are read from this
 //! machine, as the loaders do, since a remote workspace's are never loaded.
 
@@ -16,11 +17,14 @@ use crate::session::Session;
 /// How many changed files the prompt names.
 const LISTED: usize = 3;
 
+/// The covered files directly in `.vix`.
+const COVERED: [&str; 3] = ["settings.toml", "env.toml", "fhir.json"];
+
 /// The covered files under `root` and their SHA-256. One that can't be read
 /// has an empty hash: nothing loads from it, and once it can be read it differs.
 pub(super) fn present(root: &Path) -> BTreeMap<String, String> {
     let dir = root.join(".vix");
-    let mut names: Vec<String> = ["settings.toml", "env.toml"]
+    let mut names: Vec<String> = COVERED
         .iter()
         .filter(|n| dir.join(n).is_file())
         .map(|n| format!(".vix/{n}"))
@@ -49,7 +53,7 @@ fn covered_name(root: &Path, path: &Path) -> Option<String> {
     let dir = canon(path.parent()?);
     let name = path.file_name()?.to_str()?;
     let vix = canon(&root.join(".vix"));
-    if dir == vix && ["settings.toml", "env.toml"].contains(&name) {
+    if dir == vix && COVERED.contains(&name) {
         Some(format!(".vix/{name}"))
     } else if dir == vix.join("scripts") && Path::new(name).extension()? == "rhai" {
         Some(format!(".vix/scripts/{name}"))

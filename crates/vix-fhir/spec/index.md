@@ -15,6 +15,15 @@ Read from `.vix/fhir.json` in the workspace root:
 
 `auth` is one of `{"type":"none"}` (default), `{"type":"bearer","token_env":"…"}`, or `{"type":"oauth_client_secret","token_url":"…","client_id_env":"…","client_secret_env":"…","scope":"system/*.read"}` (shared-secret OAuth: the OAuth 2.0 client-credentials grant with HTTP Basic client authentication, `client_secret_basic`; see [Shared-secret OAuth](#shared-secret-oauth-t812)). The earlier name `smart_backend` is still read as the same scheme. Unknown fields are rejected, so a literal `"token": "…"` cannot be written by mistake.
 
+**Who may send credentials (T1142).** The workspace's file chooses the server,
+so a profile with credentials (bearer or shared-secret OAuth) is used only in a
+trusted workspace (the T132 decision, which covers `.vix/fhir.json` by hash,
+`crates/vix-script/spec`; a remote workspace needs its T714 trust). Otherwise
+nothing is sent, the pre-write discovery probe included, and the trust prompt
+names the server and, for OAuth, the token endpoint. A profile with no
+credentials needs no trust. Test:
+`tui/tests/integration/fhir.rs::credentials_wait_for_the_workspace_to_be_trusted`.
+
 Security rules enforced at parse time:
 
 - Secrets are *named*, never stored: every `*_env` must match `FHIR_[A-Z0-9_]+`, so a project file cannot make Vix send an unrelated variable (`AWS_SECRET_ACCESS_KEY`) to its server.

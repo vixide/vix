@@ -6,6 +6,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Security: FHIR credentials are sent only from a workspace you trust. The first request in one asks, naming the server that `.vix/fhir.json` chose, and asks again if that file changes (T1142).
 - Security: test titles, file paths and task names from a project reach the shell as plain words, so one with quotes or spaces runs as written and nothing in it is executed (T1142).
 - Security: `.editorconfig`, CMake project files and HTTP environment files are read only when they are ordinary files of a sensible size, and an indent wider than 16 is ignored (T1142).
 - Security: the remembered HTTP environment is written only inside the workspace (T1142).

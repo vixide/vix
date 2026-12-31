@@ -134,7 +134,7 @@ impl App {
             }
         };
         match Profile::parse(&text) {
-            Ok(p) => Some(p),
+            Ok(p) => self.fhir_credentials_allowed(&p).then_some(p),
             Err(e) => {
                 self.fhir_report(&e);
                 None

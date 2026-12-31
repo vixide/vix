@@ -52,6 +52,10 @@ written with `"type": "smart_backend"` keeps working and means exactly
 `oauth_client_secret`; new profiles should use the new name. See the
 [FHIR spec](../../crates/vix-fhir/spec/index.md#shared-secret-oauth-t812).
 
+A profile with credentials is used only in a workspace you trust: the first
+request asks, naming the server the credentials would go to, and asks again if
+`.vix/fhir.json` changes. A profile with no credentials needs no trust.
+
 ## 2. Tools → FHIR Request
 
 Opens a prompt. Type one line:

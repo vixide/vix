@@ -53,7 +53,9 @@ code.
   `crates/vix-session/src/lib.rs`; `Session::set_workspace` carries it across
   a session save). It holds for the project files as they were: their SHA-256 is
   kept, and a changed or new one suspends the trust and asks again, naming it
-  (`tui/src/app/trust/files.rs`, T948). The prompt needs an explicit `y` and
+  (`tui/src/app/trust/files.rs`, T948). FHIR credentials go to a server that
+  `.vix/fhir.json` names only after that decision
+  (`tui/src/app/trust.rs`, `fhir_credentials_allowed`). The prompt needs an explicit `y` and
   ignores keys for `SCRIPT_TRUST_KEY_GUARD` (250 ms, `tui/src/app.rs`), so a
   typed-ahead Enter
   cannot answer it. Project settings are read only when trusted

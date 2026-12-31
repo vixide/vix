@@ -44,6 +44,9 @@ pub struct ScriptTrustPrompt {
     /// The Git filter (its driver's name) that comparing or staging the
     /// active file would run, waiting until this prompt is answered (T1082).
     pub git_filter: Option<String>,
+    /// The server (and token endpoint) that `.vix/fhir.json` would have your
+    /// FHIR credentials sent to, waiting until this prompt is answered (T1142).
+    pub fhir: Option<String>,
     /// The project files that differ from what the user trusted before, or
     /// are new since (T948); empty when the workspace was never trusted.
     pub(crate) changed: Vec<String>,
@@ -90,6 +93,22 @@ impl ScriptTrustPrompt {
             Some(filter) => format!(
                 "{message} {}",
                 t!("ui.workspace_trust_filter_also", filter = filter)
+            ),
+            None => message,
+        };
+        // Where .vix/fhir.json would send the FHIR credentials (T1142).
+        let alone = self.count == 0
+            && !self.settings
+            && !self.env
+            && self.language_server.is_none()
+            && self.git_filter.is_none();
+        let message = match &self.fhir {
+            Some(server) if alone => {
+                t!("ui.workspace_trust_fhir_message", server = server).to_string()
+            }
+            Some(server) => format!(
+                "{message} {}",
+                t!("ui.workspace_trust_fhir_also", server = server)
             ),
             None => message,
         };
@@ -188,9 +207,40 @@ impl App {
             env: vix_project_env::needs_trust(&self.root, Self::user_env_file().as_deref()),
             language_server,
             git_filter,
+            fhir: None,
             changed: self.changed_among(files.clone()),
             files,
         }
+    }
+
+    /// Whether `profile`'s credentials may be sent: it has none, or the
+    /// workspace, whose `.vix/fhir.json` says where they go, is trusted.
+    /// Otherwise ask, naming the server, and send nothing now (T1142).
+    #[cfg(feature = "http")]
+    pub(super) fn fhir_credentials_allowed(&mut self, profile: &crate::fhir::Profile) -> bool {
+        let server = match &profile.auth {
+            crate::fhir::Auth::None => return true,
+            crate::fhir::Auth::SmartBackend { token_url, .. } => {
+                format!("{} ({token_url})", profile.base_url)
+            }
+            _ => profile.base_url.clone(),
+        };
+        // A remote workspace is trusted in its own way (T714).
+        if self.remote_host().is_some() {
+            let trusted = !self.remote_untrusted();
+            if !trusted {
+                self.status = t!("status.remote_restricted").to_string();
+            }
+            return trusted;
+        }
+        if self.project_scripts_trusted() {
+            return true;
+        }
+        let mut prompt = self.trust_prompt(None, None);
+        prompt.fhir = Some(server.replace(char::is_control, "?"));
+        self.script_trust = Some(prompt);
+        self.script_trust_opened_at = Some(std::time::Instant::now());
+        false
     }
 
     /// Whether `name` is a program on `PATH`, by [`App::lsp_probe`] (never,
