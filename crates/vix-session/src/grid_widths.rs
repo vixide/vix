@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Extras, Session, Stored};
+use crate::{Extras, Session, store};
 
 /// The top-level `session.toml` key holding the column widths set by hand
 /// in the grids (T1034), an array of tables with the workspace `root`
@@ -97,7 +97,7 @@ impl Session {
         records: &[GridWidthsRecord],
     ) -> Result<(), confy::ConfyError> {
         let session = Self::load_existing_from(path);
-        let extras = Extras::read(path);
+        let mut extras = Extras::read(path);
         let mut grid_widths: Vec<StoredGridWidths> = extras
             .grid_widths
             .into_iter()
@@ -108,17 +108,8 @@ impl Session {
             key: r.key.clone(),
             widths: r.widths.clone(),
         }));
-        let stored = Stored {
-            last_seen_version: extras.last_seen_version,
-            session: &session,
-            bookmarks: extras.bookmarks,
-            changelists: extras.changelists,
-            grid_widths,
-            trusted_files: extras.trusted_files,
-        };
-        vix_fileops::config_store::store(path, &stored)?;
-        vix_fileops::restrict_to_owner(path);
-        Ok(())
+        extras.grid_widths = grid_widths;
+        store::replace(path, &session, extras)
     }
 }
 

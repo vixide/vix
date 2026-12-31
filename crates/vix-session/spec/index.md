@@ -85,8 +85,13 @@ missing or unreadable file is an empty session. The read-only `vix --mcp`
 server ([`spec/mcp-server`](../../../spec/mcp-server/index.md)) uses it to
 list the files Vix last had open in a workspace.
 
-A save goes through `Session::save_to`, which first keeps a file that does
-not load in a copy beside it, `session copy.toml` (T1096). Every write of
+Every function that writes the file (`Session::save_to` and each
+`record_*_to`) goes through one writer, `store::replace`, which first keeps a
+file that does not load in a copy beside it, `session copy.toml` (T1096,
+T1141). "Loads" means the sessions and every extra key below: a `bookmarks`
+of the wrong type is a broken file too, since a write would drop it
+(`store::tests::every_writer_keeps_a_file_that_does_not_load`,
+`store::tests::a_file_whose_extra_keys_do_not_load_is_kept_too`). Every write of
 `session.toml` is atomic (T1126, `vix_fileops::config_store`): a crash or a
 full disk leaves the old file whole.
 

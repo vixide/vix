@@ -6,7 +6,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Extras, MAX_WORKSPACES, Session, Stored, WorkspaceSession};
+use crate::{Extras, MAX_WORKSPACES, Session, WorkspaceSession, store};
 
 /// The top-level `session.toml` key holding, per workspace `root`, the
 /// SHA-256 of each project file the user trusted (T948): an array of tables
@@ -90,7 +90,7 @@ impl Session {
         files: &BTreeMap<String, String>,
     ) -> Result<(), confy::ConfyError> {
         let session = Self::load_existing_from(path);
-        let extras = Extras::read(path);
+        let mut extras = Extras::read(path);
         let mut trusted_files: Vec<StoredTrustedFiles> = extras
             .trusted_files
             .into_iter()
@@ -100,17 +100,8 @@ impl Session {
             root: root.to_string(),
             files: files.clone(),
         });
-        let stored = Stored {
-            last_seen_version: extras.last_seen_version,
-            session: &session,
-            bookmarks: extras.bookmarks,
-            changelists: extras.changelists,
-            grid_widths: extras.grid_widths,
-            trusted_files,
-        };
-        vix_fileops::config_store::store(path, &stored)?;
-        vix_fileops::restrict_to_owner(path);
-        Ok(())
+        extras.trusted_files = trusted_files;
+        store::replace(path, &session, extras)
     }
 }
 

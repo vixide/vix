@@ -523,18 +523,9 @@ impl Session {
         version: &str,
     ) -> Result<(), confy::ConfyError> {
         let session = Self::load_existing_from(path);
-        let extras = Extras::read(path);
-        let stored = Stored {
-            last_seen_version: Some(version.to_string()),
-            session: &session,
-            bookmarks: extras.bookmarks,
-            changelists: extras.changelists,
-            grid_widths: extras.grid_widths,
-            trusted_files: extras.trusted_files,
-        };
-        vix_fileops::config_store::store(path, &stored)?;
-        vix_fileops::restrict_to_owner(path);
-        Ok(())
+        let mut extras = Extras::read(path);
+        extras.last_seen_version = Some(version.to_string());
+        store::replace(path, &session, extras)
     }
 
     /// The bookmarks saved for the workspace `root` in the user's
@@ -583,7 +574,7 @@ impl Session {
         marks: &[BookmarkRecord],
     ) -> Result<(), confy::ConfyError> {
         let session = Self::load_existing_from(path);
-        let extras = Extras::read(path);
+        let mut extras = Extras::read(path);
         let mut bookmarks: Vec<StoredBookmark> = extras
             .bookmarks
             .into_iter()
@@ -596,17 +587,8 @@ impl Session {
             col: m.col,
             mnemonic: m.mnemonic,
         }));
-        let stored = Stored {
-            last_seen_version: extras.last_seen_version,
-            session: &session,
-            bookmarks,
-            changelists: extras.changelists,
-            grid_widths: extras.grid_widths,
-            trusted_files: extras.trusted_files,
-        };
-        vix_fileops::config_store::store(path, &stored)?;
-        vix_fileops::restrict_to_owner(path);
-        Ok(())
+        extras.bookmarks = bookmarks;
+        store::replace(path, &session, extras)
     }
 
     /// The changelists saved for the workspace `root` in the user's
@@ -659,7 +641,7 @@ impl Session {
         lists: &[ChangelistRecord],
     ) -> Result<(), confy::ConfyError> {
         let session = Self::load_existing_from(path);
-        let extras = Extras::read(path);
+        let mut extras = Extras::read(path);
         let mut changelists: Vec<StoredChangelist> = extras
             .changelists
             .into_iter()
@@ -676,17 +658,8 @@ impl Session {
                     shelved: l.shelved.clone(),
                 }),
         );
-        let stored = Stored {
-            last_seen_version: extras.last_seen_version,
-            session: &session,
-            bookmarks: extras.bookmarks,
-            changelists,
-            grid_widths: extras.grid_widths,
-            trusted_files: extras.trusted_files,
-        };
-        vix_fileops::config_store::store(path, &stored)?;
-        vix_fileops::restrict_to_owner(path);
-        Ok(())
+        extras.changelists = changelists;
+        store::replace(path, &session, extras)
     }
 
     /// The saved session for `root`, if any.
