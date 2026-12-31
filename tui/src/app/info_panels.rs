@@ -462,18 +462,18 @@ impl App {
                 .error(t!("msg.snippet_save_failed", error = "no config directory").to_string());
             return;
         };
-        let mut snippets = crate::snippets::load_file(&path, &crate::snippets::Scope::Global);
-        snippets.retain(|s| s.name != prefix);
-        snippets.push(crate::snippets::Snippet {
+        let snippet = crate::snippets::Snippet {
             name: prefix.to_string(),
             prefixes: vec![prefix.to_string()],
             body,
             description: String::new(),
             scope: crate::snippets::Scope::Global,
-        });
-        if let Err(e) = crate::snippets::save_file(&path, &snippets) {
+        };
+        // A file that does not parse is left as it is (T1141).
+        if let Err(e) = crate::snippets::add_to_file(&path, &snippet) {
+            let error = format!("{}: {e}", path.display());
             self.messages
-                .error(t!("msg.snippet_save_failed", error = e).to_string());
+                .error(t!("msg.snippet_save_failed", error = error).to_string());
             return;
         }
         self.refresh_snippet_library(true);

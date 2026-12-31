@@ -127,36 +127,65 @@ pub fn parse_json(json: &str, scope: &Scope) -> Vec<Snippet> {
 /// whether a later entry overwrites an earlier one before calling this.
 #[must_use]
 pub fn to_json(snippets: &[Snippet]) -> String {
-    let mut map = serde_json::Map::new();
-    for s in snippets {
-        let prefix = match s.prefixes.as_slice() {
-            [one] => serde_json::Value::String(one.clone()),
-            many => serde_json::Value::Array(
-                many.iter()
-                    .cloned()
-                    .map(serde_json::Value::String)
-                    .collect(),
-            ),
-        };
-        let body = serde_json::Value::Array(
-            s.body
-                .split('\n')
-                .map(|line| serde_json::Value::String(line.to_string()))
-                .collect(),
-        );
-        let mut entry = serde_json::Map::new();
-        entry.insert("prefix".to_string(), prefix);
-        entry.insert("body".to_string(), body);
-        if !s.description.is_empty() {
-            entry.insert(
-                "description".to_string(),
-                serde_json::Value::String(s.description.clone()),
-            );
-        }
-        map.insert(s.name.clone(), serde_json::Value::Object(entry));
-    }
+    let map = snippets
+        .iter()
+        .map(|s| (s.name.clone(), json_entry(s)))
+        .collect();
     // A JSON value's alternate display is its pretty form and cannot fail.
     format!("{:#}", serde_json::Value::Object(map))
+}
+
+/// One snippet's value in a snippet file (its name is the key).
+fn json_entry(s: &Snippet) -> serde_json::Value {
+    let prefix = match s.prefixes.as_slice() {
+        [one] => serde_json::Value::String(one.clone()),
+        many => serde_json::Value::Array(
+            many.iter()
+                .cloned()
+                .map(serde_json::Value::String)
+                .collect(),
+        ),
+    };
+    let body = serde_json::Value::Array(
+        s.body
+            .split('\n')
+            .map(|line| serde_json::Value::String(line.to_string()))
+            .collect(),
+    );
+    let mut entry = serde_json::Map::new();
+    entry.insert("prefix".to_string(), prefix);
+    entry.insert("body".to_string(), body);
+    if !s.description.is_empty() {
+        entry.insert(
+            "description".to_string(),
+            serde_json::Value::String(s.description.clone()),
+        );
+    }
+    serde_json::Value::Object(entry)
+}
+
+/// Add `snippet` to the snippet file at `path`, replacing an entry of the same
+/// name. Every other entry is kept as written, with the fields Vix does not
+/// read. A missing file is created.
+///
+/// # Errors
+///
+/// Returns an error, leaving the file as it was, when it cannot be read or is
+/// not a JSON object (a comment or a trailing comma makes it so), or when it
+/// cannot be written.
+pub fn add_to_file(path: &Path, snippet: &Snippet) -> std::io::Result<()> {
+    let mut map: serde_json::Map<String, serde_json::Value> = match std::fs::read_to_string(path) {
+        Ok(text) if text.trim().is_empty() => serde_json::Map::new(),
+        Ok(text) => serde_json::from_str(&text)?,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => serde_json::Map::new(),
+        Err(e) => return Err(e),
+    };
+    map.insert(snippet.name.clone(), json_entry(snippet));
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let text = format!("{:#}", serde_json::Value::Object(map));
+    vix_fileops::write_atomic(path, text.as_bytes())
 }
 
 /// A JSON string, or an array of strings joined with newlines.
@@ -255,7 +284,7 @@ pub fn save_file(path: &Path, snippets: &[Snippet]) -> std::io::Result<()> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
-    std::fs::write(path, to_json(snippets))
+    vix_fileops::write_atomic(path, to_json(snippets).as_bytes())
 }
 
 /// Load every `*.json` file in `dir` (sorted by name), parsing each with `scope`.

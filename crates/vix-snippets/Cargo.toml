@@ -9,6 +9,7 @@ description = "JSON snippet files: loading, scope resolution, merging, and the p
 
 [dependencies]
 serde_json = { workspace = true }
+vix-fileops = { workspace = true }
 vix-list-state = { workspace = true }
 vix-settings = { workspace = true }
 vix-snippet-tool = { workspace = true }

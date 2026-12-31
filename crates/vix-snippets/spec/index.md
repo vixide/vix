@@ -56,8 +56,13 @@ describe each snippet — the VS Code shape:
 - **`description`** — optional human description, shown in the picker.
 
 Unknown fields (e.g. VS Code's `scope`) are ignored. A malformed file is skipped
-with a warning rather than aborting; well-formed snippets in other files still
-load.
+rather than aborting; well-formed snippets in other files still load.
+
+**Writing (T1141).** New Snippet from Selection adds one entry to the global
+`snippets.json` (`add_to_file`): every other entry stays as written, with the
+fields Vix does not read, and the file is replaced atomically. A file that is
+not a JSON object (a comment or a trailing comma is enough) is left untouched,
+and the message names it.
 
 ## Tabstops (body syntax)
 
