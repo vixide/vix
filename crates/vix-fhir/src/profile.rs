@@ -299,6 +299,17 @@ mod tests {
     }
 
     #[test]
+    fn a_name_that_starts_like_a_loopback_address_needs_https() {
+        let profile = |host: &str| {
+            Profile::parse(&format!(
+                r#"{{"base_url":"http://{host}/fhir","auth":{{"type":"bearer","token_env":"FHIR_TOKEN"}}}}"#
+            ))
+        };
+        assert_eq!(profile("127.example.com"), Err(FhirError::InsecureUrl));
+        assert!(profile("127.0.0.1:8080").is_ok());
+    }
+
+    #[test]
     fn bearer_reads_env() {
         let p = Profile::parse(
             r#"{"base_url":"https://e.com/fhir","auth":{"type":"bearer","token_env":"FHIR_TOKEN"}}"#,

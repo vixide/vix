@@ -26,9 +26,10 @@ pub(crate) fn origin(url: &str) -> Option<(String, String)> {
     Some((scheme, authority.to_ascii_lowercase()))
 }
 
-/// Whether the URL's host is the local machine (`localhost`, `::1`, or any
-/// `127.*`). Matching is on the whole host, so `localhost.evil.com` is not
-/// loopback. `false` for anything [`origin`] rejects.
+/// Whether the URL's host is the local machine: `localhost`, or an IP address
+/// in `127.0.0.0/8` or `::1`. The whole host is parsed as an address, so a
+/// name that merely starts like one is not loopback. `false` for anything
+/// [`origin`] rejects.
 pub(crate) fn is_loopback(url: &str) -> bool {
     let Some((_, authority)) = origin(url) else {
         return false;
@@ -40,7 +41,10 @@ pub(crate) fn is_loopback(url: &str) -> bool {
     } else {
         authority.split(':').next().unwrap_or("")
     };
-    host == "localhost" || host == "::1" || host.starts_with("127.")
+    host == "localhost"
+        || host
+            .parse::<std::net::IpAddr>()
+            .is_ok_and(|ip| ip.is_loopback())
 }
 
 /// Percent-encode `s`, keeping RFC 3986 unreserved characters and `keep`.
@@ -83,6 +87,11 @@ mod tests {
         assert!(!is_loopback("http://example.com/"));
         assert!(!is_loopback("http://localhost.evil.com/"));
         assert!(!is_loopback("not-a-url"));
+        assert!(is_loopback("http://127.8.9.1/"));
+        // A name is not an address, whatever it starts with.
+        for name in ["127.example.com", "127.0.0.1.example.com", "127."] {
+            assert!(!is_loopback(&format!("http://{name}/fhir")), "{name}");
+        }
     }
 
     #[test]

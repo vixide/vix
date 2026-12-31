@@ -18,7 +18,7 @@ Read from `.vix/fhir.json` in the workspace root:
 Security rules enforced at parse time:
 
 - Secrets are *named*, never stored: every `*_env` must match `FHIR_[A-Z0-9_]+`, so a project file cannot make Vix send an unrelated variable (`AWS_SECRET_ACCESS_KEY`) to its server.
-- An authenticated profile (bearer or shared-secret OAuth) must use `https` (the base URL and the token URL), except for loopback hosts (`localhost`, `127.*`, `::1`).
+- An authenticated profile (bearer or shared-secret OAuth) must use `https` (the base URL and the token URL), except for loopback hosts: `localhost`, or an IP address in `127.0.0.0/8` or `::1`. The host is parsed as an address, so a name that starts with `127.` is not loopback (`url::tests::loopback`).
 - URLs with `user:pass@` authorities are refused.
 - A Bundle `next` link is followed only when it is on the profile's own origin (`Profile::link_request` -> `FhirError::ForeignLink`), so a hostile server cannot redirect the credential elsewhere.
 - `Secret` has a redacted `Debug` and no `Display`; `FhirError` messages never contain bodies, secrets or request URLs.
