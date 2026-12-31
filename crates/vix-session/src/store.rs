@@ -74,10 +74,7 @@ mod tests {
     }
 
     /// One writer of the file, by name.
-    type Writer = (
-        &'static str,
-        fn(&Path) -> Result<(), confy::ConfyError>,
-    );
+    type Writer = (&'static str, fn(&Path) -> Result<(), confy::ConfyError>);
 
     /// Every function that writes the file (audit of 2026-12-31, finding 6).
     const WRITERS: [Writer; 6] = [

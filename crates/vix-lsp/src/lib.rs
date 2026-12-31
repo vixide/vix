@@ -2320,9 +2320,8 @@ impl Lsp {
             for incoming in drained {
                 match incoming {
                     Incoming::Exited => {
-                        // Reap the exited child so it doesn't linger as a zombie
-                        // (one per incident). It may still run with its stdout
-                        // closed, so it is killed: `wait` must not block here.
+                        // Reap the child, or it lingers as a zombie. Kill it first:
+                        // with only its stdout closed, `wait` would block here.
                         if let Some(mut server) = self.servers.remove(&lang) {
                             let _ = server.child.kill();
                             let _ = server.child.wait();

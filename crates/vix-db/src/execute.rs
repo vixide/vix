@@ -33,8 +33,8 @@
 use vix_input::{KeyCode, KeyEvent};
 
 use super::{
-    Browser, Outcome, Pane, ParamPrompt, TxState, View, catalog, connect, editor, params, session,
-    store,
+    Browser, Outcome, Pane, ParamPrompt, TxState, View, ai_features::explain_executes, catalog,
+    connect, editor, params, session, store,
 };
 
 /// An execution awaiting write/DDL confirmation. Stored in
@@ -422,9 +422,7 @@ impl Browser {
     /// with the plan-doctor full-scan insight; on `PostgreSQL` the plan comes
     /// back structured and is shown as a tree (T776, see [`crate::plan`]).
     /// `EXPLAIN ANALYZE` really executes the statement, so a write inside
-    /// still needs write mode and confirmation. So does a plain `EXPLAIN` of
-    /// a text this engine reads as more than one statement
-    /// ([`editor::explain_only_plans`]): it would execute the rest.
+    /// still needs write mode and confirmation; see [`explain_executes`].
     pub fn explain(&mut self, analyze: bool) {
         let Some(kind) = self.conn.as_ref().map(|c| c.kind) else {
             self.message = Some(t!("msg.db_not_connected").to_string());
@@ -435,8 +433,7 @@ impl Browser {
             return;
         };
         let wrapped = catalog::explain_tree_sql(kind, &stmt, analyze);
-        let executes = analyze || !editor::explain_only_plans(&stmt, kind);
-        if executes && editor::is_write_statement(&stmt) {
+        if explain_executes(&stmt, kind, analyze) && editor::is_write_statement(&stmt) {
             if !self.write_enabled {
                 self.message = Some(t!("msg.db_read_only").to_string());
                 return;

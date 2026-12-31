@@ -25,7 +25,9 @@
 
 use vix_input::{KeyCode, KeyEvent};
 
-use super::{Browser, Outcome, Pane, View, ai, catalog, editor, mcp_share, object_triples};
+use super::{
+    Browser, Outcome, Pane, View, ai, catalog, connect, editor, mcp_share, object_triples,
+};
 
 /// Where an assistant reply is routed once it lands. Recorded at queue time
 /// (not derived from the reply) so the same CLI output is interpreted by the
@@ -249,7 +251,7 @@ impl Browser {
         // A failed EXPLAIN (e.g. syntax error), or a text it must not be put
         // before, yields an empty plan; the model still gets the query and
         // schema, just without plan hints.
-        let plan = editor::explain_only_plans(&stmt, kind)
+        let plan = explain_only_plans(&stmt, kind)
             .then(|| self.run_catalog(&catalog::explain_sql(kind, &stmt, false)))
             .and_then(Result::ok)
             .map_or_default(|(_, rows)| {
@@ -341,6 +343,29 @@ impl Browser {
         self.ai = AiState::Idle;
         self.message = Some(t!("msg.db_ai_failed").to_string());
     }
+}
+
+/// Whether a plain `EXPLAIN` put before `sql` only plans it: under every way
+/// an engine of `kind` may read the text it is one statement, and it holds no
+/// `ANALYZE`. The prefix reaches the first statement only, so any other would
+/// run; and `EXPLAIN` before `ANALYZE …` is `EXPLAIN ANALYZE`, which runs too.
+pub(crate) fn explain_only_plans(sql: &str, kind: connect::Kind) -> bool {
+    let chars: Vec<char> = sql.chars().collect();
+    editor::Lexer::all_for(kind).iter().all(|lexer| {
+        let statements = editor::statement_spans_with(sql, *lexer)
+            .into_iter()
+            .filter_map(|(from, to)| chars.get(from..to))
+            .map(|piece| piece.iter().collect::<String>())
+            .filter(|piece| editor::first_word(piece, *lexer).is_some())
+            .count();
+        statements <= 1 && !editor::has_keyword_with(sql, &["analyze", "analyse"], *lexer)
+    })
+}
+
+/// Whether running the `EXPLAIN` of `sql` executes any of it: `EXPLAIN
+/// ANALYZE` always does, a plain one when it would not only plan.
+pub(crate) fn explain_executes(sql: &str, kind: connect::Kind, analyze: bool) -> bool {
+    analyze || !explain_only_plans(sql, kind)
 }
 
 #[cfg(test)]
