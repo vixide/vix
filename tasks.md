@@ -14877,6 +14877,90 @@ fails.
   `docs/remote-editing`, the vix-authority container spec and the
   `ipykernel_smoke` doc comment name `--test main` and the module path.)
 
+## Run AUD31 — the audit of 2026-12-31
+
+The findings of [`docs/audits/2026-12-31.md`](docs/audits/2026-12-31.md), which
+audited `61e9225f`. Finding numbers below are that report's. The work is on the
+branch `fix/audit-2026-12-31`, one commit per group.
+
+- [x] **T1140 — AI replies and requests.** (Done 2026-12-31: findings 7–10 and
+  the AI items of P2, `ai.cancel`, a 10-minute deadline, `ai_max_tokens`.
+  Ollama's silent cut of long prompts was confirmed in its source and is now
+  turned off. No test yet for the Generate Doc Comment last-line fix or the
+  added "reply with the text only" instruction. Code fences in a reply are not
+  stripped.)
+
+- [x] **T1141 — Keep the person's files and settings.** (Done 2026-12-31:
+  findings 1–6 and 11.)
+
+- [x] **T1142 — The security findings.** (Done 2026-12-31: all ten.)
+
+- [ ] **T1143 — Verify and land the audit branch.** Run the whole
+  `scripts/check` gate on `fix/audit-2026-12-31`: it has not run; the tests,
+  Clippy, `scripts/check-docs`, the smell ratchet and the identifier scan
+  passed on their own, and the GUI workspace, semver check and `cargo doc`
+  were not run. Run the report's reproductions again against the built binary.
+  Then merge. Pushing publishes the report and the security fixes before any
+  release, and `SECURITY.md` keeps a vulnerability private until its fix is
+  released: the maintainer decides when to push and whether to release with it.
+
+- [ ] **T1144 — Undo and Local History stop growing** (finding 14, and two P2
+  items). Sweep both stores by age and total size, off the UI thread, without
+  deleting anything a person has not been told about. Give a remote and a local
+  file with the same path separate Local History. Keep a copy of a database
+  history or saved-query file that cannot be read, instead of replacing it
+  (`crates/vix-db/src/store.rs`).
+
+- [ ] **T1145 — A failed write says so** (P2). Clearing instant-message history
+  (`tui/src/app/im.rs`), adding a dictionary word (`tui/src/app.rs`) and a
+  settings import that stops halfway (`crates/vix-settings-bundle`, which also
+  writes without `write_atomic` and reports success when the backup failed).
+
+- [ ] **T1146 — Commands that do what they say** (findings 12, 13 and 27, and
+  P2). "Toggle Diff Gutter" toggles the gutter or goes, without a breaking
+  change. Every front end handles `--export-settings`, `--import-settings`,
+  `--doctor`, `--mcp` and `--plugin`, or refuses them. The `--diff` tests
+  start with `--diff`. Correct the "Toggle Which-Key Menu" and "Force Quit"
+  titles in every locale. Honor the IRC server's `CASEMAPPING`. Make the empty
+  dashboard test assert something. Unreviewed red tests are in commit
+  `8e957308` on `fix/audit-1231-wiring`.
+
+- [ ] **T1147 — CI, release and supply chain** (findings 15–20 and 25, and the
+  CI items of P2). A docs-only push is compared with the last commit whose Rust
+  job passed (15). Verify attestation or correct the guide (16, the
+  maintainer's choice). The release gate reads the Security result (17).
+  Update `zbus` and `zvariant` in `gui/Cargo.lock` without overriding the
+  age gate (18). Import `SaveOptions` only on Unix in
+  `crates/vix-editor/tests/disk_versions.rs` (19). Loosen the two fuzz checks
+  and commit their seeds (20). The Homebrew formula installs the manual page
+  (25). P2: scheduled workflows alert someone, the recorded checks a release
+  requires, `scripts/secret-scan-history` on a failed `git log`, the
+  withdrawn advisory in both `deny.toml` files, the Matrix check behind a GUI
+  advisory, the hosted feature check, and three unpinned publishing tools. A
+  start on 19 and 20 is in commit `5371a755` on `fix/audit-1231-ci`.
+
+- [ ] **T1148 — Documents and tests tell the truth** (findings 21–24 and 26,
+  and P2). Agent edits are not promised a review (21); no "no plugin manager"
+  claim is left (22); the `.deb` and Homebrew commands match what is released
+  (23, 24); the FAQ excepts the opt-in features (26). P2: documented defaults,
+  `CITATION.cff`, the context of speed and memory figures, the comparison
+  page, stale numbers, "the full local gate that CI runs", 49 tests that pass
+  without Python, five PDF tests that skip in CI, and mutation exclusions that
+  match nothing. Unreviewed partial work is in commit `46ef3dc3` on
+  `fix/audit-1231-docs`.
+
+## Handoff — 2026-12-31
+
+The fixes for the 2026-12-31 audit stopped at a commit boundary, on request.
+Nothing is running. `fix/audit-2026-12-31` holds the report, T1140–T1142 and
+this list; it is **not merged and not pushed**.
+
+Next, in order: T1143 (gate, merge, decide about the push), then T1147's
+finding 18 (Security has been red since 2026-12-29), then T1144, T1145, T1146
+and T1148. The three WIP commits named above exist only as local branches and
+were never run. The branches `fix/audit-1231-ai`, `-persist` and `-security`
+were carried into the audit branch and can go with their worktrees.
+
 ## Handoff — 2026-12-29
 
 Nothing is in flight: all reviewed WIP branches and completed tasks are merged
@@ -15071,7 +15155,7 @@ scratch each time they come up.
 
 Generated by `cargo run --example list_commands -p vix-tui -- --write` (T888) from the checkboxes in this file, subtasks included: `- [x]` ticked, `- [ ]` open. A test fails when this block is stale.
 
-**710 tasks: 618 ticked, 92 open.**
+**719 tasks: 621 ticked, 98 open.**
 
 | Heading | Ticked | Open | Open tasks |
 |---|---:|---:|---|
@@ -15137,8 +15221,9 @@ Generated by `cargo run --example list_commands -p vix-tui -- --write` (T888) fr
 | Run ORGA — lessons from Orgamnesia (2026-12-27) | 1 | 11 | T1106, T1107, T1108, T1109, T1110, T1111, T1112, T1113, T1114, T1115, T1116 |
 | Run FULG — lessons from Fulgur (2026-12-27) | 12 | 10 | T1129, T1130, T1131, T1132, T1133, T1134, T1135, T1136, T1138, T1139 |
 | Run ALLOC — jemalloc for the MUSL build (2026-12-10) | 2 | 0 | — |
+| Run AUD31 — the audit of 2026-12-31 | 3 | 6 | T1143, T1144, T1145, T1146, T1147, T1148 |
 | Handoff — 2026-12-27 | 1 | 0 | — |
-| **All** | 618 | 92 | |
+| **All** | 621 | 98 | |
 
 <!-- status:end -->
 

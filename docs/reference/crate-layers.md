@@ -53,7 +53,7 @@ documentation of its latest release on docs.rs.
 | [`vix-lsp`](https://docs.rs/vix-lsp) | 3 | `vix-authority`, `vix-lsp-core`, `vix-project-env`, `vix-settings` | 1 |
 | [`vix-org-capture`](https://docs.rs/vix-org-capture) | 3 | `vix-settings` | 1 |
 | [`vix-settings-bundle`](https://docs.rs/vix-settings-bundle) | 3 | `vix-settings`, `vix-theme-model` | 1 |
-| [`vix-snippets`](https://docs.rs/vix-snippets) | 3 | `vix-list-state`, `vix-settings`, `vix-snippet-tool` | 1 |
+| [`vix-snippets`](https://docs.rs/vix-snippets) | 3 | `vix-fileops`, `vix-list-state`, `vix-settings`, `vix-snippet-tool` | 1 |
 | [`vix-tasks`](https://docs.rs/vix-tasks) | 3 | `vix-authority` | 1 |
 | [`vix-undo-store`](https://docs.rs/vix-undo-store) | 3 | `vix-editor-core`, `vix-fileops`, `vix-settings` | 1 |
 | [`vix-workspace`](https://docs.rs/vix-workspace) | 3 | `vix-authority` | 1 |
@@ -105,7 +105,7 @@ documentation of its latest release on docs.rs.
 | [`vix-edit-value`](https://docs.rs/vix-edit-value) | 1 | `vix-capped-stack`, `vix-input`, `vix-list-state` | 1 |
 | [`vix-editor-core`](https://docs.rs/vix-editor-core) | 1 | `vix-clipboard`, `vix-hex-rgb`, `vix-input` | 3 |
 | [`vix-file-information-panel`](https://docs.rs/vix-file-information-panel) | 1 | `vix-byte-size`, `vix-civil-date`, `vix-i18n`, `vix-list-state` | 1 |
-| [`vix-fileops`](https://docs.rs/vix-fileops) | 1 | `vix-encoding` | 9 |
+| [`vix-fileops`](https://docs.rs/vix-fileops) | 1 | `vix-encoding` | 10 |
 | [`vix-hl7`](https://docs.rs/vix-hl7) | 1 | `vix-list-state` | 1 |
 | [`vix-html-character-picker`](https://docs.rs/vix-html-character-picker) | 1 | `vix-list-state` | 1 |
 | [`vix-im-irc`](https://docs.rs/vix-im-irc) | 1 | `vix-civil-date` | 1 |
