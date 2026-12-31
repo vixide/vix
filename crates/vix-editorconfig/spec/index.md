@@ -26,6 +26,12 @@ modelines and Emacs file variables (see "Modelines" below), controlled by
 - Recognized properties: `indent_style` (`tab`/`space`), `indent_size`,
   `tab_width`, `trim_trailing_whitespace`, `insert_final_newline`,
   `end_of_line` (read by its own function, `end_of_line(path)`).
+- `indent_size` and `tab_width` must be 1–16, as for a modeline; any other
+  value is ignored (`tests::an_oversized_width_is_ignored`).
+- Only a regular file of at most 256 KiB is read. Anything else in its place
+  (a pipe, a device, a larger file) is skipped as if it were not there, since
+  every file opened reads it (`tests::an_oversized_file_is_not_read`,
+  `tests::a_pipe_named_editorconfig_does_not_block`).
 - Properties from a nearer `.editorconfig` win; within a file, a later matching
   section wins.
 - Glob support (in `editorconfig::glob_to_regex`): `*`, `**`, `?`, `[...]`/`[!...]`,

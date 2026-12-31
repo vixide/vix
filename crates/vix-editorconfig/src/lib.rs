@@ -44,6 +44,12 @@ use std::path::Path;
 
 pub mod modeline;
 
+/// Largest `indent_size` or `tab_width` that applies, as for a modeline.
+const MAX_WIDTH: usize = modeline::MAX_WIDTH;
+
+/// The largest `.editorconfig` read; a larger one is skipped.
+const MAX_FILE_BYTES: u64 = 256 * 1024;
+
 /// The `EditorConfig` properties that apply to a file, each `None` when unset.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Resolved {
@@ -66,14 +72,14 @@ impl Resolved {
     ///
     /// Returns `None` when `indent_style` is unset, even if a size is known: the
     /// style decides whether the config speaks about indentation at all. The size
-    /// falls back to 4 and is clamped to at least 1.
+    /// falls back to 4 and is clamped to 1–16.
     #[must_use]
     pub fn indent_string(&self) -> Option<String> {
         if self.indent_is_tab? {
             Some("\t".to_string())
         } else {
-            let n = self.indent_size.or(self.tab_width).unwrap_or(4).max(1);
-            Some(" ".repeat(n))
+            let n = self.indent_size.or(self.tab_width).unwrap_or(4);
+            Some(" ".repeat(n.clamp(1, MAX_WIDTH)))
         }
     }
 }
@@ -120,7 +126,10 @@ fn for_each_property(path: &Path, mut apply: impl FnMut(&str, &str)) {
     // The workspace's files, so through the authority slot (T710).
     let auth = vix_authority::current();
     while let Some(d) = dir {
-        if let Ok(text) = auth.read_to_string(&d.join(".editorconfig")) {
+        // Guarded, since opening any file reads this: a pipe, a device or a
+        // huge file is skipped like one that is not there.
+        if let Ok(file) = auth.read_text_guarded(&d.join(".editorconfig"), MAX_FILE_BYTES) {
+            let text = file.text;
             let is_root = preamble_is_root(&text);
             chain.push((d.to_path_buf(), text));
             if is_root {
@@ -186,14 +195,12 @@ fn apply_kv(out: &mut Resolved, key: &str, value: &str) {
             _ => {}
         },
         "indent_size" => {
-            if !value.eq_ignore_ascii_case("tab")
-                && let Ok(n) = value.parse()
-            {
+            if let Some(n) = parse_width(value) {
                 out.indent_size = Some(n);
             }
         }
         "tab_width" => {
-            if let Ok(n) = value.parse() {
+            if let Some(n) = parse_width(value) {
                 out.tab_width = Some(n);
             }
         }
@@ -201,6 +208,12 @@ fn apply_kv(out: &mut Resolved, key: &str, value: &str) {
         "insert_final_newline" => out.insert_final_newline = parse_bool(value),
         _ => {}
     }
+}
+
+/// Parse a width, 1 to [`MAX_WIDTH`]; anything else (`tab` included) is
+/// ignored.
+fn parse_width(value: &str) -> Option<usize> {
+    value.parse().ok().filter(|n| (1..=MAX_WIDTH).contains(n))
 }
 
 /// Parse an `EditorConfig` boolean (`true`/`false`, case-insensitive).
@@ -490,5 +503,59 @@ mod tests {
         assert_eq!(r.indent_is_tab, Some(false));
         assert_eq!(r.indent_size, Some(2));
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// A width past what an indent can sensibly be is ignored, in the file
+    /// and in a hand-built `Resolved`.
+    #[test]
+    fn an_oversized_width_is_ignored() {
+        for key in ["indent_size", "tab_width"] {
+            for value in ["0", "17", "100000", "18446744073709551615"] {
+                let mut r = Resolved::default();
+                apply_kv(&mut r, "indent_style", "space");
+                apply_kv(&mut r, key, value);
+                assert_eq!((r.indent_size, r.tab_width), (None, None), "{key} {value}");
+                assert_eq!(r.indent_string().as_deref(), Some("    "));
+            }
+        }
+        let built = Resolved {
+            indent_is_tab: Some(false),
+            indent_size: Some(100_000),
+            ..Resolved::default()
+        };
+        assert_eq!(built.indent_string().map(|s| s.len()), Some(16));
+    }
+
+    #[test]
+    fn an_oversized_file_is_not_read() {
+        let dir = std::env::temp_dir().join(format!("vix-ec-big-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut text = "root = true\n[*]\nindent_style = tab\n".to_string();
+        text.push_str(&"# padding\n".repeat(200_000));
+        std::fs::write(dir.join(".editorconfig"), text).unwrap();
+        let r = resolve(&dir.join("a.txt"));
+        std::fs::remove_dir_all(&dir).ok();
+        assert_eq!(r.indent_is_tab, None);
+    }
+
+    /// Only a regular file is read: a pipe has no end to wait for.
+    #[cfg(unix)]
+    #[test]
+    fn a_pipe_named_editorconfig_does_not_block() {
+        let dir = std::env::temp_dir().join(format!("vix-ec-fifo-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let made = std::process::Command::new("mkfifo")
+            .arg(dir.join(".editorconfig"))
+            .status()
+            .unwrap();
+        assert!(made.success());
+        let (tx, rx) = std::sync::mpsc::channel();
+        let target = dir.join("a.txt");
+        std::thread::spawn(move || {
+            let _ = tx.send((resolve(&target), end_of_line(&target)));
+        });
+        let got = rx.recv_timeout(std::time::Duration::from_secs(2));
+        std::fs::remove_dir_all(&dir).ok();
+        assert_eq!(got.expect("resolve returned"), (Resolved::default(), None));
     }
 }

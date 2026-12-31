@@ -595,7 +595,11 @@ parents, and `binaryDir`'s `${sourceDir}`, `${sourceParentDir}`,
 `${sourceDirName}`, `${presetName}`, `${generator}`, `${dollar}` and
 `${pathListSep}` expanded (`$env{…}` is left to CMake). `include` is not
 followed. Malformed JSON is `CmakeError::Presets`, reported once, and the
-pickers then offer only "no preset".
+pickers then offer only "no preset". These files, `.vix/project.toml`, the File
+API replies and the `CTestTestfile.cmake` tree are read through
+`Authority::read_to_string_guarded`: a pipe, a device or a huge file in the
+place of one is treated as unreadable
+(`cmake::tests::a_pipe_in_place_of_a_project_file_does_not_block`).
 
 Configure is `cmake --preset P` (plus `-B build` when no preset in the chain
 sets `binaryDir`), or without a preset `cmake -S . -B DIR`, `DIR` being the

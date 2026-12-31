@@ -6,6 +6,10 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Security: `.editorconfig`, CMake project files and HTTP environment files are read only when they are ordinary files of a sensible size, and an indent wider than 16 is ignored (T1142).
+- Security: the remembered HTTP environment is written only inside the workspace (T1142).
+- Security: the MCP server refuses more kinds of files that hold secrets (T1142).
+- Security: a FHIR profile with credentials may use plain http only for this machine itself (T1142).
 - Fixed: New Snippet from Selection no longer erases the other snippets when `snippets.json` has a comment or anything else that does not parse; it says so and leaves the file alone. Fields Vix does not read are kept (T1141).
 - Fixed: quitting no longer writes over a settings file that another program, or another Vix, changed meanwhile; only what changed in this session is written (T1141).
 - Fixed: Vix → Import Settings… takes effect at once, and quitting no longer puts the earlier settings back (T1141).

@@ -21,7 +21,7 @@
 )]
 
 /// Largest tab width or indent size a modeline may set.
-const MAX_WIDTH: usize = 16;
+pub(crate) const MAX_WIDTH: usize = 16;
 /// Largest wrap column a modeline may set.
 const MAX_COLUMN: usize = 1000;
 /// How many trailing lines the host should hand [`parse`] as `tail`, so an

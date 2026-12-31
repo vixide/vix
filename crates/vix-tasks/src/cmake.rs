@@ -331,8 +331,8 @@ pub fn presets_from(
 /// As [`presets_from`].
 pub fn load_presets(root: &Path) -> Result<Vec<ConfigurePreset>, CmakeError> {
     let auth = vix_authority::current();
-    let project = auth.read_to_string(&root.join(PRESETS_FILE)).ok();
-    let user = auth.read_to_string(&root.join(USER_PRESETS_FILE)).ok();
+    let read = |name: &str| auth.read_to_string_guarded(&root.join(name)).ok();
+    let (project, user) = (read(PRESETS_FILE), read(USER_PRESETS_FILE));
     presets_from(project.as_deref(), user.as_deref(), root)
 }
 
@@ -493,7 +493,7 @@ pub fn project_file(root: &Path) -> PathBuf {
 #[must_use]
 pub fn load_settings(root: &Path) -> CmakeSettings {
     vix_authority::current()
-        .read_to_string(&project_file(root))
+        .read_to_string_guarded(&project_file(root))
         .map_or_default(|t| CmakeSettings::from_project_toml(&t))
 }
 
@@ -879,7 +879,7 @@ pub fn load_reply(build_dir: &Path, config: Option<&str>) -> Result<Reply, Cmake
         if name.contains('/') || name.contains('\\') || name.contains("..") {
             return Err(CmakeError::Reply(name.to_string()));
         }
-        auth.read_to_string(&dir.join(name))
+        auth.read_to_string_guarded(&dir.join(name))
             .map_err(|_| CmakeError::Reply(name.to_string()))
     };
     let (codemodel, cache) = parse_index(&read(&index_name)?)?;
@@ -992,7 +992,7 @@ pub fn list_tests(build_dir: &Path) -> Vec<String> {
             continue;
         }
         seen.push(file.clone());
-        let Ok(text) = auth.read_to_string(&file) else {
+        let Ok(text) = auth.read_to_string_guarded(&file) else {
             continue;
         };
         let parsed = parse_ctest_file(&text);
