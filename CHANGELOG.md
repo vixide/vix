@@ -6,6 +6,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Fixed: a shared-session guest that stops reading is dropped after a few seconds instead of freezing the host (T1142).
 - Security: an HTTP request with a header of its own, whatever its name, no longer follows redirects, so the header cannot reach another host (T1142).
 - Fixed: `.http` variables that multiply into an enormous request are refused instead of freezing Vix (T1142).
 - Security: FHIR credentials are sent only from a workspace you trust. The first request in one asks, naming the server that `.vix/fhir.json` chose, and asks again if that file changes (T1142).

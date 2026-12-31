@@ -28,6 +28,9 @@ use vix_cowork::wire::{self, MAX_MESSAGE_BYTES, Message};
 const CHUNK: usize = 60_000;
 /// Poly1305 tag length.
 const TAG: usize = 16;
+/// How long one write may make no progress before the peer is taken to have
+/// stopped reading (T1142). A host sends from its UI thread.
+const STALL_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// The send side's mutable state, behind one `Mutex` so concurrent `send`s
 /// serialize and nonces are assigned in the order frames hit the wire.
@@ -87,10 +90,12 @@ pub(crate) fn split(
 ) -> Result<(Link, LinkReader), NetError> {
     let state = Arc::new(state);
     let peer = stream.peer_addr().ok();
+    let writer = stream.try_clone()?;
+    writer.set_write_timeout(Some(STALL_TIMEOUT))?;
     let link = Link {
         state: Arc::clone(&state),
         writer: Arc::new(Mutex::new(Writer {
-            stream: stream.try_clone()?,
+            stream: writer,
             nonce: 0,
         })),
         peer,
@@ -157,6 +162,17 @@ impl Link {
         // Hold the lock across the whole message so chunks of two concurrent
         // sends can never interleave on the wire.
         let mut w = self.writer.lock().unwrap_or_else(PoisonError::into_inner);
+        let sent = self.send_chunks(&mut w, data);
+        if sent.is_err() {
+            // Part of a frame may be on the wire, so nothing more can follow;
+            // later sends fail at once instead of waiting again.
+            let _ = w.stream.shutdown(Shutdown::Both);
+        }
+        sent
+    }
+
+    /// Encrypt `data` and write it, chunk by chunk.
+    fn send_chunks(&self, w: &mut Writer, data: &[u8]) -> Result<(), NetError> {
         // An empty message still needs one (empty, final) chunk.
         let chunks: Vec<&[u8]> = if data.is_empty() {
             vec![&[][..]]
@@ -345,6 +361,23 @@ mod tests {
         let n = link.state.write_message(w.nonce, &plain, &mut ct).unwrap();
         w.nonce += 1;
         write_frame(&mut w.stream, &ct[..n]).unwrap();
+    }
+
+    #[test]
+    fn a_peer_that_stops_reading_ends_the_link_instead_of_blocking() {
+        let ((host_tx, _host_rx), (_guest_tx, _guest_rx)) = connected_pair();
+        let big = vec![0u8; 1024 * 1024];
+        let started = Instant::now();
+        let failed = (0..64).any(|_| host_tx.send_encoded(&big).is_err());
+        assert!(failed, "sends to a peer that never reads must fail");
+        assert!(
+            started.elapsed() < STALL_TIMEOUT * 6,
+            "{:?}",
+            started.elapsed()
+        );
+        let again = Instant::now();
+        assert!(host_tx.send_encoded(b"x").is_err());
+        assert!(again.elapsed() < STALL_TIMEOUT, "the link stays closed");
     }
 
     #[test]

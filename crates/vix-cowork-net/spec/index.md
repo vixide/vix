@@ -69,6 +69,13 @@ an older peer's session. Any other undecodable payload still ends the link.
 chunks of at most 60,000 bytes; each chunk's plaintext is `[flag][bytes]` with
 `flag = 1` on the last chunk, and each uses the next nonce.
 
+## A peer that stops reading (T1142)
+
+A host sends from its UI thread, so a write that makes no progress for 5
+seconds fails, and a failed send shuts the connection down: part of a frame may
+be on the wire, and later sends must not wait again. The host then drops that
+guest (`link::tests::a_peer_that_stops_reading_ends_the_link_instead_of_blocking`).
+
 ## Not done
 
 Reconnect and resync after a dropped connection (a guest rejoins with a new
