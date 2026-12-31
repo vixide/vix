@@ -315,7 +315,8 @@ mod cov_tests {
 }
 
 /// Files a repository supplies and Vix reads or writes on the user's behalf.
-#[cfg(all(test, unix))]
+#[cfg(test)]
+#[cfg(unix)]
 mod workspace_file_tests {
     use super::*;
 
@@ -342,27 +343,5 @@ mod workspace_file_tests {
         write_active(&root, Some("dev")).unwrap();
         assert_eq!(read_active(&root).as_deref(), Some("dev"));
         std::fs::remove_dir_all(&dir).ok();
-    }
-
-    #[test]
-    fn a_pipe_in_place_of_an_environment_file_does_not_block() {
-        let dir = scratch("pipe");
-        let root = dir.join("work");
-        for name in [ENV_FILE, ACTIVE_FILE] {
-            let made = std::process::Command::new("mkfifo")
-                .arg(root.join(name))
-                .status()
-                .unwrap();
-            assert!(made.success());
-        }
-        let (tx, rx) = std::sync::mpsc::channel();
-        std::thread::spawn(move || {
-            let _ = tx.send((load(&root), read_active(&root)));
-        });
-        let got = rx.recv_timeout(std::time::Duration::from_secs(2));
-        std::fs::remove_dir_all(&dir).ok();
-        let (envs, active) = got.expect("the reads returned");
-        assert!(matches!(envs, Err(EnvError::Read(_))), "{envs:?}");
-        assert_eq!(active, None);
     }
 }

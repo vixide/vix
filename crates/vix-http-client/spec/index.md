@@ -29,7 +29,7 @@ Not yet: `$aadToken` blocks the UI thread for the CLI call (about a second; see 
 `ureq` drops `Authorization` when a redirect leaves the origin and forwards
 every other header. A request may keep a secret in a header of any name, so
 one that carries a header outside the list known to hold none
-(`src/redirects.rs`: `Accept*`, `Authorization`, `Cache-Control`,
+(`crates/vix-http-client/src/redirects.rs`: `Accept*`, `Authorization`, `Cache-Control`,
 `Content-Type`, the `If-*` conditionals, `Pragma`, `Prefer`, `Range`,
 `User-Agent`) is sent with redirects turned off (`max_redirects(0)`), so it
 can never be forwarded to a redirect target; the 3xx response itself is

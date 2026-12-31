@@ -10,3 +10,6 @@ mod cmake_stub;
 mod locate_props;
 mod matcher_fixtures;
 mod run_config_exec;
+mod shell_word;
+#[cfg(unix)]
+mod workspace_pipes;

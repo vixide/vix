@@ -537,25 +537,4 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
         assert_eq!(r.indent_is_tab, None);
     }
-
-    /// Only a regular file is read: a pipe has no end to wait for.
-    #[cfg(unix)]
-    #[test]
-    fn a_pipe_named_editorconfig_does_not_block() {
-        let dir = std::env::temp_dir().join(format!("vix-ec-fifo-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let made = std::process::Command::new("mkfifo")
-            .arg(dir.join(".editorconfig"))
-            .status()
-            .unwrap();
-        assert!(made.success());
-        let (tx, rx) = std::sync::mpsc::channel();
-        let target = dir.join("a.txt");
-        std::thread::spawn(move || {
-            let _ = tx.send((resolve(&target), end_of_line(&target)));
-        });
-        let got = rx.recv_timeout(std::time::Duration::from_secs(2));
-        std::fs::remove_dir_all(&dir).ok();
-        assert_eq!(got.expect("resolve returned"), (Resolved::default(), None));
-    }
 }

@@ -30,7 +30,7 @@ impl App {
             let text = t!("msg.settings_broken_kept", path = copy.display()).to_string();
             self.messages.push(Level::Warn, text);
         }
-        self.saved_settings = Box::new(current);
+        *self.saved_settings = current;
         Ok(())
     }
 
@@ -64,7 +64,7 @@ impl App {
         };
         match Settings::try_load_from(&path) {
             Ok(user) => {
-                self.saved_settings = Box::new(user.clone());
+                *self.saved_settings = user.clone();
                 // T627: the project file (when trusted) layers over it again.
                 let new = self.layer_project_settings(user);
                 let old = std::mem::take(&mut self.settings);

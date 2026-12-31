@@ -223,7 +223,7 @@ impl App {
             crate::fhir::Auth::SmartBackend { token_url, .. } => {
                 format!("{} ({token_url})", profile.base_url)
             }
-            _ => profile.base_url.clone(),
+            crate::fhir::Auth::Bearer { .. } => profile.base_url.clone(),
         };
         // A remote workspace is trusted in its own way (T714).
         if self.remote_host().is_some() {

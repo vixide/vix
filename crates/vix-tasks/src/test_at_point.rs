@@ -521,7 +521,7 @@ mod tests {
         let found = test_at_point("js", "a b/x.test.js", &js, 0, TestFrameworkHint::Unknown);
         assert_eq!(
             found.unwrap().command,
-            r#"npx jest 'a b/x.test.js' -t 'it'\''s $(x); done'"#
+            r"npx jest 'a b/x.test.js' -t 'it'\''s $(x); done'"
         );
         let py = ["def test_one():"];
         let found = test_at_point("py", "$(x).py", &py, 0, TestFrameworkHint::Unknown);
