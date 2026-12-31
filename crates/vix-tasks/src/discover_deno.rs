@@ -21,11 +21,13 @@ pub fn discover_deno_tasks(deno_json: &str) -> Vec<NamedTask> {
     };
     tasks
         .keys()
-        .map(|name| NamedTask {
-            name: format!("deno:{name}"),
-            command: format!("deno task {name}"),
-            source: TaskSource::Discovered,
-            matcher: None,
+        .filter_map(|name| {
+            Some(NamedTask {
+                name: format!("deno:{name}"),
+                command: format!("deno task {}", crate::shell_word::task(name)?),
+                source: TaskSource::Discovered,
+                matcher: None,
+            })
         })
         .collect()
 }

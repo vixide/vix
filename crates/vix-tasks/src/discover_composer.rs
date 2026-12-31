@@ -20,11 +20,13 @@ pub fn discover_composer_scripts(composer_json: &str) -> Vec<NamedTask> {
     scripts
         .iter()
         .filter(|(_, cmd)| script_is_recognized(cmd))
-        .map(|(name, _)| NamedTask {
-            name: format!("composer:{name}"),
-            command: format!("composer run-script {name}"),
-            source: TaskSource::Discovered,
-            matcher: None,
+        .filter_map(|(name, _)| {
+            Some(NamedTask {
+                name: format!("composer:{name}"),
+                command: format!("composer run-script {}", crate::shell_word::task(name)?),
+                source: TaskSource::Discovered,
+                matcher: None,
+            })
         })
         .collect()
 }

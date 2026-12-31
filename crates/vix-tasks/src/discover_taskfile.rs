@@ -20,11 +20,13 @@ pub fn discover_taskfile_tasks(taskfile_yml: &str) -> Vec<NamedTask> {
     tasks
         .keys()
         .filter_map(|k| k.as_str())
-        .map(|name| NamedTask {
-            name: format!("task:{name}"),
-            command: format!("task {name}"),
-            source: TaskSource::Discovered,
-            matcher: None,
+        .filter_map(|name| {
+            Some(NamedTask {
+                name: format!("task:{name}"),
+                command: format!("task {}", crate::shell_word::task(name)?),
+                source: TaskSource::Discovered,
+                matcher: None,
+            })
         })
         .collect()
 }

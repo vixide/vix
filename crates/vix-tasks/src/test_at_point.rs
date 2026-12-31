@@ -20,6 +20,7 @@
 //! private per-language function following the existing pattern; no public
 //! "rules" API is needed to make that easy.
 
+use crate::shell_word;
 use regex::{Captures, Regex};
 use std::sync::LazyLock;
 
@@ -178,7 +179,12 @@ fn dir_of(path: &str) -> &str {
 /// after it; run exactly that test with `cargo test -- --exact PATH`, `PATH`
 /// being the test's full path within its crate (libtest's `--exact` matches
 /// that, never the bare function name).
-fn rust_test_at_point(path: &str, lines: &[&str], cursor_line: usize) -> Option<TestMatch> {
+fn rust_test_at_point(
+    posix: bool,
+    path: &str,
+    lines: &[&str],
+    cursor_line: usize,
+) -> Option<TestMatch> {
     let (attr_line, _) = scan_upward(lines, cursor_line, &RUST_TEST_ATTR)?;
     let name = lines
         .get(attr_line..)?
@@ -191,7 +197,10 @@ fn rust_test_at_point(path: &str, lines: &[&str], cursor_line: usize) -> Option<
     segments.extend(rust_inline_modules(lines.get(..attr_line)?));
     segments.push(name.clone());
     Some(TestMatch {
-        command: format!("cargo test -- --exact {}", segments.join("::")),
+        command: format!(
+            "cargo test -- --exact {}",
+            shell_word::word(posix, &segments.join("::"))?
+        ),
         name,
     })
 }
@@ -242,33 +251,59 @@ fn rust_inline_modules(lines: &[&str]) -> Vec<String> {
 }
 
 /// Python: nearest `def test_...` at or above the cursor.
-fn python_test_at_point(path: &str, lines: &[&str], cursor_line: usize) -> Option<TestMatch> {
+fn python_test_at_point(
+    posix: bool,
+    path: &str,
+    lines: &[&str],
+    cursor_line: usize,
+) -> Option<TestMatch> {
     let (_, caps) = scan_upward(lines, cursor_line, &PYTHON_TEST_DEF)?;
     let name = caps[1].to_string();
     Some(TestMatch {
-        command: format!("python -m pytest -v {path}::{name}"),
+        command: format!(
+            "python -m pytest -v {}",
+            shell_word::path(posix, &format!("{path}::{name}"))?
+        ),
         name,
     })
 }
 
 /// Go: nearest `func TestXxx` at or above the cursor.
-fn go_test_at_point(path: &str, lines: &[&str], cursor_line: usize) -> Option<TestMatch> {
+fn go_test_at_point(
+    posix: bool,
+    path: &str,
+    lines: &[&str],
+    cursor_line: usize,
+) -> Option<TestMatch> {
     let (_, caps) = scan_upward(lines, cursor_line, &GO_TEST_FUNC)?;
     let name = caps[1].to_string();
     let dir = dir_of(path);
     Some(TestMatch {
-        command: format!("go test -run '^{name}$' ./{dir}"),
+        command: format!(
+            "go test -run {} {}",
+            shell_word::quoted(posix, &format!("^{name}$"))?,
+            shell_word::word(posix, &format!("./{dir}"))?
+        ),
         name,
     })
 }
 
 /// JavaScript/TypeScript: nearest `it`/`test`/`describe` title at or above the
 /// cursor, run through `npx jest -t`.
-fn js_test_at_point(path: &str, lines: &[&str], cursor_line: usize) -> Option<TestMatch> {
+fn js_test_at_point(
+    posix: bool,
+    path: &str,
+    lines: &[&str],
+    cursor_line: usize,
+) -> Option<TestMatch> {
     let (_, caps) = scan_upward(lines, cursor_line, &JS_TEST_CALL)?;
     let name = first_group(&caps, &[1, 2, 3])?;
     Some(TestMatch {
-        command: format!("npx jest {path} -t '{name}'"),
+        command: format!(
+            "npx jest {} -t {}",
+            shell_word::path(posix, path)?,
+            shell_word::quoted(posix, &name)?
+        ),
         name,
     })
 }
@@ -276,6 +311,7 @@ fn js_test_at_point(path: &str, lines: &[&str], cursor_line: usize) -> Option<Te
 /// Ruby: Minitest `def test_` when the framework hint says so, otherwise `RSpec`
 /// `it`/`describe` (see the in-function note on the default).
 fn ruby_test_at_point(
+    posix: bool,
     path: &str,
     lines: &[&str],
     cursor_line: usize,
@@ -288,14 +324,22 @@ fn ruby_test_at_point(
         let (_, caps) = scan_upward(lines, cursor_line, &RUBY_MINITEST_DEF)?;
         let name = caps[1].to_string();
         Some(TestMatch {
-            command: format!("bundle exec ruby -Itest {path} -n {name}"),
+            command: format!(
+                "bundle exec ruby -Itest {} -n {}",
+                shell_word::path(posix, path)?,
+                shell_word::word(posix, &name)?
+            ),
             name,
         })
     } else {
         let (_, caps) = scan_upward(lines, cursor_line, &RUBY_RSPEC_CALL)?;
         let name = first_group(&caps, &[1, 2])?;
         Some(TestMatch {
-            command: format!("bundle exec rspec {path} -e '{name}'"),
+            command: format!(
+                "bundle exec rspec {} -e {}",
+                shell_word::path(posix, path)?,
+                shell_word::quoted(posix, &name)?
+            ),
             name,
         })
     }
@@ -303,12 +347,20 @@ fn ruby_test_at_point(
 
 /// Elixir: nearest `ExUnit` `test "..." do` at or above the cursor; the command
 /// targets the file and the 1-based line of that test.
-fn elixir_test_at_point(path: &str, lines: &[&str], cursor_line: usize) -> Option<TestMatch> {
+fn elixir_test_at_point(
+    posix: bool,
+    path: &str,
+    lines: &[&str],
+    cursor_line: usize,
+) -> Option<TestMatch> {
     let (line_idx, caps) = scan_upward(lines, cursor_line, &ELIXIR_TEST_CALL)?;
     let name = caps[1].to_string();
     let line_number = add_or(line_idx, 1, usize::MAX);
     Some(TestMatch {
-        command: format!("mix test {path}:{line_number}"),
+        command: format!(
+            "mix test {}",
+            shell_word::path(posix, &format!("{path}:{line_number}"))?
+        ),
         name,
     })
 }
@@ -361,13 +413,33 @@ pub fn test_at_point(
     cursor_line: usize,
     hint: TestFrameworkHint,
 ) -> Option<TestMatch> {
+    test_at_point_for(
+        shell_word::posix(),
+        file_extension,
+        project_relative_path,
+        lines,
+        cursor_line,
+        hint,
+    )
+}
+
+/// [`test_at_point`] with the command written for a POSIX shell or for
+/// `cmd.exe`.
+fn test_at_point_for(
+    posix: bool,
+    file_extension: &str,
+    path: &str,
+    lines: &[&str],
+    cursor_line: usize,
+    hint: TestFrameworkHint,
+) -> Option<TestMatch> {
     match file_extension {
-        "rs" => rust_test_at_point(project_relative_path, lines, cursor_line),
-        "py" => python_test_at_point(project_relative_path, lines, cursor_line),
-        "go" => go_test_at_point(project_relative_path, lines, cursor_line),
-        "js" | "jsx" | "ts" | "tsx" => js_test_at_point(project_relative_path, lines, cursor_line),
-        "rb" => ruby_test_at_point(project_relative_path, lines, cursor_line, hint),
-        "ex" | "exs" => elixir_test_at_point(project_relative_path, lines, cursor_line),
+        "rs" => rust_test_at_point(posix, path, lines, cursor_line),
+        "py" => python_test_at_point(posix, path, lines, cursor_line),
+        "go" => go_test_at_point(posix, path, lines, cursor_line),
+        "js" | "jsx" | "ts" | "tsx" => js_test_at_point(posix, path, lines, cursor_line),
+        "rb" => ruby_test_at_point(posix, path, lines, cursor_line, hint),
+        "ex" | "exs" => elixir_test_at_point(posix, path, lines, cursor_line),
         _ => None,
     }
 }
@@ -430,6 +502,34 @@ pub fn tests_in_file(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The commands as a POSIX shell gets them, whatever runs the tests.
+    fn test_at_point(
+        extension: &str,
+        path: &str,
+        lines: &[&str],
+        cursor_line: usize,
+        hint: TestFrameworkHint,
+    ) -> Option<TestMatch> {
+        test_at_point_for(true, extension, path, lines, cursor_line, hint)
+    }
+
+    /// A title or path from the repository stays one word of the command.
+    #[test]
+    fn names_and_paths_are_quoted_for_the_shell() {
+        let js = ["it(\"it's $(x); done\", () => {"];
+        let found = test_at_point("js", "a b/x.test.js", &js, 0, TestFrameworkHint::Unknown);
+        assert_eq!(
+            found.unwrap().command,
+            r#"npx jest 'a b/x.test.js' -t 'it'\''s $(x); done'"#
+        );
+        let py = ["def test_one():"];
+        let found = test_at_point("py", "$(x).py", &py, 0, TestFrameworkHint::Unknown);
+        assert_eq!(
+            found.unwrap().command,
+            "python -m pytest -v '$(x).py::test_one'"
+        );
+    }
 
     #[test]
     fn tests_in_file_lists_every_test_at_its_name_line() {

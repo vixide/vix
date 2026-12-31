@@ -174,7 +174,10 @@ pub fn write_active(root: &Path, name: Option<&str>) -> std::io::Result<()> {
             // a link to a file elsewhere: the write stays in the workspace.
             if auth.is_local() {
                 auth.write_atomic_within(root, &path, n.as_bytes())
-            } else if auth.symlink_metadata(&path).is_ok_and(|s| s.is_symlink()) {
+            } else if auth
+                .symlink_metadata(&path)
+                .is_ok_and(|s| s.kind == vix_authority::FileKind::Symlink)
+            {
                 Err(std::io::ErrorKind::PermissionDenied.into())
             } else {
                 auth.write_atomic(&path, n.as_bytes())

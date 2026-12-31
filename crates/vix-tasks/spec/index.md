@@ -164,6 +164,10 @@ Malformed input (bad JSON/YAML, a missing or wrongly-typed key) is not an
 error: the affected source contributes no tasks rather than failing the
 whole merge.
 
+A task's name is the repository's text, so it reaches the command line as one
+shell word (see "Test at point"); a name that would read as an option, or that
+`cmd.exe` cannot be given, contributes no task.
+
 ## Subprojects
 
 For monorepos, `vix_tasks::subproject::find_subprojects` scans a project's own
@@ -225,6 +229,12 @@ for a cursor inside or just below a single test body, but it does not
 understand real block nesting. Supported: Rust, Python, Go,
 JavaScript/TypeScript, Ruby (RSpec and Minitest), and Elixir. Not
 implemented: Java, Erlang, F#.
+
+The test's title and the file's path are the repository's text, so the command
+gives each to the shell as one word (T1142): left as written when nothing in it
+is special, else quoted for a POSIX shell or for `cmd.exe`. `cmd.exe` has no
+quoting for a double quote, `%`, `!` or a line break; a test whose title or
+path holds one has no command there.
 
 The command runs with its output captured for the Test panel and its results
 merged into the panel's suite (T818, `crates/vix-test-runner/spec`), so the

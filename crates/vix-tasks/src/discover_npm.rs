@@ -39,7 +39,7 @@ pub fn discover_npm_scripts(package_json: &str, manager: PackageManager) -> Vec<
             cmd.as_str()?;
             Some(NamedTask {
                 name: format!("{prefix}:{name}"),
-                command: format!("{run} {name}"),
+                command: format!("{run} {}", crate::shell_word::task(name)?),
                 source: TaskSource::Discovered,
                 matcher: None,
             })

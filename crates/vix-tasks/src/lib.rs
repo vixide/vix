@@ -145,6 +145,7 @@ pub mod matcher;
 /// `package.json`, `pyproject.toml` and `go.mod`, with lock-file versions.
 pub mod deps;
 
+mod shell_word;
 /// Test-at-point: locating the nearest enclosing/preceding test definition
 /// and its run command, per language.
 pub mod test_at_point;
