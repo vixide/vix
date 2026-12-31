@@ -627,7 +627,9 @@ originating server through `LspEvent`, `CompletionItem`, and `CodeLens`
 used to share this limit; since T620 each one is a `HierarchyItem`
 tagged with the server that prepared it, and the follow-up request goes
 to that server only (§ Call and type hierarchy).
-A crashed server (the reader thread detects the dead process via EOF) is
+A crashed server (the reader thread detects the dead process via EOF; a
+process that lives on with its stdout closed is killed, so `Lsp::poll`, which
+runs on the UI thread, never waits for it, T1141) is
 now respawned automatically, up to 3 consecutive attempts since it last
 stayed up for 30 seconds (a genuine crash loop — a bad command, a real bug
 — gets 3 tries then a `msg.lsp_server_crashed` message instead of

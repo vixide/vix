@@ -808,6 +808,24 @@ fn a_crashed_server_is_respawned_and_its_documents_are_replayed() {
 }
 
 #[test]
+fn a_server_that_closes_its_stdout_but_lives_does_not_block_the_poll() {
+    // The rig's process is a `sleep 60`: only its stdout is gone. `poll`
+    // runs on the UI thread, so it must not wait for the process to end.
+    let mut rig = Rig::open();
+    let (tx, rx) = std::sync::mpsc::channel();
+    tx.send(crate::Incoming::Exited).unwrap();
+    rig.server().rx = rx;
+    let started = Instant::now();
+    let events = rig.lsp.poll();
+    let took = started.elapsed();
+    assert!(
+        took < std::time::Duration::from_secs(10),
+        "the poll waited {took:?} for a live process"
+    );
+    assert!(matches!(events.as_slice(), [LspEvent::ServerRestarted(_)]));
+}
+
+#[test]
 fn a_crash_loop_gives_up_after_the_budget() {
     let mut rig = Rig::open();
     let mut last = Vec::new();

@@ -2321,9 +2321,10 @@ impl Lsp {
                 match incoming {
                     Incoming::Exited => {
                         // Reap the exited child so it doesn't linger as a zombie
-                        // (a crashing/restarting server would otherwise leak one
-                        // per incident). The reader saw EOF, so `wait` is prompt.
+                        // (one per incident). It may still run with its stdout
+                        // closed, so it is killed: `wait` must not block here.
                         if let Some(mut server) = self.servers.remove(&lang) {
+                            let _ = server.child.kill();
                             let _ = server.child.wait();
                             let survived_a_while = server
                                 .ready_since
