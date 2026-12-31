@@ -164,6 +164,7 @@ pub(crate) use file_index::FileIndexState;
 use info_panel::InfoSlot;
 pub(crate) use overlays::OverlayId;
 use replace_guard::{ReplaceReview, ReviewOrigin};
+mod buffer_settings;
 /// Shared helpers of the coverage tests (builders, keys, temp dirs); not feature-gated
 /// because tests of ungated modules use them.
 #[cfg(test)]
@@ -2274,6 +2275,8 @@ pub struct App {
     /// `.vix/settings.toml` was merged into [`App::settings`]; `None` when
     /// [`App::settings`] is the user settings alone.
     project_settings: Option<Box<project_settings::ProjectLayer>>,
+    /// The user settings as last read or written (settings_store).
+    saved_settings: Box<Settings>,
     /// Project-wide replace preview awaiting confirmation, when open.
     pub(crate) replace_confirm: Option<ReplaceConfirm>,
     /// The version of each `replace_confirm` target the user previewed,
@@ -3266,6 +3269,7 @@ impl App {
             lsp_probe: None,
             builtin_lsp: None,
             project_settings: None,
+            saved_settings: Box::new(settings.clone()),
             replace_confirm: None,
             replace_review: None,
             wgrep_baseline: None,
@@ -9484,74 +9488,6 @@ impl App {
         {
             tab.editor.code_mut().set_history(history);
         }
-    }
-
-    /// Apply the active tab's per-buffer settings: its language's overrides
-    /// (T627) for indent and display, then the `.editorconfig` indent
-    /// (style/size) for `path`, when `EditorConfig` support is enabled and
-    /// the file's config specifies one.
-    fn apply_editorconfig_indent(&mut self, path: &Path) {
-        let settings = self.buffer_settings();
-        let auto_pair = settings.typing.auto_pair;
-        let rainbow = settings.editor_visual.rainbow_brackets;
-        let relative = settings.gutter.relative_line_numbers;
-        // Only a language override touches indent and display: otherwise the
-        // tab keeps what the editor gave it (and any View toggle since).
-        let language = matches!(settings, std::borrow::Cow::Owned(_)).then(|| {
-            (
-                settings.indent_string(),
-                settings.gutter.line_numbers,
-                settings.gutter.show_whitespace,
-                settings.editor_visual.soft_wrap,
-            )
-        });
-        let prose_wrap = settings.prose.prose_soft_wrap;
-        drop(settings);
-        let modeline = self.active_modeline();
-        let ec_indent = self
-            .settings
-            .typing
-            .editorconfig
-            .then(|| crate::editorconfig::resolve(path).indent_string())
-            .flatten();
-        let ending = self.editorconfig_line_ending(path);
-        let Some(tab) = self.editor.active_tab_mut() else {
-            return;
-        };
-        tab.editor.set_preferred_line_ending(ending);
-        tab.editor.set_auto_pair(auto_pair);
-        tab.editor.set_rainbow_brackets(rainbow);
-        tab.editor.set_relative_line_numbers(relative);
-        if let Some((indent, numbers, whitespace, wrap)) = language {
-            tab.editor.set_indent(Some(indent));
-            tab.editor.show_line_numbers(numbers);
-            tab.editor.show_whitespace(whitespace);
-            tab.editor.set_soft_wrap(wrap);
-        } else if prose_wrap && matches!(tab.editor.code_ref().lang(), "markdown" | "org") {
-            // Prose reads better wrapped than scrolled sideways.
-            tab.editor.set_soft_wrap(true);
-        }
-        if let Some(indent) = ec_indent {
-            tab.editor.set_indent(Some(indent));
-        }
-        // The file's own modelines win over its .editorconfig.
-        if let Some(indent) = modeline.indent_string() {
-            tab.editor.set_indent(Some(indent));
-        }
-        if let Some(wrap) = modeline.soft_wrap {
-            tab.editor.set_soft_wrap(wrap);
-        }
-    }
-
-    /// The `.editorconfig` `end_of_line` for `path`, when `EditorConfig`
-    /// support is on and the file's config names one (T1123).
-    fn editorconfig_line_ending(&self, path: &Path) -> Option<LineEnding> {
-        self.settings
-            .typing
-            .editorconfig
-            .then(|| crate::editorconfig::end_of_line(path))
-            .flatten()
-            .and_then(LineEnding::from_break)
     }
 
     /// Before Save As writes `path`: take its `end_of_line`, and give a

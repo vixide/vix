@@ -248,9 +248,12 @@ re-reads it with `Settings::try_load_from`. **Vix → Reload Settings**
   theme, locale and clipboard provider are process-global.
 
 Most other settings are read from `App::settings` at the point of use, so they
-take effect immediately too. The editor display flags copied into each tab at
-startup (line numbers, soft wrap, whitespace) are not re-applied by a reload;
-their View-menu toggles still work.
+take effect immediately too. What the editor copies at startup is applied
+again when its setting changed, by a reload, a project file or an import
+(T1141): indent and display (line numbers, whitespace, soft wrap, auto-pair,
+rainbow brackets) in every open buffer and for new ones, panel visibility,
+whether the AI menu shows, and the language servers. A value that did not
+change leaves what the View menu or the buffer made of it.
 
 ## Project and language settings (T627)
 
@@ -323,6 +326,14 @@ file: `vix_settings::unmerge(user, merged, effective)` starts from the user
 settings as loaded and takes from the live settings only the top-level keys
 that changed since the project file was merged.
 
+**Outside changes (T1141).** Another program, or another Vix, may write the
+user file while this one runs. A save reads the file first and writes over it
+only the top-level keys that changed here since it was last read or written
+(`vix_settings::rebase`); when none changed, nothing is written, so quitting
+never undoes an edit made elsewhere. A file that does not load is kept in a
+copy before it is replaced (T1096). Tests:
+`tui/tests/integration/persistence.rs`.
+
 **Live reload.** Saving `<root>/.vix/settings.toml` re-reads both files, as
 saving the user file does (T626), and so do **Vix → Reload Settings** and
 switching workspaces. A load error in the project file keeps the user
@@ -342,7 +353,8 @@ writes go through `vix_fileops::config_store`, so a save that fails leaves
 the old file readable.
 `tui/src/main.rs` calls `Settings::load()` at startup. In `tui/src/app.rs`,
 `open_settings_file` handles the `vix.settings` menu action (save-then-open),
-`reload_settings_from_disk` and `apply_settings` (in `tui/src/app/session.rs`)
+`reload_settings_from_disk` (in `tui/src/app/settings_store.rs`) and
+`apply_settings` (in `tui/src/app/session/apply_settings.rs`)
 implement live reload, and
 `on_exit` persists settings (and shuts down LSP) when Vix quits.
 

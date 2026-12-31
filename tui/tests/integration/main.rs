@@ -67,6 +67,7 @@ mod panels;
 mod patterns;
 #[cfg(feature = "image")]
 mod pdf;
+mod persistence;
 // The Project menu (and so `project.reload_env`) needs the `tasks` capability.
 #[cfg(feature = "tasks")]
 mod project_env;

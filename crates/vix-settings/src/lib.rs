@@ -41,7 +41,7 @@ mod store;
 mod toggles;
 pub use layers::{
     LANGUAGE_KEYS, LayerError, deep_merge, language_key_problems, merge_layer,
-    project_settings_path, read_layer, unknown_keys, unmerge,
+    project_settings_path, read_layer, rebase, unknown_keys, unmerge,
 };
 pub use model::{
     CaptureTemplate, Connection, DebugAdapter, EntryType, Environment, Kind,

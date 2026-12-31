@@ -2,7 +2,7 @@
 //! copy of is applied again, and the theme is read again from its file when
 //! asked, keeping the colors in use when that file is broken (T1128).
 
-use crate::app::App;
+use crate::app::{App, Visible};
 use crate::settings::Settings;
 
 impl App {
@@ -16,7 +16,7 @@ impl App {
 
     /// [`App::apply_settings`]; with `reread_theme`, the theme is applied again
     /// from its file even when its name did not change (T1128).
-    pub(super) fn apply_settings_with(
+    pub(in crate::app) fn apply_settings_with(
         &mut self,
         old: &Settings,
         new: Settings,
@@ -24,6 +24,9 @@ impl App {
     ) {
         self.settings = new;
         self.org_apply_settings();
+        self.apply_editor_settings(old);
+        self.apply_layout_settings(old);
+        self.apply_lsp_settings(old);
         // The editor keeps its own copies of these two (T847).
         self.editor.max_text_bytes = Self::max_text_bytes(&self.settings, self.open_thresholds);
         if old.editor_behavior.read_only_paths != self.settings.editor_behavior.read_only_paths {
@@ -60,6 +63,70 @@ impl App {
         }
         crate::menu::set_theme_names(crate::theme_model::theme_names(&themes));
         crate::menu::set_action_filter(crate::capability::is_available);
+    }
+
+    /// The panels and menus whose settings changed. A panel whose setting
+    /// did not change keeps what the View menu made of it.
+    fn apply_layout_settings(&mut self, old: &Settings) {
+        let new = &self.settings;
+        let panels = [
+            (
+                Visible::EXPLORER,
+                old.panels.show_explorer,
+                new.panels.show_explorer,
+            ),
+            (
+                Visible::MESSAGES,
+                old.panels.show_messages,
+                new.panels.show_messages,
+            ),
+            (
+                Visible::BOTTOM_DOCK,
+                old.panels.show_bottom_dock,
+                new.panels.show_bottom_dock,
+            ),
+            (
+                Visible::STATUS_BAR,
+                old.secondary_panels.show_status_bar,
+                new.secondary_panels.show_status_bar,
+            ),
+            (
+                Visible::BREADCRUMBS,
+                old.secondary_panels.show_breadcrumbs,
+                new.secondary_panels.show_breadcrumbs,
+            ),
+            (
+                Visible::SCROLLBAR,
+                old.viewport.show_scrollbar,
+                new.viewport.show_scrollbar,
+            ),
+        ];
+        for (panel, was, shown) in panels {
+            if was != shown {
+                self.visible.set(panel, shown);
+            }
+        }
+        if old.ai_enabled() != self.settings.ai_enabled() {
+            self.menu.ai_hidden = !self.settings.ai_enabled();
+        }
+    }
+
+    /// Replace the language client when its configuration changed; open
+    /// buffers are announced to the new servers as they are next synced.
+    fn apply_lsp_settings(&mut self, old: &Settings) {
+        if old.lsp_servers == self.settings.lsp_servers
+            && old.subsystems.lsp_enabled == self.settings.subsystems.lsp_enabled
+        {
+            return;
+        }
+        self.lsp.shutdown();
+        self.lsp_synced.clear();
+        self.lsp = crate::lsp::Lsp::new(
+            self.lsp_allowed(),
+            self.settings.lsp_servers.clone(),
+            &self.workspace_folders,
+        );
+        self.add_builtin_lsp_servers();
     }
 
     /// Whether a broken theme file may be the one for the theme `wanted`, so

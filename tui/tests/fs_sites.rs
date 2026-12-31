@@ -189,7 +189,7 @@ const LOCAL: &[(&str, usize, &str)] = &[
     ),
     (
         "crates/vix-snippets/src/lib.rs",
-        4,
+        7,
         "the user's configuration",
     ),
     (
@@ -331,6 +331,11 @@ const LOCAL: &[(&str, usize, &str)] = &[
         "project settings are read only in a local workspace (T714)",
     ),
     ("tui/src/app/session.rs", 1, "the user's settings file"),
+    (
+        "tui/src/app/settings_store.rs",
+        1,
+        "the user's settings file",
+    ),
     (
         "tui/src/app/terminal.rs",
         1,

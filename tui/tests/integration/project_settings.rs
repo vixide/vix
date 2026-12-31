@@ -106,6 +106,66 @@ fn trusting_the_workspace_applies_the_project_file_at_once() {
     fs::remove_dir_all(&dir).ok();
 }
 
+/// The setting must reach what the editor does, not only `App::settings`
+/// (audit of 2026-12-31, finding 3).
+#[test]
+fn project_indent_reaches_the_tab_key_and_open_buffers() {
+    let dir = unique_dir("t1141-indent");
+    let mut app = workspace(&dir, &user_settings(), "tab_width = 2\n", true);
+    app.run_action("file.new");
+
+    app.load_project_settings();
+    app.on_key(keycode(KeyCode::Tab));
+    assert_eq!(
+        app.editor.active_tab().unwrap().text(),
+        "  ",
+        "an open buffer"
+    );
+
+    app.run_action("file.new");
+    app.on_key(keycode(KeyCode::Tab));
+    assert_eq!(
+        app.editor.active_tab().unwrap().text(),
+        "  ",
+        "a new buffer"
+    );
+    fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn project_display_and_ai_settings_take_effect() {
+    let dir = unique_dir("t1141-display");
+    let project = "line_numbers = false\nshow_explorer = false\nai = \"off\"\n";
+    let mut app = workspace(&dir, &user_settings(), project, true);
+    app.run_action("file.new");
+
+    app.load_project_settings();
+
+    assert!(
+        !app.editor
+            .flags
+            .contains(crate::editor::Flags::LINE_NUMBERS)
+    );
+    assert!(!app.visible.contains(crate::app::Visible::EXPLORER));
+    assert!(app.menu.ai_hidden);
+    fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn a_language_server_named_only_by_the_project_is_configured() {
+    let dir = unique_dir("t1141-lsp");
+    let project = "[[lsp_servers]]\nlanguage_id = \"t1141\"\nextensions = [\"t1141\"]\n\
+        command = [\"t1141-language-server\"]\n";
+    let mut app = workspace(&dir, &user_settings(), project, true);
+    let file = dir.join("a.t1141");
+    assert!(!app.lsp.handles(&file));
+
+    app.load_project_settings();
+
+    assert!(app.lsp.handles(&file));
+    fs::remove_dir_all(&dir).ok();
+}
+
 #[test]
 fn unknown_keys_in_the_project_file_are_reported() {
     let dir = unique_dir("t627-unknown");

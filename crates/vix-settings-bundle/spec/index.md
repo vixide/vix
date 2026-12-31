@@ -15,6 +15,10 @@ malformed JSON, and when an entry is skipped during import. It reports
 each outcome in the selected language. A successful transfer exits 0.
 See `tui/tests/script_smoke.rs::bundle_exit_status_distinguishes_io_failures_from_success`.
 
+An import made from inside Vix takes effect at once: the settings and key
+overrides it wrote are read back, so quitting does not put the earlier ones
+in their place (T1141, `tui/tests/import_settings.rs`).
+
 ## What's bundled
 
 Every piece of the user's config-directory setup that isn't a live

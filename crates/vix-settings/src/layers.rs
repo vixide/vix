@@ -190,6 +190,36 @@ pub fn unmerge(user: &Settings, merged: &Settings, effective: &Settings) -> Sett
     out.try_into().unwrap_or_else(|_| user.clone())
 }
 
+/// The settings to write over a user file that may have changed on disk:
+/// `disk` (what the file holds now) with every top-level key that changed
+/// between `baseline` (what this process last read or wrote) and `current`
+/// (what it holds now) taken from `current`. `None` when nothing changed
+/// here, so there is nothing to write.
+///
+/// So another program's edit, or another window's, survives a save that did
+/// not touch the same key.
+#[must_use]
+pub fn rebase(disk: &Settings, baseline: &Settings, current: &Settings) -> Option<Settings> {
+    let (Ok(mut out), Ok(baseline), Ok(mine)) =
+        (to_table(disk), to_table(baseline), to_table(current))
+    else {
+        return Some(current.clone());
+    };
+    if mine == baseline {
+        return None;
+    }
+    // A value unset since (an absent key) is a change too.
+    for key in baseline.keys().filter(|k| !mine.contains_key(*k)) {
+        out.remove(key);
+    }
+    for (key, value) in mine {
+        if baseline.get(&key) != Some(&value) {
+            out.insert(key, value);
+        }
+    }
+    Some(out.try_into().unwrap_or_else(|_| current.clone()))
+}
+
 /// Per-buffer language overrides (`[languages.<id>]`).
 impl Settings {
     /// These settings with `lang`'s `[languages.<lang>]` table applied

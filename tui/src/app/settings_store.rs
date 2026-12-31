@@ -2,6 +2,7 @@
 
 use super::App;
 use crate::messages::Level;
+use crate::settings::Settings;
 
 impl App {
     /// Persist settings to [`App::settings_path`] when one is set, else to the
@@ -11,15 +12,70 @@ impl App {
     pub(super) fn store_settings(&mut self) -> Result<(), confy::ConfyError> {
         // With a project layer in effect, only the user's own settings and
         // in-app changes reach the user file, never the project's (T627).
-        let settings = self.user_settings();
+        let current = self.user_settings().into_owned();
         let Some(path) = self.settings_file_path() else {
-            return settings.save();
+            return current.save();
         };
-        if let Some(copy) = settings.save_keeping_broken(&path)? {
+        // The file may have changed since it was last read: only what changed
+        // here is written over it (T1141).
+        let disk = path.exists().then(|| Settings::try_load_from(&path));
+        let next = match disk {
+            Some(Ok(disk)) => match vix_settings::rebase(&disk, &self.saved_settings, &current) {
+                Some(next) => next,
+                None => return Ok(()),
+            },
+            _ => current.clone(),
+        };
+        if let Some(copy) = next.save_keeping_broken(&path)? {
             let text = t!("msg.settings_broken_kept", path = copy.display()).to_string();
             self.messages.push(Level::Warn, text);
         }
+        self.saved_settings = Box::new(current);
         Ok(())
+    }
+
+    /// Put an imported bundle's files into effect.
+    pub(super) fn reload_imported(
+        &mut self,
+        outcomes: &[(String, crate::settings_bundle::EntryOutcome, bool)],
+    ) {
+        let written = |name: &str| {
+            outcomes.iter().any(|(entry, outcome, _)| {
+                entry == name && *outcome != crate::settings_bundle::EntryOutcome::Skipped
+            })
+        };
+        if written("config.toml") {
+            self.reload_settings_from_disk();
+        }
+        if written("keybindings.toml") {
+            self.resolve_key_overrides();
+        }
+    }
+
+    /// `vix.reload_settings`, and the hook `App::save` runs after writing the
+    /// settings file (T626) or the project settings file (T627): re-read the
+    /// user file, merge the project file over it again, and apply it live. A load failure (a
+    /// TOML syntax error, say) keeps the current settings and posts an error
+    /// message instead of falling back to defaults.
+    pub(super) fn reload_settings_from_disk(&mut self) {
+        let Some(path) = self.settings_file_path() else {
+            self.status = t!("status.settings_no_path").to_string();
+            return;
+        };
+        match Settings::try_load_from(&path) {
+            Ok(user) => {
+                self.saved_settings = Box::new(user.clone());
+                // T627: the project file (when trusted) layers over it again.
+                let new = self.layer_project_settings(user);
+                let old = std::mem::take(&mut self.settings);
+                // Its file may have been edited, so read the theme again.
+                self.apply_settings_with(&old, new, true);
+                self.status = t!("status.settings_reloaded").to_string();
+            }
+            Err(e) => self
+                .messages
+                .error(t!("msg.settings_reload_failed", error = e).to_string()),
+        }
     }
 
     /// [`App::store_settings`], but push a warning message instead of

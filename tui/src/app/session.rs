@@ -562,31 +562,6 @@ impl App {
         canon(path) == canon(&config)
     }
 
-    /// `vix.reload_settings`, and the hook `App::save` runs after writing the
-    /// settings file (T626) or the project settings file (T627): re-read the
-    /// user file, merge the project file over it again, and apply it live. A load failure (a
-    /// TOML syntax error, say) keeps the current settings and posts an error
-    /// message instead of falling back to defaults.
-    pub(super) fn reload_settings_from_disk(&mut self) {
-        let Some(path) = self.settings_file_path() else {
-            self.status = t!("status.settings_no_path").to_string();
-            return;
-        };
-        match Settings::try_load_from(&path) {
-            Ok(user) => {
-                // T627: the project file (when trusted) layers over it again.
-                let new = self.layer_project_settings(user);
-                let old = std::mem::take(&mut self.settings);
-                // Its file may have been edited, so read the theme again.
-                self.apply_settings_with(&old, new, true);
-                self.status = t!("status.settings_reloaded").to_string();
-            }
-            Err(e) => self
-                .messages
-                .error(t!("msg.settings_reload_failed", error = e).to_string()),
-        }
-    }
-
     /// Open the **Vix → Export Settings…** prompt (T555).
     pub(super) fn open_export_settings_prompt(&mut self) {
         self.prompt = Some(Prompt::new(
@@ -633,7 +608,11 @@ impl App {
         let path = self.resolve(input);
         match crate::settings_bundle::read(&path) {
             Ok(bundle) => {
+                // What changed in this session goes to disk first: the
+                // bundle then replaces it, and is read back (T1141).
+                self.store_settings_or_warn();
                 let outcomes = crate::settings_bundle::apply(&bundle);
+                self.reload_imported(&outcomes);
                 let written = outcomes
                     .iter()
                     .filter(|(_, outcome, _)| {

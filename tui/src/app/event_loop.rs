@@ -21,6 +21,7 @@
 
 use std::hash::{DefaultHasher, Hash as _, Hasher as _};
 use std::io;
+use std::path::Path;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -79,7 +80,7 @@ impl App {
             self.open_stdin_buffer(&content);
         } else {
             for path in &cli.files {
-                self.open_initial(path);
+                self.open_file_argument(path);
             }
         }
 
@@ -100,6 +101,23 @@ impl App {
         // Branch, changed files and the change gutter, off the UI thread (T830).
         self.start_git_refresh();
         Ok(())
+    }
+
+    /// Open one command-line file argument. `path:LINE` and `path:LINE:COL`
+    /// place the cursor, unless a file really has that name.
+    fn open_file_argument(&mut self, argument: &Path) {
+        let positioned = (!crate::authority::current().exists(argument))
+            .then(|| argument.to_str())
+            .flatten()
+            .map(crate::palette::parse_path_target);
+        let Some((path, Some((line, column)))) = positioned else {
+            self.open_initial(argument);
+            return;
+        };
+        if self.open_target(Path::new(&path)) {
+            let area = self.editor_view();
+            self.editor.goto(line, Some(column), area);
+        }
     }
 
     /// Drain every background source into `App` state, ready for the next
