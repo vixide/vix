@@ -135,8 +135,10 @@ environment and database name, never its host, user or password.
 
 - Every path must stay inside the workspace root, after following symbolic
   links.
-- Files that may hold secrets are refused: `.env` files, private keys and
-  certificates, `.netrc`, `.pgpass`, `credentials*`, and anything in
+- Files that may hold secrets are refused: `.env` files (also `prod.env`),
+  private keys and certificates, `.netrc`, `.pgpass`, `.git-credentials`,
+  `.vault-token`, `credentials*`, `secrets.yaml` and its like, Terraform
+  state and variables, `service-account*.json`, and anything in `.gnupg/`,
   `.git/` or `.ssh/`. API keys are never read; the keyring and password
   commands are used only for a connection you shared, when an agent uses it.
 - Files over 2 MiB and binary files are refused.

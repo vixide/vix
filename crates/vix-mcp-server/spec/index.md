@@ -54,7 +54,9 @@ GUI, a test harness) can serve the same protocol by implementing `Host`.
   canonicalization, then a prefix check against the canonical root, so
   neither `..` nor a symbolic link escapes), `is_secret` (names compared in
   ASCII lower case, `.git` and `.ssh` directory names too, since a
-  case-insensitive file system opens `.GIT/config` as `.git/config`; T832), `read_text`
+  case-insensitive file system opens `.GIT/config` as `.git/config`; T832;
+  the names it refuses, and lookalikes it allows, are listed in the test
+  `workspace::tests::secret_files_are_recognized`), `read_text`
   (2 MiB cap, no binaries, UTF-8 only) and `find_sqlite` (bounded walk,
   extension plus SQLite header, no symbolic links followed).
 - `file_uri` / `uri_path` convert between absolute paths and `file://` URIs

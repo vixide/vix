@@ -154,7 +154,8 @@ code.
   socket, `tui/src/mcp.rs`).
 - **Mitigations.** Read-only tools; every path is resolved lexically, then
   canonicalized and checked inside the root, so a symlink cannot leave it;
-  secret-looking files (`.env`, keys, `.netrc`, `.git/`, `.ssh/`) are
+  secret-looking files (`.env`, keys, `.netrc`, credential stores, secrets
+  data files, Terraform state, `.git/`, `.ssh/`, `.gnupg/`) are
   refused by `is_secret`; reads stop at `MAX_FILE_BYTES` (2 MiB)
   (`crates/vix-mcp-server/src/workspace.rs`). A database is reachable only
   when you mark its saved connection shared, and then only through one

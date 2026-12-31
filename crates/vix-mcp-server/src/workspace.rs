@@ -217,8 +217,11 @@ fn lexical_join(root: &Path, request: &Path) -> Option<PathBuf> {
 }
 
 /// Whether a workspace-relative path names a file that may hold secrets:
-/// `.env` and `.env.*`, private keys and certificates, `.netrc`, `.pgpass`,
-/// `credentials*`, and anything under `.git/` or `.ssh/`.
+/// `.env`, `.env.*` and `*.env`, private keys and certificates, `.netrc`,
+/// `.pgpass`, `.git-credentials`, `.vault-token`, `credentials*`, a
+/// `secret`/`secrets` data file (`secrets.yaml`; not source code or prose),
+/// Terraform state and variables, a cloud `service-account*.json`, and
+/// anything under `.git/`, `.ssh/`, `.gnupg/` or a cloud tool's folder.
 ///
 /// The match is deliberately broad and prefix-based (so `id_rsa.pub` is also
 /// refused): a false refusal costs the client one file, a false accept could
@@ -230,6 +233,7 @@ pub fn is_secret(rel: &Path) -> bool {
         matches!(c, Component::Normal(part)
             if part.eq_ignore_ascii_case(".git")
                 || part.eq_ignore_ascii_case(".ssh")
+                || part.eq_ignore_ascii_case(".gnupg")
                 || part.eq_ignore_ascii_case(".aws")
                 || part.eq_ignore_ascii_case(".kube")
                 || part.eq_ignore_ascii_case(".docker"))
@@ -249,14 +253,34 @@ pub fn is_secret(rel: &Path) -> bool {
     lower == ".env"
         || lower.starts_with(".env.")
         || lower == ".envrc"
-        || matches!(extension, "pem" | "key" | "p12" | "pfx" | "kdbx" | "jks")
+        || matches!(
+            extension,
+            "env" | "pem" | "key" | "p12" | "pfx" | "kdbx" | "jks" | "tfstate" | "tfvars"
+        )
+        || lower.ends_with(".tfstate.backup")
+        || is_secret_data_file(&lower, extension)
         || ["id_rsa", "id_ecdsa", "id_ed25519", "id_dsa", "credentials"]
             .iter()
             .any(|prefix| lower.starts_with(prefix))
         || lower == ".netrc"
+        || lower == ".git-credentials"
+        || lower == ".vault-token"
         || lower == ".pgpass"
         || lower == ".npmrc"
         || lower == ".pypirc"
+}
+
+/// Whether `lower` (a file name in lower case, with that `extension`) is a
+/// data file named for the secrets in it: `secret.*` and `secrets.*` in a
+/// configuration format, or a cloud service account's key.
+fn is_secret_data_file(lower: &str, extension: &str) -> bool {
+    let named = |prefixes: &[&str]| prefixes.iter().any(|p| lower.starts_with(p));
+    let data = matches!(
+        extension,
+        "yaml" | "yml" | "json" | "toml" | "ini" | "conf" | "cfg" | "properties" | "xml" | "txt"
+    );
+    (data && named(&["secret.", "secrets."]))
+        || (extension == "json" && named(&["service-account", "service_account", "serviceaccount"]))
 }
 
 /// `abs` relative to `root` with `/` separators, or `abs` itself when it is
@@ -499,10 +523,36 @@ mod tests {
             ".GIT/config",
             "home/.SSH/known_hosts",
             ".Git/HEAD",
+            // Credential stores and secret files of common tools.
+            "prod.env",
+            "deploy/Staging.ENV",
+            ".git-credentials",
+            ".gnupg/private-keys-v1.d/a",
+            ".vault-token",
+            "secrets.yaml",
+            "secrets.prod.yml",
+            "secret.json",
+            "config/secrets.toml",
+            "terraform.tfstate",
+            "terraform.tfstate.backup",
+            "prod.tfvars",
+            "service-account.json",
+            "service_account_prod.json",
         ] {
             assert!(is_secret(Path::new(name)), "{name}");
         }
-        for name in ["src/main.rs", "README.md", "environment.md", "keys.rs"] {
+        for name in [
+            "src/main.rs",
+            "README.md",
+            "environment.md",
+            "keys.rs",
+            // Source code and prose about secrets are not secrets.
+            "src/secret.rs",
+            "secrets.py",
+            "docs/secrets.md",
+            "service-account.md",
+            "main.tf",
+        ] {
             assert!(!is_secret(Path::new(name)), "{name}");
         }
     }
