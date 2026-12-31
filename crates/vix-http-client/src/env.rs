@@ -25,6 +25,12 @@ pub const ENV_FILE: &str = ".vix/http-env.json";
 /// The remembered active environment's name, relative to the workspace root.
 pub const ACTIVE_FILE: &str = ".vix/http-env.active";
 
+/// The largest [`ENV_FILE`] read.
+const MAX_ENV_BYTES: u64 = 1024 * 1024;
+
+/// The largest [`ACTIVE_FILE`] read: it holds one name.
+const MAX_ACTIVE_BYTES: u64 = 4096;
+
 /// Why the environments file could not be used.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
@@ -129,8 +135,9 @@ impl Environments {
 /// An [`EnvError`] when it exists but is unreadable or malformed.
 pub fn load(root: &Path) -> Result<Option<Environments>, EnvError> {
     let path: PathBuf = root.join(ENV_FILE);
-    match vix_authority::current().read_to_string(&path) {
-        Ok(text) => parse(&text).map(Some),
+    // Guarded: the repository supplies it, so it may be a pipe or huge.
+    match vix_authority::current().read_text_guarded(&path, MAX_ENV_BYTES) {
+        Ok(file) => parse(&file.text).map(Some),
         // A missing file just means "no environments configured".
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(EnvError::Read(e.to_string())),
@@ -140,26 +147,38 @@ pub fn load(root: &Path) -> Result<Option<Environments>, EnvError> {
 /// The workspace's remembered active environment, if any.
 #[must_use]
 pub fn read_active(root: &Path) -> Option<String> {
-    let text = vix_authority::current()
-        .read_to_string(&root.join(ACTIVE_FILE))
+    let file = vix_authority::current()
+        .read_text_guarded(&root.join(ACTIVE_FILE), MAX_ACTIVE_BYTES)
         .ok()?;
-    let name = text.trim();
+    let name = file.text.trim();
     (!name.is_empty()).then(|| name.to_string())
 }
 
 /// Remember `name` (or forget the choice with `None`) for this workspace.
 ///
 /// # Errors
-/// The I/O error from writing the file.
+/// The I/O error from writing the file; `InvalidInput` for a name with a
+/// control character; refused when the file leads out of the workspace.
 pub fn write_active(root: &Path, name: Option<&str>) -> std::io::Result<()> {
     let auth = vix_authority::current();
     let path = root.join(ACTIVE_FILE);
     match name {
         Some(n) => {
+            if n.trim().chars().any(char::is_control) {
+                return Err(std::io::ErrorKind::InvalidInput.into());
+            }
             if let Some(dir) = path.parent() {
                 auth.create_dir_all(dir)?;
             }
-            auth.write(&path, n.as_bytes())
+            // The repository supplies `.vix`, so the file or its folder may be
+            // a link to a file elsewhere: the write stays in the workspace.
+            if auth.is_local() {
+                auth.write_atomic_within(root, &path, n.as_bytes())
+            } else if auth.symlink_metadata(&path).is_ok_and(|s| s.is_symlink()) {
+                Err(std::io::ErrorKind::PermissionDenied.into())
+            } else {
+                auth.write_atomic(&path, n.as_bytes())
+            }
         }
         // Forgetting an already-absent choice is not an error.
         None => match auth.remove_file(&path) {
@@ -289,5 +308,58 @@ mod cov_tests {
         std::fs::create_dir_all(root.join(ACTIVE_FILE).join("x")).unwrap();
         assert!(write_active(&root, None).is_err());
         let _ = std::fs::remove_dir_all(&root);
+    }
+}
+
+/// Files a repository supplies and Vix reads or writes on the user's behalf.
+#[cfg(all(test, unix))]
+mod workspace_file_tests {
+    use super::*;
+
+    fn scratch(tag: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("vix-http-files-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("work/.vix")).unwrap();
+        dir
+    }
+
+    #[test]
+    fn a_choice_is_not_written_outside_the_workspace() {
+        let dir = scratch("link");
+        let root = dir.join("work");
+        let outside = dir.join("outside");
+        std::fs::write(&outside, "keep").unwrap();
+        std::os::unix::fs::symlink(&outside, root.join(ACTIVE_FILE)).unwrap();
+
+        assert!(write_active(&root, Some("dev")).is_err());
+
+        assert_eq!(std::fs::read_to_string(&outside).unwrap(), "keep");
+        std::fs::remove_file(root.join(ACTIVE_FILE)).unwrap();
+        assert!(write_active(&root, Some("dev\nx")).is_err());
+        write_active(&root, Some("dev")).unwrap();
+        assert_eq!(read_active(&root).as_deref(), Some("dev"));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_pipe_in_place_of_an_environment_file_does_not_block() {
+        let dir = scratch("pipe");
+        let root = dir.join("work");
+        for name in [ENV_FILE, ACTIVE_FILE] {
+            let made = std::process::Command::new("mkfifo")
+                .arg(root.join(name))
+                .status()
+                .unwrap();
+            assert!(made.success());
+        }
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = tx.send((load(&root), read_active(&root)));
+        });
+        let got = rx.recv_timeout(std::time::Duration::from_secs(2));
+        std::fs::remove_dir_all(&dir).ok();
+        let (envs, active) = got.expect("the reads returned");
+        assert!(matches!(envs, Err(EnvError::Read(_))), "{envs:?}");
+        assert_eq!(active, None);
     }
 }
