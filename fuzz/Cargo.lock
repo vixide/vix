@@ -2881,6 +2881,7 @@ name = "vix-snippets"
 version = "3.5.1"
 dependencies = [
  "serde_json",
+ "vix-fileops",
  "vix-list-state",
  "vix-settings",
  "vix-snippet-tool",

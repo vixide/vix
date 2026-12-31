@@ -25,6 +25,8 @@ fuzz_target!(|data: &[u8]| {
             .and_then(|t| t.split('@').next())
             .unwrap_or_default();
         assert!(!token.is_empty());
-        assert!(!format!("{invite:?}").contains(token));
+        // The address is printed on purpose and can happen to spell the token.
+        let shown = format!("{invite:?}").replace(&format!("{:?}", invite.addr), "");
+        assert!(!shown.contains(token));
     }
 });

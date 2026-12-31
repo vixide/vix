@@ -6,7 +6,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-use vix_editor::editor::{DiskState, Editor, Flags, SaveOptions};
+use vix_editor::editor::{DiskState, Editor, Flags};
 
 /// A fresh directory for one test.
 fn scratch(tag: &str) -> io::Result<PathBuf> {
@@ -83,6 +83,7 @@ fn the_deletion_mark_makes_the_tab_unsaved_until_the_file_is_back() {
 #[test]
 fn a_refused_reopen_keeps_the_recorded_version() {
     use std::os::unix::fs::PermissionsExt as _;
+    use vix_editor::editor::SaveOptions;
 
     let (mut editor, path) = opened("reopen", b"one\n").unwrap();
     fs::write(&path, "theirs, longer\n").unwrap();

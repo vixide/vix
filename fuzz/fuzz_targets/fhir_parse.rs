@@ -79,8 +79,10 @@ fuzz_target!(|data: &[u8]| {
         if let Ok(req) = spec.build(&profile) {
             let rest = req.url.strip_prefix(BASE).expect("url leaves the base");
             assert!(rest.starts_with('/'), "{}", req.url);
+            // Dots in a parameter value are data; in the path they climb.
+            let path = rest.split_once('?').map_or(rest, |(path, _)| path);
             assert!(
-                !rest.contains(['#', ' ', '\n', '\r', '\t']) && !rest.contains(".."),
+                !rest.contains(['#', ' ', '\n', '\r', '\t']) && !path.contains(".."),
                 "{}",
                 req.url
             );
