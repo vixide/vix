@@ -13,14 +13,17 @@
 //!
 //! A typed value is a literal, except that one starting with `=` is an SQL
 //! expression the server computes on commit (`=now()`, `=NULL`), and `\=`
-//! escapes a literal that starts with `=` (see [`value_sql`]). Owning spec:
-//! `crates/vix-db/spec/index.md`.
+//! escapes a literal that starts with `=` (see [`value_sql`]). A loaded value
+//! that already starts with `=` or `\=` is edited as text. On `SQLite`, a
+//! column that declares no type keeps the kind of value it was read with.
+//! Owning spec: `crates/vix-db/spec/index.md`.
 
 use std::collections::{BTreeSet, HashMap};
 
 use super::catalog::{quote_ident, quote_value};
 use super::columns::ColumnInfo;
 use super::connect::Kind;
+use super::literal;
 
 /// One staged edit of a row being updated: its column and `(original, new)`.
 type RowEdit<'a> = (usize, &'a (String, String));
@@ -275,6 +278,63 @@ impl Target<'_> {
         self.columns.iter().any(|c| &c.name == name && c.generated)
     }
 
+    /// The column facts of column `col`.
+    fn column(&self, col: usize) -> Option<&ColumnInfo> {
+        let name = self.headers.get(col)?;
+        self.columns.iter().find(|c| &c.name == name)
+    }
+
+    /// Whether column `col` is a `SQLite` column that converts nothing, so the
+    /// grid's text does not say what kind of value it holds.
+    fn typeless(&self, col: usize) -> bool {
+        self.kind == Kind::Sqlite
+            && self
+                .column(col)
+                .is_some_and(|c| literal::typeless(&c.data_type))
+    }
+
+    /// The condition finding the row whose column `col` (named `name`) shows
+    /// `value`.
+    fn matches(&self, col: usize, name: &str, value: &str) -> String {
+        let name = quote_ident(self.kind, name);
+        if self.typeless(col) {
+            literal::number_or_text(&name, value)
+        } else {
+            format!("{name} = {}", quote_value(self.kind, value))
+        }
+    }
+
+    /// The SQL for the staged value `new` of column `col`, whose loaded value
+    /// was `original` (`None` for a new row). It is an expression only when the
+    /// user typed the `=`: not when the loaded value already started with it,
+    /// nor when it is one of the column's values picked from the list.
+    fn new_value(&self, col: usize, original: Option<&str>, new: &str) -> String {
+        let marked = |v: &str| v.starts_with('=') || v.starts_with("\\=");
+        let as_text = original.is_some_and(marked)
+            || (marked(new)
+                && self
+                    .column(col)
+                    .is_some_and(|c| c.choices.iter().any(|v| v == new)));
+        let literal = if as_text {
+            new
+        } else if let Some(escaped) = new.strip_prefix('\\').filter(|r| r.starts_with('=')) {
+            escaped
+        } else if new
+            .strip_prefix('=')
+            .is_some_and(|expr| !expr.trim().is_empty())
+        {
+            return value_sql(self.kind, new);
+        } else {
+            new
+        };
+        match self.headers.get(col) {
+            Some(name) if original.is_some() && self.typeless(col) => {
+                literal::keeping_type(&quote_ident(self.kind, name), literal)
+            }
+            _ => quote_value(self.kind, literal),
+        }
+    }
+
     /// `pk1 = v1 AND pk2 = v2` for a loaded row, or `None` when a key cell is
     /// missing (a partial key could match more than one row).
     fn where_pk(&self, row: usize) -> Option<String> {
@@ -282,13 +342,7 @@ impl Target<'_> {
         let parts: Option<Vec<String>> = self
             .pk
             .iter()
-            .map(|&i| {
-                Some(format!(
-                    "{} = {}",
-                    quote_ident(self.kind, self.headers.get(i)?),
-                    quote_value(self.kind, cells.get(i)?)
-                ))
-            })
+            .map(|&i| Some(self.matches(i, self.headers.get(i)?, cells.get(i)?)))
             .collect();
         parts.filter(|p| !p.is_empty()).map(|p| p.join(" AND "))
     }
@@ -362,11 +416,11 @@ pub fn statements(target: &Target<'_>, cells: &CellEdits, staged: &Staged) -> Ve
             .collect();
         let set: Vec<String> = edits
             .iter()
-            .filter_map(|(c, (_, new))| {
+            .filter_map(|(c, (original, new))| {
                 Some(format!(
                     "{} = {}",
                     quote_ident(kind, target.headers.get(*c)?),
-                    value_sql(kind, new)
+                    target.new_value(*c, Some(original), new)
                 ))
             })
             .collect();
@@ -415,8 +469,11 @@ fn insert_sql(target: &Target<'_>, cells: &CellEdits, row: usize) -> String {
         .collect();
     let values: Vec<String> = cols
         .iter()
-        .filter_map(|&c| cells.get(&(row, c)).map(|(_, new)| new.as_str()))
-        .map(|v| value_sql(kind, v))
+        .filter_map(|&c| {
+            cells
+                .get(&(row, c))
+                .map(|(_, new)| target.new_value(c, None, new))
+        })
         .collect();
     format!(
         "INSERT INTO {table} ({}) VALUES ({})",
@@ -448,7 +505,8 @@ mod tests {
         assert_eq!(value_sql(Kind::Sqlite, "= upper('x') "), "upper('x')");
         assert_eq!(value_sql(Kind::Sqlite, r"\=x"), "'=x'");
         assert_eq!(value_sql(Kind::Sqlite, r"\x"), r"'\x'");
-        assert_eq!(value_sql(Kind::Mysql, r"a\b"), r"'a\\b'");
+        // Hex bytes read the same with or without NO_BACKSLASH_ESCAPES.
+        assert_eq!(value_sql(Kind::Mysql, r"a\b"), "_utf8mb4 X'615c62'");
         assert_eq!(value_sql(Kind::Postgres, "="), "'='");
         assert_eq!(value_sql(Kind::Postgres, "=NULL"), "NULL");
         // A quote in a literal never closes the string early.

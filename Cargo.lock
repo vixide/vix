@@ -6559,6 +6559,7 @@ dependencies = [
  "futures-util",
  "keyring-core",
  "percent-encoding",
+ "proptest",
  "ratatui",
  "rust-i18n",
  "serde",

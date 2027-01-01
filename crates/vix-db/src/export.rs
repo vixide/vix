@@ -13,6 +13,9 @@
 
 use std::fmt::Write as _;
 
+use crate::catalog::{quote_ident, quote_value};
+use crate::connect::Kind;
+
 /// An export format.
 ///
 /// The export dialog cycles through [`FORMATS`]; [`Format::label`] doubles as
@@ -62,6 +65,9 @@ impl Format {
 /// Render `rows` under `headers` in `format`. `table` names the target of
 /// SQL `INSERT` statements and is ignored by the other formats.
 ///
+/// [`Format::Sql`] here knows no engine, so its output is **not SQL to run**
+/// against an untrusted value; the workbench writes it with [`render_sql`].
+///
 /// # Examples
 ///
 /// ```
@@ -80,6 +86,39 @@ pub fn render(format: Format, headers: &[String], rows: &[&Vec<String>], table: 
         Format::Markdown => markdown(headers, rows),
         Format::Sql => sql_inserts(headers, rows, table),
     }
+}
+
+/// One `INSERT` per row for `kind`: names quoted as identifiers, each cell as
+/// [`crate::catalog::quote_value`] writes it, so a text `007` stays text and no
+/// value can end its literal. An empty cell is `''` (the grid does not tell
+/// `NULL` apart from it).
+///
+/// # Examples
+///
+/// ```
+/// use vix_db::{connect::Kind, export::render_sql};
+/// let headers = vec!["code".to_string()];
+/// let row = vec!["007".to_string()];
+/// assert_eq!(
+///     render_sql(Kind::Sqlite, &headers, &[&row], "t"),
+///     "INSERT INTO \"t\" (\"code\") VALUES ('007');\n"
+/// );
+/// ```
+#[must_use]
+pub fn render_sql(kind: Kind, headers: &[String], rows: &[&Vec<String>], table: &str) -> String {
+    let table = quote_ident(kind, table);
+    let cols: Vec<String> = headers.iter().map(|h| quote_ident(kind, h)).collect();
+    let cols = cols.join(", ");
+    let mut out = String::new();
+    for row in rows {
+        let values: Vec<String> = row.iter().map(|c| quote_value(kind, c)).collect();
+        let _ = writeln!(
+            out,
+            "INSERT INTO {table} ({cols}) VALUES ({});",
+            values.join(", ")
+        );
+    }
+    out
 }
 
 /// Header line plus one line per row, cells mapped by `cell` and joined.

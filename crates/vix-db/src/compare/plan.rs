@@ -46,7 +46,7 @@ impl Plan {
         let mut out = String::new();
         for line in header {
             out.push_str("-- ");
-            out.push_str(line);
+            out.push_str(&crate::literal::one_line(line));
             out.push('\n');
         }
         out.push_str("BEGIN;\n");

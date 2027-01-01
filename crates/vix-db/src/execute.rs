@@ -269,6 +269,14 @@ impl Browser {
         Outcome::Consumed
     }
 
+    /// The connection's engine, which decides how a statement is read and its
+    /// values written (`PostgreSQL` while there is none, and nothing runs).
+    pub(super) fn engine(&self) -> connect::Kind {
+        self.conn
+            .as_ref()
+            .map_or(connect::Kind::Postgres, |c| c.kind)
+    }
+
     /// Keys on the bind-parameter prompt: each `Enter` records the value for the
     /// current placeholder; once all are filled the substituted statement runs.
     pub(super) fn key_params(&mut self, key: KeyEvent) -> Outcome {
@@ -287,7 +295,7 @@ impl Browser {
                 if prompt.values.len() >= prompt.names.len() {
                     let pairs: Vec<(String, String)> =
                         prompt.names.into_iter().zip(prompt.values).collect();
-                    let sql = params::substitute(&prompt.sql, &pairs);
+                    let sql = params::substitute_for(self.engine(), &prompt.sql, &pairs);
                     // Record the placeholder template — never the substituted
                     // secret values — in the persisted history.
                     self.history_override = Some(prompt.sql);
@@ -332,7 +340,7 @@ impl Browser {
             self.message = Some(t!("msg.db_no_statement").to_string());
             return;
         };
-        let names = params::names(&stmt);
+        let names = params::names_for(self.engine(), &stmt);
         if names.is_empty() {
             self.execute_sql(stmt);
         } else {

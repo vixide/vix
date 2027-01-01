@@ -44,6 +44,7 @@ use crate::catalog::{Folder, quote_ident};
 use crate::conn::Conn;
 use crate::connect::Kind;
 use crate::export::{Format, csv_cell};
+use crate::literal;
 use crate::{Browser, Outcome, View, catalog, connect, session};
 
 /// The formats a table export offers, in the order the dialog cycles them.
@@ -223,11 +224,6 @@ pub fn snapshot_begin_sql(kind: Kind) -> &'static [&'static str] {
 /// The statement that ends a finished snapshot (a failed one is rolled back).
 pub const SNAPSHOT_END_SQL: &str = "COMMIT";
 
-/// Escape `s` for a single-quoted SQL literal (doubling `'`).
-fn literal(s: &str) -> String {
-    format!("'{}'", s.replace('\'', "''"))
-}
-
 /// The table a `SELECT` reads: schema-qualified on the server engines.
 fn source(kind: Kind, schema: &str, table: &str) -> String {
     match kind {
@@ -261,7 +257,7 @@ fn target(kind: Kind, schema: &str, table: &str) -> String {
 /// ```
 #[must_use]
 pub fn column_names_sql(kind: Kind, schema: &str, table: &str, insertable: bool) -> String {
-    let (s, t) = (literal(schema), literal(table));
+    let (s, t) = (literal::text(kind, schema), literal::text(kind, table));
     match kind {
         // `hidden` is 1 for a virtual table's hidden column, 2/3 for a
         // generated one.
@@ -328,7 +324,7 @@ pub fn select_sql(kind: Kind, schema: &str, table: &str, columns: &[String]) -> 
 pub fn sequences_sql(kind: Kind, schema: &str, table: &str) -> String {
     match kind {
         Kind::Postgres => {
-            let qualified = literal(&source(kind, schema, table));
+            let qualified = literal::text(kind, &source(kind, schema, table));
             format!(
                 "SELECT a.attname, pg_get_serial_sequence({qualified}, a.attname) \
                  FROM pg_attribute a WHERE a.attrelid = {qualified}::regclass \
@@ -340,12 +336,12 @@ pub fn sequences_sql(kind: Kind, schema: &str, table: &str) -> String {
         Kind::Mysql => format!(
             "SELECT AUTO_INCREMENT FROM information_schema.tables \
              WHERE table_schema = {} AND table_name = {} AND AUTO_INCREMENT IS NOT NULL;",
-            literal(schema),
-            literal(table)
+            literal::text(kind, schema),
+            literal::text(kind, table)
         ),
         Kind::Sqlite => format!(
             "SELECT seq FROM sqlite_sequence WHERE name = {};",
-            literal(table)
+            literal::text(kind, table)
         ),
     }
 }
@@ -388,7 +384,7 @@ pub fn sequence_reset_sql(
                 let col = quote_ident(kind, column);
                 out.push(format!(
                     "SELECT setval({}, COALESCE(MAX({col}), 1), MAX({col}) IS NOT NULL) FROM {};",
-                    literal(sequence),
+                    literal::text(kind, sequence),
                     target(kind, schema, table)
                 ));
             }
@@ -405,7 +401,7 @@ pub fn sequence_reset_sql(
                 let Some(seq) = row.first().and_then(|v| v.trim().parse::<i64>().ok()) else {
                     continue;
                 };
-                let name = literal(table);
+                let name = literal::text(kind, table);
                 out.push(format!("DELETE FROM sqlite_sequence WHERE name = {name};"));
                 out.push(format!(
                     "INSERT INTO sqlite_sequence (name, seq) VALUES ({name}, {seq});"
@@ -418,8 +414,9 @@ pub fn sequence_reset_sql(
 
 /// `value` as a SQL literal for `kind`.
 ///
-/// Text is single-quoted with `'` doubled (and `\` doubled on `MySQL`, where a
-/// backslash escapes in string literals by default); binary data is a hex
+/// Text is a string literal the engine reads back unchanged whatever its
+/// settings, as [`crate::catalog::quote_value`] writes it, and is always
+/// quoted (a text `007` stays text); binary data is a hex
 /// literal (`'\x…'::bytea` on `PostgreSQL`, `X'…'` elsewhere); a non-finite
 /// float is quoted text (`'NaN'`, `'inf'`), which `PostgreSQL` reads back.
 ///
@@ -429,7 +426,7 @@ pub fn sequence_reset_sql(
 /// use vix_db::{connect::Kind, table_export::{sql_literal, Value}};
 /// assert_eq!(sql_literal(Kind::Sqlite, &Value::Null), "NULL");
 /// assert_eq!(sql_literal(Kind::Sqlite, &Value::Text("O'Brien".into())), "'O''Brien'");
-/// assert_eq!(sql_literal(Kind::Mysql, &Value::Text("a\\b".into())), "'a\\\\b'");
+/// assert_eq!(sql_literal(Kind::Mysql, &Value::Text("a\\b".into())), "_utf8mb4 X'615c62'");
 /// assert_eq!(sql_literal(Kind::Sqlite, &Value::Bytes(vec![0xab, 1])), "X'ab01'");
 /// ```
 #[must_use]
@@ -438,10 +435,9 @@ pub fn sql_literal(kind: Kind, value: &Value) -> String {
         Value::Null => "NULL".to_string(),
         Value::Int(i) => i.to_string(),
         Value::Float(f) if f.is_finite() => f.to_string(),
-        Value::Float(f) => literal(&f.to_string()),
+        Value::Float(f) => literal::text(kind, &f.to_string()),
         Value::Bool(b) => if *b { "TRUE" } else { "FALSE" }.to_string(),
-        Value::Text(s) if kind == Kind::Mysql => literal(&s.replace('\\', "\\\\")),
-        Value::Text(s) => literal(s),
+        Value::Text(s) => literal::text(kind, s),
         Value::Bytes(b) => {
             let hex = b.iter().fold(String::new(), |mut hex, byte| {
                 let _ = write!(hex, "{byte:02x}");
@@ -929,7 +925,11 @@ async fn write_sql_file(
         })
         .map_err(|_| ExportError::Cancelled)?;
         let cols = columns(conn, kind, schema, table, true).await?;
-        writeln!(out, "\n-- {}", target(kind, schema, table))?;
+        writeln!(
+            out,
+            "\n-- {}",
+            literal::one_line(&target(kind, schema, table))
+        )?;
         let sql = select_sql(kind, schema, table, &cols);
         stream_rows(conn, &sql, tx, rows, |values| {
             writeln!(out, "{}", insert_sql(kind, schema, table, &cols, values))
@@ -1249,12 +1249,12 @@ mod tests {
         assert_eq!(
             insert_sql(Kind::Postgres, "app", "t", &cols, &row),
             "INSERT INTO \"app\".\"t\" (\"id\", \"note\", \"blob\", \"ok\") \
-             VALUES (7, 'it''s \\ fine', '\\x00ff'::bytea, TRUE);"
+             VALUES (7, E'it''s \\\\ fine', '\\x00ff'::bytea, TRUE);"
         );
         assert_eq!(
             insert_sql(Kind::Mysql, "app", "t", &cols, &row),
             "INSERT INTO `t` (`id`, `note`, `blob`, `ok`) \
-             VALUES (7, 'it''s \\\\ fine', X'00ff', TRUE);"
+             VALUES (7, _utf8mb4 X'69742773205c2066696e65', X'00ff', TRUE);"
         );
         assert_eq!(
             insert_sql(Kind::Sqlite, "main", "t", &cols[..1], &[Value::Float(1.5)]),

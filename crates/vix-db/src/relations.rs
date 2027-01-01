@@ -36,6 +36,7 @@
 //! Owning spec: `crates/vix-db/spec/index.md` ("Database Browser").
 
 use super::connect::Kind;
+use super::literal;
 
 /// Which way a [`Relation`] points, seen from the selected table.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -99,11 +100,6 @@ pub struct RelationsSql {
     pub views_scan: bool,
 }
 
-/// Escape a name for a single-quoted SQL literal (doubles each `'`).
-fn lit(name: &str) -> String {
-    name.replace('\'', "''")
-}
-
 /// The relations queries for `schema`.`table` on `kind`. Names are compared
 /// as single-quoted literals, never spliced in as identifiers.
 ///
@@ -117,7 +113,7 @@ fn lit(name: &str) -> String {
 /// ```
 #[must_use]
 pub fn relations_sql(kind: Kind, schema: &str, table: &str) -> RelationsSql {
-    let (s, t) = (lit(schema), lit(table));
+    let (s, t) = (literal::text(kind, schema), literal::text(kind, table));
     match kind {
         Kind::Sqlite => sqlite_sql(&t),
         Kind::Postgres => postgres_sql(&s, &t),
@@ -133,13 +129,13 @@ fn sqlite_sql(t: &str) -> RelationsSql {
               WHERE p.pk = f.seq + 1))";
     RelationsSql {
         outgoing: format!(
-            "SELECT f.id, '', 'main', '{t}', f.\"from\", 'main', f.\"table\", {to} \
-             FROM pragma_foreign_key_list('{t}') f ORDER BY f.id, f.seq;"
+            "SELECT f.id, '', 'main', {t}, f.\"from\", 'main', f.\"table\", {to} \
+             FROM pragma_foreign_key_list({t}) f ORDER BY f.id, f.seq;"
         ),
         incoming: format!(
             "SELECT f.id, '', 'main', m.name, f.\"from\", 'main', f.\"table\", {to} \
              FROM sqlite_master m JOIN pragma_foreign_key_list(m.name) f \
-             WHERE m.type = 'table' AND f.\"table\" = '{t}' COLLATE NOCASE \
+             WHERE m.type = 'table' AND f.\"table\" = {t} COLLATE NOCASE \
              ORDER BY m.name, f.id, f.seq;"
         ),
         views: "SELECT 'main', name, sql FROM sqlite_master WHERE type = 'view' ORDER BY name;"
@@ -165,7 +161,7 @@ fn postgres_fk_sql(side: &str, s: &str, t: &str) -> String {
          JOIN pg_attribute ta ON ta.attrelid = c.confrelid AND ta.attnum = k.dst \
          WHERE c.contype = 'f' AND {side} = (SELECT r.oid FROM pg_class r \
          JOIN pg_namespace rn ON rn.oid = r.relnamespace \
-         WHERE rn.nspname = '{s}' AND r.relname = '{t}') \
+         WHERE rn.nspname = {s} AND r.relname = {t}) \
          ORDER BY sn.nspname, sc.relname, c.conname, k.n;"
     )
 }
@@ -188,7 +184,7 @@ fn postgres_sql(s: &str, t: &str) -> RelationsSql {
              WHERE d.classid = 'pg_rewrite'::regclass \
              AND d.refclassid = 'pg_class'::regclass \
              AND v.relkind IN ('v', 'm') AND v.oid <> r.oid \
-             AND rn.nspname = '{s}' AND r.relname = '{t}' \
+             AND rn.nspname = {s} AND r.relname = {t} \
              ORDER BY 1, 2;"
         ),
         views_fallback: None,
@@ -199,31 +195,31 @@ fn postgres_sql(s: &str, t: &str) -> RelationsSql {
 /// `MySQL`: `KEY_COLUMN_USAGE` both ways, `VIEW_TABLE_USAGE` (or a search of
 /// `VIEWS.VIEW_DEFINITION`) for views.
 fn mysql_sql(table: &str) -> RelationsSql {
-    let t = lit(table);
+    let t = literal::text(Kind::Mysql, table);
     let cols = "constraint_name, constraint_name, table_schema, table_name, column_name, \
                 referenced_table_schema, referenced_table_name, referenced_column_name";
     // MySQL stores a view's definition with backtick-quoted names, so the
     // fallback searches for exactly that spelling (LOCATE: no LIKE wildcards).
-    let quoted = lit(&format!("`{}`", table.replace('`', "``")));
+    let quoted = literal::text(Kind::Mysql, &format!("`{}`", table.replace('`', "``")));
     RelationsSql {
         outgoing: format!(
             "SELECT {cols} FROM information_schema.key_column_usage \
-             WHERE table_schema = DATABASE() AND table_name = '{t}' \
+             WHERE table_schema = DATABASE() AND table_name = {t} \
              AND referenced_table_name IS NOT NULL \
              ORDER BY table_name, constraint_name, ordinal_position;"
         ),
         incoming: format!(
             "SELECT {cols} FROM information_schema.key_column_usage \
-             WHERE referenced_table_schema = DATABASE() AND referenced_table_name = '{t}' \
+             WHERE referenced_table_schema = DATABASE() AND referenced_table_name = {t} \
              ORDER BY table_schema, table_name, constraint_name, ordinal_position;"
         ),
         views: format!(
             "SELECT view_schema, view_name, '' FROM information_schema.view_table_usage \
-             WHERE table_schema = DATABASE() AND table_name = '{t}' ORDER BY view_name;"
+             WHERE table_schema = DATABASE() AND table_name = {t} ORDER BY view_name;"
         ),
         views_fallback: Some(format!(
             "SELECT table_schema, table_name, '' FROM information_schema.views \
-             WHERE table_schema = DATABASE() AND LOCATE('{quoted}', view_definition) > 0 \
+             WHERE table_schema = DATABASE() AND LOCATE({quoted}, view_definition) > 0 \
              ORDER BY table_name;"
         )),
         views_scan: false,

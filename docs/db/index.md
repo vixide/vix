@@ -166,7 +166,9 @@ key, the preview is editable; nothing is written until you commit.
   Generated columns are read only.
 - A value starting with `=` is an SQL expression the server computes when
   you commit: `=now()`, `=upper('x')`, `=NULL`. Type `\=` to store text that
-  starts with `=`.
+  starts with `=`. A cell whose stored value already starts with `=` or `\=`
+  is edited as plain text.
+- Text stays text: `007` is stored and searched as `007`, not as the number 7.
 - **a** adds a new row (blank cells take the column default), **d** marks the
   selected row for deletion (press it again to restore the row), and **u**
   discards a row's changes. Changed cells are yellow, new rows green, and

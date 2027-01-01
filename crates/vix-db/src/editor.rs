@@ -422,6 +422,20 @@ pub(crate) fn has_unclosed_sql(text: &str, lexer: Lexer) -> bool {
     lex(&chars, lexer).1
 }
 
+/// For each of `chars`, whether every way an engine of `kind` may read the
+/// text has it as live SQL: outside strings, identifiers, comments and dollar
+/// quotes.
+pub(crate) fn live_code(chars: &[char], kind: crate::connect::Kind) -> Vec<bool> {
+    let mut live = vec![true; chars.len()];
+    for lexer in Lexer::all_for(kind) {
+        let (classes, _) = lex(chars, *lexer);
+        for (slot, class) in live.iter_mut().zip(classes) {
+            *slot &= class == Class::Code;
+        }
+    }
+    live
+}
+
 /// The first word of `sql`, lowercased, after whitespace, comments and
 /// opening parentheses under `lexer`'s rules; `None` when there is none (a
 /// comment-only piece). Anything that starts no word (a quote, a symbol) is
