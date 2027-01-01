@@ -63,6 +63,11 @@ pub fn run() -> eframe::Result {
         println!("{text}");
         return Ok(());
     }
+    // `--doctor`, `--mcp`, the settings bundle flags and the rest do their
+    // work and exit, as in the terminal `vix`.
+    if let Some(code) = vix::headless::run(&cli) {
+        std::process::exit(code);
+    }
     // Started from the Dock or a launcher: take the login shell's PATH.
     vix::reexec_with_login_shell_path();
     // A panic from here on leaves a local, scrubbed crash report.

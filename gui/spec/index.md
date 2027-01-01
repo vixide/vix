@@ -127,6 +127,10 @@ A new front end, or a toolkit upgrade, follows the same rule. See
   workspace root, as for the terminal binary (`Cli::root_dir`; the folder is
   left out of the files `App::start` opens, `Cli::without_workspace_dir`).
   Otherwise the root is the current directory.
+- **Modes that do their work and exit (T1146).** `--doctor`,
+  `--export-settings`, `--import-settings`, `--plugin`, `--mcp` and
+  `--remote-agent` run in every front end as in the terminal binary
+  (`vix::headless`), with the same exit status, and never open a window.
 - **Version and help (T942).** `--version` (`-V`), `--version --json`,
   `--help` (`-h`) and an argument that does not parse behave as in the
   terminal binary, with the front end's own name: `vix-egui --version`
@@ -432,7 +436,7 @@ item), font fallback choice, and its toolkit adapter
 Option-as-Meta, and scripted keystrokes round-tripping) and native menu
 conversion.
 
-Each front end's `tests/version.rs` (T942) runs its real binary with
+Each front end's `tests/version.rs` (T942, T1146) runs its real binary with
 `--version`, `-V`, `--version --json`, `--help`, `-h` and an unknown flag,
 with a fresh empty home and configuration folders and no `DISPLAY` or
 `WAYLAND_DISPLAY`, and checks the output, the exit status (0, or 2 for the

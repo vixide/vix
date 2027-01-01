@@ -124,7 +124,7 @@ fn run_early_modes(cli: &Cli) -> bool {
 }
 
 /// [`run_early_modes`], with `--mcp-suggest` (T1053) when `mcp_suggest`.
-fn run_early_modes_with(cli: &Cli, mcp_suggest: bool) -> bool {
+pub(crate) fn run_early_modes_with(cli: &Cli, mcp_suggest: bool) -> bool {
     if let Some(text) = cli.version_text("vix", env!("CARGO_PKG_VERSION")) {
         println!("{text}");
         return true;
@@ -338,7 +338,7 @@ fn load_settings_or_default<E: std::fmt::Display>(
 }
 
 /// Run the headless flags that need loaded settings (`--doctor`, bundle export/import).
-fn run_post_settings_modes(cli: &Cli, settings: &Settings) -> Option<bool> {
+pub(crate) fn run_post_settings_modes(cli: &Cli, settings: &Settings) -> Option<bool> {
     if cli.doctor {
         print_doctor_report(settings);
         return Some(true);
@@ -697,7 +697,7 @@ fn report_profiler_finish(result: io::Result<PathBuf>) {
 
 /// Run `vix --plugin …` and print its lines to stdout/stderr, returning whether
 /// the command succeeded.
-fn run_plugin_command_report(args: &[String]) -> bool {
+pub(crate) fn run_plugin_command_report(args: &[String]) -> bool {
     let report = crate::plugin_cli::run_cli(args);
     for line in &report.lines {
         if report.ok {

@@ -61,9 +61,22 @@ fn entries(dir: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
-/// Run the binary with `args` in a fresh home with no display.
+/// Run the binary with `args` in a fresh home with no display, and require
+/// that it left that home empty.
 fn run(tag: &str, args: &[&str]) -> Output {
     let scratch = Scratch::new(tag);
+    let out = run_in(&scratch, args);
+    assert_eq!(
+        entries(&scratch.home()),
+        Vec::<PathBuf>::new(),
+        "{NAME} {args:?} wrote into its home"
+    );
+    out
+}
+
+/// Run the binary with `args` in `scratch`'s home with no display. Its
+/// configuration goes to `scratch`'s `user` folder.
+fn run_in(scratch: &Scratch, args: &[&str]) -> Output {
     let home = scratch.home();
     let child = Command::new(BIN)
         .args(args)
@@ -75,6 +88,7 @@ fn run(tag: &str, args: &[&str]) -> Output {
         .env("XDG_CACHE_HOME", home.join(".cache"))
         .env("APPDATA", home.join("AppData"))
         .env("LOCALAPPDATA", home.join("LocalAppData"))
+        .env("VIX_CONFIG_DIR", scratch.0.join("user"))
         .env_remove("DISPLAY")
         .env_remove("WAYLAND_DISPLAY")
         .stdin(Stdio::null())
@@ -91,13 +105,7 @@ fn run(tag: &str, args: &[&str]) -> Output {
         }
         std::thread::sleep(Duration::from_millis(20));
     }
-    let out = ok(child.wait_with_output(), "read its output");
-    assert_eq!(
-        entries(&home),
-        Vec::<PathBuf>::new(),
-        "{NAME} {args:?} wrote into its home"
-    );
-    out
+    ok(child.wait_with_output(), "read its output")
 }
 
 fn text(bytes: &[u8]) -> String {
@@ -154,4 +162,37 @@ fn a_bad_argument_fails_with_the_usage_error_status() {
         "{}",
         text(&out.stderr)
     );
+}
+
+/// The modes that do their work and exit (T1143, `vix::headless`) do it here
+/// as in the terminal `vix`, and never open a window.
+#[test]
+fn export_settings_writes_its_file_and_exits() {
+    let scratch = Scratch::new("export");
+    let bundle = scratch.0.join("bundle.json");
+    let path = bundle.to_string_lossy().into_owned();
+    let out = run_in(&scratch, &["--export-settings", &path]);
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+    assert!(bundle.is_file(), "the bundle was written");
+    assert!(text(&out.stdout).contains(&path), "{}", text(&out.stdout));
+
+    // A failure is this process's exit status, too.
+    let missing = scratch.0.join("missing.json");
+    let out = run_in(&scratch, &["--import-settings", &missing.to_string_lossy()]);
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out.stderr));
+}
+
+#[test]
+fn doctor_plugin_and_mcp_run_and_exit() {
+    let scratch = Scratch::new("modes");
+    // `--mcp` serves until its input ends; here it is empty.
+    for args in [&["--doctor"][..], &["--plugin", "list"], &["--mcp"]] {
+        let out = run_in(&scratch, args);
+        assert_eq!(
+            out.status.code(),
+            Some(0),
+            "{args:?}: {}",
+            text(&out.stderr)
+        );
+    }
 }

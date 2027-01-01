@@ -71,6 +71,7 @@ pub mod frame_signal;
 pub(crate) mod geo;
 #[cfg(all(unix, feature = "image"))]
 pub(crate) mod graphics_probe;
+pub mod headless;
 pub mod mcp;
 #[cfg(feature = "network-canary")]
 mod network_canary;
