@@ -685,7 +685,7 @@ mod tests {
         let pg = columns_sql(Kind::Postgres, "my\"s", "o't");
         assert!(pg.contains("'\"my\"\"s\".\"o''t\"'::regclass"), "{pg}");
         let my = checks_sql(Kind::Mysql, "db", "a\\'b");
-        assert!(my.contains("tc.table_name = 'a\\\\''b'"), "{my}");
+        assert!(my.contains("tc.table_name = _utf8mb4 X'615c2762'"), "{my}");
         let lite = columns_sql(Kind::Sqlite, "main", "o't");
         assert!(lite.contains("pragma_table_xinfo('o''t')"), "{lite}");
     }

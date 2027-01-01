@@ -661,7 +661,7 @@ fn transactions_span_statements_in_the_workbench() {
     // rollback then really undoes the delete.
     for stmt in [
         "BEGIN",
-        "DELETE FROM t",
+        "DELETE FROM t WHERE a IS NOT NULL OR a IS NULL",
         "ROLLBACK",
         "SELECT count(*) FROM t",
     ] {
@@ -1192,9 +1192,16 @@ fn a_commit_rolls_back_unless_every_statement_touches_exactly_one_row() {
     type_str(&mut b, "3");
     key(&mut b, KeyCode::Enter);
 
-    // Someone else deletes row 2 first: its DELETE will match no row.
+    // A trigger skips row 2's DELETE: the row is unchanged, so the conflict
+    // check passes, and the statement matches no row. (A row deleted by someone
+    // else is a conflict, reported before anything is written.)
     let mut other = Session::connect(&format!("sqlite:{}", file.display()), &[]).unwrap();
-    other.run("DELETE FROM users WHERE id = 2").unwrap();
+    other
+        .run(
+            "CREATE TRIGGER keep BEFORE DELETE ON users WHEN old.id = 2 \
+             BEGIN SELECT RAISE(IGNORE); END",
+        )
+        .unwrap();
     drop(other);
 
     key(&mut b, KeyCode::Char('W'));
@@ -1208,9 +1215,12 @@ fn a_commit_rolls_back_unless_every_statement_touches_exactly_one_row() {
         "nothing is cleared after a rollback"
     );
     assert_eq!(b.tx_state(), TxState::None, "no transaction is left open");
+    // Read through a second workbench: this one would ask to discard first.
+    let mut check = Browser::new(vec![sqlite_connection("one", &file)]);
+    key(&mut check, KeyCode::Enter);
     assert_eq!(
-        query_rows(&mut b, "SELECT id, name FROM users ORDER BY id"),
-        rows(&[&["1", "ada"]]),
+        query_rows(&mut check, "SELECT id, name FROM users ORDER BY id"),
+        rows(&[&["1", "ada"], &["2", "grace"]]),
         "the DELETE of row 1, which ran first, was rolled back, and the INSERT never ran"
     );
     let _ = std::fs::remove_dir_all(&dir);
@@ -1363,7 +1373,7 @@ fn tree_exports_whole_tables_from_a_snapshot_beside_an_open_transaction() {
 
     // An open transaction with an uncommitted delete in the user's session.
     run_in_editor(&mut b, "BEGIN");
-    run_in_editor(&mut b, "DELETE FROM items");
+    run_in_editor(&mut b, "DELETE FROM items WHERE 1 = 1");
     assert_eq!(b.tx_state(), vix::db::TxState::Open);
 
     // Tree rows: schema, Tables, items, orders, users. Mark all three.
@@ -1480,7 +1490,7 @@ fn run_a_sql_file_and_refuse_psql_meta_commands() {
     type_str(&mut b, &script.display().to_string());
     key(&mut b, KeyCode::Enter);
     assert_eq!(b.view, View::Confirm, "the script writes: {:?}", b.message);
-    key(&mut b, KeyCode::Enter);
+    key(&mut b, KeyCode::Char('y'));
     assert_eq!(b.grid.rows, vec![vec!["2".to_string()]], "{:?}", b.message);
 
     ctrl(&mut b, 'p');
@@ -1604,7 +1614,7 @@ fn schema_compare_migrates_one_sqlite_file_to_match_another() {
     assert!(b.compare().unwrap().target_write_enabled());
     key(&mut b, KeyCode::Char('r'));
     assert_eq!(b.compare().unwrap().screen, Screen::Confirm);
-    key(&mut b, KeyCode::Enter);
+    key(&mut b, KeyCode::Char('y'));
     let c = b.compare().unwrap();
     assert_eq!(c.screen, Screen::Review, "{:?}", b.message);
     // Re-read after the run: only the unchecked column drop is left.
@@ -1614,7 +1624,7 @@ fn schema_compare_migrates_one_sqlite_file_to_match_another() {
     // Choose it too and run again: the schemas now match.
     key(&mut b, KeyCode::Char(' '));
     key(&mut b, KeyCode::Char('r'));
-    key(&mut b, KeyCode::Enter);
+    key(&mut b, KeyCode::Char('y'));
     let c = b.compare().unwrap();
     assert!(c.changes.is_empty(), "{:#?} {:?}", c.changes, b.message);
 
@@ -1678,7 +1688,7 @@ fn a_failing_migration_changes_nothing_on_the_target() {
         "NOT NULL without default is risky"
     );
     key(&mut b, KeyCode::Char('r'));
-    key(&mut b, KeyCode::Enter);
+    key(&mut b, KeyCode::Char('y'));
     let c = b.compare().unwrap();
     assert_eq!(c.screen, Screen::Review);
     assert!(b.message.is_some());
@@ -1733,7 +1743,7 @@ fn production_confirms_every_write_and_drop_always_asks() {
         b.pending_statements(),
         vec!["DELETE FROM t WHERE a = 1".to_string()]
     );
-    key(&mut b, KeyCode::Enter);
+    key(&mut b, KeyCode::Char('y'));
     assert_eq!(b.view, View::Workbench);
     b.rollback_tx();
 
@@ -1805,7 +1815,7 @@ fn production_cell_edit_commit_shows_its_updates_first() {
     let stmts = b.pending_statements();
     assert_eq!(stmts.len(), 1);
     assert!(stmts[0].starts_with("UPDATE "), "{stmts:?}");
-    key(&mut b, KeyCode::Enter);
+    key(&mut b, KeyCode::Char('y'));
     assert!(b.edits.is_empty(), "committed: {:?}", b.message);
     assert_eq!(b.grid.rows, vec![vec!["1".to_string(), "Ada".to_string()]]);
     let _ = std::fs::remove_dir_all(&dir);

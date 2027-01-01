@@ -14834,7 +14834,7 @@ then the rest in any order.
 
 ### Faults
 
-- [ ] **T1160 — Read-only and "ask before a write" fail closed.** (*Checked.*)
+- [x] **T1160 — Read-only and "ask before a write" fail closed.** (*Checked.*)
   The guard is a list of write words, and MySQL has no session-level read-only
   to back it. Acceptance: failing tests first; a statement runs without write
   mode, and without asking, only when it is provably a read, transaction
@@ -14845,36 +14845,47 @@ then the rest in any order.
   read-only; a table test holds each case's answer per engine and fails when an
   engine is missing; the `vix-db` spec and `is_write_statement`'s doc stop
   claiming more than is enforced. **M.**
-- [ ] **T1161 — Every literal in SQL the workbench runs is quoted for its
+  Done 2027-01-01: `crates/vix-db/src/guard.rs`, used by the workbench and MCP;
+  MySQL sessions are read-only at the server.
+- [x] **T1161 — Every literal in SQL the workbench runs is quoted for its
   engine.** (*Checked.*) Follow foreign key, `:name` parameters and CSV import
   use `quote_literal`, which does not know the engine. Acceptance: failing
   tests first, with property tests that a value can never end its literal;
   SQL that runs is built only through engine-aware quoting. **S.**
-- [ ] **T1162 — Text stays text.** (*Checked.*) On SQLite a number-like string
+  Done 2027-01-01: `crates/vix-db/src/literal.rs`, with property tests; also a
+  table name in the statistics report and in a dump comment.
+- [x] **T1162 — Text stays text.** (*Checked.*) On SQLite a number-like string
   is written without quotes, so a text key or value can be matched or stored as
   a number; and a stored value that starts with `=` is sent as an expression
   when edited. Acceptance: failing tests on a SQLite file first; keys and values
   are typed by what was read, not by how they look; `=` means "expression" only
   where the user typed it and the loaded value did not already start with it.
   **S.**
-- [ ] **T1163 — The grid is editable only for the preview it shows.**
+  Done 2027-01-01: `crates/vix-db/src/quoting_tests.rs` holds the SQLite cases.
+  A key of no declared type with an integer twin now refuses to commit.
+- [x] **T1163 — The grid is editable only for the preview it shows.**
   (*Checked.*) A query that fails or is cancelled after its first rows replaces
   the grid but keeps the earlier preview's edit target. Acceptance: a failing
   test first; every new result, however it ends, drops the edit target and key
   columns; anything that would discard staged changes asks first. **S.**
-- [ ] **T1164 — Applying grid edits never ends the user's transaction.**
+  Done 2027-01-01: `crates/vix-db/src/hold.rs`.
+- [x] **T1164 — Applying grid edits never ends the user's transaction.**
   (*Checked.*) Apply always sends `BEGIN` … `COMMIT`. Acceptance: a failing
   test first; inside an open transaction Apply runs under a savepoint and
   commits nothing, and says so, or refuses; the conflict check runs inside the
   same transaction as the writes, after any confirmation, and covers deletes.
   **M.**
-- [ ] **T1165 — The transaction state is true.** (*Checked.*) It is guessed from
+  Done 2027-01-01: `crates/vix-db/src/apply.rs`. Deleting a row on PostgreSQL
+  now also needs the `UPDATE` privilege (`FOR UPDATE`).
+- [x] **T1165 — The transaction state is true.** (*Checked.*) It is guessed from
   the first word of the text, and it decides whether a write asks. Acceptance:
   failing tests for a leading comment, `END`, `START` statements that open no
   transaction and MySQL statements that commit by themselves; the state comes
   from the driver where it offers one, else from the same reader as T1160, and
   "unknown" asks; closing the workbench, changing connection or quitting with a
   transaction open offers commit, roll back or stay. **M.**
+  Done 2027-01-01: `crates/vix-db/src/tx.rs`; `TX?` when it cannot tell.
+  `:qa!` and a killed process do not ask.
 - [ ] **T1166 — A connection has an identity.** Environment marks, MCP sharing
   and keyring entries are keyed by name, and names need not be unique.
   Acceptance: a failing test first; two connections cannot share a name, or
@@ -14899,10 +14910,12 @@ then the rest in any order.
 
 ### Additions
 
-- [ ] **T1170 — A confirmation that is hard to answer by reflex.** It says why
+- [x] **T1170 — A confirmation that is hard to answer by reflex.** It says why
   it asks, shows every statement whole, focuses Cancel and needs `y` to run
   (`Enter` runs it today); `UPDATE` or `DELETE` without `WHERE`, and dropping
   a column, always ask. **S.**
+  Done 2027-01-01: `crates/vix-db/src/confirm.rs`, `tui/src/ui/db/confirm.rs`.
+  A paste can no longer answer it.
 - [ ] **T1171 — The database never freezes the editor.** Apply, preview, follow,
   import and Run All wait on the interface thread. Move them to the
   asynchronous path with cancel; add per-environment lock-wait and statement
@@ -14910,9 +14923,10 @@ then the rest in any order.
 - [ ] **T1172 — `NULL` is not an empty string.** Cells, the editor, copy and
   export keep them apart; one key sets `NULL`; JSON export writes `null`.
   Additive, as `vix-db` and `vix-data-grid` are published. **M.**
-- [ ] **T1173 — `EXPLAIN ANALYZE` of a write changes nothing.** It runs inside a
+- [x] **T1173 — `EXPLAIN ANALYZE` of a write changes nothing.** It runs inside a
   transaction or savepoint that is rolled back, and says what a rollback cannot
   undo. **S.**
+  Done 2027-01-01: `crates/vix-db/src/explain_rollback.rs`.
 - [ ] **T1174 — Large tables.** Next and previous page for a preview, sorting by
   a header click on the server, a row count on request under a time limit, and
   a label whenever rows were left out. **M.**
@@ -14931,8 +14945,10 @@ then the rest in any order.
 - [ ] **T1179 — Sessions and blockers.** For PostgreSQL and MySQL, a view of
   what is running and who waits for whom, with a confirmed cancel that is sent
   only if the session still runs what was shown. **M.**
-- [ ] **T1180 — A selection summary in every grid.** Count, sum, average,
+- [x] **T1180 — A selection summary in every grid.** Count, sum, average,
   minimum, maximum and empty cells of the selection, in `vix-data-grid`. **S.**
+  Done 2027-01-01: `crates/vix-data-grid/src/summary.rs`, in all three grids of the
+  terminal app; the desktop apps were not changed.
 
 ### Practice
 
@@ -14949,6 +14965,28 @@ then the rest in any order.
   read per grid frame, lines highlighted per frame, frames drawn while idle)
   in the tests, where timings stay manual; and a test that kills a process in
   the middle of a save and finds each file whole. **M.**
+
+### Left over from the first fixes
+
+An adversarial review of T1160–T1173 (2027-01-01) found, and the same day
+fixed: MySQL executable comments and other text the server runs that the guard
+skipped; a typed `EXPLAIN ANALYZE` not rolled back by **F5**, **F9** or a file;
+pastes replayed as keys into questions and lists; server functions that act or
+run SQL taken for reads; ordinary reads with a backslash refused; **F8** inside
+a PostgreSQL transaction; and a mistyped `COMMIT` read as closing. The new
+PostgreSQL and MySQL rules are among what T1185 has to prove.
+
+- [ ] **T1185 — Prove the PostgreSQL and MySQL paths on real servers.** The
+  guard, the MySQL read-only session, the literals, `FOR UPDATE`, savepoints and
+  the `EXPLAIN ANALYZE` rollback were tested on SQLite and by unit tests only.
+  Acceptance: opt-in tests against both servers (podman, not Docker Desktop),
+  and a note here of what differed. **M.**
+- [ ] **T1186 — Copy and export of selected rows see staged values.** They
+  appear to use the loaded values, while the selection summary uses the staged
+  ones; typing over a staged edit does not re-measure column widths. Confirm
+  first. **S.**
+- [ ] **T1187 — DB → Begin inside an open MySQL transaction asks.** It commits
+  the earlier one. **S.**
 
 ## Run ALLOC — jemalloc for the MUSL build (2026-12-10)
 
@@ -15200,7 +15238,7 @@ scratch each time they come up.
 
 Generated by `cargo run --example list_commands -p vix-tui -- --write` (T888) from the checkboxes in this file, subtasks included: `- [x]` ticked, `- [ ]` open. A test fails when this block is stale.
 
-**735 tasks: 618 ticked, 117 open.**
+**738 tasks: 627 ticked, 111 open.**
 
 | Heading | Ticked | Open | Open tasks |
 |---|---:|---:|---|
@@ -15265,10 +15303,10 @@ Generated by `cargo run --example list_commands -p vix-tui -- --write` (T888) fr
 | Run FLOE — from Codeberg to CodeFloe (2026-12-25) | 1 | 1 | T1104 |
 | Run ORGA — lessons from Orgamnesia (2026-12-27) | 1 | 11 | T1106, T1107, T1108, T1109, T1110, T1111, T1112, T1113, T1114, T1115, T1116 |
 | Run FULG — lessons from Fulgur (2026-12-27) | 12 | 10 | T1129, T1130, T1131, T1132, T1133, T1134, T1135, T1136, T1138, T1139 |
-| Run RIG — lessons from datarig (2027-01-01) | 0 | 25 | T1160, T1161, T1162, T1163, T1164, T1165, T1166, T1167, T1168, T1169, T1170, T1171, T1172, T1173, T1174, T1175, T1176, T1177, T1178, T1179, T1180, T1181, T1182, T1183, T1184 |
+| Run RIG — lessons from datarig (2027-01-01) | 9 | 19 | T1166, T1167, T1168, T1169, T1171, T1172, T1174, T1175, T1176, T1177, T1178, T1179, T1181, T1182, T1183, T1184, T1185, T1186, T1187 |
 | Run ALLOC — jemalloc for the MUSL build (2026-12-10) | 2 | 0 | — |
 | Handoff — 2026-12-27 | 1 | 0 | — |
-| **All** | 618 | 117 | |
+| **All** | 627 | 111 | |
 
 <!-- status:end -->
 
@@ -15502,7 +15540,7 @@ and record anything learned that changes later tasks.
     maintainer. See
     [`spec/lessons/thomas-louvigne/orgamnesia`](spec/lessons/thomas-louvigne/orgamnesia/index.md).
 
-36. **Run RIG (lessons from datarig, 2027-01-01):** T1160–T1165 first (database
-    faults that can change or lose data), then T1166–T1169, then T1170–T1184 as
-    wanted. See
+36. **Run RIG (lessons from datarig, 2027-01-01):** T1160–T1165, T1170, T1173
+    and T1180 are done. Next T1166–T1169 and T1185 (real servers), then the
+    rest as wanted. See
     [`spec/lessons/dokadev/datarig`](spec/lessons/dokadev/datarig/index.md).

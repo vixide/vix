@@ -13,6 +13,7 @@
     )
 )]
 
+use super::quit::AfterDb;
 #[cfg(feature = "ai")]
 use super::{AiDest, AiReplace};
 use super::{App, KeyEvent, Level};
@@ -46,7 +47,7 @@ impl App {
             "db.rollback" => self.with_db(crate::db::Browser::rollback_tx),
             "db.refresh" => self.with_db(crate::db::Browser::refresh_catalog),
             "db.schema_compare" => self.with_db(crate::db::Browser::open_compare),
-            "db.disconnect" => self.with_db(crate::db::Browser::disconnect),
+            "db.disconnect" => self.with_db(crate::db::Browser::request_disconnect),
             _ => return false,
         }
         true
@@ -110,6 +111,7 @@ impl App {
             b.focus == crate::db::Pane::Results
                 && b.view == crate::db::View::Workbench
                 && !b.grid.filtering
+                && b.question().is_none()
         });
         if in_grid && self.grid_menu_key(&key) {
             return;
@@ -170,7 +172,21 @@ impl App {
         self.db_run_ai_request();
         if outcome == crate::db::Outcome::Close {
             self.db = None;
+            if std::mem::take(&mut self.after_db) == AfterDb::Quit {
+                self.request_quit();
+            }
+        } else if self.db.as_ref().is_some_and(|b| b.question().is_none()) {
+            // The user stayed.
+            self.after_db = AfterDb::Stay;
         }
+    }
+
+    /// Whether quitting has to wait for the workbench to ask about staged
+    /// changes or an open transaction; the quit resumes when it closes.
+    pub(super) fn db_holds_quit(&mut self) -> bool {
+        let holds = self.db.as_mut().is_some_and(|b| !b.request_close());
+        self.after_db = AfterDb::quit_waiting(holds);
+        holds
     }
 
     /// Run a queued natural-language → SQL request: spawn the assistant CLI and
@@ -267,3 +283,5 @@ impl App {
 
 #[cfg(test)]
 mod cov_r3;
+#[cfg(test)]
+mod leave_tests;

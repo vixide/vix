@@ -14,9 +14,9 @@
 //! **char offsets** into [`Query::text`] (lines joined with `\n`), which is
 //! what [`Query::cursor_offset`] returns, so the two compare directly.
 //!
-//! The module also hosts [`is_write_statement`], the client-side guard behind
-//! the read-only default and the write-confirmation prompt; it is a
-//! conservative lexical scan, not a SQL parser. Owning spec:
+//! The module also hosts the per-engine lexer and [`is_write_statement`], a
+//! keyword scan. The guard behind the read-only default and the
+//! write-confirmation prompt is `guard.rs`, which fails closed. Owning spec:
 //! `crates/vix-db/spec/index.md`.
 
 /// The char at `i`, or NUL past the end: the end-of-text sentinel (the scanners
@@ -119,6 +119,27 @@ impl Query {
         if let Some(line) = self.lines.get_mut(self.row) {
             line.insert(col, c);
             self.col = ahead(self.col, 1);
+        }
+    }
+
+    /// Insert `text`, which may hold line breaks (`\n`), at the cursor and
+    /// advance past it: a paste.
+    pub(crate) fn insert_text(&mut self, text: &str) {
+        let col = self.byte_col();
+        let Some(line) = self.lines.get_mut(self.row) else {
+            return;
+        };
+        let tail = line.split_off(col);
+        let mut parts = text.split('\n');
+        line.push_str(parts.next().unwrap_or(""));
+        let rest: Vec<String> = parts.map(str::to_string).collect();
+        let last = ahead(self.row, rest.len());
+        let below = ahead(self.row, 1).min(self.lines.len());
+        self.lines.splice(below..below, rest);
+        self.row = last.min(self.last_row());
+        self.col = self.line_chars();
+        if let Some(line) = self.lines.get_mut(self.row) {
+            line.push_str(&tail);
         }
     }
 
@@ -422,6 +443,20 @@ pub(crate) fn has_unclosed_sql(text: &str, lexer: Lexer) -> bool {
     lex(&chars, lexer).1
 }
 
+/// For each of `chars`, whether every way an engine of `kind` may read the
+/// text has it as live SQL: outside strings, identifiers, comments and dollar
+/// quotes.
+pub(crate) fn live_code(chars: &[char], kind: crate::connect::Kind) -> Vec<bool> {
+    let mut live = vec![true; chars.len()];
+    for lexer in Lexer::all_for(kind) {
+        let (classes, _) = lex(chars, *lexer);
+        for (slot, class) in live.iter_mut().zip(classes) {
+            *slot &= class == Class::Code;
+        }
+    }
+    live
+}
+
 /// The first word of `sql`, lowercased, after whitespace, comments and
 /// opening parentheses under `lexer`'s rules; `None` when there is none (a
 /// comment-only piece). Anything that starts no word (a quote, a symbol) is
@@ -449,6 +484,26 @@ pub(crate) fn first_word(sql: &str, lexer: Lexer) -> Option<String> {
     } else {
         word
     })
+}
+
+/// The words of `sql` outside comments, strings, quoted identifiers and
+/// dollar-quoted bodies under `lexer`'s rules, lowercased, in order: what the
+/// transaction reader ([`crate::tx`]) reads a statement by.
+pub(crate) fn code_words(sql: &str, lexer: Lexer) -> Vec<String> {
+    let chars: Vec<char> = sql.chars().collect();
+    let (classes, _) = lex(&chars, lexer);
+    let code: String = chars
+        .iter()
+        .zip(&classes)
+        .map(|(c, class)| {
+            if *class == Class::Code && is_word_char(*c) {
+                c.to_ascii_lowercase()
+            } else {
+                ' '
+            }
+        })
+        .collect();
+    code.split_whitespace().map(str::to_string).collect()
 }
 
 /// One engine's lexical rules for the conservative scans in this module
@@ -487,9 +542,13 @@ impl Lexer {
     /// `$name`, `@name`, `:name`, `#name` parameters, with `SQLite`'s Tcl
     /// `(…)` suffix that may hold quotes and semicolons.
     const SQLITE_PARAMETERS: u16 = 1 << 9;
+    /// A carriage return ends a line comment, as a newline does
+    /// (`PostgreSQL`).
+    const CR_ENDS_COMMENT: u16 = 1 << 10;
 
     /// `PostgreSQL` with `standard_conforming_strings` on (the default).
-    pub(crate) const POSTGRES: Lexer = Lexer(Lexer::NESTED_COMMENTS | Lexer::POSTGRES_QUOTES);
+    pub(crate) const POSTGRES: Lexer =
+        Lexer(Lexer::NESTED_COMMENTS | Lexer::POSTGRES_QUOTES | Lexer::CR_ENDS_COMMENT);
     /// `MySQL` with its default `sql_mode`.
     pub(crate) const MYSQL: Lexer = Lexer(
         Lexer::HASH_COMMENT
@@ -559,9 +618,101 @@ impl Lexer {
     }
 }
 
+/// Whether the `MySQL` server may run `sql` otherwise than any one lexer here
+/// reads it, so no reading of it can be trusted (the guard fails closed):
+///
+/// - an executable comment (`/*! … */`, `/*M! … */`), which the server runs
+///   or skips by its own version, one comment at a time;
+/// - an optimizer hint holding a quote or a comment mark, whose end may be
+///   inside that string or comment;
+/// - a `$tag$` or `$$` quote (a string from `MySQL` 9, an identifier before),
+///   or a `[…]` (an identifier under `MariaDB`'s `sql_mode=MSSQL`), whose body
+///   holds a quote, `;`, `\` or a comment mark.
+///
+/// The first of these outside a string or comment is at the same place in every
+/// reading, as the readings only part ways after it.
+pub(crate) fn mysql_reading_unsure(sql: &str) -> bool {
+    let chars: Vec<char> = sql.chars().collect();
+    Lexer::all_for(crate::connect::Kind::Mysql)
+        .iter()
+        .any(|&lexer| {
+            let mut i = 0;
+            while i < chars.len() {
+                if executable_opener(&chars, i, lexer).is_some()
+                    || unsure_hint(&chars, i)
+                    || hides_in_quote(&chars, i)
+                {
+                    return true;
+                }
+                let (end, ..) = next_token(&chars, i, lexer);
+                i = end.max(ahead(i, 1));
+            }
+            false
+        })
+}
+
+/// Whether a `$tag$` or `[…]` quote opens at `i`, as some `MySQL` or `MariaDB`
+/// server reads it, whose body reads otherwise as plain SQL than as one token:
+/// it holds a quote, a `;`, a `\` or a comment mark.
+fn hides_in_quote(chars: &[char], i: usize) -> bool {
+    let rest = span(chars, ahead(i, 1), chars.len());
+    let (from, closer): (usize, Vec<char>) = match ch(chars, i) {
+        // A tag follows the rules of an identifier, so it may start a digit.
+        '$' => match rest.iter().position(|&c| c == '$') {
+            Some(len) if span(rest, 0, len).iter().all(|&c| is_ident_char(c)) => {
+                let end = ahead(ahead(i, len), 2);
+                (end, span(chars, i, end).to_vec())
+            }
+            _ => return false,
+        },
+        '[' => (ahead(i, 1), vec![']']),
+        _ => return false,
+    };
+    let body = span(chars, from, chars.len());
+    let end = body
+        .windows(closer.len())
+        .position(|w| w == closer.as_slice())
+        .unwrap_or(body.len());
+    span(body, 0, end)
+        .iter()
+        .any(|c| matches!(c, '\'' | '"' | '`' | ';' | '\\' | '#' | '-' | '/'))
+}
+
+/// Whether an optimizer hint (`/*+ … */`) starting at `i` holds, before its
+/// first `*/`, a quote or a comment mark: the server's hint reader could then
+/// end the hint elsewhere.
+fn unsure_hint(chars: &[char], i: usize) -> bool {
+    if span(chars, i, ahead(i, 3)) != ['/', '*', '+'].as_slice() {
+        return false;
+    }
+    let body = span(chars, ahead(i, 3), chars.len());
+    let end = body
+        .windows(2)
+        .position(|w| w == ['*', '/'])
+        .unwrap_or(body.len());
+    let body = span(body, 0, end);
+    body.iter().any(|c| matches!(c, '\'' | '"' | '`' | '#'))
+        || body.windows(2).any(|w| w == ['-', '-'] || w == ['/', '*'])
+}
+
+/// Whether a server reading `text` as `lexer` does rejects all of it, running
+/// nothing: it ends inside an unclosed string, identifier or comment and holds
+/// no `;` as code, so no statement is complete before the syntax error. Such a
+/// reading cannot make a statement do anything; where another reading of the
+/// text is whole, that one decides.
+pub(crate) fn rejected_outright(text: &str, lexer: Lexer) -> bool {
+    let chars: Vec<char> = text.chars().collect();
+    let (classes, unclosed) = lex(&chars, lexer);
+    unclosed
+        && !chars
+            .iter()
+            .zip(&classes)
+            .any(|(c, class)| *c == ';' && *class == Class::Code)
+}
+
 /// What a character of SQL text is, as [`lex`] reads it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Class {
+pub(crate) enum Class {
     /// Live SQL: keywords count and `;` ends a statement.
     Code,
     /// A comment, or the opener of an executable comment.
@@ -595,7 +746,7 @@ fn is_ident_char(c: char) -> bool {
 
 /// Classify every char of `chars` under `lexer`'s rules, and say whether the
 /// text ends inside an unclosed string, identifier, comment or dollar quote.
-fn lex(chars: &[char], lexer: Lexer) -> (Vec<Class>, bool) {
+pub(crate) fn lex(chars: &[char], lexer: Lexer) -> (Vec<Class>, bool) {
     let mut classes = vec![Class::Code; chars.len()];
     let mut unclosed = false;
     let mut in_executable = false;
@@ -632,7 +783,7 @@ fn executable_opener(chars: &[char], i: usize, lexer: Lexer) -> Option<usize> {
     }
     let mut j = match (chars.get(ahead(i, 2)), chars.get(ahead(i, 3))) {
         (Some('!'), _) => ahead(i, 3),
-        (Some('M'), Some('!')) => ahead(i, 4),
+        (Some('M' | 'm'), Some('!')) => ahead(i, 4),
         _ => return None,
     };
     while chars.get(j).is_some_and(char::is_ascii_digit) {
@@ -648,13 +799,16 @@ fn next_token(chars: &[char], i: usize, lexer: Lexer) -> (usize, Class, bool) {
     let next = chars.get(ahead(i, 1)).copied();
     match c {
         '-' if next == Some('-') && dash_comment(chars, i, lexer) => {
-            (line_end(chars, i), Class::Comment, true)
+            (line_end(chars, i, lexer), Class::Comment, true)
         }
-        '#' if lexer.has(Lexer::HASH_COMMENT) => (line_end(chars, i), Class::Comment, true),
+        '#' if lexer.has(Lexer::HASH_COMMENT) => (line_end(chars, i, lexer), Class::Comment, true),
         '/' if next == Some('*') => block_comment_end(chars, i, lexer),
         '\'' => quoted_end(chars, ahead(i, 1), '\'', lexer.has(Lexer::SINGLE_BACKSLASH)),
-        'e' | 'E' if next == Some('\'') && lexer.has(Lexer::POSTGRES_QUOTES) => {
-            quoted_end(chars, ahead(i, 2), '\'', true)
+        // `E'…'` takes backslash escapes; bit strings never do.
+        'e' | 'E' | 'b' | 'B' | 'x' | 'X'
+            if next == Some('\'') && lexer.has(Lexer::POSTGRES_QUOTES) =>
+        {
+            prefixed_end(chars, i, matches!(c, 'e' | 'E'), lexer)
         }
         '"' => quoted_end(chars, ahead(i, 1), '"', lexer.has(Lexer::DOUBLE_BACKSLASH)),
         '`' if lexer.has(Lexer::BACKTICKS) => quoted_end(chars, ahead(i, 1), '`', false),
@@ -686,15 +840,47 @@ fn dash_comment(chars: &[char], i: usize, lexer: Lexer) -> bool {
     !lexer.has(Lexer::DASH_NEEDS_SPACE)
         || chars
             .get(ahead(i, 2))
-            .is_none_or(|c| c.is_whitespace() || c.is_control())
+            // ASCII only: a no-break space is part of an identifier.
+            .is_none_or(|c| c.is_ascii_whitespace() || c.is_ascii_control())
 }
 
-/// The index of the newline ending the line comment at `i` (or the end).
-fn line_end(chars: &[char], i: usize) -> usize {
+/// The index of the line break ending the line comment at `i` (or the end).
+fn line_end(chars: &[char], i: usize, lexer: Lexer) -> usize {
+    let cr = lexer.has(Lexer::CR_ENDS_COMMENT);
     span(chars, i, chars.len())
         .iter()
-        .position(|&c| c == '\n')
+        .position(|&c| c == '\n' || (cr && c == '\r'))
         .map_or(chars.len(), |n| ahead(i, n))
+}
+
+/// The end of the `PostgreSQL` `E'…'`, `B'…'` or `X'…'` string whose prefix is
+/// at `i`, with the parts that continue it: a quote after white space holding a
+/// line break goes on in the same string, with the same escapes.
+fn prefixed_end(chars: &[char], i: usize, backslash: bool, lexer: Lexer) -> (usize, Class, bool) {
+    let (mut end, class, mut closed) = quoted_end(chars, ahead(i, 2), '\'', backslash);
+    while closed && let Some(open) = continued_at(chars, end, lexer) {
+        (end, _, closed) = quoted_end(chars, ahead(open, 1), '\'', backslash);
+    }
+    (end, class, closed)
+}
+
+/// The quote that continues the string closed just before `from`, if any: only
+/// white space and `--` comments, with at least one line break, come between.
+fn continued_at(chars: &[char], from: usize, lexer: Lexer) -> Option<usize> {
+    let mut at = from;
+    let mut broken = false;
+    loop {
+        match chars.get(at)? {
+            '\n' | '\r' => {
+                broken = true;
+                at = ahead(at, 1);
+            }
+            ' ' | '\t' | '\u{b}' | '\u{c}' => at = ahead(at, 1),
+            '-' if chars.get(ahead(at, 1)) == Some(&'-') => at = line_end(chars, at, lexer),
+            '\'' if broken => return Some(at),
+            _ => return None,
+        }
+    }
 }
 
 /// The end of the block comment opening at `i`: nested ones count in
@@ -900,13 +1086,15 @@ pub fn meta_commands(text: &str) -> Vec<(usize, String)> {
 }
 
 /// The dollar-quote opener at the start of `chars` (`$$` or `$tag$`), if any.
-/// A tag is letters, digits and `_`, not starting with a digit — so a
-/// positional parameter like `$1` is not a quote.
+/// A tag is letters, digits, `_` and any non-ASCII character, not starting with
+/// a digit — so a positional parameter like `$1` is not a quote.
 fn dollar_tag(chars: &[char]) -> Option<String> {
     let close = ahead(chars.iter().skip(1).position(|&c| c == '$')?, 1);
     let tag = chars.get(1..close)?;
     let valid = tag.first().is_none_or(|c| !c.is_ascii_digit())
-        && tag.iter().all(|c| c.is_alphanumeric() || *c == '_');
+        && tag
+            .iter()
+            .all(|c| c.is_alphanumeric() || *c == '_' || !c.is_ascii());
     valid.then(|| chars.get(..=close).unwrap_or(&[]).iter().collect())
 }
 
@@ -917,8 +1105,13 @@ pub(crate) const WRITE_KEYWORDS: &[&str] = &[
     "merge", "replace", "vacuum", "reindex", "attach", "detach",
 ];
 
-/// Whether `sql` writes or changes schema, so execution should be confirmed.
-/// Scans every keyword outside strings and comments — which also catches a
+/// Whether `sql` holds a word that writes or changes schema.
+///
+/// This is a scan for write words, **not** the read-only guard: a statement
+/// with none of them can still change data or settings (`CALL p()`,
+/// `PRAGMA query_only = OFF`). The workbench decides what may run with its
+/// per-engine reader, which treats anything it does not recognize as a write
+/// (`crates/vix-db/spec/index.md`, *Read-only guard*). Scans every keyword outside strings and comments — which also catches a
 /// CTE like `WITH … AS (…) DELETE FROM …` whose first word is a harmless
 /// `WITH` (pgsavvy calls this CTE detection).
 ///
@@ -930,8 +1123,7 @@ pub(crate) const WRITE_KEYWORDS: &[&str] = &[
 /// under every engine's comment and quote rules (`#` is a comment only in
 /// `MySQL`, block comments nest only in `PostgreSQL`, …) and a keyword seen
 /// under any of them counts. Only a keyword split across tokens could evade
-/// it, and the database-level read-only pragma (see
-/// [`crate::connect::read_only_sql`]) backs it up.
+/// it.
 ///
 /// # Examples
 ///
@@ -972,7 +1164,8 @@ pub fn is_destructive_statement(sql: &str) -> bool {
 /// Whether running `sql` must first show it and ask (T781), given the
 /// connection's `environment` and whether an explicit transaction is open.
 ///
-/// A read never asks. `DROP` and `TRUNCATE` always ask. On
+/// A read never asks. `DROP` (a dropped column too), `TRUNCATE` and an
+/// `UPDATE` or `DELETE` without a `WHERE` always ask (T1170). On
 /// [`crate::connect::Environment::Production`] every write asks, even inside
 /// a transaction. Elsewhere a write asks only outside a transaction, where
 /// `ROLLBACK` cannot undo it.
@@ -982,11 +1175,12 @@ pub fn is_destructive_statement(sql: &str) -> bool {
 /// ```
 /// use vix_db::connect::Environment;
 /// use vix_db::editor::needs_confirmation;
-/// let update = "UPDATE t SET x = 1";
+/// let update = "UPDATE t SET x = 1 WHERE id = 2";
 /// assert!(needs_confirmation(update, Environment::Local, false));
 /// assert!(!needs_confirmation(update, Environment::Local, true));
 /// assert!(needs_confirmation(update, Environment::Production, true));
 /// assert!(needs_confirmation("DROP TABLE t", Environment::Local, true));
+/// assert!(needs_confirmation("DELETE FROM t", Environment::Local, true));
 /// assert!(!needs_confirmation("SELECT 1", Environment::Production, false));
 /// ```
 #[must_use]
@@ -995,10 +1189,21 @@ pub fn needs_confirmation(
     environment: crate::connect::Environment,
     in_transaction: bool,
 ) -> bool {
-    if !is_write_statement(sql) {
-        return false;
-    }
-    is_destructive_statement(sql) || environment.is_production() || !in_transaction
+    is_write_statement(sql) && always_asks(sql, &Lexer::ALL, environment, in_transaction)
+}
+
+/// Whether a statement already known to write must ask (see
+/// [`needs_confirmation`]); the workbench decides "writes" per engine.
+pub(crate) fn always_asks(
+    sql: &str,
+    lexers: &[Lexer],
+    environment: crate::connect::Environment,
+    in_transaction: bool,
+) -> bool {
+    is_destructive_statement(sql)
+        || crate::guard::changes_every_row(sql, lexers)
+        || environment.is_production()
+        || !in_transaction
 }
 
 /// Whether any of `keywords` (lowercase) appears in `sql` as a whole word
@@ -1037,443 +1242,4 @@ pub(crate) fn has_keyword_with(sql: &str, keywords: &[&str], lexer: Lexer) -> bo
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::connect::Environment;
-
-    #[test]
-    fn destructive_statements_are_drop_and_truncate_only() {
-        assert!(is_destructive_statement("drop table t"));
-        assert!(is_destructive_statement("WITH x AS (SELECT 1) TRUNCATE t"));
-        assert!(is_destructive_statement("/* c */ DROP INDEX i"));
-        assert!(!is_destructive_statement("delete from t"));
-        assert!(!is_destructive_statement("update t set dropped = 1"));
-        assert!(!is_destructive_statement(
-            "select 'drop' from t -- truncate"
-        ));
-        assert!(!is_destructive_statement("select 1 /* drop */"));
-    }
-
-    #[test]
-    fn confirmation_policy_per_environment_and_transaction() {
-        for env in Environment::ALL {
-            // Reads never ask.
-            assert!(!needs_confirmation("select * from t", env, false));
-            assert!(!needs_confirmation("select * from t", env, true));
-            // DROP and TRUNCATE always ask.
-            assert!(needs_confirmation("drop table t", env, true));
-            assert!(needs_confirmation("truncate t", env, false));
-            // Any write outside a transaction asks.
-            assert!(needs_confirmation("insert into t values (1)", env, false));
-        }
-        // Inside a transaction only production asks for a plain write.
-        assert!(!needs_confirmation(
-            "delete from t",
-            Environment::Local,
-            true
-        ));
-        assert!(!needs_confirmation(
-            "delete from t",
-            Environment::Staging,
-            true
-        ));
-        assert!(needs_confirmation(
-            "delete from t",
-            Environment::Production,
-            true
-        ));
-    }
-
-    fn query(text: &str) -> Query {
-        Query {
-            lines: text.split('\n').map(str::to_string).collect(),
-            ..Query::default()
-        }
-    }
-
-    #[test]
-    fn set_cursor_offset_is_the_inverse_of_cursor_offset() {
-        let mut q = query("select 1;\nselect  é;\n");
-        for offset in 0..=q.text().chars().count() {
-            q.set_cursor_offset(offset);
-            assert_eq!(q.cursor_offset(), offset, "round-trips at {offset}");
-        }
-        q.set_cursor_offset(10_000);
-        assert_eq!((q.row, q.col), (2, 0), "clamped to the end of the buffer");
-    }
-
-    #[test]
-    fn statement_offset_skips_leading_whitespace() {
-        let mut q = query("select 1;\n   select 2");
-        q.row = 1;
-        q.col = 5;
-        assert_eq!(q.statement_offset_at_cursor(), Some(13));
-        let text = q.text();
-        let stmt: String = text.chars().skip(13).collect();
-        assert_eq!(stmt, q.statement_at_cursor().unwrap());
-        assert_eq!(query("   ").statement_offset_at_cursor(), None);
-    }
-
-    #[test]
-    fn meta_commands_are_found_outside_strings_comments_and_dollar_bodies() {
-        let script = "\\connect app\n\
-                      select 1; -- \\not this\n\
-                      /* outer /* nested */\n\
-                      \\still a comment */\n\
-                      create function f() returns int as $body$\n\
-                      \\inside the body\n\
-                      $body$ language sql;\n\
-                      select $1, $$\n\
-                      \\in dollar\n\
-                      $$;\n\
-                      \t\\copy t to 'x.csv'\n\
-                      select \"a\n\
-                      \\b\";\n\
-                      \\c other";
-        assert_eq!(
-            meta_commands(script),
-            vec![
-                (1, "\\connect".to_string()),
-                (11, "\\copy".to_string()),
-                (14, "\\c".to_string()),
-            ]
-        );
-        assert!(
-            meta_commands("select 1 \\gset").is_empty(),
-            "only a line's first character counts"
-        );
-        assert_eq!(meta_commands(""), Vec::new());
-    }
-
-    #[test]
-    fn from_text_loads_lines_and_keeps_the_invariant() {
-        let q = Query::from_text("");
-        assert_eq!(q.lines(), [""]);
-        let q = Query::from_text("a\nb\n");
-        assert_eq!(q.lines(), ["a", "b", ""]);
-        assert_eq!(q.text(), "a\nb\n");
-    }
-
-    #[test]
-    fn typing_newlines_and_backspace_edit_the_buffer() {
-        let mut q = Query::default();
-        for c in "select 1".chars() {
-            q.insert_char(c);
-        }
-        q.newline();
-        q.insert_char('x');
-        assert_eq!(q.text(), "select 1\nx");
-        q.backspace();
-        q.backspace(); // joins the lines
-        assert_eq!(q.text(), "select 1");
-        assert_eq!((q.row, q.col), (0, 8));
-    }
-
-    #[test]
-    fn statement_at_cursor_picks_the_one_under_the_cursor() {
-        let mut q = query("select 1;\nselect 2;\nselect 3;");
-        q.row = 1;
-        q.col = 3;
-        assert_eq!(q.statement_at_cursor().unwrap(), "select 2");
-        // A cursor at the very end belongs to the last statement.
-        q.row = 2;
-        q.col = 9;
-        assert_eq!(q.statement_at_cursor().unwrap(), "select 3");
-    }
-
-    #[test]
-    fn semicolons_in_strings_and_comments_do_not_split() {
-        let q = query("select ';' -- tail; here");
-        let spans = statement_spans(&q.text());
-        assert_eq!(spans.len(), 1);
-        assert_eq!(q.statement_at_cursor().unwrap(), "select ';' -- tail; here");
-    }
-
-    #[test]
-    fn replace_statement_swaps_only_the_cursor_statement() {
-        let mut q = query("select 1; select 2");
-        q.row = 0;
-        q.col = 14; // inside "select 2"
-        q.replace_statement_at_cursor("SELECT\n    2");
-        assert_eq!(q.text(), "select 1;SELECT\n    2");
-    }
-
-    #[test]
-    fn replace_prefix_accepts_a_completion() {
-        let mut q = query("select us");
-        q.col = 9;
-        q.replace_prefix(7, "users");
-        assert_eq!(q.text(), "select users");
-        assert_eq!(q.col, 12);
-    }
-
-    #[test]
-    fn write_detection_sees_through_ctes_but_not_strings() {
-        assert!(is_write_statement("DELETE FROM t"));
-        assert!(
-            is_write_statement("with old as (select 1) delete from t"),
-            "CTE write"
-        );
-        assert!(is_write_statement("CREATE TABLE t (a int)"));
-        assert!(!is_write_statement("SELECT * FROM users"));
-        assert!(
-            !is_write_statement("select 'drop table t'"),
-            "keyword inside a string"
-        );
-        assert!(
-            !is_write_statement("select 1 -- delete later"),
-            "keyword inside a comment"
-        );
-        assert!(
-            !is_write_statement("select deleted, updated from audit"),
-            "substrings"
-        );
-    }
-
-    #[test]
-    fn arrows_clamp_and_wrap_line_ends() {
-        let mut q = query("ab\ncd");
-        q.arrow(1, 0);
-        q.arrow(1, 0);
-        q.arrow(1, 0); // wraps to line 2 start
-        assert_eq!((q.row, q.col), (1, 0));
-        q.arrow(-1, 0); // wraps back to line 1 end
-        assert_eq!((q.row, q.col), (0, 2));
-    }
-
-    #[test]
-    fn backspace_and_delete_join_lines_and_stop_at_the_buffer_ends() {
-        let mut q = Query::from_text("ab\ncd");
-        q.backspace();
-        assert_eq!(q.text(), "ab\ncd", "nothing before the first character");
-        q.delete();
-        assert_eq!(q.text(), "b\ncd");
-        q.arrow(1, 1);
-        q.home_end(true);
-        q.backspace();
-        assert_eq!(q.text(), "bcd", "column 0 joins with the line above");
-        q.home_end(false);
-        q.delete();
-        assert_eq!(q.text(), "bcd", "nothing after the last character");
-        let mut q = Query::from_text("ab\ncd");
-        q.home_end(false);
-        q.delete();
-        assert_eq!(q.text(), "abcd", "end of line joins the next line");
-    }
-
-    #[test]
-    fn the_scroll_follows_the_cursor() {
-        let mut q = Query::from_text(&"x\n".repeat(20));
-        q.page(false, 8);
-        assert_eq!(q.row, 8);
-        q.ensure_visible(5);
-        assert_eq!(q.scroll, 4);
-        q.page(true, 100);
-        q.ensure_visible(5);
-        assert_eq!(q.scroll, 0);
-    }
-
-    #[test]
-    fn replacing_a_statement_needs_one_under_the_cursor() {
-        let mut q = Query::from_text("   ");
-        q.replace_statement_at_cursor("SELECT 1");
-        assert_eq!(q.text(), "   ", "no statement, no change");
-    }
-
-    #[test]
-    fn quotes_hide_semicolons_and_meta_commands() {
-        assert_eq!(statement_spans("SELECT \"a;b\"; SELECT 'c;d'").len(), 2);
-        assert_eq!(statement_spans("SELECT \"a\"\"; b\"").len(), 1);
-        assert_eq!(meta_commands("SELECT \"\\x\"\n'\\y'"), []);
-        assert_eq!(
-            meta_commands("\\dt\nSELECT 'a'\n\\q"),
-            [(1, "\\dt".to_string()), (3, "\\q".to_string())]
-        );
-    }
-
-    #[test]
-    fn lexer_covers_dollar_quotes_nested_comments_and_escape_strings() {
-        let pg = Lexer::POSTGRES;
-        // Dollar-quoted strings with a tag, nested block comments, `E'…'`.
-        let sql = "/* outer /* inner */ still comment */ SELECT $tag$a;b$tag$;\nSELECT E'x\\'y';";
-        assert_eq!(statement_spans(sql).len(), 2);
-        assert!(has_unclosed_sql("SELECT $t$unclosed", pg));
-        assert!(has_unclosed_sql("SELECT /* nested /* unclosed */", pg));
-        assert!(has_unclosed_sql("SELECT 'unclosed", pg));
-        assert!(has_unclosed_sql("SELECT \"unclosed", pg));
-        assert!(has_unclosed_sql("SELECT E'unclosed\\'", pg));
-        assert!(has_unclosed_sql("SELECT 'a\\'", Lexer::MYSQL));
-        assert!(!has_unclosed_sql("SELECT 'a\\'", pg));
-        assert!(!has_unclosed_sql(
-            "SELECT 'a''b', \"c\"\"d\", E'e\\'f', /* a /* b */ c */ 1",
-            pg
-        ));
-        let rich =
-            "/* outer /* inner */ */ SELECT 'a''b', \"c\"\"d\", E'e\\'f'; -- DELETE\nSELECT 2;";
-        assert_eq!(statement_spans(rich).len(), 2);
-        assert!(!has_keyword(rich, &["delete"]));
-        assert!(has_keyword(
-            "SELECT \"a\"\"b\" FROM t; DELETE FROM t",
-            &["delete"]
-        ));
-        // `a$$` is one identifier, not `a` and a dollar quote; a parameter
-        // `$1` followed by `$$` does open one.
-        assert_eq!(
-            statement_spans("SELECT 1 AS a$$; DROP TABLE t; --$$").len(),
-            3
-        );
-        assert_eq!(
-            statement_spans("SELECT $1$$ ' $$; DROP TABLE t; -- '").len(),
-            3
-        );
-    }
-
-    #[test]
-    fn hash_is_a_comment_only_in_mysql() {
-        let attack =
-            "SELECT 1 # 1; ROLLBACK; SET default_transaction_read_only = off; DROP TABLE t";
-        assert_eq!(statement_spans_with(attack, Lexer::POSTGRES).len(), 4);
-        assert_eq!(statement_spans_with(attack, Lexer::SQLITE).len(), 4);
-        assert_eq!(statement_spans_with(attack, Lexer::MYSQL).len(), 1);
-        assert!(has_keyword_with(attack, &["drop"], Lexer::POSTGRES));
-        assert!(!has_keyword_with(attack, &["drop"], Lexer::MYSQL));
-        // PostgreSQL's `#`, `#>` and `#>>` are operators.
-        let json = "SELECT j #> '{a}', j #>> '{b}', 5 # 3 FROM t; DELETE FROM t";
-        assert_eq!(statement_spans_with(json, Lexer::POSTGRES).len(), 2);
-        assert!(has_keyword_with(json, &["delete"], Lexer::POSTGRES));
-        // Any engine's reading counts for the generic scan.
-        assert!(has_keyword("SELECT 1 # DELETE", &["delete"]));
-        assert!(has_keyword("SELECT 1 # x\n; DELETE FROM t", &["delete"]));
-        assert_eq!(
-            first_word("# c\nSELECT 1", Lexer::MYSQL).as_deref(),
-            Some("select")
-        );
-        assert_eq!(
-            first_word("# c\nSELECT 1", Lexer::POSTGRES).as_deref(),
-            Some("#")
-        );
-    }
-
-    #[test]
-    fn block_comments_nest_only_in_postgres() {
-        let attack = "SELECT 1 /* /* */; DROP TABLE t; */";
-        assert_eq!(statement_spans_with(attack, Lexer::POSTGRES).len(), 1);
-        assert!(!has_unclosed_sql(attack, Lexer::POSTGRES));
-        assert_eq!(statement_spans_with(attack, Lexer::MYSQL).len(), 3);
-        assert_eq!(statement_spans_with(attack, Lexer::SQLITE).len(), 3);
-        assert!(has_keyword_with(attack, &["drop"], Lexer::MYSQL));
-        assert!(has_keyword(attack, &["drop"]));
-        // Dollar quotes are PostgreSQL's alone.
-        let dollar = "SELECT $$; DELETE FROM t; $$";
-        assert_eq!(statement_spans_with(dollar, Lexer::POSTGRES).len(), 1);
-        assert_eq!(statement_spans_with(dollar, Lexer::MYSQL).len(), 3);
-        assert_eq!(statement_spans_with(dollar, Lexer::SQLITE).len(), 3);
-    }
-
-    #[test]
-    fn mysql_and_sqlite_quote_and_comment_rules() {
-        // MySQL: `--` needs a space after it; `1--1` is `1 - -1`.
-        assert_eq!(
-            statement_spans_with("SELECT 1--1; DROP TABLE t", Lexer::MYSQL).len(),
-            2
-        );
-        assert_eq!(
-            statement_spans_with("SELECT 1 -- 1; DROP TABLE t", Lexer::MYSQL).len(),
-            1
-        );
-        assert_eq!(
-            statement_spans_with("SELECT 1 --\tx; y", Lexer::MYSQL).len(),
-            1
-        );
-        // MySQL: a backslash escapes in "…" strings too; backticks quote identifiers.
-        let dq = "SELECT \"\\\" \"; DROP TABLE t; -- \"";
-        assert_eq!(statement_spans_with(dq, Lexer::MYSQL).len(), 3);
-        let bt = "SELECT `'`; DROP TABLE t; -- '";
-        assert_eq!(statement_spans_with(bt, Lexer::MYSQL).len(), 3);
-        assert_eq!(statement_spans_with(bt, Lexer::SQLITE).len(), 3);
-        // MySQL executable comments: live, or skipped when version-gated.
-        let exec = "SELECT /*!50000 1; DROP TABLE t */";
-        assert_eq!(statement_spans_with(exec, Lexer::MYSQL).len(), 2);
-        assert_eq!(statement_spans_with(exec, Lexer::POSTGRES).len(), 1);
-        assert!(has_keyword("SELECT /*!50000 DELETE */ 1", &["delete"]));
-        assert!(has_keyword("SELECT /*M!100100 DELETE */ 1", &["delete"]));
-        assert!(has_unclosed_sql("SELECT /*! 1", Lexer::MYSQL));
-        assert!(!has_unclosed_sql("SELECT /*! 1 */ 2", Lexer::MYSQL));
-        let gated = "SELECT 1 /*!99999 ' */; DROP TABLE t; -- '";
-        assert!(
-            Lexer::all_for(crate::connect::Kind::Mysql)
-                .iter()
-                .any(|l| statement_spans_with(gated, *l).len() == 3)
-        );
-        // An executable comment's closer ends it; a following star is code.
-        let closer = "SELECT /*!1 1 */*1; DROP TABLE t; -- */";
-        assert_eq!(statement_spans_with(closer, Lexer::MYSQL).len(), 3);
-        // SQLite: bracketed identifiers and Tcl parameter suffixes.
-        let br = "SELECT [']; DROP TABLE t; -- ']";
-        assert_eq!(statement_spans_with(br, Lexer::SQLITE).len(), 3);
-        let tcl = "SELECT $a(');DROP/**/TABLE/**/t;--')";
-        assert_eq!(statement_spans_with(tcl, Lexer::SQLITE).len(), 3);
-        assert_eq!(statement_spans_with("SELECT $a(;)", Lexer::SQLITE).len(), 1);
-        assert!(has_unclosed_sql("SELECT $a(x y", Lexer::SQLITE));
-        assert!(has_unclosed_sql("SELECT [x", Lexer::SQLITE));
-        assert_eq!(
-            statement_spans_with("SELECT :a::b, @c, #d, $; 1", Lexer::SQLITE).len(),
-            2
-        );
-        assert_eq!(
-            first_word("  (( select", Lexer::SQLITE).as_deref(),
-            Some("select")
-        );
-        assert_eq!(first_word("/* x */", Lexer::SQLITE), None);
-    }
-
-    #[test]
-    fn writes_in_dollar_bodies_still_ask() {
-        let body = "DO $$ BEGIN DELETE FROM t; END $$";
-        assert!(is_write_statement(body));
-        assert!(needs_confirmation(body, Environment::Local, false));
-        assert!(needs_confirmation(body, Environment::Production, true));
-        assert!(!needs_confirmation(body, Environment::Local, true));
-        assert!(is_destructive_statement(
-            "DO $f$ BEGIN DROP TABLE t; END $f$"
-        ));
-        assert!(!is_write_statement("SELECT 'drop' -- delete"));
-        // Non-dollar-quote `$` (e.g. positional parameter `$1`) falls through
-        // in statement_spans_with, has_unclosed_sql, and has_keyword.
-        assert_eq!(
-            statement_spans_with("SELECT $1; SELECT $2", Lexer::POSTGRES).len(),
-            2
-        );
-        assert!(!has_unclosed_sql("SELECT $1", Lexer::POSTGRES));
-        assert!(!has_keyword("SELECT $1", &["delete"]));
-
-        // Degenerate empty-buffer Query guards never panic.
-        let mut empty = Query {
-            lines: Vec::new(),
-            row: 0,
-            col: 0,
-            scroll: 0,
-        };
-        empty.insert_char('a');
-        empty.replace_prefix(0, "x");
-        empty.newline();
-        empty.remove_char_at_cursor();
-        empty.lines = vec!["a".into()];
-        empty.row = 2;
-        empty.col = 0;
-        empty.backspace();
-        empty.row = 0;
-        empty.lines = vec!["a".into(), "b".into()];
-        empty.col = 1;
-        empty.delete();
-        // Out-of-bounds row on join paths is a no-op.
-        let mut oob = Query {
-            lines: vec!["a".into(), "b".into()],
-            row: 1,
-            col: 0,
-            scroll: 0,
-        };
-        oob.backspace();
-        assert_eq!(oob.text(), "ab");
-    }
-}
+mod tests;

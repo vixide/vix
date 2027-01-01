@@ -21,6 +21,8 @@ pub(super) fn draw_db_results(app: &mut App, frame: &mut Frame, area: Rect) {
         return;
     };
     let focused = b.focus == crate::db::Pane::Results;
+    // The selected rows' summary (T1180), along the pane's bottom border.
+    let summary = b.selection_summary().map(|s| format!(" {} ", s.text()));
     let filtered = b.shown_rows();
     let filter_note = if b.grid.filter.is_empty() && !b.grid.filtering {
         String::new()
@@ -50,7 +52,8 @@ pub(super) fn draw_db_results(app: &mut App, frame: &mut Frame, area: Rect) {
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
         .border_style(theme::title(focused))
-        .title(title);
+        .title(title)
+        .title_bottom(summary.unwrap_or_default());
     let body = block.inner(area);
     frame.render_widget(block, area);
     if b.grid.headers.is_empty() {

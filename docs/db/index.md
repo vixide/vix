@@ -29,6 +29,9 @@ saved connections.
   string (`host=db port=5432 dbname=shop user=me sslmode=require`, values
   may be single-quoted). A password in the string is held in memory for the
   next connect and never saved.
+- A paste goes into the field, filter or SQL editor you are in, and nowhere
+  else: it never answers a question or a confirmation, submits a prompt or
+  acts on a list or the grid. A one-line field drops a paste of several lines.
 - The **Environment** row cycles `local` (default) → `development` →
   `testing` → `staging` → `production`, shown as a badge in the list and the
   editor title. On **production** every write shows its SQL and asks, even
@@ -53,11 +56,20 @@ These keys work in any pane:
 
 - **F5** / **Ctrl+Enter** run the statement at the cursor, **F9** runs them
   all, **F6** / **F7** explain (see [Query editor](#query-editor-right-top)).
-- **F8** toggles write mode for the session; connections open read-only.
+- **F8** toggles write mode for the session; connections open read-only. While
+  read-only, only what is provably harmless runs: queries, `SHOW`, plain
+  `EXPLAIN`, reporting `PRAGMA`s, transaction control and a few session
+  settings. Anything else, including what Vix does not recognize (`CALL`,
+  `VACUUM`, `SELECT set_config(…)`), counts as a write. The server is set
+  read-only too, on all three engines; a function that writes is for the
+  server setting and your database role to stop. On MySQL and MariaDB any
+  executable comment (`/*! … */`) counts as a write, since the server decides
+  by its version what runs. On PostgreSQL **F8** is refused while a transaction
+  is open, because a `ROLLBACK` would undo the server's setting.
 - **Ctrl+C** cancels a running statement. On PostgreSQL and MySQL it asks the
   server to stop it, so temporary tables, session settings and an open
-  transaction survive (a cancelled statement inside a transaction leaves it
-  needing a `ROLLBACK`). On SQLite, or when the server refuses, Vix
+  transaction survive (on PostgreSQL a cancelled statement inside a
+  transaction leaves it needing a `ROLLBACK`). On SQLite, or when the server refuses, Vix
   reconnects instead, and the status line says if a transaction was lost.
 - **Ctrl+L** opens the **query log**: every statement run this session with
   its duration, row count and outcome, color-coded by latency; **Enter**
@@ -116,14 +128,19 @@ Type SQL; multiple statements separated by `;` are fine.
   total time, the slowest steps are highlighted in red, and a step whose row
   estimate is off from the real count by 10× or more is flagged in yellow.
 - Statements that **write** (`INSERT`, `UPDATE`, `DELETE`, `DROP`, … — even
-  hidden inside a `WITH` CTE) ask for confirmation first, showing the SQL:
-  **Enter/y** runs, **Esc/n** cancels. `EXPLAIN ANALYZE` of a write asks
-  too, since it really executes. Inside an open transaction a write runs
-  without asking, except `DROP`/`TRUNCATE` and any write on a
-  **production** connection.
+  hidden inside a `WITH` CTE) ask for confirmation first, saying why and
+  showing the SQL in full (the arrows and **PageUp**/**PageDown** scroll it).
+  **Cancel** has the focus: only **y** runs; **Enter**, **Esc** and **n**
+  cancel. `EXPLAIN ANALYZE` of a write asks too, since it really executes; Vix then
+  rolls it back, whether you pressed **F7** or typed it and ran it.
+  Inside an open transaction a write runs without asking, except
+  `DROP`/`TRUNCATE`, an `UPDATE` or `DELETE` without a `WHERE`, and any
+  write on a **production** connection.
 - **Transactions just work**: run `BEGIN`, some statements, then `COMMIT` or
   `ROLLBACK` — the persistent connection keeps the transaction open between
-  executions. Savepoints too.
+  executions. Savepoints too. The editor title shows `TX`, `TX!` (failed) or
+  `TX?` (Vix cannot tell; writes ask). Disconnecting, changing connection,
+  closing the workbench or quitting asks you to commit, roll back or stay.
 - **Alt+Shift+F** re-formats the statement at the cursor: keywords
   uppercased, major clauses on their own lines, `AND`/`OR` indented.
 - Autocomplete pops up as you type: SQL keywords, table names from the
@@ -166,15 +183,19 @@ key, the preview is editable; nothing is written until you commit.
   Generated columns are read only.
 - A value starting with `=` is an SQL expression the server computes when
   you commit: `=now()`, `=upper('x')`, `=NULL`. Type `\=` to store text that
-  starts with `=`.
+  starts with `=`. A cell whose stored value already starts with `=` or `\=`
+  is edited as plain text.
+- Text stays text: `007` is stored and searched as `007`, not as the number 7.
 - **a** adds a new row (blank cells take the column default), **d** marks the
   selected row for deletion (press it again to restore the row), and **u**
   discards a row's changes. Changed cells are yellow, new rows green, and
   deleted rows red and struck through.
 - **W** commits everything in one transaction (write mode, **F8**, must be
-  on). If a row changed since you loaded it, or any statement would affect
-  anything other than exactly one row, the whole commit is rolled back and
-  your changes stay staged.
+  on). Inside a transaction you opened, it applies the changes under a
+  savepoint and commits nothing. If a row changed since you loaded it, or any
+  statement would affect anything other than exactly one row, the whole batch
+  is rolled back and your changes stay staged. Running something else first
+  asks whether to discard them.
 
 ### Searching a table on the server
 
@@ -250,8 +271,8 @@ other database — the **target** — match the one you are connected to.
   that use a dropped or retyped column are dropped and recreated around it.
 - **Enter** shows the whole script, **y** copies it, **s** saves it as a
   `.sql` file, **o** opens it in the editor, and **r** runs it on the target
-  in one transaction after a confirmation — if any statement fails, nothing
-  changes. A read-only target refuses to run until **F8** allows writes.
+  in one transaction after a confirmation (**y** runs, **Enter** cancels) — if
+  any statement fails, nothing changes. A read-only target refuses to run until **F8** allows writes.
 - SQLite can only add and drop columns in place; other SQLite table changes
   show as *manual* notes in the script.
 

@@ -41,6 +41,7 @@ ignored = ["rust-i18n"]
 
 # Tests never read or write the real ~/.config/vix (crates/vix-fileops user_dirs).
 [dev-dependencies]
+proptest = { workspace = true }
 vix-fileops = { workspace = true, features = ["isolated-user-dirs"] }
 
 [lints]

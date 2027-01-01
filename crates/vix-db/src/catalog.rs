@@ -19,15 +19,16 @@
 //!   `PostgreSQL` and `MySQL` (`information_schema`) disagree about where
 //!   metadata lives. Result *shapes* are identical across engines (documented
 //!   per function) so callers never branch on the engine.
-//! - **Quoting.** Names interpolated into SQL are escaped with
-//!   [`quote_ident`], [`quote_literal`] or the private `quote_str`; the detail
-//!   builders embed names inside single-quoted literals (see the caveat on
-//!   [`detail_sql`]).
+//! - **Quoting.** Names and values go into SQL through [`quote_ident`] (an
+//!   identifier) or [`quote_value`] and the crate's literal writer (a string),
+//!   each quoted for its engine. [`quote_literal`] knows no engine and is not
+//!   used for SQL that runs.
 //! - **SQLite has one schema** (`main`); its tree has a single schema row.
 //!
 //! Owning spec: `crates/vix-db/spec/index.md` ("Database Browser").
 
 use super::connect::Kind;
+use super::literal;
 
 /// `a - b`, or the declared `fallback` when it would go below zero. The
 /// fallback is a parameter so each call names the declaration it comes from;
@@ -410,22 +411,6 @@ impl Tree {
     }
 }
 
-/// Escape a name for embedding in a single-quoted SQL string literal
-/// (doubles each `'`). Does not add the surrounding quotes.
-fn quote_str(name: &str) -> String {
-    name.replace('\'', "''")
-}
-
-/// Escape a name for embedding in a single-quoted SQL string literal for
-/// `kind`: `MySQL` also interprets `\` as an escape inside single-quoted
-/// strings under default `sql_mode`, so backslashes are doubled there too.
-fn quote_str_for(kind: Kind, name: &str) -> String {
-    match kind {
-        Kind::Mysql => name.replace('\\', "\\\\").replace('\'', "''"),
-        Kind::Sqlite | Kind::Postgres => quote_str(name),
-    }
-}
-
 /// Whether `s` is a plain integer or decimal number (optionally signed) — the
 /// only shape safe to emit as a bare SQL literal. Deliberately excludes the
 /// forms `f64::parse` also accepts (`inf`, `nan`, `1e3`, `0x…`), which some
@@ -448,10 +433,12 @@ fn is_plain_number(s: &str) -> bool {
 }
 
 /// A `value` as a SQL literal: bare when it is a plain integer/decimal number,
-/// otherwise a single-quoted, escaped string. Used by foreign-key follow to
-/// build a `WHERE col = <value>` clause safely. Any SQL metacharacter forces the
-/// quoted branch, so this is not an injection surface; the number check is kept
-/// strict to avoid `inf`/`nan`/exponent value confusion.
+/// otherwise a single-quoted string with `'` doubled.
+///
+/// **Not for SQL that runs.** It does not know the engine: a backslash ends
+/// the literal early on `MySQL`, and a bare number makes a text value compare
+/// as a number. The workbench builds its statements with [`quote_value`];
+/// this stays for callers of the published API.
 ///
 /// # Examples
 ///
@@ -467,25 +454,27 @@ pub fn quote_literal(value: &str) -> String {
     if is_plain_number(trimmed) {
         trimmed.to_string()
     } else {
-        format!("'{}'", quote_str(value))
+        format!("'{}'", value.replace('\'', "''"))
     }
 }
 
 /// A `value` as a literal for `kind`, for the SQL the workbench builds itself
-/// (staged row changes, T777; server-side row search, T778).
+/// (staged row changes, row search, followed keys, parameters and imports).
+/// The engine reads back exactly `value`, whatever its server settings, so no
+/// value can end its literal.
 ///
-/// Unlike [`quote_literal`], it knows the engine:
-///
-/// - **`PostgreSQL`** always single-quotes. A quoted literal has no type of
-///   its own there and takes the column's, so `id = '42'` and `name = '42'`
-///   both work, where a bare `42` against a text column is an error.
-/// - **`MySQL`** always single-quotes too, and doubles backslashes as well as
-///   quotes, because a backslash escapes in its default `sql_mode`. Under
-///   `NO_BACKSLASH_ESCAPES` a backslash is stored twice, but the literal still
-///   closes where it should, so the value can never break out of it.
-/// - **`SQLite`** keeps a plain number bare (as [`quote_literal`] does), since
-///   a column declared without a type compares the integer `42` and the text
-///   `'42'` as different values.
+/// - **`PostgreSQL`** always quotes. A quoted literal has no type of its own
+///   there and takes the column's, so `id = '42'` and `name = '42'` both work,
+///   where a bare `42` against a text column is an error. A value holding a
+///   backslash is written `E'…'`, which reads the same with
+///   `standard_conforming_strings` on or off.
+/// - **`MySQL`** always quotes, and writes a value holding a backslash as
+///   `utf8mb4` hex bytes, which reads the same with or without
+///   `NO_BACKSLASH_ESCAPES`.
+/// - **`SQLite`** leaves a number bare only when it is printed back as written
+///   (`42`, not `007`): a column declared without a type compares the integer
+///   `42` and the text `'42'` as different values, and a text column turns a
+///   bare `42` into the same text.
 ///
 /// # Examples
 ///
@@ -493,15 +482,26 @@ pub fn quote_literal(value: &str) -> String {
 /// use vix_db::{catalog::quote_value, connect::Kind};
 /// assert_eq!(quote_value(Kind::Postgres, "42"), "'42'");
 /// assert_eq!(quote_value(Kind::Sqlite, "42"), "42");
-/// assert_eq!(quote_value(Kind::Mysql, r"a\'b"), r"'a\\''b'");
+/// assert_eq!(quote_value(Kind::Sqlite, "007"), "'007'");
+/// assert_eq!(quote_value(Kind::Postgres, r"a\'b"), r"E'a\\''b'");
+/// assert_eq!(quote_value(Kind::Mysql, r"a\b"), "_utf8mb4 X'615c62'");
 /// ```
 #[must_use]
 pub fn quote_value(kind: Kind, value: &str) -> String {
     match kind {
-        Kind::Sqlite => quote_literal(value),
-        Kind::Postgres => format!("'{}'", quote_str(value)),
-        Kind::Mysql => format!("'{}'", quote_str(&value.replace('\\', "\\\\"))),
+        Kind::Sqlite if literal::exact_number(value) => value.to_string(),
+        Kind::Sqlite | Kind::Postgres | Kind::Mysql => literal::text(kind, value),
     }
+}
+
+/// The `PostgreSQL` literal naming `schema`.`table`, as `regclass` reads it.
+fn pg_name(schema: &str, table: &str) -> String {
+    let name = format!(
+        "{}.{}",
+        quote_ident(Kind::Postgres, schema),
+        quote_ident(Kind::Postgres, table)
+    );
+    literal::text(Kind::Postgres, &name)
 }
 
 /// The quoted name of `schema`.`table` for `kind`, as a statement's target.
@@ -782,20 +782,21 @@ pub fn relationships_sql(kind: Kind) -> &'static str {
 /// ⇒ the table is not editable).
 #[must_use]
 pub fn primary_key_sql(kind: Kind, schema: &str, table: &str) -> String {
-    let (s, t) = (quote_str_for(kind, schema), quote_str_for(kind, table));
+    let t = literal::text(kind, table);
     match kind {
         Kind::Sqlite => {
-            format!("SELECT name FROM pragma_table_info('{t}') WHERE pk > 0 ORDER BY pk;")
+            format!("SELECT name FROM pragma_table_info({t}) WHERE pk > 0 ORDER BY pk;")
         }
         Kind::Postgres => format!(
             "SELECT a.attname FROM pg_index i \
              JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY(i.indkey) \
-             WHERE i.indrelid = '\"{s}\".\"{t}\"'::regclass AND i.indisprimary \
-             ORDER BY array_position(i.indkey, a.attnum);"
+             WHERE i.indrelid = {}::regclass AND i.indisprimary \
+             ORDER BY array_position(i.indkey, a.attnum);",
+            pg_name(schema, table)
         ),
         Kind::Mysql => format!(
             "SELECT column_name FROM information_schema.key_column_usage \
-             WHERE table_schema = DATABASE() AND table_name = '{t}' \
+             WHERE table_schema = DATABASE() AND table_name = {t} \
              AND constraint_name = 'PRIMARY' ORDER BY ordinal_position;"
         ),
     }
@@ -808,68 +809,67 @@ pub fn primary_key_sql(kind: Kind, schema: &str, table: &str) -> String {
 /// `information_schema` (columns and types; constraints are not reproduced).
 #[must_use]
 pub fn ddl_sql(kind: Kind, schema: &str, table: &str) -> String {
-    let (s, t) = (quote_str(schema), quote_str(table));
+    let (s, t) = (literal::text(kind, schema), literal::text(kind, table));
     match kind {
         Kind::Sqlite => {
-            format!("SELECT sql FROM sqlite_master WHERE type IN ('table', 'view') AND name='{t}';")
+            format!("SELECT sql FROM sqlite_master WHERE type IN ('table', 'view') AND name={t};")
         }
         Kind::Mysql => format!("SHOW CREATE TABLE {};", quote_ident(kind, table)),
         Kind::Postgres => format!(
-            "SELECT 'CREATE TABLE ' || quote_ident('{t}') || ' (' || \
+            "SELECT 'CREATE TABLE ' || quote_ident({t}) || ' (' || \
              string_agg(quote_ident(column_name) || ' ' || data_type, ', ' ORDER BY ordinal_position) \
              || ');' FROM information_schema.columns \
-             WHERE table_schema='{s}' AND table_name='{t}';"
+             WHERE table_schema={s} AND table_name={t};"
         ),
     }
 }
 
 /// The query for one table-detail report on `schema`.`table`.
 ///
-/// Names are escaped for a single-quoted literal (`'` doubled) only. Table
-/// names containing a double quote can still produce a malformed query in the
-/// builders that wrap the name in `"…"` (`SQLite` stats, `PostgreSQL` size
-/// lookups); the tree only offers names the catalog itself returned.
+/// Names are quoted for the engine, as a literal where one is compared and as
+/// an identifier where the table itself is read, so a name holding quotes or
+/// backslashes stays a name.
 #[must_use]
 pub fn detail_sql(kind: Kind, detail: Detail, schema: &str, table: &str) -> String {
-    let (s, t) = (quote_str_for(kind, schema), quote_str_for(kind, table));
+    let (s, t) = (literal::text(kind, schema), literal::text(kind, table));
     match kind {
-        Kind::Sqlite => sqlite_detail_sql(detail, &t),
-        Kind::Postgres => postgres_detail_sql(detail, &s, &t),
+        Kind::Sqlite => sqlite_detail_sql(detail, &t, &quote_ident(kind, table)),
+        Kind::Postgres => postgres_detail_sql(detail, &s, &t, &pg_name(schema, table)),
         Kind::Mysql => mysql_detail_sql(detail, &t),
     }
 }
 
 /// `SQLite` detail queries (PRAGMA table-valued output is TSV-friendly).
-fn sqlite_detail_sql(detail: Detail, t: &str) -> String {
+fn sqlite_detail_sql(detail: Detail, t: &str, ident: &str) -> String {
     match detail {
-        Detail::Columns => format!("PRAGMA table_info('{t}');"),
-        Detail::Indexes => format!("PRAGMA index_list('{t}');"),
-        Detail::ForeignKeys => format!("PRAGMA foreign_key_list('{t}');"),
+        Detail::Columns => format!("PRAGMA table_info({t});"),
+        Detail::Indexes => format!("PRAGMA index_list({t});"),
+        Detail::ForeignKeys => format!("PRAGMA foreign_key_list({t});"),
         Detail::Triggers => format!(
-            "SELECT name, sql FROM sqlite_master WHERE type='trigger' AND tbl_name='{t}' ORDER BY name;"
+            "SELECT name, sql FROM sqlite_master WHERE type='trigger' AND tbl_name={t} ORDER BY name;"
         ),
         Detail::Constraints => {
-            format!("SELECT name, sql FROM sqlite_master WHERE name='{t}';")
+            format!("SELECT name, sql FROM sqlite_master WHERE name={t};")
         }
         Detail::Stats => format!(
-            "SELECT (SELECT count(*) FROM \"{t}\") AS row_count, \
-             (SELECT count(*) FROM pragma_table_info('{t}')) AS columns, \
-             (SELECT count(*) FROM pragma_index_list('{t}')) AS indexes;"
+            "SELECT (SELECT count(*) FROM {ident}) AS row_count, \
+             (SELECT count(*) FROM pragma_table_info({t})) AS columns, \
+             (SELECT count(*) FROM pragma_index_list({t})) AS indexes;"
         ),
     }
 }
 
 /// `PostgreSQL` detail queries over `information_schema` / `pg_indexes`.
-fn postgres_detail_sql(detail: Detail, s: &str, t: &str) -> String {
+fn postgres_detail_sql(detail: Detail, s: &str, t: &str, name: &str) -> String {
     match detail {
         Detail::Columns => format!(
             "SELECT column_name, data_type, is_nullable, column_default \
              FROM information_schema.columns \
-             WHERE table_schema='{s}' AND table_name='{t}' ORDER BY ordinal_position;"
+             WHERE table_schema={s} AND table_name={t} ORDER BY ordinal_position;"
         ),
         Detail::Indexes => format!(
             "SELECT indexname, indexdef FROM pg_indexes \
-             WHERE schemaname='{s}' AND tablename='{t}' ORDER BY indexname;"
+             WHERE schemaname={s} AND tablename={t} ORDER BY indexname;"
         ),
         Detail::ForeignKeys => format!(
             "SELECT tc.constraint_name, kcu.column_name, \
@@ -879,23 +879,23 @@ fn postgres_detail_sql(detail: Detail, s: &str, t: &str) -> String {
              ON tc.constraint_name = kcu.constraint_name AND tc.table_schema = kcu.table_schema \
              JOIN information_schema.constraint_column_usage ccu \
              ON tc.constraint_name = ccu.constraint_name AND tc.table_schema = ccu.table_schema \
-             WHERE tc.constraint_type='FOREIGN KEY' AND tc.table_schema='{s}' AND tc.table_name='{t}' \
+             WHERE tc.constraint_type='FOREIGN KEY' AND tc.table_schema={s} AND tc.table_name={t} \
              ORDER BY tc.constraint_name;"
         ),
         Detail::Triggers => format!(
             "SELECT trigger_name, event_manipulation, action_timing \
              FROM information_schema.triggers \
-             WHERE event_object_schema='{s}' AND event_object_table='{t}' ORDER BY trigger_name;"
+             WHERE event_object_schema={s} AND event_object_table={t} ORDER BY trigger_name;"
         ),
         Detail::Constraints => format!(
             "SELECT constraint_name, constraint_type FROM information_schema.table_constraints \
-             WHERE table_schema='{s}' AND table_name='{t}' ORDER BY constraint_name;"
+             WHERE table_schema={s} AND table_name={t} ORDER BY constraint_name;"
         ),
         Detail::Stats => format!(
             "SELECT reltuples::bigint AS est_rows, \
-             pg_size_pretty(pg_total_relation_size('\"{s}\".\"{t}\"')) AS total_size, \
-             pg_size_pretty(pg_relation_size('\"{s}\".\"{t}\"')) AS table_size \
-             FROM pg_class WHERE oid = '\"{s}\".\"{t}\"'::regclass;"
+             pg_size_pretty(pg_total_relation_size({name})) AS total_size, \
+             pg_size_pretty(pg_relation_size({name})) AS table_size \
+             FROM pg_class WHERE oid = {name}::regclass;"
         ),
     }
 }
@@ -906,31 +906,31 @@ fn mysql_detail_sql(detail: Detail, t: &str) -> String {
         Detail::Columns => format!(
             "SELECT column_name, column_type, is_nullable, column_default \
              FROM information_schema.columns \
-             WHERE table_schema = DATABASE() AND table_name='{t}' ORDER BY ordinal_position;"
+             WHERE table_schema = DATABASE() AND table_name={t} ORDER BY ordinal_position;"
         ),
         Detail::Indexes => format!(
             "SELECT index_name, column_name, non_unique FROM information_schema.statistics \
-             WHERE table_schema = DATABASE() AND table_name='{t}' ORDER BY index_name, seq_in_index;"
+             WHERE table_schema = DATABASE() AND table_name={t} ORDER BY index_name, seq_in_index;"
         ),
         Detail::ForeignKeys => format!(
             "SELECT constraint_name, column_name, referenced_table_name, referenced_column_name \
              FROM information_schema.key_column_usage \
-             WHERE table_schema = DATABASE() AND table_name='{t}' \
+             WHERE table_schema = DATABASE() AND table_name={t} \
              AND referenced_table_name IS NOT NULL ORDER BY constraint_name;"
         ),
         Detail::Triggers => format!(
             "SELECT trigger_name, event_manipulation, action_timing \
              FROM information_schema.triggers \
-             WHERE event_object_schema = DATABASE() AND event_object_table='{t}' ORDER BY trigger_name;"
+             WHERE event_object_schema = DATABASE() AND event_object_table={t} ORDER BY trigger_name;"
         ),
         Detail::Constraints => format!(
             "SELECT constraint_name, constraint_type FROM information_schema.table_constraints \
-             WHERE table_schema = DATABASE() AND table_name='{t}' ORDER BY constraint_name;"
+             WHERE table_schema = DATABASE() AND table_name={t} ORDER BY constraint_name;"
         ),
         Detail::Stats => format!(
             "SELECT table_rows AS est_rows, data_length, index_length \
              FROM information_schema.tables \
-             WHERE table_schema = DATABASE() AND table_name='{t}';"
+             WHERE table_schema = DATABASE() AND table_name={t};"
         ),
     }
 }

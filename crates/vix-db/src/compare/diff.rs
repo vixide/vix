@@ -513,11 +513,11 @@ fn enum_values(sql: &Sql, s: &EnumType, t: &EnumType, c: &mut Change) {
         c.destructive = true;
         c.push(
             Phase::AlterType,
-            format!(
+            crate::literal::one_line(&format!(
                 "-- {} values were removed or reordered; recreate the type by hand: {}",
                 sql.qual(&s.name),
                 c.source
-            ),
+            )),
         );
         return;
     }
@@ -725,10 +725,10 @@ fn alter_table(sql: &Sql, s: &Table, t: &Table, out: &mut Vec<Change>) {
 
 /// A manual note for a `SQLite` table change that needs a table rebuild.
 fn sqlite_rebuild_note(sql: &Sql, table: &str, what: &str) -> String {
-    format!(
+    crate::literal::one_line(&format!(
         "-- SQLite cannot alter {what} of {} in place; rebuild the table by hand",
         sql.q(table)
-    )
+    ))
 }
 
 /// The change for one column, if it differs.

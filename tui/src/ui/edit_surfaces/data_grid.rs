@@ -3,7 +3,7 @@
 //! whole row count.
 
 use ratatui::prelude::*;
-use vix_data_grid::{Highlight, Look, SelectionCount};
+use vix_data_grid::{Highlight, Look, SelectionCount, Summary};
 
 use crate::app::App;
 use crate::geo::Geo;
@@ -31,9 +31,33 @@ fn selection_note(count: SelectionCount) -> String {
     }
 }
 
+/// A status line: the position and selection count, the selection summary
+/// (T1180) and `info`. What is being typed (`typing`) comes before the
+/// summary and a key hint after it, so a narrow line cuts what matters less.
+fn status_line(
+    pos: String,
+    summary: Option<&Summary>,
+    info: String,
+    typing: bool,
+) -> Line<'static> {
+    let summary = summary.map_or_else(String::new, |s| format!("{}  ", s.text()));
+    let rest = if typing {
+        [format!("{info}  "), summary]
+    } else {
+        [summary, info]
+    };
+    let mut spans = vec![Span::styled(pos, theme::dim())];
+    spans.extend(rest.map(|text| Span::styled(text, theme::dim())));
+    Line::from(spans)
+}
+
 /// The table editor's status line: position, how many rows are selected,
-/// then the filter being typed, the edit notice, or the key hint.
-pub(in crate::ui) fn table_status_line(grid: &crate::edit_table::Grid) -> Line<'static> {
+/// their summary, then the filter being typed, the edit notice, or the key
+/// hint.
+pub(in crate::ui) fn table_status_line(
+    grid: &crate::edit_table::Grid,
+    summary: Option<&Summary>,
+) -> Line<'static> {
     let info = if grid.is_finding() {
         format!("/{}", grid.find_buffer())
     } else if grid.is_editing() {
@@ -49,16 +73,15 @@ pub(in crate::ui) fn table_status_line(grid: &crate::edit_table::Grid) -> Line<'
         grid.col_count(),
         selection_note(grid.selection_count()),
     );
-    Line::from(vec![
-        Span::styled(pos, theme::dim()),
-        Span::styled(info, theme::dim()),
-    ])
+    status_line(pos, summary, info, grid.is_finding() || grid.is_editing())
 }
 
 /// Column View's status line: field position, how many rows are selected,
-/// then the filter being typed, an edit notice, or the key hint.
+/// their summary, then the filter being typed, an edit notice, or the key
+/// hint.
 pub(in crate::ui) fn column_view_status_line(
     view: &crate::column_view::ColumnView,
+    summary: Option<&Summary>,
 ) -> Line<'static> {
     let info = if view.is_filtering() {
         format!("/{}", view.filter())
@@ -81,10 +104,8 @@ pub(in crate::ui) fn column_view_status_line(
         view.col_count(),
         selection_note(view.selection_count()),
     );
-    Line::from(vec![
-        Span::styled(pos, theme::dim()),
-        Span::styled(info, theme::dim()),
-    ])
+    let typing = view.is_filtering() || view.is_editing() || view.is_editing_allowed();
+    status_line(pos, summary, info, typing)
 }
 
 /// Draw a grid of `rows` data rows into `area` (its header on the first
@@ -118,6 +139,9 @@ pub(in crate::ui) fn draw_grid(
         draw_scrollbar(frame, bar, first, rows.minus(body));
     }
 }
+
+#[cfg(test)]
+mod summary_tests;
 
 /// Render-test helpers shared by the three grids' tests (T1028).
 /// Export Selected Rows' path prompt or overwrite question (T1052), drawn

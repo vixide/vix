@@ -20,21 +20,23 @@
 //! # Safety gates, in order
 //!
 //! 1. `:name` parameters are prompted for (`View::Params`) and substituted.
-//! 2. A write/DDL statement (see [`editor::is_write_statement`]) is refused
-//!    outright on a read-only session.
-//! 3. Otherwise it needs a `View::Confirm` approval -- except inside an
-//!    explicit transaction, where `ROLLBACK` can undo it. Two exceptions to
-//!    the exception (T781, [`editor::needs_confirmation`]): `DROP` and
-//!    `TRUNCATE` always ask, and on a `production` connection every write
-//!    asks, staged cell edits and CSV imports included.
+//! 2. Anything not provably a read, transaction control or a safe setting
+//!    for the engine (`guard.rs`, T1160) is refused on a read-only session.
+//! 3. Otherwise it needs a `View::Confirm` approval (`confirm.rs`) -- except
+//!    inside an explicit transaction, where `ROLLBACK` can undo it. The
+//!    exceptions to the exception (T781, T1170,
+//!    [`editor::needs_confirmation`]): `DROP`, `TRUNCATE` and an `UPDATE` or
+//!    `DELETE` without `WHERE` always ask, and on a `production` connection
+//!    every write asks, staged cell edits and CSV imports included.
 //!
 //! Owning specs: `crates/vix-db/spec/index.md` and `spec/session.md`.
 
 use vix_input::{KeyCode, KeyEvent};
 
+use super::hold::Held;
 use super::{
-    Browser, Outcome, Pane, ParamPrompt, TxState, View, catalog, connect, editor, params, session,
-    store,
+    Browser, Outcome, Pane, ParamPrompt, TxState, View, ai_features::explain_executes, catalog,
+    connect, editor, params, session, store, tx,
 };
 
 /// An execution awaiting write/DDL confirmation. Stored in
@@ -231,42 +233,35 @@ impl Browser {
         result
     }
 
-    /// Keys on the write/DDL confirmation: Enter or `y` runs the pending
-    /// execution; Esc, `n` or `q` discards it.
-    pub(super) fn key_confirm(&mut self, key: KeyEvent) -> Outcome {
-        match key.code {
-            KeyCode::Enter | KeyCode::Char('y') => {
-                self.view = View::Workbench;
-                match self.pending_run.take() {
-                    Some(PendingRun::One(sql)) => self.run_statement(&sql),
-                    Some(PendingRun::All(stmts)) => self.run_all(&stmts),
-                    Some(PendingRun::Explain(sql, kind)) => {
-                        self.start_query(sql, QueryKind::Explain(kind));
-                    }
-                    Some(PendingRun::Commit {
-                        statements,
-                        schema,
-                        table,
-                        kind,
-                    }) => self.finish_commit(&statements, &schema, &table, kind),
-                    Some(PendingRun::Import {
-                        statements,
-                        table,
-                        rows,
-                    }) => self.run_import(&statements, &table, rows),
-                    None => {}
-                }
+    /// Run the execution the user confirmed (see `confirm.rs`).
+    pub(super) fn run_pending(&mut self) {
+        match self.pending_run.take() {
+            Some(PendingRun::One(sql)) => self.run_statement(&sql),
+            Some(PendingRun::All(stmts)) => self.run_all(&stmts),
+            Some(PendingRun::Explain(sql, kind)) => {
+                self.start_query(sql, QueryKind::Explain(kind));
             }
-            KeyCode::Esc | KeyCode::Char('n' | 'q') => {
-                self.pending_run = None;
-                // Cancelling a confirmed (possibly parameterized) write discards
-                // any staged history template so it can't attach to a later query.
-                self.history_override = None;
-                self.view = View::Workbench;
-            }
-            _ => {}
+            Some(PendingRun::Commit {
+                statements,
+                schema,
+                table,
+                kind,
+            }) => self.finish_commit(&statements, &schema, &table, kind),
+            Some(PendingRun::Import {
+                statements,
+                table,
+                rows,
+            }) => self.run_import(&statements, &table, rows),
+            None => {}
         }
-        Outcome::Consumed
+    }
+
+    /// The connection's engine, which decides how a statement is read and its
+    /// values written (`PostgreSQL` while there is none, and nothing runs).
+    pub(super) fn engine(&self) -> connect::Kind {
+        self.conn
+            .as_ref()
+            .map_or(connect::Kind::Postgres, |c| c.kind)
     }
 
     /// Keys on the bind-parameter prompt: each `Enter` records the value for the
@@ -287,7 +282,7 @@ impl Browser {
                 if prompt.values.len() >= prompt.names.len() {
                     let pairs: Vec<(String, String)> =
                         prompt.names.into_iter().zip(prompt.values).collect();
-                    let sql = params::substitute(&prompt.sql, &pairs);
+                    let sql = params::substitute_for(self.engine(), &prompt.sql, &pairs);
                     // Record the placeholder template — never the substituted
                     // secret values — in the persisted history.
                     self.history_override = Some(prompt.sql);
@@ -332,7 +327,10 @@ impl Browser {
             self.message = Some(t!("msg.db_no_statement").to_string());
             return;
         };
-        let names = params::names(&stmt);
+        if self.hold_for_staged(Held::Execute) {
+            return;
+        }
+        let names = params::names_for(self.engine(), &stmt);
         if names.is_empty() {
             self.execute_sql(stmt);
         } else {
@@ -348,10 +346,11 @@ impl Browser {
     /// Execute one fully-formed statement, gating writes as [`Self::execute`]
     /// does. Shared by the plain path and the bind-parameter path. Inside an
     /// explicit transaction the confirmation is skipped — the change is
-    /// provisional and `ROLLBACK` can undo it — unless the statement drops or
-    /// truncates, or the connection is `production` (T781).
+    /// provisional and `ROLLBACK` can undo it — unless the statement drops,
+    /// truncates or changes every row, or the connection is `production`
+    /// (T781, T1170).
     fn execute_sql(&mut self, stmt: String) {
-        if editor::is_write_statement(&stmt) {
+        if self.writes(&stmt) {
             if !self.write_enabled {
                 self.message = Some(t!("msg.db_read_only").to_string());
                 // This attempt never reaches `start_query`, so drop any staged
@@ -359,13 +358,8 @@ impl Browser {
                 self.history_override = None;
                 return;
             }
-            if editor::needs_confirmation(
-                &stmt,
-                self.active_environment(),
-                self.tx != TxState::None,
-            ) {
-                self.pending_run = Some(PendingRun::One(stmt));
-                self.view = View::Confirm;
+            if self.asks(&stmt) {
+                self.ask(PendingRun::One(stmt));
                 return;
             }
         }
@@ -406,13 +400,15 @@ impl Browser {
             self.message = Some(t!("msg.db_no_statement").to_string());
             return;
         }
-        if stmts.iter().any(|s| editor::is_write_statement(s)) {
+        if self.hold_for_staged(Held::ExecuteAll) {
+            return;
+        }
+        if stmts.iter().any(|s| self.writes(s)) {
             if !self.write_enabled {
                 self.message = Some(t!("msg.db_read_only").to_string());
                 return;
             }
-            self.pending_run = Some(PendingRun::All(stmts));
-            self.view = View::Confirm;
+            self.ask(PendingRun::All(stmts));
         } else {
             self.run_all(&stmts);
         }
@@ -422,24 +418,26 @@ impl Browser {
     /// with the plan-doctor full-scan insight; on `PostgreSQL` the plan comes
     /// back structured and is shown as a tree (T776, see [`crate::plan`]).
     /// `EXPLAIN ANALYZE` really executes the statement, so a write inside
-    /// still needs write mode and confirmation.
+    /// still needs write mode and confirmation (`explain_executes`).
     pub fn explain(&mut self, analyze: bool) {
         let Some(kind) = self.conn.as_ref().map(|c| c.kind) else {
             self.message = Some(t!("msg.db_not_connected").to_string());
             return;
         };
+        if self.hold_for_staged(Held::Explain(analyze)) {
+            return;
+        }
         let Some(stmt) = self.query.statement_at_cursor() else {
             self.message = Some(t!("msg.db_no_statement").to_string());
             return;
         };
         let wrapped = catalog::explain_tree_sql(kind, &stmt, analyze);
-        if analyze && editor::is_write_statement(&stmt) {
+        if explain_executes(&stmt, kind, analyze) && self.writes(&stmt) {
             if !self.write_enabled {
                 self.message = Some(t!("msg.db_read_only").to_string());
                 return;
             }
-            self.pending_run = Some(PendingRun::Explain(wrapped, kind));
-            self.view = View::Confirm;
+            self.ask(PendingRun::Explain(wrapped, kind));
             return;
         }
         self.start_query(wrapped, QueryKind::Explain(kind));
@@ -453,17 +451,37 @@ impl Browser {
     }
 
     /// Send `sql` to the worker without blocking and remember how to apply its
-    /// reply; [`Self::poll_query`] finishes it. The workbench is "busy" until
+    /// reply; [`Self::poll_query`] finishes it. What an `EXPLAIN ANALYZE` here
+    /// executes is rolled back afterwards (T1173). The workbench is "busy" until
     /// then (only `Ctrl+C` responds).
     fn start_query(&mut self, sql: String, kind: QueryKind) {
         // Consume any staged history template up front so it applies to exactly
         // this query and can never leak onto a later one, even if we bail below.
         let history_sql = self.history_override.take().unwrap_or_else(|| sql.clone());
-        let Some(session) = self.session.as_ref() else {
+        // One statement at a time (the menu can ask for another meanwhile).
+        if self.query_running() {
+            self.message = Some(t!("msg.db_running").to_string());
+            return;
+        }
+        if self.session.is_none() {
             self.message = Some(t!("msg.db_not_connected").to_string());
             return;
+        }
+        // An `EXPLAIN ANALYZE`, typed or asked for, needs its transaction
+        // before it is sent.
+        let engine = match kind {
+            QueryKind::Explain(engine) => engine,
+            QueryKind::Run => self.engine(),
         };
-        if let Err(e) = session.send(&sql) {
+        if !self.guard_explain(&sql, engine) {
+            return;
+        }
+        let sent = match self.session.as_ref() {
+            Some(session) => session.send(&sql),
+            None => Err(session::SessionError::NotConnected),
+        };
+        if let Err(e) = sent {
+            self.roll_back_explain();
             self.message = Some(e.to_string());
             return;
         }
@@ -539,8 +557,8 @@ impl Browser {
     /// short-lived second connection ([`session::CancelHandle`]), sent from
     /// a background thread. The session stays: the statement comes back as
     /// an error through [`Self::poll_query`], temporary tables and session
-    /// settings survive, and an open transaction is left aborted (the `TX!`
-    /// badge) for the user to roll back.
+    /// settings survive; on `PostgreSQL` an open transaction is left aborted
+    /// (the `TX!` badge) for the user to roll back.
     ///
     /// Fallback: when there is no server cancel (`SQLite`, or the backend id
     /// was not read at connect), when the server cancel fails, or when
@@ -600,7 +618,7 @@ impl Browser {
     /// condition that caused the hang; backgrounding it fixes that. The old
     /// worker's stuck read is abandoned by [`session::Session::restart`],
     /// which signals it to stop (T532) before connecting afresh.
-    fn cancel_by_reconnect(&mut self) {
+    pub(super) fn cancel_by_reconnect(&mut self) {
         if self.pending_query.take().is_none() {
             return;
         }
@@ -615,7 +633,10 @@ impl Browser {
             let _ = tx.send(result);
         });
         let lost_tx = self.tx != TxState::None;
-        self.tx = TxState::None;
+        // Dropping the connection rolls back whatever it had open, and the
+        // statement that would have replaced the grid never will.
+        self.reset_transaction();
+        self.set_uneditable();
         self.message = Some(t!("msg.db_cancelling").to_string());
         self.pending_reconnect = Some(PendingReconnect { rx, lost_tx });
     }
@@ -644,7 +665,20 @@ impl Browser {
         let lost_tx = pending.lost_tx;
         self.pending_reconnect = None;
         match result {
-            Ok(session) => {
+            Ok(mut session) => {
+                // The reconnect repeats the setup of the first connect; write
+                // mode may have been toggled since (F8), so set the server
+                // guard to match it, or give up.
+                if let Some(sql) = self
+                    .conn
+                    .as_ref()
+                    .and_then(|c| connect::read_only_sql(c.kind, !self.write_enabled))
+                    && let Err(e) = session.run(&sql)
+                {
+                    self.message = Some(e.to_string());
+                    self.disconnect();
+                    return;
+                }
                 self.session = Some(session);
                 self.message = Some(if lost_tx {
                     t!("msg.db_cancelled_tx_lost").to_string()
@@ -675,6 +709,8 @@ impl Browser {
         });
         self.focus = Pane::Results;
         self.set_uneditable();
+        let guarded = self.explain_guard.is_some();
+        let rollback_note = self.roll_back_explain();
         match pending.kind {
             QueryKind::Run => {
                 // Persist the template (never the substituted secret) to the
@@ -683,7 +719,10 @@ impl Browser {
                 self.history.push(&pending.history_sql);
                 self.dirty.history = true;
                 self.last_error = None;
-                self.note_tx(&pending.sql, true);
+                // What was rolled back left the transaction as it was.
+                if !guarded {
+                    self.note_tx(&pending.sql, true);
+                }
                 self.message = Some(if truncated {
                     t!(
                         "msg.db_rows_truncated",
@@ -711,6 +750,10 @@ impl Browser {
                     t!("msg.db_rows", count = rows).to_string()
                 });
             }
+        }
+        if let (Some(note), Some(message)) = (rollback_note, self.message.as_mut()) {
+            message.push_str(" · ");
+            message.push_str(&note);
         }
     }
 
@@ -768,7 +811,14 @@ impl Browser {
             ok: false,
             origin: store::Origin::User,
         });
-        self.note_tx(&pending.sql, false);
+        self.set_uneditable();
+        // A guarded `EXPLAIN ANALYZE` takes its failure back with it.
+        if self.explain_guard.is_some() {
+            self.roll_back_explain();
+        } else {
+            self.note_tx(&pending.sql, false);
+            self.tx_refused(&error.message);
+        }
         // A statement stopped by our own server-side cancel (T774) is not an
         // error to fix: say it was cancelled, and whether the transaction it
         // ran in now needs a rollback.
@@ -797,48 +847,65 @@ impl Browser {
         });
     }
 
-    /// Update the client-side transaction state from an executed statement:
-    /// `BEGIN`/`START` opens it, `COMMIT`/`ROLLBACK` closes it, and any failure
-    /// inside an open transaction marks it aborted.
-    ///
-    /// This only inspects the first word, so it is a client-side *mirror* of
-    /// the server's state: it can drift (e.g. `END`, or `COMMIT` inside a
-    /// multi-statement string), which is why it only gates convenience
-    /// behaviour (the badge, skipping a confirmation) and the read-only
-    /// guard never depends on it.
-    fn note_tx(&mut self, sql: &str, ok: bool) {
-        if !ok {
-            if self.tx == TxState::Open {
-                self.tx = TxState::Aborted;
-            }
-            return;
-        }
-        let word = sql
-            .split_whitespace()
-            .next()
-            .unwrap_or("")
-            .to_ascii_uppercase();
-        match word.as_str() {
-            "BEGIN" | "START" => self.tx = TxState::Open,
-            "COMMIT" | "ROLLBACK" => self.tx = TxState::None,
-            _ => {}
-        }
+    /// Update the client-side transaction state from an executed statement,
+    /// which succeeded or not ([`tx::after`], T1165).
+    pub(crate) fn note_tx(&mut self, sql: &str, ok: bool) {
+        let kind = self
+            .conn
+            .as_ref()
+            .map_or(connect::Kind::Postgres, |c| c.kind);
+        let before = tx::State {
+            tx: self.tx,
+            ..self.tx_doubt
+        };
+        let after = tx::after(before, sql, kind, ok);
+        self.tx = after.tx;
+        self.tx_doubt = after;
+    }
+
+    /// Take what the server's refusal says about the transaction.
+    pub(super) fn tx_refused(&mut self, error: &str) {
+        let before = tx::State {
+            tx: self.tx,
+            ..self.tx_doubt
+        };
+        let after = tx::refusal(before, error);
+        self.tx = after.tx;
+        self.tx_doubt = after;
     }
 
     /// Run a transaction-control statement, update the badge, and report it
     /// without disturbing the results grid.
-    fn run_tx(&mut self, sql: &str, msg: &str) {
+    pub(super) fn run_tx(&mut self, sql: &str, msg: &str) {
         if self.conn.is_none() {
             self.message = Some(t!("msg.db_not_connected").to_string());
             return;
         }
+        // The session is answering the running statement.
+        if self.query_running() {
+            self.message = Some(t!("msg.db_running").to_string());
+            return;
+        }
+        // PostgreSQL answers the `COMMIT` of a failed transaction by rolling
+        // it back.
+        let rolls_back = self.tx == TxState::Aborted
+            && self
+                .conn
+                .as_ref()
+                .is_some_and(|c| c.kind == connect::Kind::Postgres);
         match self.run_sql(sql) {
             Ok(_) => {
                 self.note_tx(sql, true);
+                let msg = if rolls_back {
+                    "msg.db_tx_rollback"
+                } else {
+                    msg
+                };
                 self.message = Some(t!(msg).to_string());
             }
             Err(e) => {
                 self.note_tx(sql, false);
+                self.tx_refused(&e.to_string());
                 self.message = Some(e.to_string());
             }
         }
@@ -851,7 +918,7 @@ impl Browser {
 
     /// Commit the open transaction.
     pub fn commit_tx(&mut self) {
-        if self.tx == TxState::None {
+        if self.tx == TxState::None && !self.tx_unknown() {
             self.message = Some(t!("msg.db_tx_none").to_string());
             return;
         }
@@ -860,7 +927,7 @@ impl Browser {
 
     /// Roll back the open (or aborted) transaction.
     pub fn rollback_tx(&mut self) {
-        if self.tx == TxState::None {
+        if self.tx == TxState::None && !self.tx_unknown() {
             self.message = Some(t!("msg.db_tx_none").to_string());
             return;
         }
@@ -869,43 +936,84 @@ impl Browser {
 
     /// Run `stmts` in order on the live session, stopping at the first error;
     /// the grid shows the last statement's output. On failure the status line
-    /// reads `n/total: error` and later statements are not run.
+    /// reads `n/total: error` and later statements are not run. What an
+    /// `EXPLAIN ANALYZE` among them executes is rolled back (T1173).
     fn run_all(&mut self, stmts: &[String]) {
         let mut last = (Vec::new(), Vec::new());
+        let mut rolled_back = None;
+        let kind = self.engine();
         for (i, stmt) in stmts.iter().enumerate() {
-            match self.run_sql(stmt) {
+            let number = add_or(i, 1, usize::MAX);
+            if !self.guard_explain(stmt, kind) {
+                let why = self.message.take().unwrap_or_default();
+                self.set_uneditable();
+                self.message = Some(format!("{number}/{}: {why}", stmts.len()));
+                return;
+            }
+            let guarded = self.explain_guard.is_some();
+            let result = self.run_sql(stmt);
+            let note = self.roll_back_explain();
+            match result {
                 Ok(table) => {
                     self.history.push(stmt);
                     self.dirty.history = true;
-                    self.note_tx(stmt, true);
+                    // What was rolled back left the transaction as it was.
+                    if !guarded {
+                        self.note_tx(stmt, true);
+                    }
                     last = table;
                 }
                 Err(e) => {
                     self.last_error = Some((stmt.clone(), e.to_string()));
-                    self.note_tx(stmt, false);
-                    self.message =
-                        Some(format!("{}/{}: {e}", add_or(i, 1, usize::MAX), stmts.len()));
+                    if !guarded {
+                        self.note_tx(stmt, false);
+                        self.tx_refused(&e.to_string());
+                    }
+                    self.set_uneditable();
+                    self.message = Some(format!("{number}/{}: {e}", stmts.len()));
                     return;
                 }
             }
+            // A rollback that failed ends the run, with its error.
+            if guarded && self.tx_unknown() {
+                self.set_uneditable();
+                self.message = Some(format!(
+                    "{number}/{}: {}",
+                    stmts.len(),
+                    note.unwrap_or_default()
+                ));
+                return;
+            }
+            rolled_back = note.or(rolled_back);
         }
         let (headers, rows) = last;
         self.set_results(headers, rows);
         self.grid_source = stmts.last().map(|s| (s.clone(), None));
         self.focus = Pane::Results;
         self.set_uneditable();
-        self.message = Some(t!("msg.db_ran_all", count = stmts.len()).to_string());
+        let mut message = t!("msg.db_ran_all", count = stmts.len()).to_string();
+        if let Some(note) = rolled_back {
+            message.push_str(" · ");
+            message.push_str(&note);
+        }
+        self.message = Some(message);
     }
 
     /// Toggle write mode for this session (the surus "enable write mode from
     /// the editor" gesture, F8). Where the engine has a session-level switch,
     /// the database's read-only flag is flipped to match; otherwise only the
-    /// client guard changes. Refuses with a message when disconnected.
+    /// client guard changes. Refuses with a message when disconnected, and on
+    /// `PostgreSQL` while a transaction is open or may be, where a
+    /// `ROLLBACK` would undo the server's setting.
     pub fn toggle_write_mode(&mut self) {
         let Some(kind) = self.conn.as_ref().map(|c| c.kind) else {
             self.message = Some(t!("msg.db_not_connected").to_string());
             return;
         };
+        if kind == connect::Kind::Postgres && (self.tx != TxState::None || self.tx_unknown()) {
+            self.message = Some(t!("msg.db_write_mode_tx").to_string());
+            return;
+        }
         let want_writable = !self.write_enabled;
         if let Some(sql) = connect::read_only_sql(kind, !want_writable)
             && let Err(e) = self.run_sql(&sql)
@@ -966,927 +1074,4 @@ impl Browser {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn connected() -> Browser {
-        let mut b = Browser::new(Vec::new());
-        b.session = Some(session::Session::connect("sqlite::memory:", &[]).expect("memory db"));
-        b
-    }
-
-    fn set_text(b: &mut Browser, text: &str) {
-        for c in text.chars() {
-            if c == '\n' {
-                b.query.newline();
-            } else {
-                b.query.insert_char(c);
-            }
-        }
-    }
-
-    /// Drive the async query and any cancel reconnect to completion.
-    fn drain(b: &mut Browser) {
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
-        while b.query_running() || b.reconnect_running() {
-            b.poll_query();
-            b.poll_reconnect();
-            assert!(std::time::Instant::now() < deadline, "async work stalled");
-            std::thread::yield_now();
-        }
-    }
-
-    /// Whether the session is still the one that created the temp table.
-    fn same_session(b: &mut Browser) -> bool {
-        b.session
-            .as_mut()
-            .is_some_and(|s| s.run("SELECT count(*) FROM keep").is_ok())
-    }
-
-    #[test]
-    fn error_offset_maps_a_server_position_into_the_buffer() {
-        let plain = Anchor {
-            start: 10,
-            prefix: 0,
-            len: 8,
-        };
-        assert_eq!(error_offset(plain, 1), Some(10), "position is 1-based");
-        assert_eq!(error_offset(plain, 5), Some(14));
-        assert_eq!(error_offset(plain, 99), Some(18), "clamped to the end");
-        assert_eq!(error_offset(plain, 0), None);
-        let explain = Anchor {
-            start: 0,
-            prefix: 8, // "EXPLAIN "
-            len: 8,
-        };
-        assert_eq!(error_offset(explain, 3), None, "inside the EXPLAIN prefix");
-        assert_eq!(error_offset(explain, 9), Some(0));
-    }
-
-    #[test]
-    fn the_anchor_tracks_plain_and_explain_statements() {
-        let mut b = connected();
-        set_text(&mut b, "select 1;\n  SELEKT 2;");
-        assert_eq!(
-            b.anchor_for("SELEKT 2"),
-            Some(Anchor {
-                start: 12,
-                prefix: 0,
-                len: 8
-            })
-        );
-        assert_eq!(
-            b.anchor_for("EXPLAIN QUERY PLAN SELEKT 2;"),
-            Some(Anchor {
-                start: 12,
-                prefix: 19,
-                len: 8
-            })
-        );
-        assert_eq!(
-            b.anchor_for("SELECT 'substituted'"),
-            None,
-            "substituted bind parameters do not map back"
-        );
-    }
-
-    #[test]
-    fn a_positioned_error_moves_the_cursor_to_it() {
-        // SQLite reports no position, so feed the error PostgreSQL would
-        // send for `SELECT 1 FRM t` (position 10, the `FRM`).
-        let mut b = connected();
-        set_text(&mut b, "select 0;\nSELECT 1 FRM t");
-        b.focus = Pane::Results;
-        b.pending_query = Some(Pending {
-            started: std::time::Instant::now(),
-            sql: "SELECT 1 FRM t".into(),
-            history_sql: "SELECT 1 FRM t".into(),
-            kind: QueryKind::Run,
-            anchor: b.anchor_for("SELECT 1 FRM t"),
-            cancel: None,
-        });
-        let error = session::QueryError::other("syntax error at or near \"FRM\"");
-        b.finish_stream_err(&error, Some(10));
-        assert_eq!((b.query.row, b.query.col), (1, 9), "cursor on `FRM`");
-        assert_eq!(b.focus, Pane::Editor);
-        assert!(b.last_error.is_some(), "still a real error to fix");
-    }
-
-    #[test]
-    fn an_error_without_a_position_leaves_the_cursor() {
-        let mut b = connected();
-        set_text(&mut b, "SELECT * FROM nope");
-        b.query.row = 0;
-        b.query.col = 3;
-        b.execute();
-        drain(&mut b);
-        assert!(b.last_error.is_some());
-        assert_eq!((b.query.row, b.query.col), (0, 3));
-    }
-
-    #[test]
-    fn a_server_cancel_keeps_the_session_and_its_transaction() {
-        let mut b = connected();
-        let session = b.session.as_mut().unwrap();
-        session.run("CREATE TEMP TABLE keep (a INTEGER)").unwrap();
-        session.run("BEGIN").unwrap();
-        // SQLite stands in for a server whose cancel is accepted: the handle
-        // runs on a second connection, and the session must not restart.
-        session.cancel_handle = Some(session::CancelHandle {
-            url: "sqlite::memory:".into(),
-            sql: "SELECT 1".into(),
-        });
-        b.tx = TxState::Open;
-        set_text(&mut b, "SELECT count(*) FROM keep");
-        b.execute();
-        assert!(b.query_running());
-        b.cancel_query();
-        assert!(b.query_running(), "the statement is still awaited");
-        assert!(!b.reconnect_running(), "no reconnect for a server cancel");
-        drain(&mut b);
-        assert!(!b.reconnect_running());
-        assert_eq!(b.tx, TxState::Open, "the transaction survives");
-        assert!(same_session(&mut b), "temporary tables survive");
-    }
-
-    #[test]
-    fn a_cancelled_statement_in_a_transaction_marks_it_aborted() {
-        let mut b = connected();
-        b.tx = TxState::Open;
-        b.pending_query = Some(Pending {
-            started: std::time::Instant::now(),
-            sql: "SELECT pg_sleep(60)".into(),
-            history_sql: "SELECT pg_sleep(60)".into(),
-            kind: QueryKind::Run,
-            anchor: None,
-            cancel: Some(ServerCancel { rx: None }),
-        });
-        let cancelled = session::QueryError {
-            code: Some("57014".into()),
-            ..session::QueryError::other("canceling statement due to user request")
-        };
-        b.finish_stream_err(&cancelled, None);
-        assert_eq!(b.tx, TxState::Aborted, "TX! until the user rolls back");
-        assert!(b.last_error.is_none(), "a cancel is not an error to fix");
-        assert!(b.session.is_some(), "the session is kept");
-    }
-
-    #[test]
-    fn a_failed_server_cancel_falls_back_to_reconnecting() {
-        let mut b = connected();
-        let session = b.session.as_mut().unwrap();
-        session.run("CREATE TEMP TABLE keep (a INTEGER)").unwrap();
-        session.cancel_handle = Some(session::CancelHandle {
-            url: "sqlite::memory:".into(),
-            sql: "NOT VALID SQL".into(),
-        });
-        b.tx = TxState::Open;
-        // Keep the statement in flight until the cancel's reply is read:
-        // nothing is polled between sending it and the cancel.
-        set_text(&mut b, "SELECT count(*) FROM keep");
-        b.execute();
-        b.cancel_query();
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
-        while !b.reconnect_running() && b.query_running() {
-            // Only the cancel's reply is read here, not the rows, so the
-            // fallback is taken regardless of how fast the query is.
-            let _ = b.poll_server_cancel();
-            assert!(std::time::Instant::now() < deadline, "cancel stalled");
-            std::thread::yield_now();
-        }
-        assert!(b.reconnect_running(), "fell back to reconnecting");
-        drain(&mut b);
-        assert_eq!(b.tx, TxState::None, "the transaction is gone");
-        assert!(b.pending_reconnect.is_none());
-        assert!(
-            !same_session(&mut b),
-            "a fresh session: the temp table is gone"
-        );
-    }
-
-    #[test]
-    fn a_second_ctrl_c_escalates_to_reconnecting() {
-        let mut b = connected();
-        b.session.as_mut().unwrap().cancel_handle = Some(session::CancelHandle {
-            url: "sqlite::memory:".into(),
-            sql: "SELECT 1".into(),
-        });
-        set_text(&mut b, "SELECT 1");
-        b.execute();
-        b.cancel_query();
-        assert!(!b.reconnect_running());
-        b.cancel_query();
-        assert!(!b.query_running(), "the statement is abandoned");
-        assert!(b.reconnect_running(), "the second Ctrl+C reconnects");
-        drain(&mut b);
-        assert!(b.session.is_some());
-    }
-
-    #[test]
-    fn sqlite_cancel_reconnects_and_reports_a_lost_transaction() {
-        let mut b = connected();
-        b.tx = TxState::Open;
-        set_text(&mut b, "SELECT 1");
-        b.execute();
-        b.cancel_query();
-        assert!(b.reconnect_running(), "no server cancel on SQLite");
-        let lost = b.pending_reconnect.as_ref().is_some_and(|p| p.lost_tx);
-        assert!(lost, "the reconnect knows a transaction was open");
-        drain(&mut b);
-        assert_eq!(b.tx, TxState::None);
-    }
-
-    mod keys {
-        use super::*;
-        use crate::Pages;
-        use crate::test_support::{ctrl, press, typed, workbench};
-
-        fn editor_with(b: &mut Browser, text: &str) {
-            b.focus = Pane::Editor;
-            b.query = editor::Query::from_text(text);
-        }
-
-        fn grid_of(b: &Browser) -> Vec<Vec<String>> {
-            b.grid.rows.clone()
-        }
-
-        fn count(b: &mut Browser, table: &str) -> String {
-            b.session
-                .as_mut()
-                .unwrap()
-                .run(&format!("SELECT count(*) FROM {table}"))
-                .unwrap()
-                .1[0][0]
-                .clone()
-        }
-
-        #[test]
-        fn f5_streams_the_statement_at_the_cursor_into_the_grid() {
-            let mut b = workbench(
-                false,
-                &["CREATE TABLE t (a INTEGER)", "INSERT INTO t VALUES (1),(2)"],
-            );
-            editor_with(&mut b, "SELECT a FROM t ORDER BY a;");
-            press(&mut b, KeyCode::F(5));
-            assert!(b.query_running());
-            assert_eq!(b.message, Some(t!("msg.db_running").to_string()));
-            // Busy: other keys are swallowed.
-            press(&mut b, KeyCode::Char('x'));
-            drain(&mut b);
-            assert_eq!(grid_of(&b), [["1"], ["2"]]);
-            assert_eq!(b.focus, Pane::Results);
-            assert_eq!(b.message, Some(t!("msg.db_rows", count = 2).to_string()));
-            assert!(
-                b.history
-                    .entries
-                    .iter()
-                    .any(|h| h.contains("SELECT a FROM t"))
-            );
-            assert!(b.take_dirty_history().is_some());
-            assert_eq!(
-                b.query.text(),
-                "SELECT a FROM t ORDER BY a;",
-                "the busy key typed nothing"
-            );
-        }
-
-        #[test]
-        fn running_nothing_or_while_disconnected_says_so() {
-            let mut b = workbench(false, &[]);
-            b.execute();
-            assert_eq!(b.message, Some(t!("msg.db_no_statement").to_string()));
-            b.execute_all();
-            assert_eq!(b.message, Some(t!("msg.db_no_statement").to_string()));
-            b.explain(false);
-            assert_eq!(b.message, Some(t!("msg.db_no_statement").to_string()));
-            b.session = None;
-            editor_with(&mut b, "SELECT 1");
-            b.execute();
-            assert_eq!(b.message, Some(t!("msg.db_not_connected").to_string()));
-            b.conn = None;
-            b.explain(true);
-            assert_eq!(b.message, Some(t!("msg.db_not_connected").to_string()));
-            b.toggle_write_mode();
-            assert_eq!(b.message, Some(t!("msg.db_not_connected").to_string()));
-            b.begin_tx();
-            assert_eq!(b.message, Some(t!("msg.db_not_connected").to_string()));
-        }
-
-        #[test]
-        fn a_failed_statement_records_the_error_for_the_fix_helper() {
-            let mut b = workbench(false, &[]);
-            editor_with(&mut b, "SELECT * FROM missing");
-            press(&mut b, KeyCode::F(5));
-            drain(&mut b);
-            assert!(b.message.as_deref().unwrap().contains("missing"));
-            let (sql, error) = b.last_error.clone().unwrap();
-            assert_eq!(sql, "SELECT * FROM missing");
-            assert!(error.contains("missing"));
-            assert!(
-                b.log
-                    .entries
-                    .iter()
-                    .any(|e| !e.ok && e.sql.contains("missing"))
-            );
-            // A later success clears it.
-            editor_with(&mut b, "SELECT 1");
-            press(&mut b, KeyCode::F(5));
-            drain(&mut b);
-            assert!(b.last_error.is_none());
-        }
-
-        #[test]
-        fn writes_are_refused_read_only_and_confirmed_when_writable() {
-            let mut b = workbench(false, &["CREATE TABLE t (a INTEGER)"]);
-            editor_with(&mut b, "INSERT INTO t VALUES (1)");
-            press(&mut b, KeyCode::F(5));
-            assert_eq!(b.message, Some(t!("msg.db_read_only").to_string()));
-            assert_eq!(b.view, View::Workbench);
-            // F8 enables writes; the write now asks first.
-            press(&mut b, KeyCode::F(8));
-            assert!(b.write_enabled());
-            assert_eq!(b.message, Some(t!("msg.db_write_enabled").to_string()));
-            press(&mut b, KeyCode::F(5));
-            assert_eq!(b.view, View::Confirm);
-            assert_eq!(
-                b.pending_summary().as_deref(),
-                Some("INSERT INTO t VALUES (1)")
-            );
-            assert_eq!(b.pending_statements(), ["INSERT INTO t VALUES (1)"]);
-            press(&mut b, KeyCode::Char('n'));
-            assert_eq!(b.view, View::Workbench);
-            assert_eq!(b.pending_summary(), None);
-            assert_eq!(b.pending_statements().len(), 0);
-            assert_eq!(count(&mut b, "t"), "0");
-            press(&mut b, KeyCode::F(5));
-            press(&mut b, KeyCode::Enter);
-            drain(&mut b);
-            assert_eq!(count(&mut b, "t"), "1");
-            // F8 again turns write mode back off on the session.
-            press(&mut b, KeyCode::F(8));
-            assert_eq!(b.message, Some(t!("msg.db_read_only_on").to_string()));
-            press(&mut b, KeyCode::F(5));
-            assert_eq!(b.message, Some(t!("msg.db_read_only").to_string()));
-        }
-
-        #[test]
-        fn drops_always_ask_but_other_writes_inside_a_transaction_do_not() {
-            let mut b = workbench(true, &["CREATE TABLE t (a INTEGER)"]);
-            b.begin_tx();
-            assert_eq!(b.tx_state(), TxState::Open);
-            assert_eq!(b.message, Some(t!("msg.db_tx_begin").to_string()));
-            editor_with(&mut b, "INSERT INTO t VALUES (1)");
-            press(&mut b, KeyCode::F(5));
-            assert_eq!(b.view, View::Workbench, "ROLLBACK can undo it");
-            drain(&mut b);
-            editor_with(&mut b, "DROP TABLE t");
-            press(&mut b, KeyCode::F(5));
-            assert_eq!(b.view, View::Confirm);
-            press(&mut b, KeyCode::Esc);
-            b.rollback_tx();
-            assert_eq!(b.tx_state(), TxState::None);
-            assert_eq!(b.message, Some(t!("msg.db_tx_rollback").to_string()));
-            assert_eq!(count(&mut b, "t"), "0");
-        }
-
-        #[test]
-        fn transaction_commands_track_the_badge() {
-            let mut b = workbench(true, &["CREATE TABLE t (a INTEGER)"]);
-            b.commit_tx();
-            assert_eq!(b.message, Some(t!("msg.db_tx_none").to_string()));
-            b.rollback_tx();
-            assert_eq!(b.message, Some(t!("msg.db_tx_none").to_string()));
-            b.begin_tx();
-            // A failing statement inside the transaction aborts it.
-            editor_with(&mut b, "SELECT * FROM missing");
-            press(&mut b, KeyCode::F(5));
-            drain(&mut b);
-            assert_eq!(b.tx_state(), TxState::Aborted);
-            b.rollback_tx();
-            assert_eq!(b.tx_state(), TxState::None);
-            b.begin_tx();
-            b.commit_tx();
-            assert_eq!(b.tx_state(), TxState::None);
-            assert_eq!(b.message, Some(t!("msg.db_tx_commit").to_string()));
-            // A transaction command the server refuses reports the error.
-            b.session.as_mut().unwrap().run("BEGIN").unwrap();
-            b.begin_tx();
-            assert!(b.message.as_deref().unwrap().contains("transaction"));
-            b.session.as_mut().unwrap().run("ROLLBACK").unwrap();
-        }
-
-        #[test]
-        fn named_parameters_are_prompted_and_substituted() {
-            let mut b = workbench(
-                false,
-                &["CREATE TABLE t (a INTEGER)", "INSERT INTO t VALUES (1),(2)"],
-            );
-            editor_with(&mut b, "SELECT a FROM t WHERE a = :n");
-            press(&mut b, KeyCode::F(5));
-            assert_eq!(b.view, View::Params);
-            typed(&mut b, "12");
-            press(&mut b, KeyCode::Backspace);
-            press(&mut b, KeyCode::Tab);
-            press(&mut b, KeyCode::Enter);
-            assert_eq!(b.view, View::Workbench);
-            drain(&mut b);
-            assert_eq!(grid_of(&b), [["1"]]);
-            assert!(
-                b.history.entries.iter().any(|h| h.contains(":n")),
-                "history keeps the template, not the value"
-            );
-            // Esc abandons the prompt.
-            press(&mut b, KeyCode::Char('x'));
-            b.view = View::Workbench;
-            b.focus = Pane::Editor;
-            b.query = editor::Query::from_text("SELECT :a");
-            press(&mut b, KeyCode::F(5));
-            press(&mut b, KeyCode::Esc);
-            assert_eq!(b.view, View::Workbench);
-            assert!(b.params.is_none());
-            // With no prompt open, the params view just returns.
-            b.view = View::Params;
-            press(&mut b, KeyCode::Char('z'));
-            assert_eq!(b.view, View::Workbench);
-        }
-
-        #[test]
-        fn execute_all_runs_every_statement_and_stops_at_the_first_error() {
-            let mut b = workbench(true, &[]);
-            editor_with(
-                &mut b,
-                "CREATE TABLE t (a); INSERT INTO t VALUES (7); SELECT a FROM t",
-            );
-            press(&mut b, KeyCode::F(9));
-            assert_eq!(b.view, View::Confirm);
-            assert_eq!(b.pending_statements().len(), 3);
-            assert!(b.pending_summary().unwrap().starts_with("3 ×"));
-            press(&mut b, KeyCode::Char('y'));
-            assert_eq!(grid_of(&b), [["7"]]);
-            assert_eq!(b.message, Some(t!("msg.db_ran_all", count = 3).to_string()));
-            assert_eq!(b.focus, Pane::Results);
-            editor_with(&mut b, "SELECT 1; SELECT * FROM nope; SELECT 3");
-            press(&mut b, KeyCode::F(9));
-            assert!(
-                b.message.as_deref().unwrap().starts_with("2/3:"),
-                "{:?}",
-                b.message
-            );
-            assert!(b.last_error.is_some());
-            assert_eq!(grid_of(&b), [["7"]], "the grid keeps the last good result");
-        }
-
-        #[test]
-        fn execute_all_refuses_writes_read_only_and_psql_meta_commands() {
-            let mut b = workbench(false, &[]);
-            editor_with(&mut b, "SELECT 1; CREATE TABLE t (a)");
-            press(&mut b, KeyCode::F(9));
-            assert_eq!(b.message, Some(t!("msg.db_read_only").to_string()));
-            editor_with(&mut b, "SELECT 1;\nSELECT 2");
-            b.query = editor::Query::from_text("SELECT 1;\n\\connect other\nSELECT 2");
-            press(&mut b, KeyCode::F(9));
-            assert!(
-                b.message.as_deref().unwrap().contains('2'),
-                "{:?}",
-                b.message
-            );
-            assert_eq!(b.view, View::Workbench);
-            // A read-only script runs straight away.
-            editor_with(&mut b, "SELECT 1; SELECT 2");
-            press(&mut b, KeyCode::F(9));
-            assert_eq!(grid_of(&b), [["2"]]);
-        }
-
-        #[test]
-        fn explain_shows_the_plan_and_warns_about_full_scans() {
-            let mut b = workbench(true, &["CREATE TABLE t (a INTEGER)"]);
-            editor_with(&mut b, "SELECT * FROM t");
-            press(&mut b, KeyCode::F(6));
-            drain(&mut b);
-            assert_ne!(b.grid.rows.len(), 0);
-            assert_eq!(b.message, Some(t!("msg.db_insight_scan").to_string()));
-            assert!(b.plan_marks().is_none());
-            // An indexed lookup is a plain plan.
-            editor_with(&mut b, "SELECT 1");
-            press(&mut b, KeyCode::F(6));
-            drain(&mut b);
-            assert!(b.message.is_some());
-        }
-
-        #[test]
-        fn explain_analyze_of_a_write_needs_write_mode_and_confirmation() {
-            let mut b = workbench(false, &["CREATE TABLE t (a INTEGER)"]);
-            editor_with(&mut b, "INSERT INTO t VALUES (1)");
-            press(&mut b, KeyCode::F(7));
-            assert_eq!(b.message, Some(t!("msg.db_read_only").to_string()));
-            b.write_enabled = true;
-            press(&mut b, KeyCode::F(7));
-            assert_eq!(b.view, View::Confirm);
-            assert!(matches!(b.pending_run, Some(PendingRun::Explain(..))));
-            assert!(b.pending_summary().is_some());
-            assert_eq!(b.pending_statements().len(), 1);
-            press(&mut b, KeyCode::Enter);
-            drain(&mut b);
-            assert_eq!(b.view, View::Workbench);
-        }
-
-        #[test]
-        fn control_enter_executes_and_confirm_discards_a_history_template() {
-            let mut b = workbench(true, &["CREATE TABLE t (a INTEGER)"]);
-            editor_with(&mut b, "INSERT INTO t VALUES (:v)");
-            b.handle_key(
-                vix_input::KeyEvent::new(KeyCode::Enter, vix_input::KeyModifiers::CONTROL),
-                Pages::default(),
-            );
-            assert_eq!(b.view, View::Params);
-            typed(&mut b, "5");
-            press(&mut b, KeyCode::Enter);
-            assert_eq!(b.view, View::Confirm);
-            assert!(b.history_override.is_some());
-            press(&mut b, KeyCode::Char('q'));
-            assert!(
-                b.history_override.is_none(),
-                "cancelling drops the template"
-            );
-            assert_eq!(b.view, View::Workbench);
-            press(&mut b, KeyCode::Char('z'));
-        }
-
-        #[test]
-        fn a_read_only_write_with_a_parameter_drops_the_staged_template() {
-            let mut b = workbench(false, &["CREATE TABLE t (a INTEGER)"]);
-            editor_with(&mut b, "INSERT INTO t VALUES (:v)");
-            press(&mut b, KeyCode::F(5));
-            typed(&mut b, "1");
-            press(&mut b, KeyCode::Enter);
-            assert_eq!(b.message, Some(t!("msg.db_read_only").to_string()));
-            assert!(b.history_override.is_none());
-        }
-
-        #[test]
-        fn ctrl_c_cancels_a_slow_query_by_reconnecting_on_sqlite() {
-            let mut b = workbench(false, &[]);
-            editor_with(
-                &mut b,
-                "WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM c WHERE x < 100000000) SELECT count(*) FROM c",
-            );
-            press(&mut b, KeyCode::F(5));
-            assert!(b.query_running());
-            ctrl(&mut b, 'c');
-            assert!(b.reconnect_running());
-            assert_eq!(b.message, Some(t!("msg.db_cancelling").to_string()));
-            drain(&mut b);
-            assert_eq!(b.message, Some(t!("msg.db_cancelled").to_string()));
-            // Cancelling with nothing running does nothing.
-            b.cancel_query();
-            assert!(!b.query_running());
-        }
-
-        #[test]
-        fn a_failed_reconnect_disconnects() {
-            let mut b = workbench(false, &[]);
-            let (tx, rx) = std::sync::mpsc::channel();
-            tx.send(Err(session::SessionError::NotConnected)).unwrap();
-            b.pending_reconnect = Some(PendingReconnect { rx, lost_tx: false });
-            b.poll_reconnect();
-            assert_eq!(b.view, View::Connections);
-            assert!(b.conn.is_none());
-            // A dropped sender counts as a failure too; nothing pending is a no-op.
-            let (tx, rx) =
-                std::sync::mpsc::channel::<Result<session::Session, session::SessionError>>();
-            drop(tx);
-            b.pending_reconnect = Some(PendingReconnect { rx, lost_tx: true });
-            b.poll_reconnect();
-            assert!(!b.reconnect_running());
-            b.poll_reconnect();
-        }
-
-        #[test]
-        fn a_cancel_answered_by_the_server_keeps_the_session() {
-            let mut b = workbench(false, &[]);
-            editor_with(&mut b, "SELECT 1");
-            press(&mut b, KeyCode::F(5));
-            let (tx, rx) = std::sync::mpsc::channel();
-            b.pending_query.as_mut().unwrap().cancel = Some(ServerCancel { rx: Some(rx) });
-            assert!(!b.poll_server_cancel(), "still waiting");
-            tx.send(Ok(true)).unwrap();
-            assert!(!b.poll_server_cancel(), "accepted: keep draining");
-            assert!(!b.poll_server_cancel(), "already received");
-            drain(&mut b);
-            // A refused cancel falls back to the reconnect.
-            editor_with(&mut b, "SELECT 2");
-            press(&mut b, KeyCode::F(5));
-            let (tx, rx) = std::sync::mpsc::channel();
-            b.pending_query.as_mut().unwrap().cancel = Some(ServerCancel { rx: Some(rx) });
-            tx.send(Ok(false)).unwrap();
-            b.poll_query();
-            assert!(b.reconnect_running() || !b.query_running());
-            drain(&mut b);
-        }
-
-        #[test]
-        fn a_server_cancelled_statement_reports_cancelled_not_an_error() {
-            let mut b = workbench(false, &[]);
-            b.pending_query = Some(Pending {
-                started: std::time::Instant::now(),
-                sql: "SELECT 1".into(),
-                history_sql: "SELECT 1".into(),
-                kind: QueryKind::Run,
-                anchor: None,
-                cancel: Some(ServerCancel { rx: None }),
-            });
-            let cancelled = session::QueryError {
-                message: "canceling statement".into(),
-                kind: session::QueryErrorKind::Database,
-                code: Some("57014".into()),
-            };
-            b.tx = TxState::Open;
-            b.finish_stream_err(&cancelled, None);
-            assert_eq!(b.tx, TxState::Aborted);
-            assert_eq!(
-                b.message,
-                Some(t!("msg.db_cancelled_tx_aborted").to_string())
-            );
-            assert!(b.last_error.is_none());
-        }
-
-        #[test]
-        fn a_lost_connection_error_gets_a_hint() {
-            let mut b = workbench(false, &[]);
-            b.pending_query = Some(Pending {
-                started: std::time::Instant::now(),
-                sql: "SELECT 1".into(),
-                history_sql: "SELECT 1".into(),
-                kind: QueryKind::Run,
-                anchor: None,
-                cancel: None,
-            });
-            let lost = session::QueryError {
-                message: "broken pipe".into(),
-                kind: session::QueryErrorKind::ConnectionLost,
-                code: None,
-            };
-            b.finish_stream_err(&lost, None);
-            assert_eq!(
-                b.message,
-                Some(t!("msg.db_connection_lost", error = "broken pipe").to_string())
-            );
-            assert_eq!(b.last_error.unwrap().1, "broken pipe");
-        }
-
-        #[test]
-        fn a_truncated_stream_reports_the_cap() {
-            let mut b = workbench(false, &[]);
-            b.pending_query = Some(Pending {
-                started: std::time::Instant::now(),
-                sql: "SELECT 1".into(),
-                history_sql: "SELECT 1".into(),
-                kind: QueryKind::Run,
-                anchor: None,
-                cancel: None,
-            });
-            b.finish_stream(true);
-            assert_eq!(
-                b.message,
-                Some(t!("msg.db_rows_truncated", count = 0, max = session::MAX_ROWS).to_string())
-            );
-            // No pending query: nothing happens.
-            b.message = None;
-            b.finish_stream(false);
-            b.finish_stream_err(
-                &session::QueryError {
-                    message: "x".into(),
-                    kind: session::QueryErrorKind::Database,
-                    code: None,
-                },
-                None,
-            );
-            assert_eq!(b.message, None);
-        }
-
-        #[test]
-        fn a_postgres_plan_text_that_does_not_parse_is_left_alone() {
-            let mut b = workbench(false, &[]);
-            b.grid.set(
-                vec!["QUERY PLAN".into()],
-                vec![vec!["Seq Scan on t".into()]],
-            );
-            assert!(b.show_plan_tree(connect::Kind::Postgres).is_none());
-        }
-
-        #[test]
-        fn a_stray_confirm_with_nothing_pending_just_returns() {
-            let mut b = workbench(true, &[]);
-            b.view = View::Confirm;
-            press(&mut b, KeyCode::Enter);
-            assert_eq!(b.view, View::Workbench);
-            b.view = View::Confirm;
-            press(&mut b, KeyCode::Char('x'));
-            assert_eq!(b.view, View::Confirm);
-        }
-
-        #[test]
-        fn a_positioned_error_moves_the_cursor_in_the_real_flow() {
-            let mut b = workbench(false, &[]);
-            editor_with(&mut b, "SELECT 1");
-            press(&mut b, KeyCode::F(5));
-            // The anchor is recorded for a verbatim statement.
-            assert!(b.pending_query.as_ref().unwrap().anchor.is_some());
-            drain(&mut b);
-        }
-    }
-
-    mod more {
-        use super::*;
-        use crate::test_support::{family, press, workbench};
-
-        fn editor_with(b: &mut Browser, text: &str) {
-            b.focus = Pane::Editor;
-            b.query = editor::Query::from_text(text);
-        }
-
-        fn pending(kind: QueryKind) -> Pending {
-            Pending {
-                started: std::time::Instant::now(),
-                sql: "SELECT 1".into(),
-                history_sql: "SELECT 1".into(),
-                kind,
-                anchor: None,
-                cancel: None,
-            }
-        }
-
-        const ANALYZED: &str = r#"[{"Plan":{"Node Type":"Index Scan","Relation Name":"t","Total Cost":1.0,"Plan Rows":1,"Actual Total Time":0.5,"Actual Rows":1,"Actual Loops":1},"Planning Time":0.1,"Execution Time":0.9}]"#;
-        const PLAIN: &str = r#"[{"Plan":{"Node Type":"Index Scan","Relation Name":"t","Total Cost":1.0,"Plan Rows":1}}]"#;
-
-        #[test]
-        fn a_postgres_plan_is_shown_as_a_tree_with_its_timing() {
-            for (json, expected) in [
-                (
-                    ANALYZED,
-                    t!("msg.db_plan_timed", count = 1, ms = "0.900").to_string(),
-                ),
-                (PLAIN, t!("msg.db_plan", count = 1).to_string()),
-            ] {
-                let mut b = workbench(false, &[]);
-                b.pending_query = Some(pending(QueryKind::Explain(connect::Kind::Postgres)));
-                b.grid
-                    .set(vec!["QUERY PLAN".into()], vec![vec![json.into()]]);
-                b.finish_stream(false);
-                assert_eq!(b.message, Some(expected));
-                assert!(b.plan_marks().is_some());
-                assert!(b.grid.headers.len() > 1, "the grid now holds the tree");
-            }
-        }
-
-        #[test]
-        fn a_plain_explain_on_sqlite_reports_its_row_count() {
-            let mut b = workbench(false, &[]);
-            b.pending_query = Some(pending(QueryKind::Explain(connect::Kind::Sqlite)));
-            b.grid.set(
-                vec!["detail".into()],
-                vec![vec!["SEARCH t USING INDEX".into()]],
-            );
-            b.finish_stream(false);
-            assert_eq!(b.message, Some(t!("msg.db_rows", count = 1).to_string()));
-        }
-
-        #[test]
-        fn a_server_cancel_without_a_transaction_just_says_cancelled() {
-            let mut b = workbench(false, &[]);
-            let mut p = pending(QueryKind::Run);
-            p.cancel = Some(ServerCancel { rx: None });
-            b.pending_query = Some(p);
-            let cancelled = session::QueryError {
-                message: "canceled".into(),
-                kind: session::QueryErrorKind::Database,
-                code: Some("70100".into()),
-            };
-            b.finish_stream_err(&cancelled, None);
-            assert_eq!(b.message, Some(t!("msg.db_cancelled").to_string()));
-        }
-
-        #[test]
-        fn a_dropped_cancel_thread_falls_back_to_reconnecting() {
-            let mut b = workbench(false, &[]);
-            editor_with(&mut b, "SELECT 1");
-            press(&mut b, KeyCode::F(5));
-            let (tx, rx) = std::sync::mpsc::channel();
-            drop(tx);
-            b.pending_query.as_mut().unwrap().cancel = Some(ServerCancel { rx: Some(rx) });
-            assert!(b.poll_server_cancel());
-            assert!(b.reconnect_running());
-            drain(&mut b);
-        }
-
-        #[test]
-        fn nothing_pending_means_nothing_to_cancel_or_poll() {
-            let mut b = workbench(false, &[]);
-            b.poll_query();
-            assert!(!b.poll_server_cancel());
-            b.cancel_by_reconnect();
-            assert!(!b.reconnect_running());
-            b.pending_query = Some(pending(QueryKind::Run));
-            b.session = None;
-            b.cancel_by_reconnect();
-            assert!(!b.reconnect_running(), "no session to restart");
-        }
-
-        #[test]
-        fn a_dead_session_cannot_start_a_query_or_run_sql() {
-            let mut b = workbench(false, &[]);
-            b.session.as_mut().unwrap().cancel();
-            editor_with(&mut b, "SELECT 1");
-            // The worker has been told to stop; the first statement fails and
-            // later ones cannot even be sent.
-            press(&mut b, KeyCode::F(5));
-            drain(&mut b);
-            press(&mut b, KeyCode::F(5));
-            assert!(b.message.is_some());
-            assert!(b.exec_sql("SELECT 1").is_err());
-            b.session = None;
-            assert!(matches!(
-                b.exec_sql("SELECT 1"),
-                Err(session::SessionError::NotConnected)
-            ));
-            assert!(b.log.entries.iter().any(|e| !e.ok));
-            b.toggle_write_mode();
-            assert!(b.message.is_some());
-        }
-
-        #[test]
-        fn a_blank_editor_has_no_anchor() {
-            let mut b = workbench(false, &[]);
-            editor_with(&mut b, "   ");
-            assert_eq!(b.anchor_for("SELECT 1"), None);
-            editor_with(&mut b, "SELECT 1");
-            assert_eq!(b.anchor_for("SELECT 2"), None, "not verbatim in the editor");
-        }
-
-        #[test]
-        fn a_commit_confirmation_summarizes_and_lists_its_statements() {
-            let mut b = family(true);
-            b.pending_run = Some(PendingRun::Commit {
-                statements: vec![
-                    crate::staging::Statement {
-                        kind: crate::staging::ChangeKind::Modified,
-                        sql: "UPDATE t SET a = 1".into(),
-                        check: None,
-                    },
-                    crate::staging::Statement {
-                        kind: crate::staging::ChangeKind::Deleted,
-                        sql: "DELETE FROM t".into(),
-                        check: None,
-                    },
-                ],
-                schema: "main".into(),
-                table: "t".into(),
-                kind: connect::Kind::Sqlite,
-            });
-            assert_eq!(
-                b.pending_summary().as_deref(),
-                Some("2 × … UPDATE t SET a = 1")
-            );
-            assert_eq!(
-                b.pending_statements(),
-                ["UPDATE t SET a = 1", "DELETE FROM t"]
-            );
-            b.pending_run = Some(PendingRun::Import {
-                statements: vec!["CREATE TABLE x (a)".into()],
-                table: "x".into(),
-                rows: 0,
-            });
-            assert_eq!(
-                b.pending_summary().as_deref(),
-                Some("1 × … CREATE TABLE x (a)")
-            );
-            assert_eq!(b.pending_statements(), ["CREATE TABLE x (a)"]);
-        }
-
-        #[test]
-        fn multi_param_prompt_advances_and_head_chunk_without_pending_query() {
-            let mut b = workbench(false, &[]);
-            b.query = editor::Query::from_text("SELECT :a, :b");
-            b.focus = Pane::Editor;
-            press(&mut b, KeyCode::F(5));
-            assert_eq!(b.view, View::Params);
-            crate::test_support::typed(&mut b, "1");
-            press(&mut b, KeyCode::Enter);
-            assert_eq!(b.view, View::Params, "still asking for :b");
-            crate::test_support::typed(&mut b, "2");
-            press(&mut b, KeyCode::Enter);
-            assert_eq!(b.view, View::Workbench);
-            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
-            while b.query_running() {
-                assert!(std::time::Instant::now() < deadline, "query stalled");
-                b.poll_query();
-                std::thread::sleep(std::time::Duration::from_millis(1));
-            }
-            assert_eq!(b.grid.rows, vec![vec!["1", "2"]]);
-
-            // `anchor_for` returns None when the statement at cursor is only semicolons.
-            b.query = editor::Query::from_text(";;;");
-            assert!(b.anchor_for("SELECT 1").is_none());
-        }
-    }
-}
+mod tests;

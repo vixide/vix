@@ -501,6 +501,9 @@ fn catalog_entries_are_maps_of_locale_to_string() {
 /// follows a label and a colon (`"Wiersze: %{n}"`) — rather than invent a plural
 /// layer. This list is every key whose English text carries a count.
 const COUNTED_KEYS: &[&str] = &[
+    "status.grid_summary_count",
+    "status.grid_summary_numbers",
+    "status.grid_summary_empty",
     "confirm.delete",
     "confirm.delete_hard",
     "msg.scripts_reloaded",
