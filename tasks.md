@@ -14895,14 +14895,31 @@ branch `fix/audit-2026-12-31`, one commit per group.
 
 - [x] **T1142 — The security findings.** (Done 2026-12-31: all ten.)
 
-- [ ] **T1143 — Verify and land the audit branch.** Run the whole
-  `scripts/check` gate on `fix/audit-2026-12-31`: it has not run; the tests,
-  Clippy, `scripts/check-docs`, the smell ratchet and the identifier scan
-  passed on their own, and the GUI workspace, semver check and `cargo doc`
-  were not run. Run the report's reproductions again against the built binary.
-  Then merge. Pushing publishes the report and the security fixes before any
-  release, and `SECURITY.md` keeps a vulnerability private until its fix is
-  released: the maintainer decides when to push and whether to release with it.
+- [ ] **T1143 — Land the audit branch.** Verified 2027-01-01, not landed:
+  - The whole `scripts/check` gate passed on `2d7d3bec` (full tier, desktop
+    GUIs and semver included). Only documentation has changed since.
+  - Findings 1, 2, 3, 5, 6, 11 and 12 were replayed against the built binary
+    with `--script` and a throwaway `--config-dir`: all fixed. The others are
+    held by tests, which passed in the gate; they were not replayed by hand.
+
+  **Left to do**, all needing the maintainer:
+  1. Merge `fix/audit-2026-12-31` into `main` with `--no-ff`. Fetch first, and
+     run the gate again if `main` has moved. Read first: undo histories and
+     snapshots over 180 days or 500 MB are now removed at startup
+     (`history_max_days`, `history_max_mb`; `0` keeps all).
+  2. Decide when to push. Pushing publishes the report and the security fixes,
+     and `SECURITY.md` keeps a vulnerability private until its fix is
+     released, so this goes together with the next release.
+  3. After it lands, remove the worktrees and branches of
+     `fix/audit-2026-12-31` and `fix/audit-1231-ai`, `-ci`, `-persist` and
+     `-security`.
+  4. Publish the website, which has its corrections only in
+     `vixide.github.io/`.
+
+  **Left as they are**, each a choice rather than a defect to fix now: the
+  attestation check is advisory (finding 16); `App::open_diff_files` stays
+  until the next major version; prose a model puts before or after its code is
+  still inserted.
 
 - [x] **T1144 — Undo and Local History stop growing** (finding 14, and two P2
   items). (Done 2027-01-01: a startup sweep on its own thread removes undo
@@ -14939,11 +14956,9 @@ branch `fix/audit-2026-12-31`, one commit per group.
 
 ## Handoff — 2026-12-31
 
-Superseded on 2027-01-01: every finding is now fixed on
-`fix/audit-2026-12-31` (T1140–T1142 and T1144–T1148). It is **not merged and
-not pushed**; T1143 is what remains. The branches `fix/audit-1231-ai`,
-`-ci`, `-persist` and `-security` were carried into it and can go with their
-worktrees.
+Superseded on 2027-01-01: every finding is fixed on `fix/audit-2026-12-31`
+and the gate passed. It is **not merged and not pushed**. What is left is
+listed under T1143.
 
 ## Handoff — 2026-12-29
 
