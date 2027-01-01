@@ -14902,18 +14902,15 @@ branch `fix/audit-2026-12-31`, one commit per group.
     with `--script` and a throwaway `--config-dir`: all fixed. The others are
     held by tests, which passed in the gate; they were not replayed by hand.
 
-  **Left to do**, all needing the maintainer:
-  1. Merge `fix/audit-2026-12-31` into `main` with `--no-ff`. Fetch first, and
-     run the gate again if `main` has moved. Read first: undo histories and
-     snapshots over 180 days or 500 MB are now removed at startup
-     (`history_max_days`, `history_max_mb`; `0` keeps all).
-  2. Decide when to push. Pushing publishes the report and the security fixes,
-     and `SECURITY.md` keeps a vulnerability private until its fix is
-     released, so this goes together with the next release.
-  3. After it lands, remove the worktrees and branches of
-     `fix/audit-2026-12-31` and `fix/audit-1231-ai`, `-ci`, `-persist` and
-     `-security`.
-  4. Publish the website, which has its corrections only in
+  **Left to do** (the branch is pushed; `main` was left alone because another
+  session is working on this elsewhere; see the 2027-01-01 handoff):
+  1. Merge `fix/audit-2026-12-31` into `main` with `--no-ff`, reconciling it
+     with that session's work first, and run the gate on the result. Read first:
+     undo histories and snapshots over 180 days or 500 MB are now removed at
+     startup (`history_max_days`, `history_max_mb`; `0` keeps all).
+  2. Release soon: the pushed branch makes the report and the security fixes
+     public before any release.
+  3. Publish the website, which has its corrections only in
      `vixide.github.io/`.
 
   **Left as they are**, each a choice rather than a defect to fix now: the
@@ -14954,11 +14951,32 @@ branch `fix/audit-2026-12-31`, one commit per group.
   their code again and a test keeps them there. The website changes are in
   `vixide.github.io/` only: publishing the site is the maintainer's.)
 
+## Handoff — 2027-01-01
+
+For the session taking over the audit of 2026-12-31. Everything is on branch
+`fix/audit-2026-12-31`, pushed to GitHub, GitLab and CodeFloe. It is **not in
+`main`**.
+
+```sh
+git fetch origin
+git switch fix/audit-2026-12-31
+```
+
+- **State:** every finding is fixed (T1140–T1142 and T1144–T1148; the report is
+  [`docs/audits/2026-12-31.md`](docs/audits/2026-12-31.md)). The full
+  `scripts/check` gate passed on `2d7d3bec`; later commits change only
+  documentation.
+- **If you already have work on the same findings,** compare before merging:
+  both may change the same code, and may have taken the same T-numbers.
+- **`main`:** this branch starts at `61e9225f`, which was GitHub's `main` on
+  2027-01-01. GitLab and CodeFloe were two commits behind it, at `1a3066eb`.
+  Security on `main` stays red until finding 18's fix lands.
+- **Tests need Python 3** from this branch on.
+- **Next:** the steps under T1143.
+
 ## Handoff — 2026-12-31
 
-Superseded on 2027-01-01: every finding is fixed on `fix/audit-2026-12-31`
-and the gate passed. It is **not merged and not pushed**. What is left is
-listed under T1143.
+Superseded by the 2027-01-01 handoff above.
 
 ## Handoff — 2026-12-29
 
