@@ -351,6 +351,15 @@ a stale hash, refused paths and bad edits, the flag off),
 `tui/src/app/mcp_suggestions_tests.rs` (a queued suggestion opens for review,
 a stale one is dropped, one review at a time).
 
+## Planned: functions that act outside the transaction (T1168)
+
+**Status:** planned. A read-only transaction stops changes to data, not
+everything a server function can do. `db_query` will refuse such functions by
+name, per engine, once each case is confirmed; until then, and after, the
+database role a shared connection uses is the real boundary, so share
+connections whose role can only read. See
+[the datarig lessons](../lessons/dokadev/datarig/index.md).
+
 ## Not in v1
 
 - Live language-server diagnostics and symbols (would need to spawn and

@@ -3,6 +3,9 @@
 # dictionary referenced by cspell.json; CSpell appends here when you "add word".
 # Project / product
 corasick
+datarig
+dokadev
+Doka
 louvigne
 ORGA
 Orgamnesia
@@ -10,6 +13,8 @@ orgzly
 orgzlyignore
 PKCE
 nocapture
+pooler
+poolers
 vixide
 vix
 # Rust crates & ecosystem

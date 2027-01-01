@@ -14821,6 +14821,135 @@ fails.
   A file with only CR endings also gets LF for new lines. Acceptance: a test per
   source on a CRLF file, and each fixed or recorded as intended.
 
+## Run RIG — lessons from datarig (2027-01-01)
+
+Source: [`spec/lessons/dokadev/datarig`](spec/lessons/dokadev/datarig/index.md), a
+read-only study of DokaDev/datarig (a terminal database client in Rust) at
+0.68.2. Ideas only; no code is taken. The faults below were found in Vix while
+comparing; those marked *checked* were confirmed by reading the code, the rest
+start by confirming them. None has been reproduced against a running server.
+Numbering starts at T1160 to stay clear of the audit branch's T1140–T1152.
+Order: T1160–T1165 first (they can change or lose data), then T1166–T1169,
+then the rest in any order.
+
+### Faults
+
+- [ ] **T1160 — Read-only and "ask before a write" fail closed.** (*Checked.*)
+  The guard is a list of write words, and MySQL has no session-level read-only
+  to back it. Acceptance: failing tests first; a statement runs without write
+  mode, and without asking, only when it is provably a read, transaction
+  control, or a setting from a short safe list, per engine, using one reader
+  for the workbench and MCP `db_query`; anything unrecognized is treated as a
+  write; MySQL sessions are opened read-only at the server, as MCP already
+  does, and a statement that would switch the server guard off is refused while
+  read-only; a table test holds each case's answer per engine and fails when an
+  engine is missing; the `vix-db` spec and `is_write_statement`'s doc stop
+  claiming more than is enforced. **M.**
+- [ ] **T1161 — Every literal in SQL the workbench runs is quoted for its
+  engine.** (*Checked.*) Follow foreign key, `:name` parameters and CSV import
+  use `quote_literal`, which does not know the engine. Acceptance: failing
+  tests first, with property tests that a value can never end its literal;
+  SQL that runs is built only through engine-aware quoting. **S.**
+- [ ] **T1162 — Text stays text.** (*Checked.*) On SQLite a number-like string
+  is written without quotes, so a text key or value can be matched or stored as
+  a number; and a stored value that starts with `=` is sent as an expression
+  when edited. Acceptance: failing tests on a SQLite file first; keys and values
+  are typed by what was read, not by how they look; `=` means "expression" only
+  where the user typed it and the loaded value did not already start with it.
+  **S.**
+- [ ] **T1163 — The grid is editable only for the preview it shows.**
+  (*Checked.*) A query that fails or is cancelled after its first rows replaces
+  the grid but keeps the earlier preview's edit target. Acceptance: a failing
+  test first; every new result, however it ends, drops the edit target and key
+  columns; anything that would discard staged changes asks first. **S.**
+- [ ] **T1164 — Applying grid edits never ends the user's transaction.**
+  (*Checked.*) Apply always sends `BEGIN` … `COMMIT`. Acceptance: a failing
+  test first; inside an open transaction Apply runs under a savepoint and
+  commits nothing, and says so, or refuses; the conflict check runs inside the
+  same transaction as the writes, after any confirmation, and covers deletes.
+  **M.**
+- [ ] **T1165 — The transaction state is true.** (*Checked.*) It is guessed from
+  the first word of the text, and it decides whether a write asks. Acceptance:
+  failing tests for a leading comment, `END`, `START` statements that open no
+  transaction and MySQL statements that commit by themselves; the state comes
+  from the driver where it offers one, else from the same reader as T1160, and
+  "unknown" asks; closing the workbench, changing connection or quitting with a
+  transaction open offers commit, roll back or stay. **M.**
+- [ ] **T1166 — A connection has an identity.** Environment marks, MCP sharing
+  and keyring entries are keyed by name, and names need not be unique.
+  Acceptance: a failing test first; two connections cannot share a name, or
+  each has a stable id; a new connection never inherits another's saved
+  password or changes another's environment; changing the host asks for the
+  password again. **S–M.**
+- [ ] **T1167 — Connecting is safe.** Confirm each first: certificate
+  verification through an SSH tunnel checks the database's host name, not
+  `127.0.0.1`, and a private CA file or the system roots can be used; the
+  tunnel's `ssh` never prompts on Vix's terminal; opening a SQLite connection
+  never creates the file unless asked. **M.**
+- [ ] **T1168 — MCP `db_query` is read-only in effect.** Confirm first: a
+  read-only transaction does not stop every server function that acts outside
+  it. Acceptance: such calls are refused by name per engine, or the MCP spec
+  says plainly that the database role is the boundary. **S–M.**
+- [ ] **T1169 — A panic on a worker thread leaves the terminal usable.** The
+  panic hooks restore the terminal whichever thread panics, and a release build
+  unwinds, so the editor would keep running on a restored screen. Acceptance: a
+  PTY test that panics a worker first; only a panic that ends the program
+  restores the terminal; a worker's panic writes the crash report and posts a
+  message. **S.**
+
+### Additions
+
+- [ ] **T1170 — A confirmation that is hard to answer by reflex.** It says why
+  it asks, shows every statement whole, focuses Cancel and needs `y` to run
+  (`Enter` runs it today); `UPDATE` or `DELETE` without `WHERE`, and dropping
+  a column, always ask. **S.**
+- [ ] **T1171 — The database never freezes the editor.** Apply, preview, follow,
+  import and Run All wait on the interface thread. Move them to the
+  asynchronous path with cancel; add per-environment lock-wait and statement
+  limits, and a warning with its age for an idle open transaction. **M.**
+- [ ] **T1172 — `NULL` is not an empty string.** Cells, the editor, copy and
+  export keep them apart; one key sets `NULL`; JSON export writes `null`.
+  Additive, as `vix-db` and `vix-data-grid` are published. **M.**
+- [ ] **T1173 — `EXPLAIN ANALYZE` of a write changes nothing.** It runs inside a
+  transaction or savepoint that is rolled back, and says what a rollback cannot
+  undo. **S.**
+- [ ] **T1174 — Large tables.** Next and previous page for a preview, sorting by
+  a header click on the server, a row count on request under a time limit, and
+  a label whenever rows were left out. **M.**
+- [ ] **T1175 — Pending changes in view, and range paste.** A view of every
+  staged change and its SQL, copyable; pasting TSV at a cell becomes one
+  undoable set of pending changes, refused whole when it does not fit. **M.**
+- [ ] **T1176 — Import and export that finish or do nothing.** CSV import is one
+  transaction, and can map columns into an existing table; "export all rows" of
+  a query streams to a partial file that is renamed when complete. **M.**
+- [ ] **T1177 — Foreign keys both ways.** Composite keys, and from a row the rows
+  that reference it. **M.**
+- [ ] **T1178 — Session settings and poolers.** A short validated list of
+  settings a connection applies when it opens (role, search path, limits); a
+  connection pooler is detected and said, and cancel does not act on another
+  client's backend. **M.**
+- [ ] **T1179 — Sessions and blockers.** For PostgreSQL and MySQL, a view of
+  what is running and who waits for whom, with a confirmed cancel that is sent
+  only if the session still runs what was shown. **M.**
+- [ ] **T1180 — A selection summary in every grid.** Count, sum, average,
+  minimum, maximum and empty cells of the selection, in `vix-data-grid`. **S.**
+
+### Practice
+
+- [ ] **T1181 — Saving settings keeps comments.** After the audit branch
+  (T1141 there keeps outside changes), a save edits only the changed keys in
+  the document as written. A two-process test covers it. **M.**
+- [ ] **T1182 — Changelog fragments.** One small file per change under a
+  `changes/` directory, folded into `CHANGELOG.md` at release, so parallel
+  branches stop conflicting; `scripts/check-docs` checks the names. **S.**
+- [ ] **T1183 — A menu or palette item that cannot run says why.** Dimmed, with
+  a few words, from one availability function; the context menu does this
+  already. Start with database actions while disconnected. **M.**
+- [ ] **T1184 — Gate what can be counted.** A few deterministic counts (cells
+  read per grid frame, lines highlighted per frame, frames drawn while idle)
+  in the tests, where timings stay manual; and a test that kills a process in
+  the middle of a save and finds each file whole. **M.**
+
 ## Run ALLOC — jemalloc for the MUSL build (2026-12-10)
 
 - [x] **T1056 — Replace mimalloc with jemalloc (the tikv crates).** The
@@ -15071,7 +15200,7 @@ scratch each time they come up.
 
 Generated by `cargo run --example list_commands -p vix-tui -- --write` (T888) from the checkboxes in this file, subtasks included: `- [x]` ticked, `- [ ]` open. A test fails when this block is stale.
 
-**710 tasks: 618 ticked, 92 open.**
+**735 tasks: 618 ticked, 117 open.**
 
 | Heading | Ticked | Open | Open tasks |
 |---|---:|---:|---|
@@ -15136,9 +15265,10 @@ Generated by `cargo run --example list_commands -p vix-tui -- --write` (T888) fr
 | Run FLOE — from Codeberg to CodeFloe (2026-12-25) | 1 | 1 | T1104 |
 | Run ORGA — lessons from Orgamnesia (2026-12-27) | 1 | 11 | T1106, T1107, T1108, T1109, T1110, T1111, T1112, T1113, T1114, T1115, T1116 |
 | Run FULG — lessons from Fulgur (2026-12-27) | 12 | 10 | T1129, T1130, T1131, T1132, T1133, T1134, T1135, T1136, T1138, T1139 |
+| Run RIG — lessons from datarig (2027-01-01) | 0 | 25 | T1160, T1161, T1162, T1163, T1164, T1165, T1166, T1167, T1168, T1169, T1170, T1171, T1172, T1173, T1174, T1175, T1176, T1177, T1178, T1179, T1180, T1181, T1182, T1183, T1184 |
 | Run ALLOC — jemalloc for the MUSL build (2026-12-10) | 2 | 0 | — |
 | Handoff — 2026-12-27 | 1 | 0 | — |
-| **All** | 618 | 92 | |
+| **All** | 618 | 117 | |
 
 <!-- status:end -->
 
@@ -15371,3 +15501,8 @@ and record anything learned that changes later tasks.
     and T1116 are each optional after that; T1115 is a trial for the
     maintainer. See
     [`spec/lessons/thomas-louvigne/orgamnesia`](spec/lessons/thomas-louvigne/orgamnesia/index.md).
+
+36. **Run RIG (lessons from datarig, 2027-01-01):** T1160–T1165 first (database
+    faults that can change or lose data), then T1166–T1169, then T1170–T1184 as
+    wanted. See
+    [`spec/lessons/dokadev/datarig`](spec/lessons/dokadev/datarig/index.md).
