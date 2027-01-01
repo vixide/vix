@@ -59,7 +59,7 @@ pub fn input(before: &str, after: &str) -> String {
 #[must_use]
 pub fn clean(reply: &str, line_prefix: &str) -> String {
     // Normalize CRLF first so every later step can assume `\n`.
-    let mut text = reply.replace("\r\n", "\n");
+    let mut text = crate::reply::without_think(reply).replace("\r\n", "\n");
     if let Some(inner) = unfence(&text) {
         text = inner;
     }
@@ -98,6 +98,11 @@ fn unfence(text: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_leading_think_block_is_no_part_of_a_suggestion() {
+        assert_eq!(clean("<think>which?</think>\nfoo", ""), "foo");
+    }
 
     #[test]
     fn input_puts_the_marker_between_the_two_sides() {

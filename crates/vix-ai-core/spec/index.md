@@ -119,6 +119,14 @@ branches on `ai_provider` and dispatches to whichever path is configured;
 every call site above is unaffected either way, since both paths return the
 same "reply text or a failure" shape.
 
+## Replies written into a file
+
+`reply` cleans what a model returns. `reply::without_think` drops a
+`<think>…</think>` block at the start of any reply. `reply::for_file` also
+unwraps a code fence around the whole reply, for text that goes into a file or a
+commit message; a think block or a fence is kept when the text being replaced
+began with one. Prose before or after a fence is left as it is.
+
 ## Fill-in-the-middle prompts (T618)
 
 `fim` builds the request for ghost-text completion (`inline_completion = "ai"`)

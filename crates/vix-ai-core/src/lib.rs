@@ -39,6 +39,7 @@ pub mod anthropic;
 pub mod fim;
 pub mod ollama;
 pub mod openai;
+pub mod reply;
 pub mod secret;
 
 /// An HTTP AI backend `vix-ai-core` can talk to directly.

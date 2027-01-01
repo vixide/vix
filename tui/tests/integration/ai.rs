@@ -35,6 +35,38 @@ fn app_with_canned_ai_reply(dir: &Path, output: &str, ai_diff_review: bool) -> A
     app_at_with(dir, settings)
 }
 
+/// Audit 2026-12-31: a fence and inline reasoning used to land in the file.
+#[test]
+fn a_fenced_reply_with_reasoning_is_written_as_its_code_only() {
+    let dir = unique_dir("ai-reply-cleaned");
+    let reply = "<think>let me see</think>\n\n```rust\nfn new() {}\n```\n";
+    let mut app = app_with_canned_ai_reply(&dir, reply, false);
+    buffer_with(&mut app, "fn old() {}\n", 0);
+    app.run_action("ai.improve");
+    wait_for_ai_replace(&mut app, |a| !a.ai_replace_running());
+    assert_eq!(
+        app.editor.tabs[app.editor.active].editor.get_content(),
+        "fn new() {}\n"
+    );
+}
+
+/// Audit 2026-12-31: the context stopped one line short of the file's end. The
+/// command echoes what it is sent, so the inserted text is the context.
+#[cfg(unix)]
+#[test]
+fn a_doc_comment_request_includes_the_last_line() {
+    let dir = unique_dir("ai-doc-last-line");
+    let mut app = app_with_canned_ai_reply(&dir, "", false);
+    app.settings.ai_command = "cat".to_string();
+    buffer_with(&mut app, "fn a() {\n}", 0);
+    app.run_action("ai.generate_doc_comment");
+    wait_for_ai_replace(&mut app, |a| !a.ai_replace_running());
+    assert_eq!(
+        app.editor.tabs[app.editor.active].editor.get_content(),
+        "fn a() {\n}\nfn a() {\n}"
+    );
+}
+
 #[test]
 fn edit_with_instruction_does_nothing_without_a_selection() {
     let dir = unique_dir("ai-edit-instr-none");

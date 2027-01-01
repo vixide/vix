@@ -24,6 +24,7 @@ use super::{
 
 mod cli;
 mod http;
+mod reply;
 
 /// Added to the fixed instructions of a reply that is written into a file.
 const OUTPUT_ONLY: &str =
@@ -441,7 +442,7 @@ impl App {
         }
         match msg {
             AiMsg::Done(out) => {
-                let text = out.trim_end_matches('\n');
+                let text = self.cleaned_reply(ar.dest, &out);
                 if text.is_empty() {
                     self.report_ai_failure(&ar, None);
                     return;
@@ -564,34 +565,6 @@ impl App {
         let caret = tab.editor.get_cursor();
         tab.editor.set_cursor(caret);
         tab.dirty = true;
-    }
-
-    /// `reply` (already stripped of its own trailing newlines) followed by the
-    /// line breaks that ended the text it is about to replace. A model reply
-    /// rarely ends the way the original did, and without this a whole-buffer
-    /// or whole-line replacement silently dropped the file's final newline.
-    fn with_original_line_breaks(&self, tab_idx: usize, target: AiTarget, reply: &str) -> String {
-        // The range is clamped to the buffer exactly as `apply_ai_replace` does.
-        let old = self
-            .editor
-            .tabs
-            .get(tab_idx)
-            .map_or_else(String::new, |tab| {
-                let content = tab.editor.get_content();
-                match target {
-                    AiTarget::Whole => content,
-                    AiTarget::Range(start, end) => {
-                        let chars: Vec<char> = content.chars().collect();
-                        let start = start.min(chars.len());
-                        let end = end.min(chars.len()).max(start);
-                        chars.get(start..end).unwrap_or(&[]).iter().collect()
-                    }
-                }
-            });
-        let kept = old.chars().rev().take_while(|c| *c == '\n').count();
-        let mut out = reply.to_string();
-        out.extend(std::iter::repeat_n('\n', kept));
-        out
     }
 
     /// Whether a background AI transform is in progress.
