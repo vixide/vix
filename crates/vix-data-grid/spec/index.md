@@ -474,3 +474,5 @@ Untested: the scrollbar's position in a grid's frame is drawn by the shared
 ## Roadmap
 
 T1035 (more grid views; maintainer decision), in `tasks.md`, "Run GRID".
+Planned, from [the datarig lessons](../../../spec/lessons/dokadev/datarig/index.md): a summary of the selected cells (T1180),
+and `NULL` shown apart from empty text (T1172), both additive.

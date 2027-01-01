@@ -1070,6 +1070,39 @@ so the workbench status lines are unchanged. `Browser::run_sql` and
 `run_catalog` return it too; the workbench turns it into text only at the
 point it shows a message.
 
+## datarig-inspired: planned hardening and additions (Run RIG)
+
+**Status:** planned, not built. From
+[the datarig lessons](../../../spec/lessons/dokadev/datarig/index.md); the tasks and
+their acceptance tests are in [`tasks.md`](../../../tasks.md). Where a rule
+below disagrees with a section above, the section above describes today's code
+and this one the intent.
+
+- **Reads are proved, not assumed** (T1160). Read-only and the write
+  confirmation let through only what is provably a read, transaction control or
+  a safe session setting. Anything else, including what the reader does not
+  recognize, is a write. Every engine that has a server-side read-only mode
+  uses it, MySQL included. The client guard is not a security boundary against
+  a hostile database role; the role's grants are.
+- **Generated SQL** (T1161, T1162) quotes every literal for its engine, and a
+  value keeps the type it was read with.
+- **Editing** (T1163, T1164) is offered only for the preview on screen, never
+  discards staged changes silently, and never commits or rolls back a
+  transaction the user opened. Conflicts are checked inside the transaction
+  that writes.
+- **Transaction state** (T1165) is taken from the server or driver where
+  possible; when it is unknown, a write asks.
+- **Connections** (T1166, T1167) have an identity that saved passwords,
+  environments and MCP sharing follow.
+- **Confirmations** (T1170) say why they ask, focus Cancel and run only on
+  `y`.
+- **Additions** (T1171–T1180): no database wait on the interface thread, lock
+  and statement limits, `NULL` kept apart from empty text, a rolled-back
+  `EXPLAIN ANALYZE`, paging and server sort, a pending-changes view and range
+  paste, atomic import and full export, foreign keys both ways, session
+  settings and pooler detection, a sessions-and-blockers view, and a selection
+  summary.
+
 ## Checked arithmetic
 
 The crate follows the `rust-checked-arithmetic` spec and, outside tests, the whole crate denies `arithmetic_side_effects`, `integer_division`, `modulo_arithmetic`, `as_conversions`, `indexing_slicing` and `string_slice` (RCA-ENF-3). Code reads through `get`, iterators, `split_once` and small `checked_*` helpers instead of indexing and slicing. Declared fallbacks, each the correct answer to a failed operation on valid data: movement stops at the first and last row or column; a counter or index that would pass the top of `usize` stays at the top; a tunnel readiness timeout too long to be a deadline never expires; a cell, row or column that is absent from the grid reads as empty; a history or saved-query file that is missing or unreadable loads as an empty list. The editor cursor never leaves the buffer: a cursor row outside it makes an edit do nothing.

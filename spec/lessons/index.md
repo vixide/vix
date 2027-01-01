@@ -32,3 +32,4 @@ For feature-by-feature comparisons of one Vix area with one product, see
 | [Orgamnesia](https://github.com/thomas-louvigne/orgamnesia) (a personal wiki in Org and Markdown, "the essentials of Obsidian, lighter"; ideas only, no code) | 2026-12-27 | [thomas-louvigne/orgamnesia](thomas-louvigne/orgamnesia/index.md) | Run ORGA, T1105–T1116 |
 | [Fulgur](https://github.com/fulgur-app/Fulgur) (a fast GPUI desktop editor with encrypted sync; ideas only, no code) | 2026-12-27 | [fulgur-app/fulgur](fulgur-app/fulgur/index.md) | Run FULG, T1118–T1136 |
 | [Andesine](https://github.com/vriteio/andesine) (a web knowledge base, CMS and docs workspace; ideas only, no code) | 2026-12-16 | [andesine](andesine/index.md) | Run AND, T1053–T1055 |
+| [datarig](https://github.com/DokaDev/datarig) (a terminal database client and SQL editor in Rust; ideas only, no code) | 2027-01-01 | [dokadev/datarig](dokadev/datarig/index.md) | Run RIG, T1160–T1184 |

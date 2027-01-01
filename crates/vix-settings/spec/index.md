@@ -222,6 +222,10 @@ on exit is non-fatal: it surfaces as a warning message rather than blocking the
 quit. Settings are also saved on demand when you open the file via **Vix →
 Settings…**.
 
+**Planned (T1181):** a save keeps the user's comments and layout, changing only
+the keys that changed in Vix. Today the file is rewritten from the settings
+held in memory, so comments are lost.
+
 ## Live reload (T626)
 
 Editing `config.toml` takes effect without a restart. When `App::save` writes

@@ -54,6 +54,9 @@ automatically: Vix's "no telemetry, no phone-home" promise
 
 ## Not done
 
+- **Planned (T1169):** the terminal is restored only by a panic that ends the
+  program. Today a panic on a worker thread runs the same hooks while the
+  editor goes on running.
 - Only `vix-egui` has an end-to-end crash test (below); the other six GUIs
   install the same hook but have no subprocess test of it yet.
 - Reports are not symbolized off-machine: a release build's backtrace has
