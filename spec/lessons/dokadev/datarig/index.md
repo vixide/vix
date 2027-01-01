@@ -1,7 +1,8 @@
 # Lessons from datarig
 
-**Status:** research and advice (2027-01-01). Nothing here is implemented. The
-adopted lessons are T1160–T1184 in
+**Status:** research and advice (2027-01-01). Built the same day: T1160–T1165,
+T1170, T1173 and T1180; the rest is not started. The tables below describe Vix
+before those changes. The adopted lessons are T1160–T1187 in
 [`tasks.md`](../../../../tasks.md#run-rig--lessons-from-datarig-2027-01-01).
 
 *Sources: a clone of [DokaDev/datarig](https://github.com/DokaDev/datarig) at
