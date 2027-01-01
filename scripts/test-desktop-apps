@@ -414,10 +414,22 @@ hasnt "the vix-zgui cask has no Linux part" "$work/casks/vix-zgui.rb" "on_linux"
 tap="$work/tap"
 mkdir -p "$tap/Formula" "$work/formulas"
 for f in vix-tui vix-egui vix-gpui vix-zgui; do echo "class X < Formula; end" >"$tap/Formula/$f.rb"; done
-echo "class Vix < Formula; end" >"$work/formulas/vix.rb"
+cat >"$work/formulas/vix.rb" <<'RB'
+class Vix < Formula
+  def install
+    bin.install "vix"
+
+    doc_files = Dir["README.*", "readme.*", "LICENSE", "LICENSE.*", "CHANGELOG.*"]
+    leftover_contents = Dir["*"] - doc_files
+    pkgshare.install(*leftover_contents) unless leftover_contents.empty?
+  end
+end
+RB
 echo '{"some-old": "some-new"}' >"$tap/formula_renames.json"
 ma tap "$tap" --formulas "$work/formulas" --casks "$work/apps/Casks" >"$work/out" 2>&1 || bad "tap update runs"
 [ -f "$tap/Formula/vix.rb" ] && ok "the tap gets Formula/vix.rb" || bad "the tap gets Formula/vix.rb"
+awk '/man1.install "vix.1"/ { m = NR } /leftover_contents =/ { l = NR } END { exit !(m && m < l) }' "$tap/Formula/vix.rb" &&
+	ok "the formula installs the man page before the leftovers (T1147)" || bad "the formula installs the man page before the leftovers (T1147)"
 [ ! -e "$tap/Formula/vix-tui.rb" ] && ok "the old vix-tui formula is removed" || bad "the old vix-tui formula is removed"
 [ ! -e "$tap/Formula/vix-zgui.rb" ] && ok "a formula a cask replaces is removed" || bad "a formula a cask replaces is removed"
 [ -f "$tap/Casks/vix-zgui.rb" ] && ok "the tap gets Casks/vix-zgui.rb" || bad "the tap gets Casks/vix-zgui.rb"

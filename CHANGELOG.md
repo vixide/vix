@@ -6,6 +6,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Fixed: Homebrew installs the `vix` manual page where `man vix` finds it, from the next release (T1147).
 - Added: **AI → Cancel AI Request** (`ai.cancel`), a 10-minute limit on every AI request, and an `ai_max_tokens` setting (T1140).
 - Fixed: a late AI reply no longer lands in a reopened chat, over SQL you have typed, or over an open prompt; a filtered, refused or otherwise unfinished reply no longer edits your file (T1140).
 - Fixed: long Anthropic replies are no longer cut at 4,096 tokens (the default is now 16,000); Ollama reports a prompt that does not fit instead of cutting it (T1140).

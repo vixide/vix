@@ -5,7 +5,8 @@
 # dist-workspace.toml) once the GitHub Release exists, passing its plan. It
 # replaces dist's built-in Homebrew job, which could only push formulas:
 #
-#   1. the `vix` formula dist generated (spec/brew/formula.md), unchanged;
+#   1. the `vix` formula dist generated (spec/brew/formula.md), with the man
+#      page's install line added;
 #   2. macos-apps: a macOS .app bundle per desktop app (spec/brew/casks.md):
 #      vix-egui, vix-gpui, vix-iced and vix-slint from the release's own macOS
 #      archives (universal, no rebuild), vix-gtk4, vix-bui and vix-zgui built

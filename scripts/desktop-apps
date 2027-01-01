@@ -595,6 +595,19 @@ def write_casks(cfg, version, sums, out, root=ROOT):
     return 0
 
 
+def install_man_page(path):
+    """dist's formula puts every file it does not know into pkgshare, so
+    `man vix` found nothing (T1147). Install vix.1 from the archive first."""
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    anchor = "    doc_files = Dir["
+    if anchor not in text:
+        die(f"{path}: dist's formula no longer has '{anchor.strip()}': the man page line has nowhere to go")
+    text = text.replace(anchor, '    man1.install "vix.1"\n\n' + anchor, 1)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+
+
 def tap(cfg, tap_dir, formulas, casks):
     if not os.path.isdir(tap_dir):
         die(f"not a directory: {tap_dir}")
@@ -612,6 +625,8 @@ def tap(cfg, tap_dir, formulas, casks):
             changes.append(f"skip formula {n} (a cask or a rename replaces it)")
             continue
         shutil.copyfile(os.path.join(formulas, n), os.path.join(fdir, n))
+        if n == "vix.rb":
+            install_man_page(os.path.join(fdir, n))
         changes.append(f"formula {n}")
     cask_names = []
     for n in sorted(os.listdir(casks)) if casks else []:
