@@ -465,6 +465,26 @@ pub(crate) fn first_word(sql: &str, lexer: Lexer) -> Option<String> {
     })
 }
 
+/// The words of `sql` outside comments, strings, quoted identifiers and
+/// dollar-quoted bodies under `lexer`'s rules, lowercased, in order: what the
+/// transaction reader ([`crate::tx`]) reads a statement by.
+pub(crate) fn code_words(sql: &str, lexer: Lexer) -> Vec<String> {
+    let chars: Vec<char> = sql.chars().collect();
+    let (classes, _) = lex(&chars, lexer);
+    let code: String = chars
+        .iter()
+        .zip(&classes)
+        .map(|(c, class)| {
+            if *class == Class::Code && is_word_char(*c) {
+                c.to_ascii_lowercase()
+            } else {
+                ' '
+            }
+        })
+        .collect();
+    code.split_whitespace().map(str::to_string).collect()
+}
+
 /// One engine's lexical rules for the conservative scans in this module
 /// (statement splitting, keyword search, the unclosed check). A set of
 /// rule bits; the engines differ in which characters open comments and

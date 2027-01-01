@@ -5,6 +5,24 @@
 use super::{App, AppFlags, Confirm, ConfirmKind, UnsavedMode, UnsavedPrompt};
 use vix_input::{KeyCode, KeyEvent};
 
+/// What follows closing the DB workbench: nothing, or the quit that is waiting
+/// for its question to be answered (T1165).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum AfterDb {
+    /// Nothing is waiting.
+    #[default]
+    Stay,
+    /// Quit once the workbench has closed.
+    Quit,
+}
+
+impl AfterDb {
+    /// [`Self::Quit`] when a quit is waiting for the workbench to close.
+    pub(super) fn quit_waiting(waiting: bool) -> Self {
+        if waiting { Self::Quit } else { Self::Stay }
+    }
+}
+
 impl App {
     /// Quit, asking first about each tab that has unsaved changes and then
     /// about an agent that is working. Asked again while the agent question is
@@ -12,6 +30,11 @@ impl App {
     pub(super) fn request_quit(&mut self) {
         if self.quit_question_open() {
             self.quit_now();
+            return;
+        }
+        // Closing the database connection would lose staged changes or an open
+        // transaction: the workbench asks first (T1165).
+        if self.db_holds_quit() {
             return;
         }
         self.forget_unsaved_walk();

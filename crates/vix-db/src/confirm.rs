@@ -47,7 +47,8 @@ impl Browser {
                 sql,
                 self.lexers(),
                 self.active_environment(),
-                self.tx != TxState::None,
+                // An uncertain transaction counts as none: the write asks.
+                self.tx != TxState::None && !self.tx_unknown(),
             )
     }
 

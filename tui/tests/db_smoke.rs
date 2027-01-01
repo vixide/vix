@@ -1192,9 +1192,16 @@ fn a_commit_rolls_back_unless_every_statement_touches_exactly_one_row() {
     type_str(&mut b, "3");
     key(&mut b, KeyCode::Enter);
 
-    // Someone else deletes row 2 first: its DELETE will match no row.
+    // A trigger skips row 2's DELETE: the row is unchanged, so the conflict
+    // check passes, and the statement matches no row. (A row deleted by someone
+    // else is a conflict, reported before anything is written.)
     let mut other = Session::connect(&format!("sqlite:{}", file.display()), &[]).unwrap();
-    other.run("DELETE FROM users WHERE id = 2").unwrap();
+    other
+        .run(
+            "CREATE TRIGGER keep BEFORE DELETE ON users WHEN old.id = 2 \
+             BEGIN SELECT RAISE(IGNORE); END",
+        )
+        .unwrap();
     drop(other);
 
     key(&mut b, KeyCode::Char('W'));
@@ -1208,9 +1215,12 @@ fn a_commit_rolls_back_unless_every_statement_touches_exactly_one_row() {
         "nothing is cleared after a rollback"
     );
     assert_eq!(b.tx_state(), TxState::None, "no transaction is left open");
+    // Read through a second workbench: this one would ask to discard first.
+    let mut check = Browser::new(vec![sqlite_connection("one", &file)]);
+    key(&mut check, KeyCode::Enter);
     assert_eq!(
-        query_rows(&mut b, "SELECT id, name FROM users ORDER BY id"),
-        rows(&[&["1", "ada"]]),
+        query_rows(&mut check, "SELECT id, name FROM users ORDER BY id"),
+        rows(&[&["1", "ada"], &["2", "grace"]]),
         "the DELETE of row 1, which ran first, was rolled back, and the INSERT never ran"
     );
     let _ = std::fs::remove_dir_all(&dir);

@@ -69,6 +69,7 @@ vix_i18n::surface!();
 pub mod ai;
 pub mod ai_features;
 pub mod alias;
+mod apply;
 pub mod catalog;
 mod cell_edit;
 pub mod chart;
@@ -84,10 +85,12 @@ pub mod editor;
 pub mod environment;
 pub mod erd;
 mod execute;
+mod explain_rollback;
 pub mod export;
 pub mod format;
 mod guard;
 pub mod highlight;
+mod hold;
 pub mod import;
 mod keys;
 mod lifecycle;
@@ -108,11 +111,16 @@ pub mod staging;
 pub mod store;
 pub mod table_export;
 pub mod tunnel;
+mod tx;
 
+#[cfg(test)]
+mod rig_grid_tests;
 #[cfg(test)]
 mod test_support;
 
 use vix_input::{KeyCode, KeyEvent, KeyModifiers};
+
+pub use hold::Question;
 
 /// What the host should do after [`Browser::handle_key`].
 ///
@@ -170,7 +178,7 @@ pub enum View {
     CellEdit,
 }
 
-/// Client-side transaction state, tracked from executed statements so the
+/// Client-side transaction state, read from executed statements so the
 /// workbench can badge it and relax the write-confirmation gate.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum TxState {
@@ -179,7 +187,9 @@ pub enum TxState {
     None,
     /// Inside an explicit `BEGIN … ` transaction.
     Open,
-    /// A statement failed inside the transaction; a `ROLLBACK` is needed.
+    /// A statement failed inside a `PostgreSQL` transaction; a `ROLLBACK` is
+    /// needed. The other engines keep the transaction or drop it, which
+    /// [`Browser::tx_unknown`] reports.
     Aborted,
 }
 
@@ -522,6 +532,13 @@ pub struct Browser {
     pub import_path: String,
     /// Client-side transaction state (autocommit / open / aborted).
     tx: TxState,
+    /// What is not certain about `tx` (T1165); only `unknown` and
+    /// `autocommit_off` are used, `tx` itself being the state.
+    tx_doubt: tx::State,
+    /// The open question and the action it holds back (T1163, T1165).
+    held: Option<(Question, hold::Held)>,
+    /// What to roll back when the running `EXPLAIN ANALYZE` ends (T1173).
+    explain_guard: Option<explain_rollback::Guard>,
     /// The `(schema, table)` behind an editable grid — `Some` only when the
     /// current grid is a single-table view with a known primary key.
     edit_table: Option<(String, String)>,
@@ -670,6 +687,9 @@ impl Browser {
             params: None,
             import_path: String::new(),
             tx: TxState::None,
+            tx_doubt: tx::State::default(),
+            held: None,
+            explain_guard: None,
             edit_table: None,
             pk_cols: Vec::new(),
             edits: staging::CellEdits::new(),
@@ -713,6 +733,14 @@ impl Browser {
     #[must_use]
     pub fn tx_state(&self) -> TxState {
         self.tx
+    }
+
+    /// Whether [`Browser::tx_state`] may be wrong: a statement ran whose effect
+    /// on the transaction cannot be told. Writes then ask, and staged changes
+    /// wait for a `COMMIT` or `ROLLBACK`.
+    #[must_use]
+    pub fn tx_unknown(&self) -> bool {
+        self.tx_doubt.unknown
     }
 
     /// Whether writes are allowed on the active session.

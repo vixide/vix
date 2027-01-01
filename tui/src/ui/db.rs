@@ -27,6 +27,7 @@ mod confirm;
 mod grid;
 use confirm::{draw_db_compare_confirm, draw_db_confirm};
 use grid::draw_db_results;
+mod question;
 
 /// Draw the DB overlay (`spec/db`): the connections list, the add/edit form,
 /// the password prompt, or the tree/editor/results workbench.
@@ -66,14 +67,18 @@ pub(super) fn draw_db(app: &mut App, frame: &mut Frame, area: Rect) {
             chunk(&chunks, 1),
         );
     }
-    let hint = match compare {
-        Some(screen) => compare_hint(screen),
-        None => view_hint(b, view),
+    let hint = match (b.question(), compare) {
+        (Some(asked), _) => question::keys(asked),
+        (None, Some(screen)) => compare_hint(screen),
+        (None, None) => view_hint(b, view),
     };
     frame.render_widget(
         Paragraph::new(Line::from(Span::styled(hint, theme::dim()))),
         chunk(&chunks, 2),
     );
+    if let Some(asked) = b.question() {
+        question::draw(asked, frame, chunk(&chunks, 0));
+    }
 }
 
 /// Draw the body of the current workbench `view`.
@@ -790,7 +795,11 @@ fn draw_db_editor(app: &App, frame: &mut Frame, area: Rect) {
     } else {
         t!("ui.db_access_read")
     };
-    let tx = tx_label(b.tx_state());
+    let tx = if b.tx_unknown() {
+        " · TX?"
+    } else {
+        tx_label(b.tx_state())
+    };
     let env = b.active_environment();
     let env_badge = Span::styled(
         crate::db::environment::badge(env),

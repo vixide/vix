@@ -26,6 +26,7 @@
 
 use vix_input::{KeyCode, KeyEvent};
 
+use super::hold::Held;
 use super::{
     Browser, FORM_ENVIRONMENT, FORM_FIELDS, FORM_KIND, FORM_MCP_SHARED, FORM_ROWS, FORM_STORE,
     FORM_WRITABLE, Form, Outcome, Pane, TxState, View, ai_features::AiState, catalog, complete,
@@ -75,6 +76,9 @@ pub(crate) struct PendingConnect {
     /// irrelevant) for the auto-resolved-credential path, since a resolved
     /// credential is already stored by definition.
     password: String,
+    /// A finished attempt, kept while the workbench asks about what switching
+    /// to it would lose.
+    ready: Option<ConnectOutcome>,
 }
 
 /// `a - b`, or the declared `fallback` when it would go below zero. The
@@ -305,10 +309,14 @@ impl Browser {
     /// straight into the workbench, or onto the password prompt when no
     /// stored credential was found (mirroring the old synchronous
     /// waterfall's behavior, just no longer blocking while it runs).
-    fn start_connect(&mut self, idx: usize) {
+    pub(super) fn start_connect(&mut self, idx: usize) {
         let Some(conn) = self.connections.get(idx).cloned() else {
             return;
         };
+        // Connecting replaces the session there is.
+        if self.conn.is_some() && self.hold_to_leave(Held::Connect(idx)) {
+            return;
+        }
         // A password from a pasted connection string is used once, exactly
         // like one typed on the prompt (and saved to the keyring on success
         // only if the connection opts in).
@@ -346,6 +354,7 @@ impl Browser {
             held_password = given;
         }
         self.pending_connect = Some(PendingConnect {
+            ready: None,
             rx,
             started: std::time::Instant::now(),
             conn,
@@ -369,10 +378,14 @@ impl Browser {
     pub fn poll_connect(&mut self) {
         // `take()` then re-insert on `Empty` keeps the borrow checker happy
         // while still letting the other arms consume `pending` by value.
-        let Some(pending) = self.pending_connect.take() else {
+        let Some(mut pending) = self.pending_connect.take() else {
             return;
         };
-        let outcome = match pending.rx.try_recv() {
+        let received = match pending.ready.take() {
+            Some(outcome) => Ok(outcome),
+            None => pending.rx.try_recv(),
+        };
+        let outcome = match received {
             Ok(outcome) => outcome,
             Err(std::sync::mpsc::TryRecvError::Empty) => {
                 self.message = Some(
@@ -389,6 +402,16 @@ impl Browser {
                 ConnectOutcome::Failed(t!("msg.db_not_connected").to_string())
             }
         };
+        // The old session may have gained staged changes or a transaction
+        // while this one was connecting (T1165).
+        if matches!(outcome, ConnectOutcome::Connected { .. })
+            && self.conn.is_some()
+            && (self.question().is_some() || self.hold_to_leave(Held::Connected))
+        {
+            pending.ready = Some(outcome);
+            self.pending_connect = Some(pending);
+            return;
+        }
         match outcome {
             ConnectOutcome::NeedsPassword => {
                 self.pending = pending.idx;
@@ -431,7 +454,7 @@ impl Browser {
         // grants (read-only unless the user flagged it writable); F8 can
         // change it for this session only, and it is not saved back.
         self.write_enabled = conn.writable;
-        self.tx = TxState::None;
+        self.forget_previous_session();
         match self.run_catalog(catalog::objects_sql(conn.kind)) {
             Ok((_, rows)) => {
                 self.tree = catalog::Tree::from_objects(&object_triples(rows));
@@ -448,6 +471,26 @@ impl Browser {
                 self.view = View::Connections;
             }
         }
+    }
+
+    /// Drop everything that belonged to the session being replaced: its
+    /// result and edit target, staged changes, transaction and pending work.
+    fn forget_previous_session(&mut self) {
+        self.reset_transaction();
+        self.pending_query = None;
+        self.pending_reconnect = None;
+        self.pending_run = None;
+        self.held = None;
+        self.set_results(Vec::new(), Vec::new());
+        self.grid_source = None;
+        self.last_table = None;
+    }
+
+    /// No transaction, and no doubt about it.
+    pub(super) fn reset_transaction(&mut self) {
+        self.tx = TxState::None;
+        self.tx_doubt = crate::tx::State::default();
+        self.explain_guard = None;
     }
 
     /// Fetch every `(table, column)` pair, and every foreign-key edge, for
@@ -509,7 +552,8 @@ impl Browser {
         self.pending_export = None;
         self.table_export = None;
         self.export_marks.clear();
-        self.tx = TxState::None;
+        self.reset_transaction();
+        self.held = None;
         self.pending_query = None;
         self.pending_connect = None;
         self.pending_reconnect = None;
@@ -781,6 +825,7 @@ mod tests {
         let (tx, rx) = std::sync::mpsc::channel::<ConnectOutcome>();
         drop(tx);
         b.pending_connect = Some(PendingConnect {
+            ready: None,
             rx,
             started: std::time::Instant::now(),
             conn: conn("a"),
@@ -912,6 +957,7 @@ mod tests {
         })
         .unwrap();
         b.pending_connect = Some(PendingConnect {
+            ready: None,
             idx: Some(0),
             conn: c,
             password: "typed-secret".into(),

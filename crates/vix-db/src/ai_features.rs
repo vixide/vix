@@ -280,6 +280,19 @@ impl Browser {
         };
         self.ai = AiState::Idle;
         match kind {
+            // Showing a plan would replace the grid: keep the staged changes
+            // and leave the SQL unchecked.
+            AiReply::Sql if self.has_staged_changes() => {
+                let sql = ai::extract_sql(reply);
+                if sql.trim().is_empty() {
+                    self.message = Some(t!("msg.db_ai_empty").to_string());
+                    return;
+                }
+                self.query = editor::Query::default();
+                self.insert_statement(&sql);
+                self.focus = Pane::Editor;
+                self.message = Some(t!("msg.db_ai_staged").to_string());
+            }
             AiReply::Sql => {
                 let sql = ai::extract_sql(reply);
                 if sql.trim().is_empty() {

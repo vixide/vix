@@ -33,9 +33,10 @@
 
 use vix_input::{KeyCode, KeyEvent};
 
+use super::hold::Held;
 use super::{
     Browser, Outcome, Pane, ParamPrompt, TxState, View, ai_features::explain_executes, catalog,
-    connect, editor, params, session, store,
+    connect, editor, params, session, store, tx,
 };
 
 /// An execution awaiting write/DDL confirmation. Stored in
@@ -326,6 +327,9 @@ impl Browser {
             self.message = Some(t!("msg.db_no_statement").to_string());
             return;
         };
+        if self.hold_for_staged(Held::Execute) {
+            return;
+        }
         let names = params::names_for(self.engine(), &stmt);
         if names.is_empty() {
             self.execute_sql(stmt);
@@ -396,6 +400,9 @@ impl Browser {
             self.message = Some(t!("msg.db_no_statement").to_string());
             return;
         }
+        if self.hold_for_staged(Held::ExecuteAll) {
+            return;
+        }
         if stmts.iter().any(|s| self.writes(s)) {
             if !self.write_enabled {
                 self.message = Some(t!("msg.db_read_only").to_string());
@@ -417,6 +424,9 @@ impl Browser {
             self.message = Some(t!("msg.db_not_connected").to_string());
             return;
         };
+        if self.hold_for_staged(Held::Explain(analyze)) {
+            return;
+        }
         let Some(stmt) = self.query.statement_at_cursor() else {
             self.message = Some(t!("msg.db_no_statement").to_string());
             return;
@@ -441,17 +451,34 @@ impl Browser {
     }
 
     /// Send `sql` to the worker without blocking and remember how to apply its
-    /// reply; [`Self::poll_query`] finishes it. The workbench is "busy" until
+    /// reply; [`Self::poll_query`] finishes it. What an `EXPLAIN ANALYZE` here
+    /// executes is rolled back afterwards (T1173). The workbench is "busy" until
     /// then (only `Ctrl+C` responds).
     fn start_query(&mut self, sql: String, kind: QueryKind) {
         // Consume any staged history template up front so it applies to exactly
         // this query and can never leak onto a later one, even if we bail below.
         let history_sql = self.history_override.take().unwrap_or_else(|| sql.clone());
-        let Some(session) = self.session.as_ref() else {
+        // One statement at a time (the menu can ask for another meanwhile).
+        if self.query_running() {
+            self.message = Some(t!("msg.db_running").to_string());
+            return;
+        }
+        if self.session.is_none() {
             self.message = Some(t!("msg.db_not_connected").to_string());
             return;
+        }
+        // An `EXPLAIN ANALYZE` needs its transaction before it is sent.
+        if let QueryKind::Explain(engine) = kind
+            && !self.guard_explain(&sql, engine)
+        {
+            return;
+        }
+        let sent = match self.session.as_ref() {
+            Some(session) => session.send(&sql),
+            None => Err(session::SessionError::NotConnected),
         };
-        if let Err(e) = session.send(&sql) {
+        if let Err(e) = sent {
+            self.roll_back_explain();
             self.message = Some(e.to_string());
             return;
         }
@@ -527,8 +554,8 @@ impl Browser {
     /// short-lived second connection ([`session::CancelHandle`]), sent from
     /// a background thread. The session stays: the statement comes back as
     /// an error through [`Self::poll_query`], temporary tables and session
-    /// settings survive, and an open transaction is left aborted (the `TX!`
-    /// badge) for the user to roll back.
+    /// settings survive; on `PostgreSQL` an open transaction is left aborted
+    /// (the `TX!` badge) for the user to roll back.
     ///
     /// Fallback: when there is no server cancel (`SQLite`, or the backend id
     /// was not read at connect), when the server cancel fails, or when
@@ -588,7 +615,7 @@ impl Browser {
     /// condition that caused the hang; backgrounding it fixes that. The old
     /// worker's stuck read is abandoned by [`session::Session::restart`],
     /// which signals it to stop (T532) before connecting afresh.
-    fn cancel_by_reconnect(&mut self) {
+    pub(super) fn cancel_by_reconnect(&mut self) {
         if self.pending_query.take().is_none() {
             return;
         }
@@ -603,7 +630,10 @@ impl Browser {
             let _ = tx.send(result);
         });
         let lost_tx = self.tx != TxState::None;
-        self.tx = TxState::None;
+        // Dropping the connection rolls back whatever it had open, and the
+        // statement that would have replaced the grid never will.
+        self.reset_transaction();
+        self.set_uneditable();
         self.message = Some(t!("msg.db_cancelling").to_string());
         self.pending_reconnect = Some(PendingReconnect { rx, lost_tx });
     }
@@ -676,6 +706,7 @@ impl Browser {
         });
         self.focus = Pane::Results;
         self.set_uneditable();
+        let rollback_note = self.roll_back_explain();
         match pending.kind {
             QueryKind::Run => {
                 // Persist the template (never the substituted secret) to the
@@ -711,6 +742,10 @@ impl Browser {
                 } else {
                     t!("msg.db_rows", count = rows).to_string()
                 });
+                if let (Some(note), Some(message)) = (rollback_note, self.message.as_mut()) {
+                    message.push_str(" · ");
+                    message.push_str(&note);
+                }
             }
         }
     }
@@ -769,7 +804,14 @@ impl Browser {
             ok: false,
             origin: store::Origin::User,
         });
-        self.note_tx(&pending.sql, false);
+        self.set_uneditable();
+        // A guarded `EXPLAIN ANALYZE` takes its failure back with it.
+        if self.explain_guard.is_some() {
+            self.roll_back_explain();
+        } else {
+            self.note_tx(&pending.sql, false);
+            self.tx_refused(&error.message);
+        }
         // A statement stopped by our own server-side cancel (T774) is not an
         // error to fix: say it was cancelled, and whether the transaction it
         // ran in now needs a rollback.
@@ -798,48 +840,65 @@ impl Browser {
         });
     }
 
-    /// Update the client-side transaction state from an executed statement:
-    /// `BEGIN`/`START` opens it, `COMMIT`/`ROLLBACK` closes it, and any failure
-    /// inside an open transaction marks it aborted.
-    ///
-    /// This only inspects the first word, so it is a client-side *mirror* of
-    /// the server's state: it can drift (e.g. `END`, or `COMMIT` inside a
-    /// multi-statement string), which is why it only gates convenience
-    /// behaviour (the badge, skipping a confirmation) and the read-only
-    /// guard never depends on it.
-    fn note_tx(&mut self, sql: &str, ok: bool) {
-        if !ok {
-            if self.tx == TxState::Open {
-                self.tx = TxState::Aborted;
-            }
-            return;
-        }
-        let word = sql
-            .split_whitespace()
-            .next()
-            .unwrap_or("")
-            .to_ascii_uppercase();
-        match word.as_str() {
-            "BEGIN" | "START" => self.tx = TxState::Open,
-            "COMMIT" | "ROLLBACK" => self.tx = TxState::None,
-            _ => {}
-        }
+    /// Update the client-side transaction state from an executed statement,
+    /// which succeeded or not ([`tx::after`], T1165).
+    pub(crate) fn note_tx(&mut self, sql: &str, ok: bool) {
+        let kind = self
+            .conn
+            .as_ref()
+            .map_or(connect::Kind::Postgres, |c| c.kind);
+        let before = tx::State {
+            tx: self.tx,
+            ..self.tx_doubt
+        };
+        let after = tx::after(before, sql, kind, ok);
+        self.tx = after.tx;
+        self.tx_doubt = after;
+    }
+
+    /// Take what the server's refusal says about the transaction.
+    pub(super) fn tx_refused(&mut self, error: &str) {
+        let before = tx::State {
+            tx: self.tx,
+            ..self.tx_doubt
+        };
+        let after = tx::refusal(before, error);
+        self.tx = after.tx;
+        self.tx_doubt = after;
     }
 
     /// Run a transaction-control statement, update the badge, and report it
     /// without disturbing the results grid.
-    fn run_tx(&mut self, sql: &str, msg: &str) {
+    pub(super) fn run_tx(&mut self, sql: &str, msg: &str) {
         if self.conn.is_none() {
             self.message = Some(t!("msg.db_not_connected").to_string());
             return;
         }
+        // The session is answering the running statement.
+        if self.query_running() {
+            self.message = Some(t!("msg.db_running").to_string());
+            return;
+        }
+        // PostgreSQL answers the `COMMIT` of a failed transaction by rolling
+        // it back.
+        let rolls_back = self.tx == TxState::Aborted
+            && self
+                .conn
+                .as_ref()
+                .is_some_and(|c| c.kind == connect::Kind::Postgres);
         match self.run_sql(sql) {
             Ok(_) => {
                 self.note_tx(sql, true);
+                let msg = if rolls_back {
+                    "msg.db_tx_rollback"
+                } else {
+                    msg
+                };
                 self.message = Some(t!(msg).to_string());
             }
             Err(e) => {
                 self.note_tx(sql, false);
+                self.tx_refused(&e.to_string());
                 self.message = Some(e.to_string());
             }
         }
@@ -852,7 +911,7 @@ impl Browser {
 
     /// Commit the open transaction.
     pub fn commit_tx(&mut self) {
-        if self.tx == TxState::None {
+        if self.tx == TxState::None && !self.tx_unknown() {
             self.message = Some(t!("msg.db_tx_none").to_string());
             return;
         }
@@ -861,7 +920,7 @@ impl Browser {
 
     /// Roll back the open (or aborted) transaction.
     pub fn rollback_tx(&mut self) {
-        if self.tx == TxState::None {
+        if self.tx == TxState::None && !self.tx_unknown() {
             self.message = Some(t!("msg.db_tx_none").to_string());
             return;
         }
@@ -884,6 +943,8 @@ impl Browser {
                 Err(e) => {
                     self.last_error = Some((stmt.clone(), e.to_string()));
                     self.note_tx(stmt, false);
+                    self.tx_refused(&e.to_string());
+                    self.set_uneditable();
                     self.message =
                         Some(format!("{}/{}: {e}", add_or(i, 1, usize::MAX), stmts.len()));
                     return;
@@ -1358,13 +1419,16 @@ mod tests {
             b.rollback_tx();
             assert_eq!(b.message, Some(t!("msg.db_tx_none").to_string()));
             b.begin_tx();
-            // A failing statement inside the transaction aborts it.
+            // A failing statement inside the transaction: SQLite may keep it or
+            // have rolled it back, so it is in doubt until ended.
             editor_with(&mut b, "SELECT * FROM missing");
             press(&mut b, KeyCode::F(5));
             drain(&mut b);
-            assert_eq!(b.tx_state(), TxState::Aborted);
+            assert_eq!(b.tx_state(), TxState::Open);
+            assert!(b.tx_unknown());
             b.rollback_tx();
             assert_eq!(b.tx_state(), TxState::None);
+            assert!(!b.tx_unknown());
             b.begin_tx();
             b.commit_tx();
             assert_eq!(b.tx_state(), TxState::None);
@@ -1588,6 +1652,8 @@ mod tests {
         #[test]
         fn a_server_cancelled_statement_reports_cancelled_not_an_error() {
             let mut b = workbench(false, &[]);
+            // Only PostgreSQL's cancel fails the whole transaction.
+            b.conn.as_mut().unwrap().kind = connect::Kind::Postgres;
             b.pending_query = Some(Pending {
                 started: std::time::Instant::now(),
                 sql: "SELECT 1".into(),

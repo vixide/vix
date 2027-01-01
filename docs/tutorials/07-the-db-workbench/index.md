@@ -133,8 +133,8 @@ Execute at Cursor**) — **F9** (**Execute All**) instead runs every statement
 in the buffer in order, stopping at the first error. The query runs
 asynchronously; the editor title shows an elapsed-time indicator while it's
 in flight. **Ctrl+C** cancels: on PostgreSQL and MySQL it asks the server
-to stop the statement and keeps your session and any open transaction (which
-is then aborted, so roll it back); on SQLite, or if the server cancel fails,
+to stop the statement and keeps your session and any open transaction (on
+PostgreSQL it is then aborted, so roll it back); on SQLite, or if the server cancel fails,
 it reconnects and the open transaction is lost. When PostgreSQL reports where
 in the statement an error is, the cursor moves there. Results stream in as they
 arrive rather than waiting for the full set — batches append to the grid
@@ -200,7 +200,8 @@ Analyze**) runs `EXPLAIN ANALYZE` where the engine supports it — on SQLite
 that's still `EXPLAIN QUERY PLAN`, since SQLite has no separate ANALYZE
 form. Statements that actually write ask for confirmation first, saying why and
 showing the SQL in full (**y** runs; **Enter**, **Esc** and **n** cancel) —
-`EXPLAIN ANALYZE` of a write does too, since it really executes.
+`EXPLAIN ANALYZE` of a write does too, since it really executes; Vix rolls it
+back afterwards.
 
 ## Exporting results
 

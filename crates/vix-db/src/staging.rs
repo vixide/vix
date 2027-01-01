@@ -246,13 +246,14 @@ pub struct Target<'a> {
     pub columns: &'a [ColumnInfo],
 }
 
-/// A check run before the transaction: the row must still hold the loaded
-/// values, or someone else changed it (optimistic concurrency).
+/// A check run in the writes' transaction, before them: the row must still hold
+/// the loaded values, or someone else changed it (optimistic concurrency).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConflictCheck {
-    /// `SELECT` of the edited columns of the row, by primary key.
+    /// `SELECT` of the checked columns of the row, by primary key: the edited
+    /// ones for an `UPDATE`, all of them for a `DELETE`.
     pub sql: String,
-    /// The edited columns, in `SELECT` order.
+    /// The checked columns, in `SELECT` order.
     pub columns: Vec<String>,
     /// The values loaded into the grid, in the same order.
     pub expected: Vec<String>,
@@ -265,7 +266,7 @@ pub struct Statement {
     pub kind: ChangeKind,
     /// The SQL.
     pub sql: String,
-    /// The conflict check to run first (`UPDATE`s only).
+    /// The conflict check to run first (`UPDATE`s and `DELETE`s).
     pub check: Option<ConflictCheck>,
 }
 
@@ -335,6 +336,26 @@ impl Target<'_> {
         }
     }
 
+    /// The check before a `DELETE`: every loaded column of the row still holds
+    /// its value.
+    fn whole_row_check(&self, row: usize, where_sql: &str) -> Option<ConflictCheck> {
+        let cells = self.rows.get(row)?;
+        let select: Vec<String> = self
+            .headers
+            .iter()
+            .map(|n| quote_ident(self.kind, n))
+            .collect();
+        Some(ConflictCheck {
+            sql: format!(
+                "SELECT {} FROM {} WHERE {where_sql}",
+                select.join(", "),
+                self.table
+            ),
+            columns: self.headers.to_vec(),
+            expected: cells.clone(),
+        })
+    }
+
     /// `pk1 = v1 AND pk2 = v2` for a loaded row, or `None` when a key cell is
     /// missing (a partial key could match more than one row).
     fn where_pk(&self, row: usize) -> Option<String> {
@@ -383,7 +404,7 @@ pub fn statements(target: &Target<'_>, cells: &CellEdits, staged: &Staged) -> Ve
             out.push(Statement {
                 kind: ChangeKind::Deleted,
                 sql: format!("DELETE FROM {table} WHERE {where_sql}"),
-                check: None,
+                check: target.whole_row_check(row, &where_sql),
             });
         }
     }

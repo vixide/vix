@@ -2414,6 +2414,8 @@ pub struct App {
     pub(crate) pdf: pdf::State,
     /// DB workbench overlay (`spec/db`), when open.
     pub db: Option<crate::db::Browser>,
+    /// What follows closing the DB workbench (T1165).
+    after_db: quit::AfterDb,
     /// X11 color palette overlay, when open.
     pub(crate) x11_panel: Option<X11Panel>,
     /// Theme editor overlay (T202), when open.
@@ -3317,6 +3319,7 @@ impl App {
             large_file: None,
             pdf: pdf::State::default(),
             db: None,
+            after_db: quit::AfterDb::default(),
             qrcode: None,
             x11_panel: None,
             theme_editor: None,

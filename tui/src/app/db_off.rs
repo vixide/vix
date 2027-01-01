@@ -33,6 +33,13 @@ impl App {
         debug_assert!(self.db.is_none());
     }
 
+    /// With no DB workbench there is nothing to ask about before quitting.
+    pub(super) fn db_holds_quit(&mut self) -> bool {
+        debug_assert!(self.db.is_none());
+        self.after_db = super::quit::AfterDb::quit_waiting(false);
+        false
+    }
+
     /// The DB workbench can't be open, so it never takes a paste.
     pub(super) fn db_paste(&mut self, _text: &str) -> bool {
         debug_assert!(self.db.is_none());

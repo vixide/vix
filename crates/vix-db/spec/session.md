@@ -31,9 +31,10 @@ driver errors, and no dependency on client tools being installed.
   `SAVEPOINT` / `COMMIT` / `ROLLBACK` from the query editor — state persists
   across statements (`tui/tests/db_smoke.rs::transactions_span_statements_in_the_workbench`).
 - **Transaction UI (M2)** — a client-side `TxState { None, Open, Aborted }` is
-  tracked from executed keywords and errors (`note_tx`), badged in the editor
-  pane title (`TX` / `TX!`), and surfaced as **DB → Begin / Commit / Rollback**
-  menu items. Inside an open transaction the write-confirmation gate is relaxed
+  read from executed statements and errors (`note_tx`; see "Transaction
+  state" in [index.md](index.md)), badged in the editor pane title (`TX` /
+  `TX!` / `TX?`), and surfaced as **DB → Begin / Commit / Rollback** menu
+  items. Inside an open transaction the write-confirmation gate is relaxed
   (the change is provisional and `ROLLBACK` can undo it). See
   `tui/tests/db_smoke.rs::transaction_state_badge_and_relaxed_confirm`.
 
@@ -76,8 +77,9 @@ primary key `primary_key_sql` resolves; no PK ⇒ read-only), `i` edits the
 selected cell into a staged map `(row, col) → (original, new)`, shown
 bold-yellow in the grid. `W` commits: each edited row becomes an `UPDATE … WHERE
 pk = …`, re-checked against the loaded values for optimistic conflict detection
-(`msg.db_edit_conflict`), all wrapped in one `BEGIN`/`COMMIT` (rollback on any
-error), then the preview refreshes. See
+(`msg.db_edit_conflict`), all wrapped in one `BEGIN`/`COMMIT` (a savepoint
+inside the user's own transaction, T1164; rollback on any error), then the
+preview refreshes. See
 `tui/tests/db_smoke.rs::staged_cell_edits_commit_in_a_transaction`. T777 grew
 this into staged inserts and deletes (`db::staging`); see the dbjoy section of
 [index.md](index.md).
