@@ -290,6 +290,25 @@ fn clearing_history_asks_then_wipes_messages_and_file() {
     );
 }
 
+#[test]
+fn a_history_file_that_cannot_be_removed_is_not_reported_as_cleared() {
+    let dir = temp("hist-keep");
+    let mut app = app();
+    app.im_use_history_dir(dir.clone());
+    app.im_deliver(&notes(), Message::text("ana", now_ms(), "keep"));
+    // A folder where the file was: removing it as a file fails.
+    std::fs::remove_file(dir.join("notes.jsonl")).unwrap();
+    std::fs::create_dir(dir.join("notes.jsonl")).unwrap();
+    app.run_action("im.clear_history");
+    app.im_dialog_key(key(KeyCode::Enter));
+    assert_eq!(messages(&app, &notes()).len(), 1);
+    assert_ne!(
+        app.status,
+        t!("status.im_history_cleared", name = t!("ui.im_notes")).to_string()
+    );
+    assert!(!app.messages.items.is_empty());
+}
+
 // ----- panel, presence, notifications -------------------------------------------------------------------
 
 #[test]

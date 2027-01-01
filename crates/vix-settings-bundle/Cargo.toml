@@ -8,6 +8,7 @@ repository.workspace = true
 description = "Bundle a user's config.toml, macros.toml, keybindings.toml, user dictionary, and active custom theme into one file, and restore them from it"
 
 [dependencies]
+vix-fileops = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 toml = { workspace = true }

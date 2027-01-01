@@ -480,7 +480,7 @@ fn isolated_config_writers_cover_snippets_themes_spell_macros_import_and_db_stor
     app.spell_add_word();
     assert!(App::load_user_words().iter().any(|w| w == "covfiveword"));
     // Duplicate word skips append.
-    App::persist_user_word("covfiveword");
+    App::persist_user_word("covfiveword").unwrap();
 
     // 4. `save_macro`: write to isolated `macros.toml`.
     app.macro_keys = vec![key('x'), key('y')];
@@ -954,7 +954,7 @@ fn app_spellcheck_dict_zoom_locale_patterns_prompts_and_large_viewer_confirm() {
     //    `toggle_spellcheck` clearing marks.
     std::fs::write(dir.join("en.aff"), "SET UTF-8\n").unwrap();
     std::fs::write(dir.join("en.dic"), "2\nhello\nworld\n").unwrap();
-    App::persist_user_word("customword");
+    App::persist_user_word("customword").unwrap();
     let mut settings = crate::settings::Settings::default();
     settings.typing.spellcheck = true;
     settings.dictionary_path = dir.display().to_string();
@@ -1507,7 +1507,7 @@ fn wave_b_app_rs_and_guards_sweep() {
         );
         app.settings.typing.spellcheck = true;
         app.refresh_spellcheck();
-        App::persist_user_word("");
+        App::persist_user_word("").unwrap();
         app.open_spell_suggest();
         app.autocomplete(true);
 

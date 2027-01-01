@@ -100,6 +100,8 @@ impl App {
         self.notice_crash_report();
         // Branch, changed files and the change gutter, off the UI thread (T830).
         self.start_git_refresh();
+        // Keep the undo and Local History stores bounded (T1144).
+        self.start_history_sweep();
         Ok(())
     }
 
@@ -136,6 +138,7 @@ impl App {
         #[cfg(feature = "ai-agents")]
         self.poll_native_agents();
         self.poll_dashboard();
+        self.poll_history_sweep();
         self.poll_pomodoro();
         // PDF tabs (T803): finished opens, renders and text; renders to start.
         self.poll_pdf();

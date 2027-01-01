@@ -185,9 +185,28 @@ pub fn load_history() -> History {
 /// Returns a [`confy::ConfyError`] if the config directory cannot be
 /// determined or the file cannot be written.
 pub fn save_history(history: &History) -> Result<(), confy::ConfyError> {
+    keep_unreadable::<History>(HISTORY_NAME)?;
     vix_fileops::user_dirs::store(APP_NAME, HISTORY_NAME, history)?;
     restrict_store_file(HISTORY_NAME);
     Ok(())
+}
+
+/// A file that does not load as `T` was read as empty, so a save would replace
+/// what the person had: copy it aside first (`vix_fileops::keep_broken`).
+fn keep_unreadable<T>(name: &str) -> Result<(), confy::ConfyError>
+where
+    T: serde::Serialize + serde::de::DeserializeOwned + Default,
+{
+    let Some(path) = vix_fileops::user_dirs::config_file(APP_NAME, name) else {
+        return Ok(());
+    };
+    if !path.exists() {
+        return Ok(());
+    }
+    let loads = vix_fileops::user_dirs::load::<T>(APP_NAME, name).is_ok();
+    vix_fileops::keep_broken(&path, |_| loads)
+        .map(|_| ())
+        .map_err(confy::ConfyError::ReadConfigurationFileError)
 }
 
 /// Load the saved queries from the config directory (default when missing).
@@ -205,6 +224,7 @@ pub fn load_saved() -> Saved {
 /// Returns a [`confy::ConfyError`] if the config directory cannot be
 /// determined or the file cannot be written.
 pub fn save_saved(saved: &Saved) -> Result<(), confy::ConfyError> {
+    keep_unreadable::<Saved>(SAVED_NAME)?;
     vix_fileops::user_dirs::store(APP_NAME, SAVED_NAME, saved)?;
     restrict_store_file(SAVED_NAME);
     Ok(())
@@ -307,6 +327,22 @@ mod tests {
             let mode = std::fs::metadata(&path).unwrap().permissions().mode();
             assert_eq!(mode & 0o777, 0o600, "{name} is owner-only");
         }
+
+        // A store that does not load reads as empty: the next save keeps a
+        // copy of it first (T1145). Here, not in a test of its own, because
+        // the stores are one pair of files for the whole test process.
+        let path = vix_fileops::user_dirs::config_file(APP_NAME, SAVED_NAME).unwrap();
+        std::fs::write(&path, "queries = [ not toml").unwrap();
+        assert_eq!(load_saved().queries.len(), 0);
+        save_saved(&Saved::default()).unwrap();
+        let kept = std::fs::read_dir(path.parent().unwrap())
+            .unwrap()
+            .flatten()
+            .any(|e| {
+                e.path() != path
+                    && std::fs::read_to_string(e.path()).is_ok_and(|t| t == "queries = [ not toml")
+            });
+        assert!(kept, "the unreadable file is still somewhere");
     }
 
     #[test]

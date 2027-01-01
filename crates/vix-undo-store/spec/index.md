@@ -38,6 +38,21 @@ grew or shrank is reverted whole when it touches the range.
 Errors are the typed `HistoryError` (`NotFound`, `Io`). The host is
 `tui/src/app/ide_parity.rs`; user docs are `docs/ide-parity/index.md`.
 
+## Retention (T1144)
+
+Neither store forgets a file on its own, so both would grow for as long as Vix
+is used and keep the text of deleted files. `retention::sweep` removes, across
+the two together, what is older than `history_max_days` (default 180), then the
+oldest until they hold at most `history_max_mb` (default 500); `0` sets no
+limit of that kind. A labelled snapshot is counted but never removed. Only the
+stores' own files are touched (a hash-named `.json`, or `<ms>.snap` in a
+hash-named folder), links are not followed, and a folder goes with its last
+snapshot. The App runs it once at startup on a thread of its own and says in
+Messages what it removed.
+
+A file in a remote workspace is kept under its `ssh://` (or container) name, so
+a local file with the same path does not share its history.
+
 ## Revert journal (T1046)
 
 `revert_journal` keeps, per project, the last multi-file change the App

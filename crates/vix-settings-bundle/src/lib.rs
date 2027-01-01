@@ -26,6 +26,12 @@
 //! ```
 
 use std::collections::BTreeMap;
+mod apply;
+
+#[cfg(test)]
+use apply::append_bak;
+use apply::apply_one;
+
 use std::path::{Path, PathBuf};
 
 use vix_settings::Settings;
@@ -298,65 +304,6 @@ fn language_format_on_save(settings: &Settings) -> Vec<(String, toml::Value)> {
                 .map(|value| (id.clone(), value.clone()))
         })
         .collect()
-}
-
-/// Narrow `path` to owner-only permissions (`0o600`) on Unix, matching
-/// `Settings::save` so an imported `config.toml` is not left group/world
-/// readable.
-fn restrict_to_owner(path: &Path) {
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600));
-    }
-    #[cfg(not(unix))]
-    {
-        let _ = path;
-    }
-}
-
-/// Write one already-sanitized entry to its destination.
-///
-/// An existing destination is first renamed aside to `<file>.bak` (replacing
-/// any older `.bak`, since `rename` overwrites); if that rename fails the write
-/// still proceeds and the outcome is plain `Written`. Failure to create the
-/// parent directory is ignored here because the following write then fails and
-/// reports [`EntryOutcome::Skipped`].
-fn apply_one(name: &str, content: &str) -> EntryOutcome {
-    let Some(dest) = destination_for(name) else {
-        return EntryOutcome::Skipped;
-    };
-    let backed_up = if dest.exists() {
-        let backup = dest.with_extension(append_bak(&dest));
-        std::fs::rename(&dest, &backup).is_ok()
-    } else {
-        false
-    };
-    if let Some(parent) = dest.parent() {
-        let _ = std::fs::create_dir_all(parent);
-    }
-    if std::fs::write(&dest, content).is_err() {
-        return EntryOutcome::Skipped;
-    }
-    if name == "config.toml" {
-        restrict_to_owner(&dest);
-    }
-    if backed_up {
-        EntryOutcome::WrittenAfterBackup
-    } else {
-        EntryOutcome::Written
-    }
-}
-
-/// `dest`'s current extension with `.bak` appended, e.g. `toml` ->
-/// `toml.bak` -- so `with_extension` produces `config.toml.bak`, not
-/// `config.bak` (which would collide across different entries that share
-/// a stem).
-fn append_bak(dest: &Path) -> String {
-    match dest.extension().and_then(|e| e.to_str()) {
-        Some(ext) => format!("{ext}.bak"),
-        None => "bak".to_string(),
-    }
 }
 
 /// The real on-disk path a bundle entry `name` writes back to, or `None`
@@ -761,6 +708,18 @@ mod tests {
         );
         let _ = std::fs::remove_dir_all(&blocked);
         let _ = std::fs::remove_dir_all(&blocked_bak);
+
+        // A file that cannot be backed up is not written over (T1145).
+        let kept = themes.join("kept.json");
+        let kept_bak = themes.join("kept.json.bak");
+        std::fs::write(&kept, "mine").unwrap();
+        std::fs::create_dir_all(&kept_bak).unwrap();
+        std::fs::write(kept_bak.join("keep"), "x").unwrap();
+        let outcome = apply(&bundle_of(&[("theme/kept.json", json)]));
+        assert_eq!(outcome[0].1, EntryOutcome::Skipped);
+        assert_eq!(std::fs::read_to_string(&kept).unwrap(), "mine");
+        let _ = std::fs::remove_file(&kept);
+        let _ = std::fs::remove_dir_all(&kept_bak);
     }
 
     #[test]

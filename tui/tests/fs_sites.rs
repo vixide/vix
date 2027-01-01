@@ -43,6 +43,11 @@ const LOCAL: &[(&str, usize, &str)] = &[
         "the DB workbench runs here: import and run file",
     ),
     (
+        "crates/vix-db/src/store.rs",
+        1,
+        "the DB workbench runs here: whether its own store exists (T1145)",
+    ),
+    (
         "crates/vix-db/src/table_export.rs",
         7,
         "the DB workbench runs here: table export",
@@ -178,8 +183,13 @@ const LOCAL: &[(&str, usize, &str)] = &[
         "the user's saved sessions",
     ),
     (
+        "crates/vix-settings-bundle/src/apply.rs",
+        5,
+        "the user's configuration",
+    ),
+    (
         "crates/vix-settings-bundle/src/lib.rs",
-        10,
+        5,
         "the user's configuration",
     ),
     (
@@ -226,6 +236,11 @@ const LOCAL: &[(&str, usize, &str)] = &[
         "crates/vix-undo-store/src/local_history.rs",
         11,
         "Local History, kept for the user here",
+    ),
+    (
+        "crates/vix-undo-store/src/retention.rs",
+        8,
+        "the sweep of this machine's undo and Local History stores (T1144)",
     ),
     (
         "crates/vix-undo-store/src/revert_journal.rs",
@@ -280,8 +295,13 @@ const LOCAL: &[(&str, usize, &str)] = &[
     ),
     (
         "tui/src/app/im.rs",
-        7,
+        6,
         "chat history and drafts, kept for the user here",
+    ),
+    (
+        "tui/src/app/im/clear.rs",
+        1,
+        "IM history files, kept for the user here",
     ),
     ("tui/src/app/info_panels.rs", 1, "the contacts folder"),
     (

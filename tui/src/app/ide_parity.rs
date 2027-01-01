@@ -388,7 +388,7 @@ impl App {
         if let Some(store) = self.local_history_store() {
             // Best-effort, like persistent undo: a failed snapshot must never
             // fail the save itself.
-            let _ = store.snapshot(path, text, None);
+            let _ = store.snapshot(&self.history_key(path), text, None);
         }
     }
 
@@ -402,7 +402,7 @@ impl App {
             self.status = t!("status.local_history_none").to_string();
             return;
         };
-        let snaps = store.list(&path);
+        let snaps = store.list(&self.history_key(&path));
         if snaps.is_empty() {
             self.status = t!("status.local_history_none").to_string();
             return;
@@ -461,7 +461,7 @@ impl App {
         let Some(store) = self.local_history_store() else {
             return;
         };
-        let snapshot = match store.read(file, id) {
+        let snapshot = match store.read(&self.history_key(file), id) {
             Ok(s) => s,
             Err(e) => {
                 self.report_history_error(&e);
@@ -556,7 +556,7 @@ impl App {
         let Some(store) = self.local_history_store() else {
             return;
         };
-        match store.snapshot(&path, &text, Some(label)) {
+        match store.snapshot(&self.history_key(&path), &text, Some(label)) {
             Ok(_) => self.status = t!("status.local_history_labelled", label = label).to_string(),
             Err(e) => self.report_history_error(&e),
         }
@@ -966,7 +966,7 @@ fn format_time_ms(ms: u64) -> String {
 }
 
 /// A short size such as `812 B` or `3.4 KB`.
-fn format_bytes(n: u64) -> String {
+pub(super) fn format_bytes(n: u64) -> String {
     // Binary (1024-based) units, matching how file sizes are shown elsewhere in the UI.
     const KB: u64 = 1024;
     if n < KB {

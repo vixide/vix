@@ -6,6 +6,8 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Changed: saved undo histories and Local History snapshots no longer pile up without limit: at startup Vix removes those older than 180 days, then the oldest beyond 500 MB, and says what it removed (`history_max_days`, `history_max_mb`; 0 keeps everything). Labelled snapshots stay (T1144).
+- Fixed: a remote file no longer shares Local History with a local file of the same path; snapshots of remote files taken before this are listed under the local path (T1144).
 - Fixed: Homebrew installs the `vix` manual page where `man vix` finds it, from the next release (T1147).
 - Added: **AI → Cancel AI Request** (`ai.cancel`), a 10-minute limit on every AI request, and an `ai_max_tokens` setting (T1140).
 - Fixed: a late AI reply no longer lands in a reopened chat, over SQL you have typed, or over an open prompt; a filtered, refused or otherwise unfinished reply no longer edits your file (T1140).

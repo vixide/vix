@@ -34,6 +34,7 @@
 
 pub mod hot_exit;
 pub mod local_history;
+pub mod retention;
 pub mod revert_journal;
 
 use std::path::{Path, PathBuf};

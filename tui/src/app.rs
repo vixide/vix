@@ -77,6 +77,7 @@ mod ghost;
 mod git_refresh;
 mod grid_export;
 mod grid_host;
+mod history_sweep;
 #[cfg(feature = "ai-agents")]
 mod native_agents;
 #[cfg(test)]
@@ -2913,6 +2914,8 @@ pub struct App {
     /// The git refresh running in the background: the first one (T830), or
     /// one a save, rename or finished command asked for (T800a).
     git_refresh_job: Option<git_refresh::GitRefreshJob>,
+    /// The startup sweep of the undo and Local History stores (T1144).
+    history_sweep: Option<std::sync::mpsc::Receiver<vix_undo_store::retention::Swept>>,
     /// A background git refresh was asked for and has not started yet
     /// (T800a): the next [`App::tick`] starts it once none is in flight, so
     /// a burst of requests (Save All, a rebase's commands) costs one run.
@@ -3500,6 +3503,7 @@ impl App {
             workspace_search_generation: 0,
             workspace_search_timing: None,
             git_refresh_job: None,
+            history_sweep: None,
             git_refresh_wanted: false,
             git_slow_status: git_refresh::SLOW_GIT_STATUS,
             git_fsmonitor_hinted: std::collections::HashSet::new(),
@@ -6094,26 +6098,29 @@ impl App {
 
     /// Append `word` to the persisted personal word list, creating it if needed
     /// and skipping duplicates.
-    fn persist_user_word(word: &str) {
-        use std::io::Write;
+    fn persist_user_word(word: &str) -> std::io::Result<()> {
         let Some(path) = Settings::user_dictionary_path() else {
-            return;
+            return Err(std::io::ErrorKind::NotFound.into());
         };
         if Self::load_user_words().iter().any(|w| w == word) {
-            return;
+            return Ok(());
         }
+        Self::append_word(&path, word)
+    }
+
+    /// Add `word` as a line of the file at `path`.
+    fn append_word(path: &Path, word: &str) -> std::io::Result<()> {
+        use std::io::Write;
         if let Some(dir) = path.parent() {
-            let _ = std::fs::create_dir_all(dir);
+            std::fs::create_dir_all(dir)?;
         }
-        if let Ok(mut f) = std::fs::OpenOptions::new()
+        let mut f = std::fs::OpenOptions::new()
             .create(true)
             .append(true)
-            .open(&path)
-        {
-            // One write for the whole line: `writeln!` writes the newline
-            // separately, so two writers could share a line (T973).
-            let _ = f.write_all(format!("{word}\n").as_bytes());
-        }
+            .open(path)?;
+        // One write for the whole line: `writeln!` writes the newline
+        // separately, so two writers could share a line (T973).
+        f.write_all(format!("{word}\n").as_bytes())
     }
 
     /// `(active tab, revision)` of the active text tab, for cheap change
@@ -6276,8 +6283,14 @@ impl App {
         if let Some(sc) = self.speller.as_mut() {
             sc.add_word(&p.word);
         }
-        Self::persist_user_word(&p.word);
-        self.status = t!("status.spell_added", word = p.word).to_string();
+        match Self::persist_user_word(&p.word) {
+            Ok(()) => self.status = t!("status.spell_added", word = p.word).to_string(),
+            // Still accepted for this session; say it will not be remembered.
+            Err(e) => {
+                self.status = t!("msg.command_failed", error = e.to_string()).to_string();
+                self.messages.error(self.status.clone());
+            }
+        }
         self.refresh_spellcheck();
     }
 

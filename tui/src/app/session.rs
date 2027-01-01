@@ -621,6 +621,12 @@ impl App {
                     .count();
                 let preserved = outcomes.iter().any(|(_, _, preserved)| *preserved);
                 self.status = t!("status.settings_imported", count = written).to_string();
+                for (name, outcome, _) in &outcomes {
+                    if *outcome == crate::settings_bundle::EntryOutcome::Skipped {
+                        let skipped = t!("status.bundle_skipped");
+                        self.messages.error(format!("{name}: {skipped}"));
+                    }
+                }
                 if preserved {
                     self.messages
                         .warn(t!("msg.settings_import_command_fields_preserved").to_string());

@@ -83,6 +83,8 @@ copy and put it back.
 | `ai_agents`     | list   | `[]`     | Agent Client Protocol coding agents (T635): each entry is a command line, e.g. `"gemini --experimental-acp"`, run without a shell. **AI → Start Agent** starts it (or asks which, when several are listed), only in a trusted workspace. See `crates/vix-acp/spec/index.md`. |
 | `ai_diff_review`| bool   | `true`   | Review AI replace transforms (Annotate / Improve) as an accept/reject diff before applying, instead of overwriting immediately. |
 | `ai_max_tokens` | int    | `0`      | Longest reply from an HTTP provider, in tokens; `0` leaves the provider's limit (Anthropic: 16,000). |
+| `history_max_days` | int | `180` | Saved undo histories and Local History snapshots older than this are removed at startup; labelled snapshots stay. `0` keeps them however old. |
+| `history_max_mb` | int | `500` | Most disk the two stores use together; the oldest go first. `0` sets no limit. |
 | `editorconfig`  | bool   | `true`   | Apply `.editorconfig` rules (indent style/size, trim trailing whitespace, final newline, and `end_of_line` for new files and new lines) per opened file, overriding the global settings. |
 | `modeline_lines` | int | `5` | Lines at the start and end of a file searched for Vim modelines (`vim: set sw=2 et:`); Emacs `-*- … -*-` lines and `Local Variables:` blocks are read too. A modeline wins over `.editorconfig` and these settings. `0` turns modelines off. See [Modelines](../modelines/index.md). |
 | `auto_pair`     | bool   | `true`   | Auto-insert the matching closer when typing `(` `[` `{` `"` `'` `` ` `` (wrap a selection; step over a closer; Backspace deletes an empty pair). Toggle via **View → Editor → Auto-Pair Brackets**. |
