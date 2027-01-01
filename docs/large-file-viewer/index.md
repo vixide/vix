@@ -3,10 +3,12 @@
 The Large File Viewer opens a file too big for a text buffer — a
 multi-gigabyte log, dump, or data export — read-only, a screen at a time. It
 never loads the whole file: it reads only the lines on screen, and builds a
-small line index in the background. On the reference machine a 4 GiB log
+small line index in the background. Measured on 30 October 2026 with a 2.0.0
+pre-release, on an Apple M4 Max with the file in cache, a 4 GiB log
 shows its first screen in under a millisecond, jumps to its end in under a
-millisecond, and is fully indexed in about half a second, using under 5 MiB of
-memory (see [Performance](../performance/index.md#large-file-viewer-t733)).
+millisecond, and is fully indexed in about half a second. The viewer alone,
+without starting Vix or the rest of its window, used under 5 MiB of memory (see
+[Performance](../performance/index.md#large-file-viewer-t733)).
 
 ## Opening
 

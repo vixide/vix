@@ -89,8 +89,11 @@ vix-gtk4`).
 [`gui/spec/index.md`](../../gui/spec/index.md) (Distribution) for platforms
 and run-time libraries.
 
-**Debian or Ubuntu, via apt** (signed repository at `https://vixide.github.io/apt`,
-GPG key fingerprint `82BF111F447042D14B08AF68D2724C1A0E3153FD`):
+**Debian or Ubuntu, via apt.** The signed repository at
+`https://vixide.github.io/apt` (GPG key fingerprint
+`82BF111F447042D14B08AF68D2724C1A0E3153FD`) **holds no packages yet** (checked
+31 December 2026), so `apt update` fails with these commands. Until it is
+filled, install the `.deb` file from the next section:
 
 ```sh
 sudo install -d -m 0755 /etc/apt/keyrings
@@ -108,21 +111,22 @@ sudo apt update
 sudo apt install vix
 ```
 
-The repository also serves `vix-egui`, `vix-gpui`, `vix-iced`, `vix-slint`,
+The repository will also serve `vix-egui`, `vix-gpui`, `vix-iced`, `vix-slint`,
 `vix-bui` and `vix-zgui`, keeping older release versions installable. See
 [Linux package repositories](../linux-repositories/index.md) for key
 verification, `vix-tui` upgrade compatibility, direct `.rpm` install, and
 removal.
 
 **Linux packages** (`.deb`, `.rpm`, Arch `.pkg.tar.zst`): every release
-carries native packages of `vix` (replacing `vix-tui`) and the desktop GUIs
+carries native packages of the terminal editor (named `vix-tui` up to 3.5.1,
+`vix` after it) and the desktop GUIs
 (`vix-gpui`, `vix-egui`, `vix-iced`, `vix-slint`, `vix-bui` and `vix-zgui`;
 not `vix-gtk4`) for x86_64 and aarch64. To install a single file directly,
 download it from the
 [latest release](https://github.com/vixide/vix/releases/latest), then:
 
 ```sh
-sudo apt install ./vix_*_amd64.deb                     # Debian, Ubuntu
+sudo apt install ./vix*_amd64.deb                      # Debian, Ubuntu
 sudo dnf install ./vix-*.x86_64.rpm                    # Fedora, RHEL, Rocky
 sudo pacman -U ./vix-*-x86_64.pkg.tar.zst              # Arch
 ```

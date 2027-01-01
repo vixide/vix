@@ -75,7 +75,7 @@ copy, but every one currently in the repo is a symlink.
 
 ```sh
 cargo build                 # build the vix binary + library
-cargo test                  # integration + unit + doc tests (no terminal needed)
+cargo test                  # integration + unit + doc tests (no terminal; needs Python 3)
 cargo clippy --workspace --all-targets -- -D warnings   # lints; kept clean
 cargo run                   # run the editor in the current directory
 cargo run -- --locale fr    # run in a specific language
@@ -93,8 +93,10 @@ grammars are feature-gated: `--features syntax-all` for every grammar,
 `--no-default-features` for none.
 
 `scripts/check` (or `make check`) runs the whole gate locally — fmt, build,
-clippy, tests, `cargo doc`, and the documentation checks. CI enforces the same gate on all
-three forges Vix is pushed to (GitHub, GitLab, CodeFloe); when the gate changes,
+clippy, tests, `cargo doc`, and the documentation checks. CI runs
+part of it on a push (one Linux job, plus the documentation checks; a docs-only
+push skips the Rust job) and the rest weekly, on tags and on request, on the
+forges Vix is pushed to (GitHub, GitLab, CodeFloe); when the gate changes,
 change every forge's config with it. See [`spec/ci/index.md`](spec/ci/index.md).
 `scripts/check` runs in a clean room (T764): it strips `kache`/`sccache` from
 PATH and `RUSTC_WRAPPER` and sets `HOST_CC=cc HOST_CXX=c++` itself (opt out with

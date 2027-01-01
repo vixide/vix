@@ -42,7 +42,7 @@ copy and put it back.
 | `show_status_bar` | bool | `true`   | Show the bottom status bar.                                          |
 | `show_scrollbar` | bool  | `true`   | Show the editor's right-side scroll bar.                             |
 | `show_scrollbar_markers` | bool | `true` | Mark the scroll bar where git changes, diagnostics and search matches are. |
-| `show_bottom_dock` | bool | `false` | Show the bottom dock (log/output/data panel).                        |
+| `show_bottom_dock` | bool | `true` | Show the bottom dock (log/output/data panel).                        |
 | `bottom_dock_height` | int | `9`   | Height (rows) of the bottom dock; drag its top edge to resize.       |
 | `scrollback`    | int    | `1000`   | Maximum lines kept in the bottom dock; the oldest are dropped past this. |
 | `terminal_forward` | bool | `true` | `vix FILE` (or `git commit`) typed in Vix's terminal opens in this Vix rather than a second one inside it; the terminal also sets `EDITOR`/`GIT_EDITOR` to `vix --wait` unless you set an editor. Applies to terminals opened afterwards. See [Command line](../cli/index.md#inside-vixs-terminal). |
@@ -62,7 +62,6 @@ copy and put it back.
 | `locale`        | string | `"en"`   | UI language code (`en`, `es`, `fr`, `de`, `cy`, …).                  |
 | `bidi`          | string | `"auto"` | Reorder right-to-left text (Arabic) for display: `auto`, `on` or `off`. |
 | `mirror_layout` | string | `"auto"` | Mirror docks and the scroll bar for right-to-left languages: `auto`, `on` or `off`. |
-| `bidi` | string | `"auto"` | Reorder right-to-left text (Arabic) for display: `auto`, `on` or `off`. |
 | `keymap`        | string | `"apple"`| Keyboard navigation style: one of the fourteen in [Keymaps](../keymaps/index.md) (`apple`, `vscode-macos`, `vscode-windows`, `emacs`, `vi`, `spacemacs`, `helix`, `intellij-macos`, `intellij-windows`, `eclipse`, `sublime`, `zed`, `fresh`, `ttt`). |
 | `explorer_width`| int    | `24`     | Width (columns) of the left dock; drag its right edge to resize.    |
 | `messages_width`| int    | `26`     | Width (columns) of the right dock; drag its left edge to resize.    |
@@ -96,7 +95,7 @@ copy and put it back.
 | `debug_adapters`| list   | `[]`     | Debug adapters (DAP), matched to files by extension. Each entry has `adapter_id`, `extensions`, `command`, and optional `launch` and `attach` tables (`attach` is used by **Run → Attach**). See `crates/vix-dap/spec/index.md`. |
 | `test_command`  | string | `cargo test` | Command run by **Tools → Run Tests**; its output is parsed into the test panel. |
 | `test_width`    | int    | `40`     | Width (columns) of the test-results panel. |
-| `project_snippets` | string | `<config>/snippets/snippets.json` | Project snippet file, relative to the project root. See `crates/vix-snippets/spec/index.md`. |
+| `project_snippets` | string | `"config/snippets/snippets.json"` | Project snippet file, relative to the project root. See `crates/vix-snippets/spec/index.md`. |
 | `coverage_path` | string | `""` (unset) | Default path pre-filled in **Tools → Load Coverage File…**'s prompt (an LCOV or Cobertura XML report). See `crates/vix-coverage/spec/index.md`. |
 | `relative_line_numbers` | bool | `false` | Number lines relative to the cursor line (the cursor's own line stays absolute). |
 | `show_breadcrumbs` | bool | `false` | Show the breadcrumb bar (`file ▸ enclosing symbol`) above the editor. |
@@ -120,7 +119,7 @@ copy and put it back.
 | `read_only_paths` | list of strings | Cargo registry/git, `~/.rustup`, `/nix/store`, Homebrew Cellar, `node_modules`, `site-packages` | Path globs that open read-only (`~/` is home, `**` spans directories). **View → Editor → Read-Only** unlocks a tab. |
 | `ephemeral_paths` | list of strings | `["**/.git/**"]` | Path globs the session never records, such as `COMMIT_EDITMSG`. |
 | `restore_session` | bool | `true`   | Reopen the previous session (files, focus, cursors) when launched in a workspace with no file argument. |
-| `recent_files_max` | int | `20`     | How many entries to keep in `recent_files`. |
+| `recent_files_max` | int | `15`     | How many entries to keep in `recent_files`. |
 | `time_zone`     | string | `UTC`    | Active IANA time zone (e.g. `America/New_York`), chosen via **Tools → Time Zone…**. |
 | `calendar_first_weekday` | string | `"monday"` | The day the calendar's weeks start on: `"monday"` through `"sunday"` (or `"mon"`..`"sun"`), independent of the UI language. Missing or unrecognized means Monday. |
 | `org_agenda_files` | list of strings | `[]` | The Org agenda's explicit file list (workspace-relative). Empty means every `.org` file in the project. |
@@ -163,7 +162,7 @@ show_messages = true
 show_status_bar = true
 show_scrollbar = true
 show_scrollbar_markers = true
-show_bottom_dock = false
+show_bottom_dock = true
 bottom_dock_height = 9
 preview_tabs = true
 indent_style = "spaces"
@@ -176,7 +175,7 @@ locale = "en"
 bidi = "auto"
 keymap = "apple"
 explorer_width = 24
-messages_width = 32
+messages_width = 26
 lsp_enabled = true
 
 # AI is optional: ai = "off" hides the AI menu and refuses every AI request.

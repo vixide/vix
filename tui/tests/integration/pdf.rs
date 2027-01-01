@@ -1,7 +1,8 @@
 //! The PDF tab (T803) through the real `App`: opening the fixture, the page
 //! keys, the go-to-page prompt, the status segment and the text view; the
 //! install hint on a machine without Poppler; and the refusal of a
-//! password-protected file. The runs that need Poppler skip without it.
+//! password-protected file. The runs that need Poppler
+//! use `support/poppler.rs`.
 #![allow(
     clippy::wildcard_imports,
     reason = "every test needs a handful of the shared helpers in common.rs"
@@ -76,8 +77,7 @@ fn without_poppler_opening_a_pdf_shows_the_install_hint() {
 
 #[test]
 fn a_pdf_opens_at_page_one_and_pages_zoom_and_text_work() {
-    if Poppler::find_on_path().is_none() {
-        eprintln!("Poppler is not installed: skipping");
+    if crate::test_poppler::poppler().is_none() {
         return;
     }
     let (mut app, path) = setup("t803-open", "two-pages.pdf");
@@ -184,8 +184,7 @@ fn a_pdf_opens_at_page_one_and_pages_zoom_and_text_work() {
 
 #[test]
 fn a_password_protected_pdf_says_so_and_opens_nothing() {
-    if Poppler::find_on_path().is_none() {
-        eprintln!("Poppler is not installed: skipping");
+    if crate::test_poppler::poppler().is_none() {
         return;
     }
     let (mut app, path) = setup("t803-enc", "encrypted.pdf");
@@ -220,8 +219,7 @@ fn a_pdf_over_the_size_limit_opens_nothing() {
 /// absolute path the segment was dropped from the status bar.
 #[test]
 fn the_status_names_the_pdf_relatively_and_keeps_the_page_segment() {
-    if Poppler::find_on_path().is_none() {
-        eprintln!("Poppler is not installed: skipping");
+    if crate::test_poppler::poppler().is_none() {
         return;
     }
     let (mut app, path) = setup("ux4-pdf-status", "two-pages.pdf");

@@ -3,10 +3,12 @@
 //! threads → stackTrace → scopes → variables, plus evaluate and a failed
 //! request; and (T617) breakpoint conditions, exception filters, `attach`,
 //! thread/frame selection, lazy nested `variables` and `setVariable`.
-//! Skips when `python3` is absent.
+//! Needs Python 3 (`support/python.rs`).
 
+#[path = "support/python.rs"]
+mod python_3;
+use python_3::python;
 use std::collections::HashMap;
-use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 use vix_dap::{
@@ -117,15 +119,6 @@ while True:
         ok(req)
 ";
 
-fn python_available() -> bool {
-    Command::new("python3")
-        .arg("--version")
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .is_ok_and(|s| s.success())
-}
-
 /// Poll until `done` accepts the accumulated events (or 15 s pass).
 fn poll_until(dap: &mut Dap, events: &mut Vec<DapEvent>, done: impl Fn(&[DapEvent]) -> bool) {
     let deadline = Instant::now() + Duration::from_secs(15);
@@ -183,7 +176,7 @@ fn mock_setup(tag: &str) -> (std::path::PathBuf, std::path::PathBuf, DebugAdapte
         "mock",
         vec!["rs".into()],
         vec![
-            "python3".into(),
+            python().into(),
             mock.to_string_lossy().into_owned(),
             log.to_string_lossy().into_owned(),
         ],
@@ -274,10 +267,6 @@ fn check_terminated(dap: &mut Dap) {
 
 #[test]
 fn mock_adapter_drives_a_full_debug_session() {
-    if !python_available() {
-        eprintln!("python3 not available; skipping");
-        return;
-    }
     let (root, log, adapter) = mock_setup("mock");
     let mut dap = Dap::new();
     let mut bps = HashMap::new();
@@ -343,10 +332,6 @@ fn mock_adapter_drives_a_full_debug_session() {
 /// `launch` must not wait for `initialized`, or neither ever comes.
 #[test]
 fn mock_adapter_that_waits_for_launch_before_initialized() {
-    if !python_available() {
-        eprintln!("python3 not available; skipping");
-        return;
-    }
     let (root, log, mut adapter) = mock_setup("late");
     adapter.command.push("late".into());
     let mut dap = Dap::new();
@@ -416,10 +401,6 @@ fn check_set_variable_and_evaluate_frame(dap: &mut Dap, log: &std::path::Path) {
 
 #[test]
 fn mock_adapter_attach_breakpoint_fields_exception_filters_and_tree() {
-    if !python_available() {
-        eprintln!("python3 not available; skipping");
-        return;
-    }
     let (root, log, mut adapter) = mock_setup("attach");
     adapter.attach.insert("processId".into(), "4242".into());
     adapter.launch.insert("cwd".into(), "/never/sent".into());
@@ -614,10 +595,6 @@ except Exception:
 
 #[test]
 fn an_adapter_declaring_a_terabyte_message_is_dropped_with_an_error() {
-    if !python_available() {
-        eprintln!("skipping: python3 not found");
-        return;
-    }
     let root = std::env::temp_dir().join(format!("vix-dap-huge-{}", std::process::id()));
     std::fs::create_dir_all(&root).unwrap();
     let script = root.join("huge.py");
@@ -625,7 +602,7 @@ fn an_adapter_declaring_a_terabyte_message_is_dropped_with_an_error() {
     let adapter = DebugAdapter::new(
         "huge",
         vec!["rs".into()],
-        vec!["python3".into(), script.to_string_lossy().into_owned()],
+        vec![python().into(), script.to_string_lossy().into_owned()],
     );
     let mut dap = Dap::new();
     assert!(dap.start(&adapter, "/tmp/a.rs", HashMap::new(), StartMode::Launch));

@@ -7,6 +7,7 @@
 //! way, and the import previews before it saves.
 
 use super::common::*;
+use crate::test_python::python;
 
 /// A mock adapter that logs every request (to `argv[1]`) and stops at the
 /// first breakpoint it was sent, or at line 1 of the launched program.
@@ -76,13 +77,6 @@ while True:
         ok(req)
 ";
 
-fn python_available() -> bool {
-    std::process::Command::new("python3")
-        .arg("--version")
-        .output()
-        .is_ok_and(|o| o.status.success())
-}
-
 /// The arguments of every `command` request the mock logged.
 fn requests(log: &Path, command: &str) -> Vec<serde_json::Value> {
     fs::read_to_string(log)
@@ -128,12 +122,8 @@ fn stopped_in(app: &App, file: &str, line: usize) -> bool {
 /// adapter registered as `adapter_id` (for an extension no file here has,
 /// so nothing is found by the active file), the VS Code keymap, a
 /// breakpoint on line 2 of `pkg_a/main.mock` and `pkg_b/other.mock`
-/// active. Returns `None` without `python3`.
-fn workspace(tag: &str, adapter_id: &str, run_toml: &str) -> Option<(App, PathBuf, PathBuf)> {
-    if !python_available() {
-        eprintln!("python3 not available; skipping");
-        return None;
-    }
+/// active. Needs Python 3.
+fn workspace(tag: &str, adapter_id: &str, run_toml: &str) -> (App, PathBuf, PathBuf) {
     let dir = unique_dir(tag);
     let _ = fs::remove_dir_all(dir.join(".vix"));
     for sub in [".vix", "pkg_a", "pkg_b"] {
@@ -152,7 +142,7 @@ fn workspace(tag: &str, adapter_id: &str, run_toml: &str) -> Option<(App, PathBu
         adapter_id,
         vec!["nothing-has-this".into()],
         vec![
-            "python3".into(),
+            python().into(),
             mock.display().to_string(),
             log.display().to_string(),
         ],
@@ -163,7 +153,7 @@ fn workspace(tag: &str, adapter_id: &str, run_toml: &str) -> Option<(App, PathBu
     app.run_action("run.toggle_breakpoint");
     assert_eq!(app.active_breakpoints(), vec![2]);
     app.open_initial(&dir.join("pkg_b/other.mock"));
-    Some((app, dir, log))
+    (app, dir, log)
 }
 
 const TARGET: &str = "[[config]]\nname = 'build'\ncommand = 'echo built-a'\n\n\
@@ -196,9 +186,7 @@ fn assert_stopped_in_pkg_a(app: &mut App, log: &Path, launches: usize) {
 
 #[test]
 fn a_named_target_stops_in_another_package_from_menu_palette_and_f5() {
-    let Some((mut app, dir, log)) = workspace("t821-target", "mock", TARGET) else {
-        return;
-    };
+    let (mut app, dir, log) = workspace("t821-target", "mock", TARGET);
     // Run → Start goes by the active file, which no adapter handles.
     app.run_action("run.start");
     assert_eq!(app.status, t!("status.debug_no_adapter"));
@@ -271,9 +259,7 @@ fn a_failed_prerequisite_leaves_the_adapter_unstarted() {
     let run = "[[config]]\nname = 'build'\ncommand = 'exit 3'\n\n\
                [[debug]]\nname = 'a'\nadapter = 'mock'\nbefore = ['build']\n\
                program = 'pkg_a/main.mock'\n";
-    let Some((mut app, dir, log)) = workspace("t821-fail", "mock", run) else {
-        return;
-    };
+    let (mut app, dir, log) = workspace("t821-fail", "mock", run);
     app.on_key(func(5)); // the only target
     wait(&mut app, |a| {
         a.bottom_dock.lines.iter().any(|l| l.starts_with("[exit "))
@@ -297,9 +283,7 @@ fn a_failed_prerequisite_leaves_the_adapter_unstarted() {
 #[test]
 fn an_unknown_adapter_id_starts_nothing() {
     let run = "[[debug]]\nname = 'a'\nadapter = 'lldb'\nprogram = 'pkg_a/main.mock'\n";
-    let Some((mut app, dir, log)) = workspace("t821-noadapter", "mock", run) else {
-        return;
-    };
+    let (mut app, dir, log) = workspace("t821-noadapter", "mock", run);
     app.on_key(func(5));
     assert!(!app.dap.is_active());
     assert_eq!(
@@ -313,9 +297,7 @@ fn an_unknown_adapter_id_starts_nothing() {
 #[test]
 fn a_python_project_target_stops_at_its_breakpoint() {
     let run = "[[debug]]\nname = 'app'\nadapter = 'debugpy'\nprogram = 'app/main.py'\n";
-    let Some((mut app, dir, log)) = workspace("t821-python", "debugpy", run) else {
-        return;
-    };
+    let (mut app, dir, log) = workspace("t821-python", "debugpy", run);
     fs::create_dir_all(dir.join("app")).unwrap();
     fs::write(
         dir.join("app/main.py"),

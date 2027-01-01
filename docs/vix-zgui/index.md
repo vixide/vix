@@ -15,7 +15,7 @@ has `vix-zgui` `.deb`, `.rpm` and Arch packages (x86_64 and aarch64; see
 in any of three ways:
 
 ```sh
-brew install vixide/tap/vix-zgui     # Homebrew: compiles the crates.io crate
+brew install --cask vixide/tap/vix-zgui     # Homebrew: compiles the crates.io crate
 cargo install --locked vix-zgui      # crates.io
 cargo run --manifest-path gui/Cargo.toml --release -p vix-zgui -- README.md   # a checkout
 ```

@@ -27,6 +27,12 @@ no sleeps, no screen scraping.
 | **Benchmark** | `tui/benches/`, `crates/<crate>/benches/` | The per-keystroke and per-frame paths, so latency regressions are visible | `cargo bench` |
 | **Documentation** | `scripts/check-docs` | Links resolve, every crate owns a spec, the crate map is complete, `README.md` twins match, no tracked file keeps a merge-conflict marker (outside markdown code fences and the `conflict` fuzz target's seeds in `fuzz/corpus/conflict/`), every agent skill is indexed in `agents/skills.md` with its description within budget (T927), every command in the guide's closest-check table exists (T1047), CSpell finds no unknown word in the markdown | `scripts/check` |
 
+Tests need **Python 3**: the mock language servers, debug adapters and agents
+are Python, and a test without it fails instead of passing without running
+(`tui/tests/support/python.rs`). The PDF tests need **Poppler** for their tool runs and
+leave them out without it, except where `VIX_REQUIRE_POPPLER` is set, as in the
+per-push Linux job (`tui/tests/support/poppler.rs`, `tui/tests/required_tools.rs`).
+
 `scripts/check` runs the gate the way CI does: fmt, build, clippy at pedantic
 with `-D warnings`, the test suite, `cargo doc` with `-D warnings`, and the
 documentation checks. Fuzzing and benchmarks are deliberately outside it — one

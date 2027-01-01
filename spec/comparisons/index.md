@@ -1,10 +1,15 @@
 # Comparisons
 
 Simpler than Fresh Editor (~/github/sinelaw/fresh) because:
-- No plugins
-- No JavaScript
-- No TypeScript
-- No remote editing
+- Plugins are optional: Rhai scripts from a git repository, installed with
+  `vix --plugin`, not a TypeScript plugin system the editor is built around
+- No JavaScript or TypeScript runtime
+
+Vix does have a plugin manager and (experimental) remote editing. No page says
+it has neither, or that native coding agents' edits are always reviewed first:
+the provider's own settings decide when it asks
+([providers](../ai-agents/providers.md)). `scripts/check-docs` refuses such
+sentences (T1148).
 
 More integrated out of the box than stock Vim and Emacs because:
 - LSP, DAP, Tree-sitter, a fuzzy palette, multiple cursors and a Git client

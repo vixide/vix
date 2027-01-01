@@ -23,7 +23,7 @@ language servers, a debugger, Git, a database workbench and Org mode.
   feature, not in the prebuilt releases.
 - A code-aware chat menu (local notes, IRC) with threads anchored to lines.
 - A Large File Viewer: on an M4 Max with a warm cache, a 4 GiB log shows its first
-  screen in under a millisecond, in under 5 MiB.
+  screen in under a millisecond, the viewer alone using under 5 MiB.
 - Local History, Search Everywhere, a Refactor menu, an undo tree and more.
 
 AI is optional (`ai = "off"` removes it and refuses every request).

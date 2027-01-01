@@ -13,6 +13,8 @@
 #[cfg(feature = "lsp")]
 use crate::app::info_panel::InfoSlot;
 use crate::integration::common::*;
+#[cfg(feature = "lsp")]
+use crate::test_python::python;
 
 #[test]
 #[cfg(feature = "lsp")]
@@ -356,14 +358,6 @@ fn hierarchy_list(app: &App) -> Option<(String, Vec<PathBuf>)> {
 #[test]
 #[cfg(feature = "lsp")]
 fn hierarchy_actions_list_results_and_alt_d_flips_the_direction() {
-    let has_python = std::process::Command::new("python3")
-        .arg("--version")
-        .output()
-        .is_ok_and(|o| o.status.success());
-    if !has_python {
-        eprintln!("python3 not available; skipping");
-        return;
-    }
     let root = unique_dir("lsp-hierarchy");
     let mock = root.join("mock_hierarchy.py");
     fs::write(&mock, MOCK_HIERARCHY_SERVER).unwrap();
@@ -374,7 +368,7 @@ fn hierarchy_actions_list_results_and_alt_d_flips_the_direction() {
         language_id: "rust".into(),
         extensions: vec!["rs".into()],
         command: vec![
-            "python3".into(),
+            python().into(),
             mock.to_string_lossy().into_owned(),
             "alpha".into(),
         ],
@@ -1064,14 +1058,6 @@ while True:
 #[test]
 #[cfg(feature = "lsp")]
 fn every_lsp_action_applies_a_mock_servers_reply() {
-    let has_python = std::process::Command::new("python3")
-        .arg("--version")
-        .output()
-        .is_ok_and(|o| o.status.success());
-    if !has_python {
-        eprintln!("python3 not available; skipping");
-        return;
-    }
     let root = unique_dir("lsp-ide");
     let mock = root.join("mock_ide.py");
     fs::write(&mock, MOCK_IDE_SERVER).unwrap();
@@ -1081,7 +1067,7 @@ fn every_lsp_action_applies_a_mock_servers_reply() {
     settings.lsp_servers.push(vix::settings::LspServer {
         language_id: "rust".into(),
         extensions: vec!["rs".into()],
-        command: vec!["python3".into(), mock.to_string_lossy().into_owned()],
+        command: vec![python().into(), mock.to_string_lossy().into_owned()],
     });
     let mut app = app_at_with(&root, settings);
     app.open_initial(&file);
@@ -1330,14 +1316,6 @@ fn cursor_at(app: &App) -> (String, usize, usize) {
 #[test]
 #[cfg(feature = "lsp")]
 fn lsp_result_rows_convert_the_servers_position_encoding() {
-    let has_python = std::process::Command::new("python3")
-        .arg("--version")
-        .output()
-        .is_ok_and(|o| o.status.success());
-    if !has_python {
-        eprintln!("python3 not available; skipping");
-        return;
-    }
     for enc in ["utf-8", "utf-16", "utf-32"] {
         let root = unique_dir(&format!("lsp-encoding-{enc}"));
         let mock = root.join("mock_encoding.py");
@@ -1352,7 +1330,7 @@ fn lsp_result_rows_convert_the_servers_position_encoding() {
             language_id: "rust".into(),
             extensions: vec!["rs".into()],
             command: vec![
-                "python3".into(),
+                python().into(),
                 mock.to_string_lossy().into_owned(),
                 enc.into(),
             ],
@@ -1504,14 +1482,6 @@ while True:
 #[test]
 #[cfg(feature = "lsp")]
 fn a_code_action_request_carries_the_servers_own_diagnostics() {
-    let has_python = std::process::Command::new("python3")
-        .arg("--version")
-        .output()
-        .is_ok_and(|o| o.status.success());
-    if !has_python {
-        eprintln!("python3 not available; skipping");
-        return;
-    }
     let root = unique_dir("lsp-action-context");
     let mock = root.join("mock_context.py");
     fs::write(&mock, MOCK_CONTEXT_SERVER).unwrap();
@@ -1523,7 +1493,7 @@ fn a_code_action_request_carries_the_servers_own_diagnostics() {
         language_id: "rust".into(),
         extensions: vec!["rs".into()],
         command: vec![
-            "python3".into(),
+            python().into(),
             mock.to_string_lossy().into_owned(),
             log.to_string_lossy().into_owned(),
         ],
@@ -1628,14 +1598,6 @@ while True:
 #[test]
 #[cfg(feature = "lsp")]
 fn workspace_symbols_say_when_the_language_server_is_not_ready() {
-    let has_python = std::process::Command::new("python3")
-        .arg("--version")
-        .output()
-        .is_ok_and(|o| o.status.success());
-    if !has_python {
-        eprintln!("python3 not available; skipping");
-        return;
-    }
     let root = unique_dir("lsp-readiness");
     let go = root.join("go");
     let _ = fs::remove_file(&go);
@@ -1648,7 +1610,7 @@ fn workspace_symbols_say_when_the_language_server_is_not_ready() {
         language_id: "rust".into(),
         extensions: vec!["rs".into()],
         command: vec![
-            "python3".into(),
+            python().into(),
             mock.to_string_lossy().into_owned(),
             root.to_string_lossy().into_owned(),
         ],

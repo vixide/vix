@@ -1,8 +1,8 @@
 //! The PDF preview's tool runs (T803) against small fixture PDFs: the page
 //! count, a rendered page's size and the extracted text, and the refusals for
-//! a password-protected, damaged or oversized file. The Poppler runs are
-//! skipped (with a note) on a machine without Poppler; the parsing they rely
-//! on is unit-tested in `src/pdf.rs` everywhere.
+//! a password-protected, damaged or oversized file. The Poppler runs need
+//! Poppler (`support/poppler.rs`); the parsing they rely on is unit-tested
+//! in `src/pdf.rs` everywhere.
 #![cfg(feature = "pdf")]
 #![allow(
     clippy::unwrap_used,
@@ -15,6 +15,8 @@ use std::sync::Arc;
 
 use vix_editor::pdf::{self, Limits, PdfError, Poppler};
 
+use crate::poppler::poppler;
+
 fn fixture(name: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("tests/fixtures")
@@ -23,15 +25,6 @@ fn fixture(name: &str) -> PathBuf {
 
 fn snapshot(name: &str) -> Arc<[u8]> {
     pdf::read_snapshot(&fixture(name), &Limits::default()).unwrap()
-}
-
-/// Poppler, or `None` (and a note) where it is not installed.
-fn poppler() -> Option<Poppler> {
-    let tools = Poppler::find_on_path();
-    if tools.is_none() {
-        eprintln!("Poppler is not installed: skipping the tool runs");
-    }
-    tools
 }
 
 #[test]

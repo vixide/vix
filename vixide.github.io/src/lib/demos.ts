@@ -309,7 +309,7 @@ const featureDemos: Demo[] = [
   {
     file: 'ai-agents',
     title: 'Claude Code and Codex',
-    text: 'Ask your installed Claude Code about the code, then let Codex fix it after you allow its edit.',
+    text: 'Ask your installed Claude Code about the code, then have Codex fix it. In the recording Codex requests approval for its edit, and Vix asks.',
     steps: [
       'AI → Agent Conversations… starts a Claude Code conversation in a Vix panel, and Claude Code answers a question about the word_counts function.',
       'A Codex conversation in the same window is asked to fix the FIXME; Codex asks before it writes, showing the request in full, and Ctrl+Y allows it.',

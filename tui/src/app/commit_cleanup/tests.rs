@@ -2,6 +2,7 @@
 //! builds a throwaway repo with the git-panel helpers (local config, no
 //! signing, no hooks) and drives the real `App`.
 
+use crate::test_python::python;
 use std::collections::VecDeque;
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -258,11 +259,6 @@ fn a_tab_closed_while_waiting_is_skipped() {
 #[cfg(all(unix, feature = "lsp"))]
 #[test]
 fn a_staged_file_that_is_not_open_is_organized_and_formatted_by_a_running_server() {
-    let path = std::env::var_os("PATH").unwrap_or_default();
-    if !std::env::split_paths(&path).any(|p| p.join("python3").is_file()) {
-        eprintln!("python3 not available; skipping");
-        return;
-    }
     let (d, mut app) = app_with("cc-unopened", &[("open.mk", "x\n"), ("shut.mk", "x\n")]);
     let messy = "use b;\nuse a;\nfn  x() {}\n";
     let clean = "use a;\nuse b;\nfn x() {}\n";
@@ -279,7 +275,7 @@ fn a_staged_file_that_is_not_open_is_organized_and_formatted_by_a_running_server
         language_id: "mk".to_string(),
         extensions: vec!["mk".to_string()],
         command: vec![
-            "python3".to_string(),
+            python().to_string(),
             server.to_string_lossy().into_owned(),
             log.to_string_lossy().into_owned(),
         ],

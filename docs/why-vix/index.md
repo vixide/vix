@@ -124,7 +124,9 @@ Python or the VS Code extension API.
 
 ## Speed and memory
 
-Measured on one Apple M4 Max with each editor's configuration disabled (see
+Measured on 30 October 2026 with a 2.0.0 pre-release of Vix, on one Apple M4
+Max, with each editor's configuration disabled and the log opened as a buffer
+(`large_file_mb = 1024`). 3.5.1 has not been measured (see
 [the method and the full table](../performance/index.md)):
 
 | | Vix | Neovim |

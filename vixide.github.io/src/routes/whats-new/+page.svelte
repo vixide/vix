@@ -109,13 +109,13 @@
     {
       title: 'Large File Viewer',
       tag: '',
-      text: 'File → Open in Large File Viewer… reads a multi-gigabyte file read-only without loading it. On an Apple M4 Max with a warm cache, a 4 GiB log shows its first screen in under a millisecond and is fully indexed in about half a second, in under 5 MiB of memory (measured).',
+      text: 'File → Open in Large File Viewer… reads a multi-gigabyte file read-only without loading it. On an Apple M4 Max with a warm cache, a 4 GiB log shows its first screen in under a millisecond and is fully indexed in about half a second; the viewer alone uses under 5 MiB of memory (measured with a 2.0.0 pre-release).',
       href: `${docs}large-file-viewer/index.html`
     },
     {
       title: 'Lighter everyday editing',
       tag: '',
-      text: 'A 100 MB log now takes 126 MiB instead of 1.1 GiB, and an idle Vix uses no CPU instead of about 7.5% of a core. The image-support probe no longer delays the first screen.',
+      text: 'A 100 MB log opened as a buffer now takes 126 MiB instead of 1.1 GiB, and an idle Vix uses no CPU instead of about 7.5% of a core. The image-support probe no longer delays the first screen.',
       href: `${docs}performance/index.html`
     }
   ];

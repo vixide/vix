@@ -61,11 +61,11 @@
       label: 'Agents',
       file: 'ai-agents',
       title: 'Bring Claude Code and Codex.',
-      text: 'Ask your installed Claude Code about the code, then let Codex fix it after you allow its edit. This is an opt-in build feature and is not released yet; a switch turns AI off completely.',
-      points: ['Your own agent CLIs and accounts', 'An MCP server mode for other tools', 'Edits from agents are reviewed before they are written'],
+      text: 'Ask your installed Claude Code about the code, then have Codex fix it. Vix asks you when the agent requests approval; the agent’s own settings decide when it does. This is an opt-in build feature and is not released yet; a switch turns AI off completely.',
+      points: ['Your own agent CLIs and accounts', 'An MCP server mode for other tools', 'Vix shows what the agent runs and changes'],
       href: '/features/#new',
       unreleased: true,
-      alt: 'Vix demo, Claude Code and Codex: ask Claude Code about the code, then let Codex fix it after you allow its edit.'
+      alt: 'Vix demo, Claude Code and Codex: ask Claude Code about the code, then allow the edit Codex requests.'
     }
   ];
 
@@ -87,21 +87,23 @@
     { value: '14', label: 'keymaps that switch live' },
     { value: '15', label: 'interface languages' },
     { value: '0', label: 'lines of unsafe Rust' },
-    { value: '< 1 ms', label: 'to the first screen of a 4 GiB log, in under 5 MiB (Apple M4 Max, warm cache)' }
+    { value: '< 1 ms', label: 'to the first screen of a 4 GiB log in the Large File Viewer; the viewer alone uses under 5 MiB (2.0.0 pre-release, Apple M4 Max, warm cache)' }
   ];
 
   // The eight front ends, vix-tui first, then alphabetically: the same
   // two sentences as the main repo's README ("TUI & GUI capabilities").
-  // `brew` is whether the vixide/tap Homebrew tap has a cask for it.
+  // `brew` is the Homebrew command: the `vix` formula for the terminal
+  // editor, a cask per desktop app (packaging/apps.json in the main repo,
+  // which scripts/check-docs compares with this list).
   const frontends = [
-    { name: 'vix-tui', brew: true, what: 'The terminal editor, the vix command, and the App every other front end wraps.', why: 'Start here for the most complete and most tested Vix: it runs in any terminal on macOS, Windows and Linux, over SSH and inside tmux.' },
-    { name: 'vix-bui', brew: false, what: 'Vix in a native window drawn by BUI, Blender’s user-interface toolkit used as a library.', why: 'Try it if you like Blender’s dense, flat look; it is GPL-3.0-only and needs CMake to build.' },
-    { name: 'vix-egui', brew: true, what: 'Vix in a native window drawn by egui through eframe, an immediate-mode GUI.', why: 'Try it for the simplest GPU front end, with input-method typing and a native macOS menu bar.' },
-    { name: 'vix-gpui', brew: true, what: 'Vix in a native window on GPUI, the GPU framework behind the Zed editor.', why: 'Try it for the operating system’s own text rendering and a native menu bar on macOS, Windows and Linux.' },
-    { name: 'vix-gtk4', brew: false, what: 'Vix in a GTK 4 window, with text drawn by Pango and Cairo.', why: 'Try it on a GNOME or other GTK desktop, where it fits in natively with full input-method support; it needs GTK 4 installed.' },
-    { name: 'vix-iced', brew: true, what: 'Vix in a native window on iced, an Elm-style Rust GUI library.', why: 'Try it for advanced text shaping and per-glyph font fallback that handle mixed scripts well.' },
-    { name: 'vix-slint', brew: true, what: 'Vix in a native window on Slint, a declarative UI toolkit drawn with OpenGL.', why: 'Try it for native menu bars on macOS and Windows; it is GPL-3.0-only.' },
-    { name: 'vix-zgui', brew: true, what: 'Vix in a native window on zgui, a reactive Rust GUI with CSS styling and a wgpu renderer.', why: 'Try it for the newest front end, with text shaped by parley; it is a first version.' }
+    { name: 'vix-tui', brew: 'brew install vixide/tap/vix', what: 'The terminal editor, the vix command, and the App every other front end wraps.', why: 'Start here for the most complete and most tested Vix: it runs in any terminal on macOS, Windows and Linux, over SSH and inside tmux.' },
+    { name: 'vix-bui', brew: 'brew install --cask vixide/tap/vix-bui', what: 'Vix in a native window drawn by BUI, Blender’s user-interface toolkit used as a library.', why: 'Try it if you like Blender’s dense, flat look; it is GPL-3.0-only and needs CMake to build.' },
+    { name: 'vix-egui', brew: 'brew install --cask vixide/tap/vix-egui', what: 'Vix in a native window drawn by egui through eframe, an immediate-mode GUI.', why: 'Try it for the simplest GPU front end, with input-method typing and a native macOS menu bar.' },
+    { name: 'vix-gpui', brew: 'brew install --cask vixide/tap/vix-gpui', what: 'Vix in a native window on GPUI, the GPU framework behind the Zed editor.', why: 'Try it for the operating system’s own text rendering and a native menu bar on macOS, Windows and Linux.' },
+    { name: 'vix-gtk4', brew: 'brew install --cask vixide/tap/vix-gtk4', what: 'Vix in a GTK 4 window, with text drawn by Pango and Cairo.', why: 'Try it on a GNOME or other GTK desktop, where it fits in natively with full input-method support; it needs GTK 4 installed.' },
+    { name: 'vix-iced', brew: 'brew install --cask vixide/tap/vix-iced', what: 'Vix in a native window on iced, an Elm-style Rust GUI library.', why: 'Try it for advanced text shaping and per-glyph font fallback that handle mixed scripts well.' },
+    { name: 'vix-slint', brew: 'brew install --cask vixide/tap/vix-slint', what: 'Vix in a native window on Slint, a declarative UI toolkit drawn with OpenGL.', why: 'Try it for native menu bars on macOS and Windows; it is GPL-3.0-only.' },
+    { name: 'vix-zgui', brew: 'brew install --cask vixide/tap/vix-zgui', what: 'Vix in a native window on zgui, a reactive Rust GUI with CSS styling and a wgpu renderer.', why: 'Try it for the newest front end, with text shaped by parley; it is a first version.' }
   ];
 
   // On main since the latest release, from CHANGELOG.md's [Unreleased]
@@ -453,9 +455,7 @@
       <article class="frontend" aria-labelledby={`fe-${fe.name}`}>
         <h3 id={`fe-${fe.name}`}><a href={`https://crates.io/crates/${fe.name}`}>{fe.name}</a></h3>
         <p>{fe.what} {fe.why}</p>
-        {#if fe.brew}
-          <CopyCommand command={`brew install --cask vixide/tap/${fe.name}`} label={`Copy the ${fe.name} Homebrew install command`} />
-        {/if}
+        <CopyCommand command={fe.brew} label={`Copy the ${fe.name} Homebrew install command`} />
         <CopyCommand command={`cargo install --locked ${fe.name}`} label={`Copy the ${fe.name} cargo install command`} />
       </article>
     {/each}

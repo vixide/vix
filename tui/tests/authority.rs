@@ -23,6 +23,9 @@ mod authority_search;
 mod authority_ssh;
 #[cfg(feature = "jupyter")]
 mod jupyter;
+#[cfg(all(unix, feature = "tasks", feature = "lsp"))]
+#[path = "support/python.rs"]
+mod python;
 mod remote_agent;
 mod remote_container;
 mod remote_ui;

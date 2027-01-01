@@ -87,7 +87,8 @@ curl -L https://github.com/vixide/vix/releases/latest/download/vix-tui-$(uname -
 
 **Status**: ✅ Published
 
-**Install from the signed APT repository** (Ed25519 GPG key fingerprint
+**Install from the signed APT repository**, which holds no packages yet (checked
+31 December 2026; T669b fills it), so these commands fail today (Ed25519 GPG key fingerprint
 `82BF111F447042D14B08AF68D2724C1A0E3153FD`, see
 [Linux package repositories](../linux-repositories/index.md)):
 

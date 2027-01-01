@@ -1,13 +1,19 @@
 # Linux package repositories
 
-With the APT repository configured, your package manager installs Vix by name
+> **The APT repository holds no packages yet** (checked 31 December 2026): its
+> address serves only the signing key, so `apt update` fails with the setup
+> below. Until it is filled, install the `.deb` file from the
+> [latest release](https://github.com/vixide/vix/releases/latest) with
+> `sudo apt install ./vix*_amd64.deb`.
+
+Once it is filled and configured, your package manager installs Vix by name
 and `apt upgrade` brings each new release. It carries `vix` (the terminal
 editor, replacing `vix-tui`) and the desktop apps `vix-egui`, `vix-gpui`,
 `vix-iced`, `vix-slint`, `vix-bui` and `vix-zgui`, for x86_64 and aarch64,
 keeping previous release versions installable.
 
-The APT repository is published at `https://vixide.github.io/apt` (served by
-GitHub Pages from `vixide/apt`) and signed with Ed25519 GPG key
+The APT repository's address is `https://vixide.github.io/apt` (served by
+GitHub Pages from `vixide/apt`), and it is signed with Ed25519 GPG key
 `82BF111F447042D14B08AF68D2724C1A0E3153FD` (public key committed at
 [`packaging/gpg/vix-archive-keyring.asc`](../../packaging/gpg/vix-archive-keyring.asc)).
 
@@ -32,7 +38,7 @@ sudo apt update
 sudo apt install vix            # or vix-egui, vix-gpui, vix-iced, vix-slint, vix-bui, vix-zgui
 ```
 
-`vix` replaces `vix-tui` (the package name used up to 3.5.1's initial build):
+`vix` replaces `vix-tui` (the package name up to and including 3.5.1):
 `sudo apt install vix-tui` resolves to `vix`, and upgrading replaces an
 existing `vix-tui` installation automatically.
 
@@ -57,7 +63,8 @@ curl -fsSL https://vixide.github.io/apt/vix.asc | gpg --show-keys --with-fingerp
 A hosted DNF/YUM repository is **not published yet** (T669). Download the
 `.rpm` file from the
 [latest GitHub Release](https://github.com/vixide/vix/releases/latest) and
-install it directly:
+install it directly (3.5.1's file is named `vix-tui-3.5.1-1.x86_64.rpm`; the
+files after it start with `vix-<version>`):
 
 ```sh
 sudo dnf install ./vix-<version>-1.x86_64.rpm

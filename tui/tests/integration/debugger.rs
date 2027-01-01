@@ -6,6 +6,7 @@
 //! refused by the capability check.
 
 use super::common::*;
+use crate::test_python::python;
 
 /// A file with a few lines, opened in an app rooted at its directory.
 fn app_with_file(tag: &str, settings: Settings) -> (App, PathBuf, PathBuf) {
@@ -210,13 +211,6 @@ while True:
         ok(req)
 ";
 
-    fn python_available() -> bool {
-        std::process::Command::new("python3")
-            .arg("--version")
-            .output()
-            .is_ok_and(|o| o.status.success())
-    }
-
     fn requests(log: &Path, command: &str) -> Vec<serde_json::Value> {
         fs::read_to_string(log)
             .unwrap_or_default()
@@ -244,11 +238,7 @@ while True:
     }
 
     /// An app debugging a mock-adapter session, stopped with its variables in.
-    fn started(tag: &str) -> Option<(App, PathBuf, PathBuf)> {
-        if !python_available() {
-            eprintln!("python3 not available; skipping");
-            return None;
-        }
+    fn started(tag: &str) -> (App, PathBuf, PathBuf) {
         let dir = unique_dir(tag);
         let mock = dir.join("mock_dap.py");
         let log = dir.join("requests.log");
@@ -260,7 +250,7 @@ while True:
             "mock",
             vec!["mock".into()],
             vec![
-                "python3".into(),
+                python().into(),
                 mock.display().to_string(),
                 log.display().to_string(),
                 path.display().to_string(),
@@ -268,14 +258,12 @@ while True:
         );
         adapter.attach.insert("processId".into(), "4242".into());
         app.settings.debug_adapters = vec![adapter];
-        Some((app, dir, log))
+        (app, dir, log)
     }
 
     #[test]
     fn panel_tree_exception_filters_set_variable_and_inline_values() {
-        let Some((mut app, dir, log)) = started("t617-session") else {
-            return;
-        };
+        let (mut app, dir, log) = started("t617-session");
         app.run_action("run.start");
         wait(&mut app, |a| has_label(a, "p"));
         assert!(has_label(&app, "worker"), "threads are listed");
@@ -368,9 +356,7 @@ while True:
 
     #[test]
     fn attach_sends_the_attach_table_and_breakpoint_fields() {
-        let Some((mut app, dir, log)) = started("t617-attach") else {
-            return;
-        };
+        let (mut app, dir, log) = started("t617-attach");
         app.run_action("run.edit_breakpoint");
         answer(&mut app, "a > 0");
         answer(&mut app, "");
@@ -392,9 +378,7 @@ while True:
 
     #[test]
     fn breakpoints_persist_across_runs_and_reach_the_next_session() {
-        let Some((app, dir, log)) = started("t617-persist") else {
-            return;
-        };
+        let (app, dir, log) = started("t617-persist");
         let session = dir.join("session.toml");
         let settings = dir.join("settings.toml");
         let mut app = app
@@ -459,9 +443,7 @@ while True:
 
     #[test]
     fn data_breakpoints_are_set_from_a_panel_variable() {
-        let Some((mut app, dir, log)) = started("t617-data") else {
-            return;
-        };
+        let (mut app, dir, log) = started("t617-data");
         // Without a session or a highlighted variable nothing is asked.
         app.run_action("run.data_breakpoint");
         assert_eq!(app.dap.data_breakpoints(), []);
@@ -506,9 +488,7 @@ while True:
 
     #[test]
     fn data_breakpoints_need_adapter_support() {
-        let Some((mut app, dir, log)) = started("t617-data-unsupported") else {
-            return;
-        };
+        let (mut app, dir, log) = started("t617-data-unsupported");
         // An adapter that does not advertise `supportsDataBreakpoints`.
         let mock = dir.join("mock_dap.py");
         let script = fs::read_to_string(&mock)
@@ -527,9 +507,7 @@ while True:
 
     #[test]
     fn instruction_breakpoints_are_sent_by_memory_reference() {
-        let Some((mut app, dir, log)) = started("t617-instr") else {
-            return;
-        };
+        let (mut app, dir, log) = started("t617-instr");
         // Set before the session: kept, and sent while it configures.
         app.run_action("run.instruction_breakpoint");
         assert!(
@@ -568,9 +546,7 @@ while True:
 
     #[test]
     fn instruction_breakpoints_need_adapter_support() {
-        let Some((mut app, dir, log)) = started("t617-instr-unsupported") else {
-            return;
-        };
+        let (mut app, dir, log) = started("t617-instr-unsupported");
         let mock = dir.join("mock_dap.py");
         let script = fs::read_to_string(&mock)
             .unwrap()

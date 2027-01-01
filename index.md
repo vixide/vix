@@ -250,8 +250,10 @@ terminal editor by default and has one feature per desktop GUI (`gpui`,
 `vix` command, so install one or the other (Cargo refuses the second without
 `--force`). See [`gui/vix/README.md`](gui/vix/README.md).
 
-On Debian and Ubuntu (`apt`), add the signed repository at
-`https://vixide.github.io/apt` (GPG signing key fingerprint
+On Debian and Ubuntu (`apt`), a signed repository is prepared at
+`https://vixide.github.io/apt`, but it **holds no packages yet** (checked 31
+December 2026), so `apt update` fails with these commands. Until it is filled,
+install the `.deb` file described below. (GPG signing key fingerprint
 `82BF111F447042D14B08AF68D2724C1A0E3153FD`, see
 [`docs/linux-repositories/index.md`](docs/linux-repositories/index.md) for
 key verification and removal):
@@ -273,10 +275,11 @@ sudo apt install vix
 ```
 
 On Linux, every release also has native packages (`.deb`, `.rpm`, Arch
-`.pkg.tar.zst`) of `vix` (replacing `vix-tui`) and six of the desktop GUIs
-for x86_64 and aarch64. Download yours from the
+`.pkg.tar.zst`) of the terminal editor and six of the desktop GUIs
+for x86_64 and aarch64. The editor's package is `vix-tui` up to 3.5.1 and
+`vix` after it. Download yours from the
 [latest release](https://github.com/vixide/vix/releases/latest), then for
-example `sudo apt install ./vix_*_amd64.deb` or
+example `sudo apt install ./vix*_amd64.deb` or
 `sudo dnf install ./vix-*.x86_64.rpm`.
 
 On Windows, use PowerShell:
@@ -389,8 +392,9 @@ table, a JSON/YAML tree, a hex dump or a folding outline; Markdown preview;
 image viewing on graphics-capable terminals; a
 [Large File Viewer](docs/large-file-viewer/index.md) that opens a 4 GiB log
 to its first screen in under a millisecond and indexes it in about half a
-second, in under 5 MiB of memory
-([measured](docs/performance/index.md#large-file-viewer-t733)).
+second ([measured](docs/performance/index.md#large-file-viewer-t733) with a
+2.0.0 pre-release on an Apple M4 Max, file in cache; the viewer alone, without
+the rest of Vix, used under 5 MiB of memory).
 
 **Org mode.** Headlines, TODO cycling, checkboxes, folding, an agenda, a table
 editor with `TBLFM` formulas, Column View, export to Markdown/HTML, contacts,
@@ -468,9 +472,11 @@ rest.
 shortcuts as your other apps. Vi and Spacemacs keymaps are one menu choice
 away if you want them.
 
-**Do I need plugins to get started?** No. Everything listed on this page
-ships in the one `vix` binary. Rhai scripts are there for adding your own
-commands, not for filling gaps.
+**Do I need plugins to get started?** No. Everything the terminal editor does
+on this page ships in the one `vix` binary, except two opt-in build features
+the released binaries leave out: Cowork (`--features cowork`) and native coding
+agents (`--features ai-agents`). Rhai scripts and plugins are there for adding
+your own commands, not for filling gaps.
 
 **Does it work over SSH and in tmux?** Yes — Vix is a terminal program, so
 run it on the remote machine as you would any other. Or keep Vix local and
@@ -487,17 +493,23 @@ and starts no other program.
 **Is it stable?** Vix is young and moving fast; read the
 [changelog](CHANGELOG.md) before upgrading across a major version. The
 editor itself is well tested — every crate has a spec, and CI runs the
-test suite, clippy pedantic and a docs check on every change.
+test suite and clippy pedantic on every code change, and a docs check on every
+change.
 
-**How fast is it, and how much memory does it use?** On one Apple M4 Max,
-Vix shows a 10,000-line Rust file in about 40 ms using about 33 MiB. That is
+**How fast is it, and how much memory does it use?** The comparison below was
+measured on 30 October 2026 with a 2.0.0 pre-release, on one Apple M4 Max, with
+every editor's configuration disabled; 3.5.1 has not been measured. Vix showed a
+10,000-line Rust file in about 40 ms using about 33 MiB. That is
 behind Kakoune, mg, nano, Vim and Neovim (8–32 ms, 2.5–25 MiB), level with
 micro (46 ms, 28 MiB), and ahead of Emacs and Helix (189–197 ms, 54–58
-MiB). A 100 MB log opens in about 87 ms holding 126 MiB, about 1.25× the
+MiB). A 100 MB log, opened as an editable buffer (`large_file_mb = 1024`; by
+default Vix asks first), took about 87 ms and 126 MiB, about 1.25× the
 file: second to Vim (117 MiB), level with Kakoune and Neovim (130 MiB),
-well under Helix (525 MiB); with no input it uses no CPU. For files too big
-for a buffer, use the Large File Viewer. See the
-[method, machine and full table](docs/performance/index.md#startup-and-memory-vs-other-editors-t744).
+well under Helix (525 MiB); with no input it used no CPU. On 2 December, with
+the machine busy, 3.1.0 took about 69 ms and 36 MiB for the Rust file and 142 ms
+and 127 MiB for the log. For files too big for a buffer, use the Large File
+Viewer. See the
+[method, machine and full tables](docs/performance/index.md#startup-and-memory-vs-other-editors-t744).
 
 ## Build from source
 
@@ -537,7 +549,7 @@ form. New to the code? Look for
 ```sh
 cargo test
 cargo clippy --workspace --all-targets -- -D warnings
-scripts/check    # the full local gate that CI runs (--tier fast|push for quicker iteration)
+scripts/check    # the full local gate; a push runs a smaller one in CI (--tier fast|push is quicker)
 ```
 
 Runnable examples live in [`tui/examples/`](tui/examples/) — for instance

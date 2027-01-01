@@ -150,9 +150,15 @@ its source, and its outputs after `# > `. The file itself is unchanged; see
 man vix
 ```
 
-is available wherever Vix was installed via a package manager (Homebrew,
-the shell/PowerShell installers) — see
-[`docs/getting-started/index.md`](../getting-started/index.md#install).
+works when Vix came from a Linux package (`.deb`, `.rpm`, `.apk` or Arch). In
+3.5.1 the other ways to install do not put the page where `man` looks:
+
+- **Homebrew** keeps the file beside Vix's other files:
+  `man "$(brew --prefix)/share/vix/vix.1"`.
+- **The release archives** hold `vix.1`: unpack one and run `man ./vix.1`.
+- **The shell and PowerShell installers, npm and cargo** do not install it.
+
+See [`docs/getting-started/index.md`](../getting-started/index.md#install).
 It's generated from this same flag set (`cargo run --example
 generate_man`, see `spec/ci/index.md`), so it never drifts from what
 `--help` above actually shows.

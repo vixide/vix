@@ -61,6 +61,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Toggle Which-Key Menu** is now called Toggle Keyboard Shortcuts, and **Force Quit** is now "Quit (asks about unsaved changes)": both say what they do, in every full locale.
 - IRC names are compared as each account's own server declares (`CASEMAPPING`).
 - `vix file:LINE:COL` no longer opens scrolled sideways.
+- The documentation and website no longer say what is not so: install commands match the released files, no "no plugin manager", agent edits are not promised a review, documented defaults match the program, and speed and memory figures say what was measured.
 - The desktop apps run `--doctor`, `--export-settings`, `--import-settings`, `--plugin`, `--mcp` and `--remote-agent` and exit, as `vix` does; they used to ignore them and open a window.
 
 ## [3.5.1] - 2026-12-24

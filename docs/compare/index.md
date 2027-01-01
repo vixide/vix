@@ -34,7 +34,7 @@ each with a side-by-side table, when to pick which, and how to switch:
 | Menu bar | ✓ | - | ✓ | - | ✓ | ✓ | ✓ |
 | LSP (diagnostics, rename, go-to-def) | ✓ | - | ✓[^eglot] | ✓ | ✓ | ✓ | ✓ |
 | Debugger (DAP) | ✓ | - | -[^gud] | ✓ | ✓ | - | - |
-| Tree-sitter highlighting | ✓ | - | ~[^tree-sitter-emacs] | ✓ | ✓ | ✓ | -[^textmate] |
+| Tree-sitter highlighting | ✓[^vix-grammars] | - | ~[^tree-sitter-emacs] | ✓ | ✓ | ✓ | -[^textmate] |
 | Built-in fuzzy finder / palette | ✓ | - | ~[^mx] | ✓ | ✓ | ✓ | ✓ |
 | Multiple cursors | ✓ | - | - | ✓ | ✓ | ✓ | ✓ |
 | Git client (stage, commit, log, blame) | ✓ | - | ~[^vc] | ~[^helixgit] | ✓ | ~[^fresh-git] | ✓ |
@@ -61,6 +61,10 @@ each with a side-by-side table, when to pick which, and how to switch:
     **Spacemacs** (Vi-modal plus a `Space` leader) or **Helix**
     (select-then-act) keymap is one menu choice away — see
     [keymaps](../keymaps/index.md).
+[^vix-grammars]: Released builds highlight four languages: Rust, Markdown,
+    JSON and TOML. Twelve more (Python, JavaScript, C and others) need a build
+    with `--features syntax-all`; see `syntax-common` and `syntax-all` in
+    [`crates/vix-editor-core/Cargo.toml`](../../crates/vix-editor-core/Cargo.toml).
 [^ttt-modes]: Vim and Emacs editing are plugins from ttt's Plugins sidebar.
 [^textmate]: ttt highlights with TextMate grammars (a Go port of VS Code's
     engine), not Tree-sitter.
@@ -108,8 +112,9 @@ compressed necessarily flattens nuance the linked prose pages restore. Read
 it as: **Vix bundles into one binary what Helix and Zed also ship built in
 (LSP/DAP/tree-sitter/pickers), Vim leaves to plugins and Emacs only partly
 builds in**, plus a few
-things none of the other six have at all (Org-mode, a Jujutsu client,
-persistent undo with no setup, a bundled DB/HTTP/JWT/regex tool shelf) —
+things none of the other six have built in (a Jujutsu client, an HTTP client for
+`.http` files, a results grid for databases, persistent undo with no setup) and
+an Org mode that only Emacs also has —
 traded against real gaps of its own: remote/SSH editing that is still
 experimental, no modal editing by default (opt-in instead), and a much
 younger, smaller plugin ecosystem than Vim's or Zed's (Rhai scripts today; see
@@ -117,9 +122,10 @@ younger, smaller plugin ecosystem than Vim's or Zed's (Rhai scripts today; see
 
 ## Where Vix is simplest
 
-No plugin manager, no extension marketplace, no JavaScript/TypeScript
-runtime to sandbox. What ships in the binary is everything there is —
-smaller attack surface, nothing to configure before it works.
+Plugins are optional: a plugin is a git repository of Rhai scripts, installed
+with `vix --plugin install`, and a Rhai script gets no file, network or process
+access. There is no extension marketplace and no JavaScript/TypeScript runtime
+to sandbox, and nothing to install or configure before the editor works.
 
 ## Where Vix does more than stock Vim and Emacs
 

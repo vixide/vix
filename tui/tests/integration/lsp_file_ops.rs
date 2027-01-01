@@ -1,12 +1,12 @@
 //! T623: the explorer's delete and move reach language servers as
 //! `will/didDeleteFiles`, `will/didRenameFiles` and `didCreateFiles` (folders
 //! included, honoring the server's filters). A Python mock server over local
-//! pipes; skipped when `python3` is absent. The same mock drives the
+//! pipes; they need Python 3. The same mock drives the
 //! protocol-level tests in `tests/lsp_file_ops.rs`.
 #![cfg(feature = "lsp")]
 
+use crate::test_python::python;
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 use crate::app::{App, Focus};
@@ -16,15 +16,6 @@ use vix_input::KeyCode;
 
 /// The mock server shared with `tests/lsp_file_ops.rs`.
 const MOCK: &str = include_str!("../fixtures/mock_lsp_file_ops.py");
-
-fn python_available() -> bool {
-    Command::new("python3")
-        .arg("--version")
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .is_ok_and(|s| s.success())
-}
 
 fn node_index(app: &App, name: &str) -> usize {
     app.explorer
@@ -49,10 +40,6 @@ fn wait_until(app: &mut App, what: &str, mut done: impl FnMut(&mut App) -> bool)
 
 #[test]
 fn explorer_delete_move_and_copy_reach_the_server() {
-    if !python_available() {
-        eprintln!("python3 not available; skipping");
-        return;
-    }
     let root = vix_fileops::user_dirs::temp_dir()
         .join(format!("vix-lsp-explorer-fileops-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
@@ -75,7 +62,7 @@ fn explorer_delete_move_and_copy_reach_the_server() {
         language_id: "rust".into(),
         extensions: vec!["rs".into()],
         command: vec![
-            "python3".into(),
+            python().into(),
             mock.to_string_lossy().into_owned(),
             log.to_string_lossy().into_owned(),
             vix::lsp::path_to_uri(&root),

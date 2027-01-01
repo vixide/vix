@@ -98,23 +98,18 @@ On Windows, use PowerShell:
 powershell -ExecutionPolicy Bypass -c "irm https://github.com/vixide/vix/releases/latest/download/vix-tui-installer.ps1 | iex"
 ```
 
-On Linux, install `vix` (replacing `vix-tui`) and six of the desktop GUIs
-(all but `vix-gtk4`) from the signed APT repository at
-`https://vixide.github.io/apt` (GPG key fingerprint
-`82BF111F447042D14B08AF68D2724C1A0E3153FD`; setup in
-[Linux package repositories](https://github.com/vixide/vix/blob/main/docs/linux-repositories/index.md)):
-
-```sh
-sudo apt install vix       # Debian, Ubuntu (after adding vix.sources)
-```
-
-Or download a single `.deb`, `.rpm` or Arch package from the
+On Linux, download the `.deb`, `.rpm` or Arch package of the terminal editor
+(`vix-tui` up to 3.5.1, `vix` after it) or of six of the desktop GUIs (all but
+`vix-gtk4`) from the
 [latest release](https://github.com/vixide/vix/releases/latest), for example:
 
 ```sh
-sudo apt install ./vix_*_amd64.deb      # Debian, Ubuntu
+sudo apt install ./vix*_amd64.deb       # Debian, Ubuntu
 sudo dnf install ./vix-*.x86_64.rpm     # Fedora, RHEL, Rocky
 ```
+
+A signed APT repository is prepared but holds no packages yet; see
+[Linux package repositories](https://github.com/vixide/vix/blob/main/docs/linux-repositories/index.md).
 
 `cargo binstall vix` is not supported: binstall the per-program crates
 (`cargo binstall vix-tui`), whose names match the release archives.

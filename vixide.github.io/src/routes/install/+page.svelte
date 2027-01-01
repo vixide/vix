@@ -25,21 +25,12 @@
 
   <h2 id="linux">Linux packages (apt, dnf, pacman)</h2>
   <p>
-    On Debian 12+ and Ubuntu 22.04+, install <code>vix</code> (replacing
-    <code>vix-tui</code>) and the desktop GUIs from the signed APT repository
-    (Ed25519 GPG key fingerprint
-    <code>82BF111F447042D14B08AF68D2724C1A0E3153FD</code>):
+    Download the package for your system from the
+    <a href="https://github.com/vixide/vix/releases/latest">latest release</a>
+    (the terminal editor’s is named <code>vix-tui</code> up to 3.5.1), then
+    install the file:
   </p>
-  <CopyCommand
-    command="sudo install -d -m 0755 /etc/apt/keyrings && curl -fsSL https://vixide.github.io/apt/vix.asc | sudo tee /etc/apt/keyrings/vix.asc >/dev/null && sudo chmod 644 /etc/apt/keyrings/vix.asc && printf 'Types: deb\nURIs: https://vixide.github.io/apt\nSuites: ./\nSigned-By: /etc/apt/keyrings/vix.asc\n' | sudo tee /etc/apt/sources.list.d/vix.sources >/dev/null && sudo apt update && sudo apt install vix"
-    label="Copy the Debian and Ubuntu apt repository install command"
-  />
-  <p>
-    See <a href={`${docs}linux-repositories/index.html`}>Linux package repositories</a>
-    for key verification and removal. To install a single package file from the
-    <a href="https://github.com/vixide/vix/releases/latest">latest release</a>:
-  </p>
-  <CopyCommand command="sudo apt install ./vix_*_amd64.deb" label="Copy the Debian and Ubuntu package file install command" />
+  <CopyCommand command="sudo apt install ./vix*_amd64.deb" label="Copy the Debian and Ubuntu package file install command" />
   <CopyCommand command="sudo dnf install ./vix-*.x86_64.rpm" label="Copy the Fedora and RHEL package file install command" />
   <CopyCommand command="sudo pacman -U ./vix-*-x86_64.pkg.tar.zst" label="Copy the Arch Linux install command" />
   <p>
@@ -84,12 +75,17 @@
 
   <h2 id="not-yet">Not yet published</h2>
   <p>
-    These channels have manifests, a flake or metadata in the repository, but
+    These channels have manifests, a flake, a signing key or metadata ready, but
     nobody has installed Vix with them on a real machine yet or published
     them, so <strong>none of them works today</strong>. Use one of the
     channels above. They are listed here so you can see what is coming:
   </p>
   <ul>
+    <li>
+      apt: a signed repository at <code>https://vixide.github.io/apt</code>
+      is prepared (<a href={`${docs}linux-repositories/index.html`}>setup and key</a>),
+      but it holds no packages yet; use the <code>.deb</code> file above
+    </li>
     <li>winget (Windows): <code>winget install vixide.vix-tui</code></li>
     <li>Scoop (Windows): <code>scoop install vix-tui</code>, from a Vix bucket</li>
     <li>AUR (Arch): <code>yay -S vix-tui-bin</code></li>
@@ -117,13 +113,14 @@
 
   <h2 id="desktop">Desktop GUIs</h2>
   <p>
-    <code>vix-gpui</code>, <code>vix-egui</code>, <code>vix-iced</code> and
-    <code>vix-slint</code> ship from the same release and install the same
-    way under their own names. They are experimental; <code>vix-slint</code>
-    is GPL-3.0-only, and <code>vix-gtk4</code>, <code>vix-bui</code> (GPL-3.0-only,
-    needs CMake) are source-only for now, and <code>vix-zgui</code> compiles from
-    source with <code>cargo install --locked vix-zgui</code> or
-    <code>brew install --cask vixide/tap/vix-zgui</code>. See the
+    <code>vix-gpui</code>, <code>vix-egui</code>, <code>vix-iced</code>,
+    <code>vix-slint</code>, <code>vix-bui</code>, <code>vix-zgui</code> and
+    <code>vix-gtk4</code> each have a Homebrew cask of the same name
+    (<code>vix-gtk4</code> only on Apple silicon), and all but
+    <code>vix-gtk4</code> have Linux packages in the release. They are
+    experimental; <code>vix-slint</code> and <code>vix-bui</code> are
+    GPL-3.0-only. Each also compiles from source with
+    <code>cargo install --locked</code> and its name. See the
     <a href="https://github.com/vixide/vix/blob/main/gui/spec/index.md">GUI spec</a>
     for platforms and run-time libraries.
   </p>

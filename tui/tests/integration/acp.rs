@@ -5,35 +5,12 @@
 //! Python too, so the suite needs no POSIX shell and runs on Windows.
 
 use crate::integration::common::*;
-
-/// The first of `python3` and `python` that runs and is Python 3: Windows
-/// usually has only `python` (and its `python3` may be the Store stub).
-fn python() -> Option<&'static str> {
-    ["python3", "python"].into_iter().find(|p| {
-        std::process::Command::new(p)
-            .arg("--version")
-            .output()
-            .is_ok_and(|o| {
-                o.status.success()
-                    && String::from_utf8_lossy(&[o.stdout, o.stderr].concat()).contains("Python 3")
-            })
-    })
-}
-
-fn python_available() -> bool {
-    python().is_some()
-}
-
-/// The interpreter for commands the tests build (`python3` when none is found;
-/// such tests return early anyway).
-fn py() -> &'static str {
-    python().unwrap_or("python3")
-}
+use crate::test_python::python;
 
 fn fake_agent_command(log: &Path) -> String {
     let script =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../crates/vix-acp/tests/fake_agent.py");
-    format!("{} {} {}", py(), script.display(), log.display())
+    format!("{} {} {}", python(), script.display(), log.display())
 }
 
 /// Write a Python script named `name` into `dir` for the agent to run.
@@ -150,9 +127,6 @@ fn ai_off_refuses_the_agent_actions() {
 
 #[test]
 fn a_trusted_workspace_streams_a_turn_into_the_ai_panel() {
-    if !python_available() {
-        return;
-    }
     let dir = unique_dir("acp-stream");
     let (mut app, log) = agent_app(&dir, true);
     start(&mut app, &log);
@@ -172,9 +146,6 @@ fn a_trusted_workspace_streams_a_turn_into_the_ai_panel() {
 
 #[test]
 fn escaping_a_permission_prompt_denies_it() {
-    if !python_available() {
-        return;
-    }
     let dir = unique_dir("acp-perm-esc");
     let (mut app, log) = agent_app(&dir, true);
     start(&mut app, &log);
@@ -195,9 +166,6 @@ fn escaping_a_permission_prompt_denies_it() {
 
 #[test]
 fn only_y_allows_a_permission_request() {
-    if !python_available() {
-        return;
-    }
     for (answer, expect) in [("n", "no"), ("", "no"), ("maybe", "no"), ("y", "yes")] {
         let dir = unique_dir(&format!("acp-perm-{expect}-{}", answer.len()));
         let (mut app, log) = agent_app(&dir, true);
@@ -223,9 +191,6 @@ fn only_y_allows_a_permission_request() {
 
 #[test]
 fn an_agent_write_becomes_a_pending_diff_and_writes_nothing() {
-    if !python_available() {
-        return;
-    }
     let dir = unique_dir("acp-write");
     let file = dir.join("a.txt");
     fs::write(&file, "old\n").unwrap();
@@ -250,9 +215,6 @@ fn an_agent_write_becomes_a_pending_diff_and_writes_nothing() {
 
 #[test]
 fn an_agent_write_outside_the_workspace_is_refused() {
-    if !python_available() {
-        return;
-    }
     let dir = unique_dir("acp-write-out");
     let outside = unique_dir("acp-write-out-elsewhere").join("victim.txt");
     fs::write(&outside, "keep\n").unwrap();
@@ -270,9 +232,6 @@ fn an_agent_write_outside_the_workspace_is_refused() {
 
 #[test]
 fn an_agent_read_is_answered_from_the_unsaved_buffer() {
-    if !python_available() {
-        return;
-    }
     let dir = unique_dir("acp-read");
     let file = dir.join("r.txt");
     fs::write(&file, "on disk\n").unwrap();
@@ -289,9 +248,6 @@ fn an_agent_read_is_answered_from_the_unsaved_buffer() {
 
 #[test]
 fn several_agents_ask_which_to_start() {
-    if !python_available() {
-        return;
-    }
     let dir = unique_dir("acp-choose");
     let (mut app, log_a) = agent_app(&dir, true);
     let log_b = dir.join("agent-b.log");
@@ -333,9 +289,6 @@ fn choosing_an_agent_in_an_untrusted_workspace_opens_nothing() {
 
 #[test]
 fn an_agent_write_can_create_a_new_file_but_only_in_memory() {
-    if !python_available() {
-        return;
-    }
     let dir = unique_dir("acp-create");
     let file = dir.join("fresh.txt");
     let (mut app, log) = agent_app(&dir, true);
@@ -355,9 +308,6 @@ fn an_agent_write_can_create_a_new_file_but_only_in_memory() {
 
 #[test]
 fn a_new_file_needs_an_existing_parent_directory() {
-    if !python_available() {
-        return;
-    }
     let dir = unique_dir("acp-create-parent");
     let file = dir.join("no-such-dir").join("x.txt");
     let (mut app, log) = agent_app(&dir, true);
@@ -372,9 +322,6 @@ fn a_new_file_needs_an_existing_parent_directory() {
 
 #[test]
 fn the_plan_opens_in_its_own_read_only_tab() {
-    if !python_available() {
-        return;
-    }
     let dir = unique_dir("acp-plan");
     let (mut app, log) = agent_app(&dir, true);
     start(&mut app, &log);
@@ -405,9 +352,6 @@ fn the_plan_action_without_an_agent_opens_nothing() {
 
 #[test]
 fn a_stopped_agent_can_be_resumed_into_its_session() {
-    if !python_available() {
-        return;
-    }
     let dir = unique_dir("acp-resume");
     let (mut app, log) = agent_app(&dir, true);
     app.run_action("ai.agent_resume");
@@ -424,9 +368,6 @@ fn a_stopped_agent_can_be_resumed_into_its_session() {
 
 #[test]
 fn resume_requires_a_still_configured_agent() {
-    if !python_available() {
-        return;
-    }
     let dir = unique_dir("acp-resume-gates");
     let (mut app, log) = agent_app(&dir, true);
     start(&mut app, &log);
@@ -440,9 +381,6 @@ fn resume_requires_a_still_configured_agent() {
 
 #[test]
 fn the_session_id_survives_a_restart() {
-    if !python_available() {
-        return;
-    }
     let dir = unique_dir("acp-persist");
     let session = isolated_session_path();
     let (mut app, log) = agent_app_with_session(&dir, true, session.clone());
@@ -473,9 +411,6 @@ fn screen(app: &mut App) -> String {
 
 #[test]
 fn the_plan_can_be_docked_beside_the_editor() {
-    if !python_available() {
-        return;
-    }
     let dir = unique_dir("acp-dock");
     let (mut app, log) = agent_app(&dir, true);
     app.run_action("ai.agent_plan_dock");
@@ -506,9 +441,6 @@ fn the_plan_can_be_docked_beside_the_editor() {
 
 #[test]
 fn a_terminal_runs_only_after_the_user_says_yes() {
-    if !python_available() {
-        return;
-    }
     let dir = unique_dir("acp-term-yes");
     let (mut app, log) = agent_app(&dir, true);
     start(&mut app, &log);
@@ -516,7 +448,7 @@ fn a_terminal_runs_only_after_the_user_says_yes() {
     let touch = py_script(&dir, "touch.py", TOUCH);
     send_prompt(
         &mut app,
-        &format!("term {} {} {}", py(), touch.display(), marker.display()),
+        &format!("term {} {} {}", python(), touch.display(), marker.display()),
     );
     tick_until(&mut app, |a| {
         a.prompt
@@ -540,9 +472,6 @@ fn a_terminal_runs_only_after_the_user_says_yes() {
 
 #[test]
 fn a_denied_terminal_runs_nothing() {
-    if !python_available() {
-        return;
-    }
     let dir = unique_dir("acp-term-no");
     let (mut app, log) = agent_app(&dir, true);
     start(&mut app, &log);
@@ -550,7 +479,7 @@ fn a_denied_terminal_runs_nothing() {
     let touch = py_script(&dir, "touch.py", TOUCH);
     send_prompt(
         &mut app,
-        &format!("term {} {} {}", py(), touch.display(), marker.display()),
+        &format!("term {} {} {}", python(), touch.display(), marker.display()),
     );
     tick_until(&mut app, |a| a.prompt.is_some());
     app.on_key(esc());
@@ -562,9 +491,6 @@ fn a_denied_terminal_runs_nothing() {
 
 #[test]
 fn a_terminal_cannot_run_outside_the_workspace() {
-    if !python_available() {
-        return;
-    }
     let dir = unique_dir("acp-term-cwd");
     let (mut app, log) = agent_app(&dir, true);
     start(&mut app, &log);
@@ -577,7 +503,7 @@ fn a_terminal_cannot_run_outside_the_workspace() {
         &format!(
             "termin {} {} {} {}",
             outside.display(),
-            py(),
+            python(),
             touch.display(),
             marker.display()
         ),
@@ -625,9 +551,6 @@ fn terminal_app(tag: &str, script: &str) -> (App, PathBuf, PathBuf) {
 
 #[test]
 fn terminal_output_shows_live_in_order_without_control_sequences() {
-    if !python_available() {
-        return;
-    }
     let script = "import sys, time\n\
                   sys.stdout.buffer.write(b'first\\n\\x1b[31msecond\\x1b[0m\\n\\x1b]0;pwned\\x07')\n\
                   sys.stdout.flush()\n\
@@ -635,7 +558,7 @@ fn terminal_output_shows_live_in_order_without_control_sequences() {
                   sys.stderr.buffer.write(b'third\\n')\n\
                   sys.exit(4)\n";
     let (mut app, log, script) = terminal_app("acp-term-live", script);
-    send_prompt(&mut app, &format!("term {} {}", py(), script.display()));
+    send_prompt(&mut app, &format!("term {} {}", python(), script.display()));
     approve_terminal(&mut app);
     // Live: the first lines show while the command still sleeps.
     tick_until(&mut app, |a| plan_tab_text(a).contains("second"));
@@ -672,16 +595,13 @@ fn terminal_output_shows_live_in_order_without_control_sequences() {
 
 #[test]
 fn terminal_output_shown_respects_the_byte_limit() {
-    if !python_available() {
-        return;
-    }
     let (mut app, log, script) = terminal_app(
         "acp-term-cap",
         "import sys\nsys.stdout.buffer.write(b'0123456789abcdefghij')\n",
     );
     send_prompt(
         &mut app,
-        &format!("termcap 5 {} {}", py(), script.display()),
+        &format!("termcap 5 {} {}", python(), script.display()),
     );
     approve_terminal(&mut app);
     tick_until(&mut app, |_| log_text(&log).contains("TERM released"));
@@ -707,11 +627,11 @@ fn settled_plan(app: &mut App) -> String {
 
 #[test]
 fn a_killed_terminal_stops_updating() {
-    if !python_available() {
-        return;
-    }
     let (mut app, log, script) = terminal_app("acp-term-kill", TICKER);
-    send_prompt(&mut app, &format!("termkill {} {}", py(), script.display()));
+    send_prompt(
+        &mut app,
+        &format!("termkill {} {}", python(), script.display()),
+    );
     approve_terminal(&mut app);
     tick_until(&mut app, |_| log_text(&log).contains("TERM killed"));
     let before = settled_plan(&mut app);
@@ -723,11 +643,11 @@ fn a_killed_terminal_stops_updating() {
 
 #[test]
 fn a_released_terminal_stops_updating() {
-    if !python_available() {
-        return;
-    }
     let (mut app, log, script) = terminal_app("acp-term-release", TICKER);
-    send_prompt(&mut app, &format!("termrel {} {}", py(), script.display()));
+    send_prompt(
+        &mut app,
+        &format!("termrel {} {}", python(), script.display()),
+    );
     approve_terminal(&mut app);
     tick_until(&mut app, |_| log_text(&log).contains("TERM released"));
     let before = settled_plan(&mut app);

@@ -71,7 +71,7 @@ jobs:
         # vendored C, so a working C toolchain is required.
         run: |
           apt-get update
-          apt-get install --yes --no-install-recommends build-essential pkg-config shellcheck
+          apt-get install --yes --no-install-recommends build-essential pkg-config python3 shellcheck
 
       - name: Install Rust ${{ env.RUST_TOOLCHAIN }}
         run: |

@@ -75,8 +75,8 @@ You have three answers:
 
 Press **y**. The buffer opens in well under a second. Plain UTF-8 text streams
 straight into the editor's text structure as it is read, so Vix never holds a
-second full copy of the file. On the project's reference machine a 100 MB log
-shows its first screen in about 90 ms and holds about 126 MiB of memory (see
+second full copy of the file. On an Apple M4 Max a 2.0.0 pre-release showed
+a 100 MB log in about 90 ms and held about 126 MiB of memory (see
 [Performance](../../performance/index.md#startup-and-memory-vs-other-editors-t744)).
 
 Move around the way you would in any buffer:
@@ -188,9 +188,10 @@ huge.log is 1099 MB, too large to edit. View it read-only in the Large File View
 ```
 
 Press **y** to open it in the viewer. Everything from the last few sections
-works the same. On the reference machine a 4 GiB log shows its first screen in
-under a millisecond, is fully indexed in about half a second, and uses under
-5 MiB of memory (see
+works the same. On an Apple M4 Max, with the file in cache, a 2.0.0
+pre-release showed the first screen of a 4 GiB log in under a millisecond and
+indexed it in about half a second; the viewer alone used under 5 MiB of memory
+(see
 [Performance](../../performance/index.md#large-file-viewer-t733)).
 
 ## How the viewer shows text

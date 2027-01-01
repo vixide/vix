@@ -11,6 +11,7 @@
 )]
 
 use crate::integration::common::*;
+use crate::test_python::python;
 
 /// The mock server. `argv[1]` is a file each client reply to a
 /// server-initiated request is appended to, one JSON object per line.
@@ -184,16 +185,8 @@ struct Fx {
 
 impl Fx {
     /// Start the mock server on `a.rs` (holding unsaved work) and `b.rs`
-    /// (closed); `None` without `python3`.
-    fn start() -> Option<Self> {
-        let has_python = std::process::Command::new("python3")
-            .arg("--version")
-            .output()
-            .is_ok_and(|o| o.status.success());
-        if !has_python {
-            eprintln!("python3 not available; skipping");
-            return None;
-        }
+    /// (closed); needs Python 3.
+    fn start() -> Self {
         // Canonical, as the tabs record their paths.
         let root = dunce::canonicalize(unique_dir("t819-workspace-edit")).unwrap();
         let mock = root.join("mock_edit.py");
@@ -208,7 +201,7 @@ impl Fx {
             language_id: "rust".into(),
             extensions: vec!["rs".into()],
             command: vec![
-                "python3".into(),
+                python().into(),
                 mock.to_string_lossy().into_owned(),
                 replies.to_string_lossy().into_owned(),
             ],
@@ -228,13 +221,13 @@ impl Fx {
             app.lsp.server_log(&a)
         );
         settle(&mut app);
-        Some(Self {
+        Self {
             app,
             root,
             a,
             b,
             replies,
-        })
+        }
     }
 
     /// Nothing was changed: `a.rs` still holds its unsaved work (unsaved),
@@ -364,9 +357,7 @@ impl Fx {
 #[test]
 #[cfg(unix)]
 fn a_previewed_multi_file_edit_applies_what_was_reviewed_and_reports_the_outcome() {
-    let Some(mut fx) = Fx::start() else {
-        return;
-    };
+    let mut fx = Fx::start();
     fx.cancel_and_stale();
     fx.write_failure_and_revert();
     fx.clean_apply();

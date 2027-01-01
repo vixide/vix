@@ -41,11 +41,12 @@ working; see [Upgrading](#upgrading).
 - **Large File Viewer.** **File → Open in Large File Viewer…** reads a
   multi-gigabyte file read-only without loading it. Measured on an Apple M4 Max
   with a warm cache: a 4 GiB log shows its first screen in under a millisecond
-  and is fully indexed in about half a second, using under 5 MiB. See
+  and is fully indexed in about half a second, the viewer alone using under
+  5 MiB. See
   [Large File Viewer](../large-file-viewer/index.md) and
   [Performance](../performance/index.md).
-- **Lighter everyday editing.** A 100 MB log now takes 126 MiB instead of
-  1.1 GiB, and an idle Vix uses no CPU instead of about 7.5% of a core. The
+- **Lighter everyday editing.** A 100 MB log opened as a buffer now takes 126 MiB
+  instead of 1.1 GiB, and an idle Vix uses no CPU instead of about 7.5% of a core. The
   terminal-capability probe for images no longer delays the first screen.
   Conditions and numbers: [Performance](../performance/index.md).
 

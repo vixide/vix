@@ -334,3 +334,10 @@ extern crate self as vix;
 #[cfg(test)]
 #[path = "../tests/integration/main.rs"]
 mod integration;
+// Shared with the integration tests: the tools some tests cannot run without.
+#[cfg(all(test, feature = "image"))]
+#[path = "../tests/support/poppler.rs"]
+mod test_poppler;
+#[cfg(all(test, any(feature = "ai", feature = "dap", feature = "lsp")))]
+#[path = "../tests/support/python.rs"]
+mod test_python;

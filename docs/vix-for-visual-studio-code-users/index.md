@@ -71,7 +71,8 @@ colorization; word-occurrence highlighting; format-on-save and auto-save.
 ## Where Vix beats VS Code
 
 - **Weight.** A single native binary vs. an Electron app. Startup in tens of
-  milliseconds: about 40 ms from launch to the first screen
+  milliseconds: about 40 ms from launch to the first screen for a 2.0.0
+  pre-release on an idle Apple M4 Max
   ([measured](../performance/index.md#startup-and-memory-vs-other-editors-t744)),
   and in a 20,000-file checkout Quick Open lists files about 65 ms after you
   open it ([measured](../performance/index.md#opening-a-large-checkout-t823));

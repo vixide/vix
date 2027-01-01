@@ -7,7 +7,7 @@
 //! The authority slot is process-wide, so every test here holds [`LOCK`]
 //! while its authority is installed (the `authority` binary's shared slot
 //! lock), and this file is a module of that binary (`tests/authority.rs`).
-//! The mock servers are Python; without `python3` those parts are skipped.
+//! The mock servers are Python 3 (`support/python.rs`).
 #![cfg(all(unix, feature = "tasks", feature = "lsp"))]
 #![allow(
     clippy::unwrap_used,
@@ -15,10 +15,10 @@
     reason = "benches, examples and tests fail loudly on a broken fixture"
 )]
 
+use crate::python::python;
 use crate::script;
 
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 use std::sync::{Arc, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -140,15 +140,6 @@ while True:
         ok(req)
 ";
 
-fn python() -> bool {
-    Command::new("python3")
-        .arg("--version")
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .is_ok_and(|s| s.success())
-}
-
 /// A fresh scratch directory (canonical, so paths compare with `pwd -P`).
 fn scratch(tag: &str) -> PathBuf {
     let dir =
@@ -187,7 +178,7 @@ fn settings(tools: &Path) -> Settings {
             language_id: "t716".into(),
             extensions: vec!["t716".into()],
             command: vec![
-                "python3".into(),
+                python().into(),
                 lsp.display().to_string(),
                 tools.join("lsp.log").display().to_string(),
             ],
@@ -202,7 +193,7 @@ fn settings(tools: &Path) -> Settings {
         "mock",
         vec!["t716".into()],
         vec![
-            "python3".into(),
+            python().into(),
             dap.display().to_string(),
             tools.join("dap.log").display().to_string(),
         ],
@@ -350,21 +341,19 @@ fn a_fake_authority_runs_language_servers_tasks_and_the_terminal_on_its_side() {
         App::new(root.clone(), settings(&tools)).with_session_path(dir.join("session.toml"));
     app.layout.editor = ratatui::layout::Rect::new(0, 0, 100, 30);
 
-    if python() {
-        check_lsp(&mut app, &root, &tools, &backing.join("proj"));
-        assert!(
-            fake.calls()
-                .iter()
-                .any(|c| c.op == "which" && c.path == Path::new("python3")),
-            "the server was looked up through the authority"
-        );
-        assert!(
-            fake.calls()
-                .iter()
-                .any(|c| c.op == "which" && c.path == Path::new("vix-t716-no-such-server"))
-        );
-        app.lsp.shutdown();
-    }
+    check_lsp(&mut app, &root, &tools, &backing.join("proj"));
+    assert!(
+        fake.calls()
+            .iter()
+            .any(|c| c.op == "which" && c.path == Path::new(python())),
+        "the server was looked up through the authority"
+    );
+    assert!(
+        fake.calls()
+            .iter()
+            .any(|c| c.op == "which" && c.path == Path::new("vix-t716-no-such-server"))
+    );
+    app.lsp.shutdown();
 
     // The run configuration runs in the workspace, on the authority's side.
     assert_eq!(
@@ -449,11 +438,9 @@ fn an_ssh_workspace_runs_its_tools_remotely_once_trusted() {
     assert!(!app.remote_untrusted());
 
     let argv = || std::fs::read_to_string(dir.join("argv")).unwrap_or_default();
-    if python() {
-        check_lsp(&mut app, &proj, &tools, &proj);
-        check_dap(&mut app, &proj, &tools);
-        app.lsp.shutdown();
-    }
+    check_lsp(&mut app, &proj, &tools, &proj);
+    check_dap(&mut app, &proj, &tools);
+    app.lsp.shutdown();
     assert_eq!(run_config_output(&mut app), proj.display().to_string());
 
     let before = argv().matches("\n-t\n").count();

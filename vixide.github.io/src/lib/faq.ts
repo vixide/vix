@@ -25,7 +25,7 @@ export const faq: FaqItem[] = [
     id: 'what-is-vix',
     question: 'What is Vix?',
     answer:
-      'Vix is a terminal text editor and IDE written in Rust. Save is Ctrl+S, find is Ctrl+F, and everything else is in a menu bar or the Ctrl+P command palette. Language servers, a debugger, Git, Org mode and a database workbench come built in, in one binary with no plugin manager.',
+      'Vix is a terminal text editor and IDE written in Rust. Save is Ctrl+S, find is Ctrl+F, and everything else is in a menu bar or the Ctrl+P command palette. Language servers, a debugger, Git, Org mode and a database workbench come built in, in one binary. Plugins, which are sandboxed Rhai scripts, are optional.',
     source: { href: `${repo}/blob/main/index.md`, label: 'the Vix README' }
   },
   {
@@ -74,7 +74,7 @@ export const faq: FaqItem[] = [
     id: 'desktop-guis',
     question: 'Is there a desktop version?',
     answer:
-      'Yes, experimentally. The same editor runs in a native window on macOS, Windows and Linux. Four front ends ship with each release, vix-gpui, vix-egui, vix-iced and vix-slint, and three more, vix-gtk4, vix-bui and vix-zgui, build from source with cargo install.',
+      'Yes, experimentally. The same editor runs in a native window on macOS, Windows and Linux. Seven front ends, vix-gpui, vix-egui, vix-iced, vix-slint, vix-bui, vix-zgui and vix-gtk4, each have a Homebrew cask and build from source with cargo install; the vix-gtk4 cask is for Macs with Apple silicon only.',
     source: { href: `${repo}/blob/main/index.md#desktop-guis`, label: 'Desktop GUIs' }
   },
   {

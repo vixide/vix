@@ -8,23 +8,9 @@ use std::time::{Duration, Instant};
 use vix_acp::process::AgentProcess;
 use vix_acp::{Client, Event, Phase};
 
-/// The first of `python3` and `python` that runs and is Python 3: Windows
-/// usually has only `python` (and its `python3` may be the Store stub).
-fn python() -> Option<&'static str> {
-    ["python3", "python"].into_iter().find(|p| {
-        std::process::Command::new(p)
-            .arg("--version")
-            .output()
-            .is_ok_and(|o| {
-                o.status.success()
-                    && String::from_utf8_lossy(&[o.stdout, o.stderr].concat()).contains("Python 3")
-            })
-    })
-}
-
-fn python_available() -> bool {
-    python().is_some()
-}
+#[path = "support/python.rs"]
+mod python_3;
+use python_3::python;
 
 fn temp(name: &str) -> PathBuf {
     let d = std::env::temp_dir().join(format!("vix-acp-{name}-{}", std::process::id()));
@@ -45,7 +31,7 @@ struct Rig {
 impl Rig {
     fn start(dir: &Path) -> Self {
         let log = dir.join("log.txt");
-        let py = python().unwrap_or("python3");
+        let py = python();
         let argv = vec![py.into(), script(), log.display().to_string()];
         let mut agent = AgentProcess::spawn(&argv, dir).unwrap_or_else(|e| panic!("{e}"));
         let mut client = Client::new(&dir.display().to_string());
@@ -93,9 +79,6 @@ impl Rig {
 
 #[test]
 fn streams_text_tool_call_plan_then_ends_turn() {
-    if !python_available() {
-        return;
-    }
     let dir = temp("stream");
     let mut rig = Rig::start(&dir);
     rig.prompt("plain");
@@ -122,9 +105,6 @@ fn streams_text_tool_call_plan_then_ends_turn() {
 
 #[test]
 fn a_denied_permission_reaches_the_agent_as_cancelled_and_nothing_is_written() {
-    if !python_available() {
-        return;
-    }
     let dir = temp("perm");
     let mut rig = Rig::start(&dir);
     rig.prompt("perm");
@@ -147,9 +127,6 @@ fn a_denied_permission_reaches_the_agent_as_cancelled_and_nothing_is_written() {
 
 #[test]
 fn file_requests_are_answered_through_the_client() {
-    if !python_available() {
-        return;
-    }
     let dir = temp("fs");
     let file = dir.join("a.txt");
     std::fs::write(&file, "from disk").unwrap();
@@ -204,9 +181,7 @@ fn eventually(mut ready: impl FnMut() -> bool) -> bool {
 
 #[test]
 fn stderr_keeps_a_bounded_tail_and_an_isolated_agent_takes_its_tools_down() {
-    let Some(py) = python() else {
-        return;
-    };
+    let py = python();
     let dir = temp("isolated");
     let pid_file = dir.join("tool.pid");
     // 20 KiB of stderr, a marker, a long-lived "tool" child, then a line on
@@ -255,9 +230,7 @@ fn stderr_keeps_a_bounded_tail_and_an_isolated_agent_takes_its_tools_down() {
 
 #[test]
 fn closing_stdin_ends_a_reading_agent_and_later_sends_fail() {
-    let Some(py) = python() else {
-        return;
-    };
+    let py = python();
     let dir = temp("close-stdin");
     let argv = vec![
         py.to_owned(),

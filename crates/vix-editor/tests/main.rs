@@ -9,6 +9,9 @@ mod script;
 mod disk_versions;
 mod editor_api;
 mod pdf;
+#[cfg(feature = "pdf")]
+#[path = "support/poppler.rs"]
+mod poppler;
 mod reload_fifo;
 mod tabless_and_image;
 

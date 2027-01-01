@@ -52,7 +52,7 @@ rebase, and a debugger with conditions, logpoints and exception filters.
 The Large File Viewer opens multi-gigabyte files read-only without loading
 them. On an Apple M4 Max with a warm cache, a 4 GiB log reached its first
 screen in under a millisecond and was fully indexed in about half a second,
-using under 5 MiB. Everyday editing is lighter too: a 100 MB log takes 126 MiB
+the viewer alone using under 5 MiB. Everyday editing is lighter too: a 100 MB log takes 126 MiB
 instead of 1.1 GiB, and an idle Vix uses no CPU.
 
 ### You decide about AI

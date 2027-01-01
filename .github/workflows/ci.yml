@@ -93,6 +93,9 @@ jobs:
     needs: plan
     if: needs.plan.outputs.rust == 'true'
     runs-on: ubuntu-latest
+    env:
+      # T1148: a PDF test fails without Poppler here, instead of passing unrun.
+      VIX_REQUIRE_POPPLER: "1"
     steps:
       - uses: actions/checkout@v7
         with:
@@ -101,6 +104,8 @@ jobs:
         with:
           toolchain: stable
           components: rustfmt, clippy
+      - name: install Poppler (the PDF tests)
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       # T767: the command list lives in scripts/ci (the one CI entrypoint), not
       # here. `check` is fmt, build, clippy, test, headless examples, rustdoc,

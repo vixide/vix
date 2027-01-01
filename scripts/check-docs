@@ -82,6 +82,15 @@ development — so they are checked like code. This script fails on:
    (`password=` after a `?` or `&`, or a user and password before a host).
    GitHub takes one for a secret and drops the release plan that carries the
    notes, so no installer is built. A self-test runs first.
+15. **Claims that went stale (T1148).** In the README, the user pages under
+   `docs/`, `llms.*` and the website's source: the release version and date
+   are those of the newest `CHANGELOG.md` section; the website's `llms.*` are
+   the root ones with each relative link rewritten
+   (`spec/llms-json-and-llms-txt`); a counted "N keymaps" is the number in
+   `crates/vix-keymap-model`; every `brew install vixide/tap/…` names the
+   `vix` formula or a cask in `packaging/apps.json`; the FAQ's "what ships in
+   the binary" names each opt-in feature the page mentions; and no sentence in
+   `FALSE_CLAIMS` comes back. A self-test with planted claims runs first.
 9. **Spelling.** CSpell (`cspell.json`, words in `project-words.txt`) finds no
    unknown word in any markdown file. A genuine term goes in
    `project-words.txt`; don't reword around it. When CSpell isn't installed the
@@ -1234,6 +1243,174 @@ def self_test_withheld_notes():
     return [] if got == [3, 6] else [f"expected lines [3, 6], got {got}"]
 
 
+# Sentences that were published and are not true (T1148), with what is.
+FALSE_CLAIMS = [
+    (re.compile(r"no plugin manager", re.I), "Vix has one: vix --plugin"),
+    (re.compile(r"reviewed before they are written", re.I),
+     "an agent's own settings decide when it asks (spec/ai-agents/providers.md)"),
+    (re.compile(r"\./vix_\*_amd64\.deb"),
+     "3.5.1's file is vix-tui_…: write ./vix*_amd64.deb"),
+    (re.compile(r"full local gate that CI runs", re.I),
+     "a push runs a smaller gate (spec/ci, 'Slim hosted CI')"),
+]
+NUMBER_WORDS = {
+    word: number
+    for number, word in enumerate(
+        "nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen".split(), 9
+    )
+}
+KEYMAP_COUNT = re.compile(r"\b(\w+) keymaps\b", re.I)
+BREW = re.compile(r"brew install (--cask )?vixide/tap/([\w$\{][\w.$\{\}-]*)")
+RELEASE_HEADING = re.compile(r"^## \[(\d+\.\d+\.\d+)\] - (\d{4}-\d\d-\d\d)", re.M)
+BLOB = "https://github.com/vixide/vix/blob/main/"
+
+
+def claim_problems(text, keymaps, casks):
+    """What one page says that is not so: a sentence of FALSE_CLAIMS, a wrong
+    keymap count, a Homebrew name the tap does not have."""
+    bad = [f"says {m.group(0)!r}; {truth}" for claim, truth in FALSE_CLAIMS
+           for m in claim.finditer(" ".join(text.split()))]
+    for m in KEYMAP_COUNT.finditer(text):
+        word = m.group(1).lower()
+        count = NUMBER_WORDS.get(word, int(word) if word.isdigit() else None)
+        # "the two IntelliJ keymaps" and the like count a few, not all.
+        if count is not None and count >= 9 and count != keymaps:
+            bad.append(f"says {m.group(0)!r}; there are {keymaps}")
+    for m in BREW.finditer(text):
+        cask, name = m.groups()
+        known = name in casks if cask else name == "vix"
+        if not known:
+            bad.append(f"says {m.group(0)!r}; the tap has no such {'cask' if cask else 'formula'}")
+    return bad
+
+
+def release_problems(changelog, texts):
+    """Pages of \`texts\` that do not name the newest release and its date."""
+    newest = RELEASE_HEADING.search(changelog)
+    if not newest:
+        return ["CHANGELOG.md has no released section"]
+    version, date = newest.groups()
+    return [
+        f"{name}: does not say '{version} (released {date})', CHANGELOG.md's newest release"
+        for name, text in texts.items()
+        if f"{version} (released {date})" not in " ".join(text.split())
+    ]
+
+
+def site_copy(name, text):
+    """The website's form of \`llms.txt\` or \`llms.json\`: relative links made
+    absolute, the rest unchanged."""
+    link = r"(\]\()([^)\s]+)" if name.endswith(".txt") else r'("url": ")([^"]+)'
+    return re.sub(
+        link,
+        lambda m: m.group(0) if "://" in m.group(2) else m.group(1) + BLOB + m.group(2),
+        text,
+    )
+
+
+def opt_in_problems(page, full, features):
+    """Features outside the default build that \`page\` offers with
+    \`--features X\` and its "Do I need plugins" answer leaves out."""
+    answer = re.search(r"\*\*Do I need plugins.*?(?=\n\n)", page, re.S)
+    if not answer:
+        return ["index.md: no 'Do I need plugins' answer"]
+    # The build commands name grammar sets, which add languages, not features.
+    named = {f for m in re.finditer(r"vix-tui[^\n]*--features ([\w-]+)|\x60--features ([\w-]+)\x60", page)
+             for f in m.groups() if f}
+    return [
+        f"index.md: says what ships in the binary but not that {feature} is opt-in"
+        # Only the terminal editor's own features: `--features egui` is the
+        # umbrella crate adding a desktop app.
+        for feature in sorted((named & features) - full)
+        if not feature.startswith(("syntax-", "lang-")) and feature not in answer.group(0)
+    ]
+
+
+def claim_pages():
+    """The published pages: the README, the user docs and the site's source.
+    Records of the past (audits, launch drafts) say what was so then."""
+    listed = subprocess.run(
+        ["git", "ls-files", "index.md", "llms.txt", "llms.json", "docs", "gui/vix/README.md",
+         "vixide.github.io/src", "vixide.github.io/static"],
+        cwd=ROOT, capture_output=True, text=True, check=True,
+    ).stdout.split("\n")
+    return [
+        p for p in listed
+        if p.endswith((".md", ".ts", ".svelte", ".json", ".txt"))
+        and not p.startswith(("docs/audits/", "docs/launch/"))
+        and os.path.basename(p) != "README.md" or p == "gui/vix/README.md"
+    ]
+
+
+def check_claims():
+    model = read_file("crates/vix-keymap-model/src/lib.rs") or ""
+    keymaps = len(re.findall(r"^    Keymap \{", model, re.M))
+    apps = json.loads(read_file("packaging/apps.json") or "{}")
+    casks = {app["name"] for app in apps.get("apps", [])}
+    bad = []
+    if not keymaps or not casks:
+        bad.append("cannot read the keymaps or packaging/apps.json")
+    for page in claim_pages():
+        text = read_file(page) or ""
+        bad += [f"{page}: {msg}" for msg in claim_problems(text, keymaps, casks)]
+    llms = {name: read_file(name) or "" for name in ("llms.txt", "llms.json")}
+    bad += release_problems(read_file("CHANGELOG.md") or "", llms)
+    for name, text in llms.items():
+        if read_file(f"vixide.github.io/static/{name}") != site_copy(name, text):
+            bad.append(f"vixide.github.io/static/{name}: not {name} with its relative links"
+                       f" under {BLOB}")
+    manifest = read_file("tui/Cargo.toml") or ""
+    full = re.search(r"^full = \[(.*?)\]", manifest, re.M | re.S)
+    table = re.search(r"^\[features\]\n(.*?)(?=^\[)", manifest, re.M | re.S)
+    if full and table:
+        bad += opt_in_problems(
+            read_file("index.md") or "",
+            set(re.findall(r'"([\w-]+)"', full.group(1))),
+            set(re.findall(r"^([\w-]+) =", table.group(1), re.M)),
+        )
+    else:
+        bad.append("tui/Cargo.toml: no full feature list")
+    return bad
+
+
+def self_test_claims():
+    """Problems with the claims check itself."""
+    casks = {"vix-egui"}
+    cases = [
+        ("one binary with no\nplugin manager", 1),
+        ("Edits are reviewed before they are written", 1),
+        ("sudo apt install ./vix_*_amd64.deb", 1),
+        ("sudo apt install ./vix*_amd64.deb", 0),
+        ("ten keymaps and 13 keymaps", 2),
+        ("Fourteen keymaps, 14 keymaps, two keymaps, IntelliJ keymaps", 0),
+        ("brew install --cask vixide/tap/vix-tui", 1),
+        ("brew install --cask vixide/tap/${fe.name}", 1),
+        ("brew install vixide/tap/vix-egui", 1),
+        ("brew install vixide/tap/vix\nbrew install --cask vixide/tap/vix-egui", 0),
+    ]
+    out = []
+    for text, want in cases:
+        got = claim_problems(text, 14, casks)
+        if len(got) != want:
+            out.append(f"{text!r}: expected {want} problem(s), got {got}")
+    log = "## [Unreleased]\n## [2.0.0] - 2026-01-02\n## [1.0.0] - 2026-01-01\n"
+    if release_problems(log, {"a": "is 2.0.0\n(released 2026-01-02)"}):
+        out.append("the newest release was refused")
+    if len(release_problems(log, {"a": "is 2.0.0 (released 2026-01-01)"})) != 1:
+        out.append("an older date passed")
+    if site_copy("llms.txt", "[a](b.md) [c](https://d)") != f"[a]({BLOB}b.md) [c](https://d)":
+        out.append("a relative link was not rewritten")
+    if site_copy("llms.json", '"url": "b.md"') != f'"url": "{BLOB}b.md"':
+        out.append("a relative url was not rewritten")
+    page = "Use \x60--features cowork\x60 or \x60--features sql\x60.\n\n**Do I need plugins?** No{}.\n\nEnd"
+    known = {"sql", "cowork"}
+    if len(opt_in_problems(page.format(""), {"sql"}, known)) != 1:
+        out.append("an opt-in feature the FAQ leaves out passed")
+    if opt_in_problems(page.format(", except cowork"), {"sql"}, known):
+        out.append("an opt-in feature the FAQ names was refused")
+    return out
+
+
 def main():
     failures = 0
 
@@ -1396,6 +1573,21 @@ def main():
             print(f"  CHANGELOG.md:{number}: {text}")
     else:
         print("OK: the release notes hold nothing GitHub would take for a secret")
+
+    claims_self_test = self_test_claims()
+    stale_claims = check_claims()
+    if claims_self_test:
+        failures += 1
+        print("FAIL: the stale-claims check failed its self-test")
+        for msg in claims_self_test:
+            print(f"  {msg}")
+    elif stale_claims:
+        failures += 1
+        print(f"FAIL: {len(stale_claims)} published claim(s) that are not so")
+        for msg in stale_claims:
+            print(f"  {msg}")
+    else:
+        print("OK: release, keymap count, Homebrew names and opt-in features match what the pages say")
 
     markers = check_conflict_markers()
     if markers:
