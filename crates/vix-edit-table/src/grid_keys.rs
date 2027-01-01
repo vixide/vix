@@ -3,7 +3,7 @@
 
 use std::borrow::Cow;
 
-use vix_data_grid::{GridCommand, Refusal, RowId, SelectionCount};
+use vix_data_grid::{GridCommand, Refusal, RowId, SelectionCount, Summary};
 use vix_input::{KeyCode, KeyEvent};
 
 use crate::{Grid, Mode, add_or};
@@ -188,6 +188,29 @@ impl Grid {
     #[must_use]
     pub fn selection_count(&self) -> SelectionCount {
         self.view.selection().count(&self.visible_ids())
+    }
+
+    /// The summary of the selected rows' cells in the cursor's column
+    /// (T1180), rows the filter hides included; `None` with none selected.
+    /// It reads the cells again only after a change.
+    pub fn selection_summary(&mut self) -> Option<Summary> {
+        let Grid {
+            view,
+            rows,
+            ids,
+            col,
+            revision,
+            ..
+        } = self;
+        view.selection_summary(*revision, *col, |selection, tally| {
+            // Row 0 is the header.
+            for (row, id) in rows.iter().zip(ids.iter()).skip(1) {
+                if selection.contains(*id) {
+                    tally.add(row.get(*col).map_or("", String::as_str));
+                }
+            }
+        })
+        .cloned()
     }
 
     /// Toggle the selection of shown data row `n` (a click on its box).

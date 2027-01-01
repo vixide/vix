@@ -230,7 +230,12 @@ TUI), fitted to Vix's persistent sqlx session (`db::session`):
   (or the cursor's row) as TSV. A checkbox column selects rows by their
   place in the result (T1031): `Space` or a click on a box toggles a row,
   `Ctrl+A` or a click on the header box every shown row; the pane title
-  shows "N of M selected", and a new result clears the selection. The
+  shows "N of M selected", and a new result clears the selection. While rows
+  are selected the pane's bottom border summarizes their cells in the
+  cursor's column, staged values included
+  ([`vix-data-grid`](../../vix-data-grid/spec/index.md) "Selection summary",
+  T1180; `Browser::selection_summary`, `crates/vix-db/src/results/summary.rs`).
+  The
   mouse selects rows (click, drag, Shift and Ctrl clicks; T1032), a header
   click sorts and a header border resizes (T1034); `S` or Shift+click adds
   a further sort key, numbered in the header (`▲1`, `▼2`), as in the
@@ -1096,12 +1101,11 @@ and this one the intent.
   environments and MCP sharing follow.
 - **Confirmations** (T1170) say why they ask, focus Cancel and run only on
   `y`.
-- **Additions** (T1171–T1180): no database wait on the interface thread, lock
+- **Additions** (T1171–T1179): no database wait on the interface thread, lock
   and statement limits, `NULL` kept apart from empty text, a rolled-back
   `EXPLAIN ANALYZE`, paging and server sort, a pending-changes view and range
   paste, atomic import and full export, foreign keys both ways, session
-  settings and pooler detection, a sessions-and-blockers view, and a selection
-  summary.
+  settings and pooler detection, and a sessions-and-blockers view.
 
 ## Checked arithmetic
 

@@ -433,3 +433,27 @@ fn header_clicks_sort_by_several_keys_numbered_in_the_header() {
     let header: String = (0..30).map(|x| buf[(x, 0)].symbol().to_string()).collect();
     assert!(header.contains("▲1a") && header.contains("▼2b"), "{header}");
 }
+
+#[test]
+fn the_selection_summary_follows_edits_undo_and_the_cursor_column() {
+    let mut g = grid();
+    assert_eq!(g.selection_summary(), None, "nothing selected");
+    g.toggle_row(0);
+    g.toggle_row(1);
+    let sum = |g: &mut Grid| g.selection_summary().and_then(|s| s.sum);
+    assert_eq!(sum(&mut g).as_deref(), Some("5"), "column a: 1 + 4");
+    // Edit the first data cell from 1 to 12.
+    for k in [
+        code(KeyCode::Down),
+        code(KeyCode::Enter),
+        key('2'),
+        code(KeyCode::Enter),
+    ] {
+        g.handle_key(k, 1);
+    }
+    assert_eq!(sum(&mut g).as_deref(), Some("16"));
+    g.handle_key(key('u'), 1);
+    assert_eq!(sum(&mut g).as_deref(), Some("5"));
+    g.handle_key(code(KeyCode::Right), 1);
+    assert_eq!(sum(&mut g).as_deref(), Some("7"), "column b: 2 + 5");
+}

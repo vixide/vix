@@ -4,7 +4,7 @@
 
 use std::borrow::Cow;
 
-use vix_data_grid::{GridCommand, Refusal, RowId, SelectionCount, SortMark};
+use vix_data_grid::{GridCommand, Refusal, RowId, SelectionCount, SortMark, Summary};
 use vix_input::{KeyCode, KeyEvent};
 use vix_org::ColumnRow;
 
@@ -249,6 +249,22 @@ impl ColumnView {
     #[must_use]
     pub fn selection_count(&self) -> SelectionCount {
         self.view.selection().count(&self.visible_ids())
+    }
+
+    /// The summary of the selected rows' cells in the cursor's column
+    /// (T1180), rows the filter hides included; `None` with none selected.
+    /// It reads the cells again only after a change.
+    pub fn selection_summary(&mut self) -> Option<Summary> {
+        let (rows, col, revision) = (&self.rows, self.col, self.revision);
+        self.view
+            .selection_summary(revision, col, |selection, tally| {
+                for (id, row) in (0..).zip(rows) {
+                    if selection.contains(id) {
+                        tally.add(row.values.get(col).map_or("", String::as_str));
+                    }
+                }
+            })
+            .cloned()
     }
 
     /// Toggle the selection of shown row `n` (Space, or a click on its box).

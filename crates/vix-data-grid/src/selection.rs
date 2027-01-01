@@ -2,6 +2,7 @@
 //! apart from the cell cursor, so a sort or a filter keeps it.
 
 use std::collections::BTreeSet;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 /// A row's identity in its grid, kept while rows are sorted, filtered,
 /// inserted or deleted (the Table Editor numbers its rows as it reads or
@@ -34,17 +35,41 @@ pub struct SelectionCount {
 }
 
 /// The selected rows of one grid, by [`RowId`].
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default)]
 pub struct Selection {
     /// The selected ids.
     ids: BTreeSet<RowId>,
+    /// Given anew, from one counter for every selection, when `ids` changes:
+    /// two selections with one stamp hold the same rows, so what was worked
+    /// out for a stamp can be kept (T1180).
+    stamp: u64,
 }
+
+/// Selections are equal when they hold the same rows, however they came to.
+impl PartialEq for Selection {
+    fn eq(&self, other: &Self) -> bool {
+        self.ids == other.ids
+    }
+}
+
+impl Eq for Selection {}
 
 impl Selection {
     /// Nothing selected.
     #[must_use]
     pub fn new() -> Self {
         Selection::default()
+    }
+
+    /// See the `stamp` field.
+    pub(crate) fn stamp(&self) -> u64 {
+        self.stamp
+    }
+
+    /// Take a new stamp after a change.
+    fn changed(&mut self) {
+        static STAMPS: AtomicU64 = AtomicU64::new(1);
+        self.stamp = STAMPS.fetch_add(1, Ordering::Relaxed);
     }
 
     /// Whether row `id` is selected.
@@ -73,6 +98,7 @@ impl Selection {
     /// Select row `id` if it was not, clear it if it was; true when it is
     /// selected now.
     pub fn toggle(&mut self, id: RowId) -> bool {
+        self.changed();
         if self.ids.remove(&id) {
             false
         } else {
@@ -83,22 +109,35 @@ impl Selection {
 
     /// Select row `id` (T1032).
     pub fn insert(&mut self, id: RowId) {
-        self.ids.insert(id);
+        if self.ids.insert(id) {
+            self.changed();
+        }
     }
 
     /// Select exactly `ids`, clearing every other row (T1032).
     pub fn replace(&mut self, ids: impl IntoIterator<Item = RowId>) {
-        self.ids = ids.into_iter().collect();
+        let ids: BTreeSet<RowId> = ids.into_iter().collect();
+        if ids != self.ids {
+            self.ids = ids;
+            self.changed();
+        }
     }
 
     /// Clear every selected row.
     pub fn clear(&mut self) {
-        self.ids.clear();
+        if !self.ids.is_empty() {
+            self.ids.clear();
+            self.changed();
+        }
     }
 
     /// Keep only the rows `alive` says still exist (after a delete).
     pub fn retain(&mut self, mut alive: impl FnMut(RowId) -> bool) {
+        let before = self.ids.len();
         self.ids.retain(|id| alive(*id));
+        if self.ids.len() != before {
+            self.changed();
+        }
     }
 
     /// The header checkbox's state over the `visible` rows.
@@ -130,6 +169,7 @@ impl Selection {
     /// when every one already is, clear them. Rows the filter hides keep
     /// their state. True when the rows are selected now.
     pub fn toggle_all(&mut self, visible: &[RowId]) -> bool {
+        self.changed();
         if self.header(visible.iter().copied()) == HeaderCheck::Checked {
             for id in visible {
                 self.ids.remove(id);

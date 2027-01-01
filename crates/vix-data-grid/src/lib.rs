@@ -39,6 +39,7 @@ mod notes;
 mod pointer;
 mod rows;
 mod selection;
+mod summary;
 mod text;
 mod view;
 
@@ -68,6 +69,7 @@ pub use rows::{
     row_matches, sort_rows, sort_rows_by, tsv, visible_rows, visible_rows_by,
 };
 pub use selection::{HeaderCheck, RowId, Selection, SelectionCount};
+pub use summary::{Summary, Tally};
 pub use text::{ELLIPSIS, display_width, fit};
 pub use view::{CheckHit, Gesture, HeaderHit, MIN_HAND_WIDTH, View};
 

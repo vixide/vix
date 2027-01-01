@@ -24,6 +24,7 @@ use vix_data_grid::SortMark;
 mod control;
 mod keys;
 mod sort;
+mod summary;
 
 /// `a - b`, or the declared `fallback` when it would go below zero. The
 /// fallback is a parameter so each call names the declaration it comes from;
