@@ -20,21 +20,22 @@
 //! # Safety gates, in order
 //!
 //! 1. `:name` parameters are prompted for (`View::Params`) and substituted.
-//! 2. A write/DDL statement (see [`editor::is_write_statement`]) is refused
-//!    outright on a read-only session.
-//! 3. Otherwise it needs a `View::Confirm` approval -- except inside an
-//!    explicit transaction, where `ROLLBACK` can undo it. Two exceptions to
-//!    the exception (T781, [`editor::needs_confirmation`]): `DROP` and
-//!    `TRUNCATE` always ask, and on a `production` connection every write
-//!    asks, staged cell edits and CSV imports included.
+//! 2. Anything not provably a read, transaction control or a safe setting
+//!    for the engine (`guard.rs`, T1160) is refused on a read-only session.
+//! 3. Otherwise it needs a `View::Confirm` approval (`confirm.rs`) -- except
+//!    inside an explicit transaction, where `ROLLBACK` can undo it. The
+//!    exceptions to the exception (T781, T1170,
+//!    [`editor::needs_confirmation`]): `DROP`, `TRUNCATE` and an `UPDATE` or
+//!    `DELETE` without `WHERE` always ask, and on a `production` connection
+//!    every write asks, staged cell edits and CSV imports included.
 //!
 //! Owning specs: `crates/vix-db/spec/index.md` and `spec/session.md`.
 
 use vix_input::{KeyCode, KeyEvent};
 
 use super::{
-    Browser, Outcome, Pane, ParamPrompt, TxState, View, catalog, connect, editor, params, session,
-    store,
+    Browser, Outcome, Pane, ParamPrompt, TxState, View, ai_features::explain_executes, catalog,
+    connect, editor, params, session, store,
 };
 
 /// An execution awaiting write/DDL confirmation. Stored in
@@ -231,42 +232,27 @@ impl Browser {
         result
     }
 
-    /// Keys on the write/DDL confirmation: Enter or `y` runs the pending
-    /// execution; Esc, `n` or `q` discards it.
-    pub(super) fn key_confirm(&mut self, key: KeyEvent) -> Outcome {
-        match key.code {
-            KeyCode::Enter | KeyCode::Char('y') => {
-                self.view = View::Workbench;
-                match self.pending_run.take() {
-                    Some(PendingRun::One(sql)) => self.run_statement(&sql),
-                    Some(PendingRun::All(stmts)) => self.run_all(&stmts),
-                    Some(PendingRun::Explain(sql, kind)) => {
-                        self.start_query(sql, QueryKind::Explain(kind));
-                    }
-                    Some(PendingRun::Commit {
-                        statements,
-                        schema,
-                        table,
-                        kind,
-                    }) => self.finish_commit(&statements, &schema, &table, kind),
-                    Some(PendingRun::Import {
-                        statements,
-                        table,
-                        rows,
-                    }) => self.run_import(&statements, &table, rows),
-                    None => {}
-                }
+    /// Run the execution the user confirmed (see `confirm.rs`).
+    pub(super) fn run_pending(&mut self) {
+        match self.pending_run.take() {
+            Some(PendingRun::One(sql)) => self.run_statement(&sql),
+            Some(PendingRun::All(stmts)) => self.run_all(&stmts),
+            Some(PendingRun::Explain(sql, kind)) => {
+                self.start_query(sql, QueryKind::Explain(kind));
             }
-            KeyCode::Esc | KeyCode::Char('n' | 'q') => {
-                self.pending_run = None;
-                // Cancelling a confirmed (possibly parameterized) write discards
-                // any staged history template so it can't attach to a later query.
-                self.history_override = None;
-                self.view = View::Workbench;
-            }
-            _ => {}
+            Some(PendingRun::Commit {
+                statements,
+                schema,
+                table,
+                kind,
+            }) => self.finish_commit(&statements, &schema, &table, kind),
+            Some(PendingRun::Import {
+                statements,
+                table,
+                rows,
+            }) => self.run_import(&statements, &table, rows),
+            None => {}
         }
-        Outcome::Consumed
     }
 
     /// The connection's engine, which decides how a statement is read and its
@@ -356,10 +342,11 @@ impl Browser {
     /// Execute one fully-formed statement, gating writes as [`Self::execute`]
     /// does. Shared by the plain path and the bind-parameter path. Inside an
     /// explicit transaction the confirmation is skipped — the change is
-    /// provisional and `ROLLBACK` can undo it — unless the statement drops or
-    /// truncates, or the connection is `production` (T781).
+    /// provisional and `ROLLBACK` can undo it — unless the statement drops,
+    /// truncates or changes every row, or the connection is `production`
+    /// (T781, T1170).
     fn execute_sql(&mut self, stmt: String) {
-        if editor::is_write_statement(&stmt) {
+        if self.writes(&stmt) {
             if !self.write_enabled {
                 self.message = Some(t!("msg.db_read_only").to_string());
                 // This attempt never reaches `start_query`, so drop any staged
@@ -367,13 +354,8 @@ impl Browser {
                 self.history_override = None;
                 return;
             }
-            if editor::needs_confirmation(
-                &stmt,
-                self.active_environment(),
-                self.tx != TxState::None,
-            ) {
-                self.pending_run = Some(PendingRun::One(stmt));
-                self.view = View::Confirm;
+            if self.asks(&stmt) {
+                self.ask(PendingRun::One(stmt));
                 return;
             }
         }
@@ -414,13 +396,12 @@ impl Browser {
             self.message = Some(t!("msg.db_no_statement").to_string());
             return;
         }
-        if stmts.iter().any(|s| editor::is_write_statement(s)) {
+        if stmts.iter().any(|s| self.writes(s)) {
             if !self.write_enabled {
                 self.message = Some(t!("msg.db_read_only").to_string());
                 return;
             }
-            self.pending_run = Some(PendingRun::All(stmts));
-            self.view = View::Confirm;
+            self.ask(PendingRun::All(stmts));
         } else {
             self.run_all(&stmts);
         }
@@ -430,7 +411,7 @@ impl Browser {
     /// with the plan-doctor full-scan insight; on `PostgreSQL` the plan comes
     /// back structured and is shown as a tree (T776, see [`crate::plan`]).
     /// `EXPLAIN ANALYZE` really executes the statement, so a write inside
-    /// still needs write mode and confirmation.
+    /// still needs write mode and confirmation (`explain_executes`).
     pub fn explain(&mut self, analyze: bool) {
         let Some(kind) = self.conn.as_ref().map(|c| c.kind) else {
             self.message = Some(t!("msg.db_not_connected").to_string());
@@ -441,13 +422,12 @@ impl Browser {
             return;
         };
         let wrapped = catalog::explain_tree_sql(kind, &stmt, analyze);
-        if analyze && editor::is_write_statement(&stmt) {
+        if explain_executes(&stmt, kind, analyze) && self.writes(&stmt) {
             if !self.write_enabled {
                 self.message = Some(t!("msg.db_read_only").to_string());
                 return;
             }
-            self.pending_run = Some(PendingRun::Explain(wrapped, kind));
-            self.view = View::Confirm;
+            self.ask(PendingRun::Explain(wrapped, kind));
             return;
         }
         self.start_query(wrapped, QueryKind::Explain(kind));
@@ -652,7 +632,20 @@ impl Browser {
         let lost_tx = pending.lost_tx;
         self.pending_reconnect = None;
         match result {
-            Ok(session) => {
+            Ok(mut session) => {
+                // The reconnect repeats the setup of the first connect; write
+                // mode may have been toggled since (F8), so set the server
+                // guard to match it, or give up.
+                if let Some(sql) = self
+                    .conn
+                    .as_ref()
+                    .and_then(|c| connect::read_only_sql(c.kind, !self.write_enabled))
+                    && let Err(e) = session.run(&sql)
+                {
+                    self.message = Some(e.to_string());
+                    self.disconnect();
+                    return;
+                }
                 self.session = Some(session);
                 self.message = Some(if lost_tx {
                     t!("msg.db_cancelled_tx_lost").to_string()
@@ -1327,7 +1320,7 @@ mod tests {
             assert_eq!(b.pending_statements().len(), 0);
             assert_eq!(count(&mut b, "t"), "0");
             press(&mut b, KeyCode::F(5));
-            press(&mut b, KeyCode::Enter);
+            press(&mut b, KeyCode::Char('y'));
             drain(&mut b);
             assert_eq!(count(&mut b, "t"), "1");
             // F8 again turns write mode back off on the session.
@@ -1493,7 +1486,7 @@ mod tests {
             assert!(matches!(b.pending_run, Some(PendingRun::Explain(..))));
             assert!(b.pending_summary().is_some());
             assert_eq!(b.pending_statements().len(), 1);
-            press(&mut b, KeyCode::Enter);
+            press(&mut b, KeyCode::Char('y'));
             drain(&mut b);
             assert_eq!(b.view, View::Workbench);
         }
@@ -1686,7 +1679,7 @@ mod tests {
         fn a_stray_confirm_with_nothing_pending_just_returns() {
             let mut b = workbench(true, &[]);
             b.view = View::Confirm;
-            press(&mut b, KeyCode::Enter);
+            press(&mut b, KeyCode::Char('y'));
             assert_eq!(b.view, View::Workbench);
             b.view = View::Confirm;
             press(&mut b, KeyCode::Char('x'));

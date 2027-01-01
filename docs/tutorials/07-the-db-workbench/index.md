@@ -77,8 +77,8 @@ The form's last row, **Environment**, marks what the database is: `local`
 connections list and the editor title show it as a badge. On a
 **production** connection every write shows its SQL and asks first, even
 inside a `BEGIN … COMMIT` transaction (elsewhere a transaction skips the
-question, since `ROLLBACK` can undo it). `DROP` and `TRUNCATE` ask on every
-connection.
+question, since `ROLLBACK` can undo it). `DROP`, `TRUNCATE` and an `UPDATE`
+or `DELETE` without a `WHERE` ask on every connection.
 
 ## The schema tree
 
@@ -198,8 +198,8 @@ message line suggests considering an index (`CREATE INDEX ON
 tasks(person_id)` would turn it into a `SEARCH`). **F7** (**Explain
 Analyze**) runs `EXPLAIN ANALYZE` where the engine supports it — on SQLite
 that's still `EXPLAIN QUERY PLAN`, since SQLite has no separate ANALYZE
-form. Statements that actually write ask for confirmation first
-(**Enter**/**y** runs, **Esc**/**n** cancels), showing the SQL in full —
+form. Statements that actually write ask for confirmation first, saying why and
+showing the SQL in full (**y** runs; **Enter**, **Esc** and **n** cancel) —
 `EXPLAIN ANALYZE` of a write does too, since it really executes.
 
 ## Exporting results

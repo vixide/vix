@@ -333,9 +333,24 @@ impl Browser {
                 }
             }
             Screen::Review => self.key_compare_review(key, page),
+            // Cancel has the focus: only `y` runs (T1170).
             Screen::Confirm => match key.code {
-                KeyCode::Enter | KeyCode::Char('y') => self.run_compare(),
-                KeyCode::Esc | KeyCode::Char('n' | 'q') => c.screen = Screen::Review,
+                KeyCode::Char('y' | 'Y') => self.run_compare(),
+                KeyCode::Enter | KeyCode::Esc | KeyCode::Char('n' | 'q') => {
+                    c.screen = Screen::Review;
+                }
+                KeyCode::Up | KeyCode::Char('k') => {
+                    self.view_scroll = sub_or(self.view_scroll, 1, 0);
+                }
+                KeyCode::Down | KeyCode::Char('j') => {
+                    self.view_scroll = add_or(self.view_scroll, 1, usize::MAX);
+                }
+                KeyCode::PageUp => {
+                    self.view_scroll = sub_or(self.view_scroll, page.max(1), 0);
+                }
+                KeyCode::PageDown => {
+                    self.view_scroll = add_or(self.view_scroll, page.max(1), usize::MAX);
+                }
                 _ => {}
             },
             Screen::SavePath => self.key_compare_save(key),
@@ -638,6 +653,7 @@ impl Browser {
         } else if !c.target_write {
             self.message = Some(t!("msg.db_compare_read_only", name = c.target_name()).to_string());
         } else {
+            self.view_scroll = 0;
             c.screen = Screen::Confirm;
         }
     }
@@ -1145,6 +1161,9 @@ mod tests {
         // The run gate holds even if the confirmation were reached anyway.
         b.compare.as_mut().unwrap().screen = Screen::Confirm;
         press(&mut b, KeyCode::Enter);
+        assert_eq!(b.compare().unwrap().screen, Screen::Review, "Enter cancels");
+        b.compare.as_mut().unwrap().screen = Screen::Confirm;
+        press(&mut b, KeyCode::Char('y'));
         assert_eq!(b.compare().unwrap().screen, Screen::Review);
         assert_eq!(
             b.message,
@@ -1219,7 +1238,7 @@ mod tests {
         other.run("DROP TABLE extra").unwrap();
         drop(other);
         press(&mut b, KeyCode::Char('r'));
-        press(&mut b, KeyCode::Enter);
+        press(&mut b, KeyCode::Char('y'));
         settle(&mut b);
         assert_eq!(b.compare().unwrap().screen, Screen::Review);
         let msg = b.message.clone().unwrap();
@@ -1438,7 +1457,7 @@ mod tests {
         press(&mut b, KeyCode::F(8));
         assert!(b.compare().unwrap().target_write_enabled(), "unchanged");
         b.compare.as_mut().unwrap().screen = Screen::Confirm;
-        press(&mut b, KeyCode::Enter);
+        press(&mut b, KeyCode::Char('y'));
         assert_eq!(
             b.compare().unwrap().screen,
             Screen::Review,

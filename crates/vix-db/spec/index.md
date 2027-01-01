@@ -180,13 +180,21 @@ TUI), fitted to Vix's persistent sqlx session (`db::session`):
   connection (DB → Query History or Saved Queries straight from the editor),
   there is no workbench behind them and `Esc` closes the browser (T925, one
   Esc per overlay, [`spec/accessibility`](../../../spec/accessibility/index.md)).
-- **Write/DDL confirmation** — `is_write_statement` scans keywords outside
-  strings/comments (so a CTE like `WITH … DELETE` is caught) and gates
-  execution behind an `Enter/y` / `Esc/n` confirmation view, which shows every
-  pending statement in full. Inside an explicit transaction a write runs
-  without asking, since `ROLLBACK` can undo it — except `DROP`/`TRUNCATE`
-  and anything on a `production` connection (`editor::needs_confirmation`,
-  T781).
+- **Write/DDL confirmation** — a statement that writes (anything the
+  *Read-only guard* below does not prove harmless) is shown in full in a
+  confirmation view (`View::Confirm`, `confirm.rs`) that says why it asks
+  (`Browser::pending_reasons`: it drops or truncates; `UPDATE`/`DELETE`
+  without `WHERE`; not recognized as a read; `EXPLAIN ANALYZE` runs it;
+  production; no open transaction; or, for Execute All, several statements).
+  **Cancel has the focus**: only `y` runs; `Enter`, `Esc`, `n` and `q`
+  cancel; the arrows, `PageUp`/`PageDown` and `Home` scroll statements that
+  do not fit, and the view says how many lines are left. A paste is taken and
+  dropped, so pasted text cannot answer. The schema compare's run confirmation
+  answers to the same keys and lists its statements. Inside
+  an explicit transaction a write runs without asking, since `ROLLBACK` can
+  undo it — except `DROP` (a dropped column too), `TRUNCATE`, an `UPDATE` or
+  `DELETE` without a `WHERE` of its own, and anything on a `production`
+  connection (`editor::needs_confirmation`, T781, T1170).
 - **Execute All** (`F9`) — runs every statement in order, stopping at the
   first error; the grid shows the last result.
 - **EXPLAIN / EXPLAIN ANALYZE** (`F6` / `F7`; `EXPLAIN QUERY PLAN` on SQLite)
@@ -277,10 +285,17 @@ keeps surus's three safety principles, fitted to Vix's assistant model:
 - **Read-only by default.** A connection opens read-only (see *Read-only,
   query log & ERD* below), and the brief tells the model "READ-ONLY: answer with
   a single `SELECT`." Defense in depth: if the model ignores that, the generated
-  write is still refused at the read-only gate on `F5`, and the validation step
-  uses `EXPLAIN` (never `EXPLAIN ANALYZE`), which cannot execute a write.
-- **Draft → EXPLAIN → iterate.** Generated SQL is dropped into the editor and
-  immediately validated with `EXPLAIN`; the plan-doctor insight flags full
+  write is still refused at the read-only gate on `F5`. Applying a reply never
+  executes any of it, on a writable connection too: the validation step sends
+  `EXPLAIN` (never `EXPLAIN ANALYZE`) only when the reply is exactly one
+  read-only statement by the strict reader the MCP tools use
+  (`mcp_share::check_query_for`, under every way the engine may read the text),
+  because `EXPLAIN` covers the first statement only and the rest would run.
+  Anything else (several statements, a write, a `PRAGMA` or `SET`) waits in the
+  editor unexecuted, and the message says it was not checked
+  (`ai_features::tests::a_sql_reply_that_is_not_one_read_is_never_executed`).
+- **Draft → EXPLAIN → iterate.** Generated SQL is dropped into the editor and,
+  when it is one read-only statement, immediately validated with `EXPLAIN`; the plan-doctor insight flags full
   scans, and `Ctrl+O` feeds the query *plus its own plan* back to the assistant
   for a faster rewrite — surus's tight text-to-SQL loop.
 
@@ -292,7 +307,10 @@ Keys, in the Workbench:
   the input with `?` ("`?which tables reference users`") switches to a
   **schema question** answered in plain English instead of SQL.
 - **`Ctrl+O` — Optimize.** Sends the statement at the cursor together with its
-  `EXPLAIN` plan, asking for an equivalent query that avoids full scans.
+  `EXPLAIN` plan, asking for an equivalent query that avoids full scans. A text
+  the engine reads as more than one statement is sent without a plan, and `F6`
+  on one that holds a write needs write mode and confirmation, as `F7` does
+  (`ai_features::tests::fetching_a_plan_never_runs_a_statement_hidden_from_the_splitter`).
 - **`Ctrl+F` — Fix error.** After a query fails, sends the failed statement and
   the database's error message (with the schema) and drops the corrected query
   in the editor.
@@ -302,8 +320,8 @@ Keys, in the Workbench:
 With `ai = "off"` (T730) every one of these requests fails in the workbench
 unsent, and Vix warns that AI is off (`crates/vix-ai-panel/spec/ai/index.md`).
 
-SQL replies (Ask / Optimize / Fix) route to the editor and are validated with
-`EXPLAIN`; prose replies (schema question / Explain) open in the scrollable text
+SQL replies (Ask / Optimize / Fix) route to the editor and, when they are one
+read-only statement, are validated with `EXPLAIN`; prose replies (schema question / Explain) open in the scrollable text
 viewer. The reply destination is tracked as an `AiReply` on the request so one
 `AiDest::Db` path serves both.
 
@@ -332,13 +350,16 @@ The same surus round added three companion features the AI surface builds on:
 
 - **Read-only by default.** A saved connection carries a `writable` flag that
   defaults off, so a fresh (or legacy) connection opens read-only. Enforcement
-  is two-layered: at the database level a session pragma
+  is two-layered: at the database level a session setting
   (`PRAGMA query_only` on SQLite, `SET default_transaction_read_only` on
-  PostgreSQL; MySQL relies on the client guard), and at the client level the
-  `is_write_statement` guard refuses writes until write mode is on. `F8` toggles
-  write mode for the session (re-issuing the pragma), and the connection form's
-  **Access** row sets the saved default. The editor pane title shows a
-  `read-only` / `read-write` badge.
+  PostgreSQL, `SET SESSION TRANSACTION READ ONLY` on MySQL;
+  `connect::read_only_sql`), and at the client level the *Read-only guard*
+  below, which refuses a write until write mode is on. `F8` toggles write mode
+  for the session (changing the server setting with it), a reconnect after a
+  cancel restores the setting for the current mode (or disconnects when it
+  cannot), and the connection form's **Access** row sets the saved default.
+  The editor pane title shows a `read-only` / `read-write` badge. A server
+  setting does not change a transaction already open.
 - **Query log** (`Ctrl+L`, `db::store::Log`) — an in-memory, session-scoped log
   of every execution with its duration, row count, outcome, and origin
   (`user` vs `app` for background catalog queries), color-coded by latency;
@@ -347,6 +368,61 @@ The same surus round added three companion features the AI surface builds on:
   live schema (typed entity blocks plus crow's-foot foreign-key edges) in a
   scrollable viewer; `y` yanks the Mermaid text to paste anywhere Mermaid
   renders (including Vix's own Org/Mermaid support).
+
+## Read-only guard (T1160)
+
+One reader, `guard.rs`, says what a statement may do: a **read**,
+**transaction control**, a **safe setting**, or a **write**. It fails closed:
+a statement runs without write mode, and without asking, only when it is
+provably one of the first three, for the connection's engine, under every
+server setting that changes how that engine reads the text (*SQL lexing per
+engine*). Everything else, including anything it does not recognize, is a
+write. The workbench applies it to execute-at-cursor, Execute All, a `.sql`
+file or editor buffer run, `EXPLAIN ANALYZE`, the row search and the AI
+reply check; MCP `db_query` applies it after its own stricter rules
+(`mcp_share::check_query_for`).
+
+| Answer | PostgreSQL | MySQL | SQLite |
+| --- | --- | --- | --- |
+| Read | `SELECT`, `VALUES`, `WITH`, `TABLE`, `SHOW`, `EXPLAIN` | `SELECT`, `VALUES`, `WITH`, `TABLE`, `SHOW`, `EXPLAIN`, `DESCRIBE` | `SELECT`, `VALUES`, `WITH`, `EXPLAIN`, reporting `PRAGMA`s |
+| Transaction | `BEGIN`, `START TRANSACTION`, `COMMIT`, `ROLLBACK`, `END`, `ABORT`, `SAVEPOINT`, `RELEASE` | the same, without `END` and `ABORT` | `BEGIN`, `COMMIT`, `ROLLBACK`, `END`, `SAVEPOINT`, `RELEASE` |
+| Setting | `SET`/`RESET` of `application_name`, `client_encoding`, `client_min_messages`, `datestyle`, `extra_float_digits`, `idle_in_transaction_session_timeout`, `intervalstyle`, `lock_timeout`, `search_path`, `statement_timeout`, `timezone` (`TIME ZONE`), `work_mem`; `SET NAMES`; `SET TRANSACTION` | `SET` of a user variable or of `group_concat_max_len`, `innodb_lock_wait_timeout`, `lock_wait_timeout`, `max_execution_time`, `sql_select_limit`, `time_zone` (literal values); `SET NAMES`, `SET CHARACTER SET`, `SET TRANSACTION`; `USE` | none |
+
+The conditions:
+
+- One statement. Text that any reading splits in two, or leaves inside an
+  unclosed string or comment, is a write.
+- A query holding `INTO` or a write word is a write (a data-modifying
+  `WITH`, `SELECT … INTO`, `INTO OUTFILE`, `FOR UPDATE`); `replace(…)`,
+  `truncate(…)` and `insert(…)` are functions.
+- A call of a function known to act is a write, quoted or not:
+  `set_config` (it can switch the server setting off), `nextval`, `setval`,
+  `pg_terminate_backend`, `pg_cancel_backend`, `pg_reload_conf`,
+  `pg_rotate_logfile`, the `dblink` and `lo_` writers and `load_extension`;
+  so is a `U&"…"` identifier. **The list is not complete** and a user's own
+  function can do anything: the server's read-only setting and the database
+  role are the boundary for those.
+- A plain `EXPLAIN` only plans. With `ANALYZE` (or a quoted option, which
+  can spell it) the statement runs, so it must be a query itself. A `PRAGMA`
+  or `SET` after `EXPLAIN` is judged as itself, since SQLite applies a pragma
+  when it prepares it. On SQLite `F7` is only a plan, but still needs write
+  mode for a write.
+- A transaction or setting statement that asks for more (`READ WRITE`,
+  `transaction_read_only`, `default_transaction_read_only`, `RESET ALL`,
+  `DISCARD`, `SET ROLE`, `@@global.…`, `… PREPARED`) is a write, so read-only
+  mode refuses it. So is any `PRAGMA` that assigns a value or is not on the
+  reporting list.
+
+`editor::is_write_statement` remains a public keyword scan; it is **not** the
+guard. The guard's table test,
+`guard::behavior_tests::each_statement_has_one_answer_per_engine`, holds
+every case's answer per engine (a new engine does not compile until it has a
+column);
+`guard::behavior_tests::a_pragma_cannot_switch_the_server_guard_off_while_read_only`,
+`guard::behavior_tests::reconnecting_keeps_the_server_guard_in_step_with_write_mode`
+and `guard::behavior_tests::enter_cancels_the_confirmation_and_only_y_runs`
+cover the rest. Untested: the PostgreSQL and MySQL rules against a running
+server.
 
 ## Cancel and error positions (from dbjoy)
 
@@ -532,7 +608,7 @@ The preview is re-run as `SELECT * … WHERE <condition> LIMIT 200`, so it finds
 rows the capped preview never loaded, and the result stays editable (a commit
 re-runs the same search). The results title shows the active condition. A
 search is refused while changes are staged (the re-run would drop them), and
-any search whose SQL writes (`editor::is_write_statement`, which only a raw
+any search whose SQL writes (the *Read-only guard*, which only a raw
 condition can trigger) is refused whatever the write mode. `/` still filters
 the loaded rows client-side.
 
@@ -712,15 +788,16 @@ From the [dbjoy](https://github.com/agustind/dbjoy) reading
   theme's `syntax` colors (`string` development, `keyword` testing, `number`
   staging, `comment` local), and production is always red.
 - **Confirmation policy** (`editor::needs_confirmation`, pure and
-  unit-tested). A read never asks. `DROP` and `TRUNCATE`
-  (`editor::is_destructive_statement`) always ask, on any connection and
-  inside a transaction. On `production` every write asks, even inside an
-  explicit transaction — including committing staged cell edits (`W`, the
-  confirmation lists the `UPDATE`s) and a CSV/TSV import (`Ctrl+U`, the
-  confirmation lists its `CREATE TABLE` and `INSERT`s). Elsewhere a write
-  asks outside a transaction only. Run All (`F9`) and `EXPLAIN ANALYZE` of a
-  write keep asking everywhere. Read-only mode still refuses writes before
-  any of this.
+  unit-tested; the workbench decides what writes with the *Read-only guard*).
+  A read never asks. `DROP` and `TRUNCATE`
+  (`editor::is_destructive_statement`), and an `UPDATE` or `DELETE` without a
+  `WHERE`, always ask, on any connection and inside a transaction (T1170). On
+  `production` every write asks, even inside an explicit transaction —
+  including committing staged cell edits (`W`, the confirmation lists the
+  `UPDATE`s) and a CSV/TSV import (`Ctrl+U`, the confirmation lists its
+  `CREATE TABLE` and `INSERT`s). Elsewhere a write asks outside a transaction
+  only. Run All (`F9`) and `EXPLAIN ANALYZE` of a write keep asking
+  everywhere. Read-only mode still refuses writes before any of this.
 - **Connection strings** (`db::conn_string::parse`, pure, unit-tested on
   malformed input too). A bracketed paste into the add/edit form that parses
   as a connection string fills the engine, file, host, port, user, database
@@ -831,6 +908,8 @@ field; the host loads it with `Browser::set_mcp_shared` and persists it from
 (log, visibility, JSON) are in
 [`spec/mcp-server`](../../../spec/mcp-server/index.md#shared-database-connections-t783).
 
+- Both checks also require the *Read-only guard* to call the statement a
+  read (`Refusal::Unproven` otherwise: a `PRAGMA`, or `set_config`).
 - `check_query(sql)` (pure): exactly one statement starting with `SELECT`,
   `WITH`, `EXPLAIN`, `SHOW` or `VALUES`; no `ANALYZE`, no write keyword
   (`editor::is_write_statement`'s list, named in the refusal), none of
@@ -893,6 +972,9 @@ Who uses which reading:
 
 - `editor::statement_spans` (execute at cursor, Execute All) reads as
   PostgreSQL (`#` is not a comment).
+- The *Read-only guard* requires every server-setting variant of the
+  connection's engine to agree; `changes_every_row` reports what **any**
+  reading shows.
 - `is_write_statement`, `is_destructive_statement` and
   `needs_confirmation` report a keyword seen under **any** engine's reading
   (every server-setting variant of each), so a write hidden from one
@@ -995,7 +1077,7 @@ Destructive changes start unchecked; everything else starts checked. Keys:
 | `y` | copy the script to the clipboard |
 | `s` | save it as a `.sql` file (path prompt, prefilled `migration-<target>.sql`) |
 | `o` | open it in the workbench editor and close the compare (the editor runs on the source connection; the message says so) |
-| `r` | run it on the target, after a confirmation |
+| `r` | run it on the target, after a confirmation (`y` runs; `Enter` cancels) |
 | `F8` | toggle write mode on the target session |
 | `Esc` / `q` | close the compare and its target session |
 
@@ -1137,12 +1219,6 @@ their acceptance tests are in [`tasks.md`](../../../tasks.md). Where a rule
 below disagrees with a section above, the section above describes today's code
 and this one the intent.
 
-- **Reads are proved, not assumed** (T1160). Read-only and the write
-  confirmation let through only what is provably a read, transaction control or
-  a safe session setting. Anything else, including what the reader does not
-  recognize, is a write. Every engine that has a server-side read-only mode
-  uses it, MySQL included. The client guard is not a security boundary against
-  a hostile database role; the role's grants are.
 - **Editing** (T1163, T1164) is offered only for the preview on screen, never
   discards staged changes silently, and never commits or rolls back a
   transaction the user opened. Conflicts are checked inside the transaction
@@ -1151,8 +1227,6 @@ and this one the intent.
   possible; when it is unknown, a write asks.
 - **Connections** (T1166, T1167) have an identity that saved passwords,
   environments and MCP sharing follow.
-- **Confirmations** (T1170) say why they ask, focus Cancel and run only on
-  `y`.
 - **Additions** (T1171–T1180): no database wait on the interface thread, lock
   and statement limits, `NULL` kept apart from empty text, a rolled-back
   `EXPLAIN ANALYZE`, paging and server sort, a pending-changes view and range

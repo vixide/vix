@@ -99,8 +99,8 @@ the rest are invisible. An agent sees a shared connection's name, engine,
 environment and database name, never its host, user or password.
 
 - **Read-only.** `db_query` runs one `SELECT`, `WITH`, `EXPLAIN` (not
-  `EXPLAIN ANALYZE`), `SHOW` or `VALUES` statement. Anything that could
-  write is refused before a connection is opened. The statement runs inside
+  `EXPLAIN ANALYZE`), `SHOW` or `VALUES` statement. Anything not provably a
+  read is refused before a connection is opened. The statement runs inside
   a read-only transaction that is rolled back, with a 30-second timeout.
 - **No prompts.** The password comes from the connection's password command
   or the OS keyring (connect once in the workbench with **Save to keyring**

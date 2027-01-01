@@ -1250,3 +1250,9 @@ Fulgur
 libssh
 NTLM
 tmpfs
+datestyle
+intervalstyle
+innodb
+nextval
+logfile
+dblink

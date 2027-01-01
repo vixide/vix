@@ -1095,7 +1095,7 @@ mod tests {
         assert_eq!(b.view, View::Confirm, "writes in the script ask first");
         assert!(!b.import_is_sql_file());
         assert_eq!(b.query.text().lines().count(), 3);
-        press(&mut b, KeyCode::Enter);
+        press(&mut b, KeyCode::Char('y'));
         assert_eq!(b.grid.rows, [["4"]]);
         let _ = std::fs::remove_dir_all(&dir);
     }

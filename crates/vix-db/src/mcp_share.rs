@@ -8,7 +8,8 @@
 //! - **checks a query** before anything is opened ([`check_query`], pure):
 //!   exactly one statement, starting with `SELECT`, `WITH`, `EXPLAIN`, `SHOW`
 //!   or `VALUES`, with no write keyword ([`crate::editor::is_write_statement`]),
-//!   no `ANALYZE`, and none of [`REFUSED_KEYWORDS`];
+//!   no `ANALYZE`, none of [`REFUSED_KEYWORDS`], and provably a read by the
+//!   reader behind the workbench's read-only mode (`guard.rs`);
 //! - **finds credentials without prompting**: the connection's
 //!   `password_command`, then the OS keyring ([`crate::secret::resolve`]); a
 //!   server connection with neither fails with [`ShareError::NeedsPassword`];
@@ -31,7 +32,7 @@ use futures_util::StreamExt as _;
 use std::time::Duration;
 
 use crate::connect::{self, Connection, Kind};
-use crate::{catalog, editor, secret, session, tunnel};
+use crate::{catalog, editor, guard, secret, session, tunnel};
 
 /// The most rows `db_query` returns; more are cut off and flagged.
 pub const ROW_LIMIT: usize = 100;
@@ -110,6 +111,9 @@ pub enum Refusal {
     Write(String),
     /// The statement holds this keyword from [`REFUSED_KEYWORDS`].
     Keyword(String),
+    /// The workbench's read-only reader cannot prove the statement only reads
+    /// (a `PRAGMA`, or a function that acts, such as `set_config`).
+    Unproven,
 }
 
 impl std::fmt::Display for Refusal {
@@ -137,6 +141,10 @@ impl std::fmt::Display for Refusal {
                 f,
                 "refused: {} is not allowed in a shared read-only query",
                 word.to_ascii_uppercase()
+            ),
+            Self::Unproven => f.write_str(
+                "refused: this statement is not provably a read, and shared connections are \
+                 read-only",
             ),
         }
     }
@@ -304,7 +312,15 @@ pub fn check_query(sql: &str) -> Result<String, Refusal> {
     // comment or quote rules differ (`#` comments, nested block comments,
     // dollar quotes, backslash escapes, executable comments) could otherwise
     // see a second statement or a keyword the others do not.
-    check_query_under(sql, &editor::Lexer::ALL)
+    let statement = check_query_under(sql, &editor::Lexer::ALL)?;
+    let reads_somewhere = [Kind::Sqlite, Kind::Postgres, Kind::Mysql]
+        .into_iter()
+        .any(|kind| guard::access(sql, kind) == guard::Access::Read);
+    if reads_somewhere {
+        Ok(statement)
+    } else {
+        Err(Refusal::Unproven)
+    }
 }
 
 /// [`check_query`] for a connection of `kind`: the same rules, read the way
@@ -331,7 +347,13 @@ pub fn check_query(sql: &str) -> Result<String, Refusal> {
 /// );
 /// ```
 pub fn check_query_for(sql: &str, kind: Kind) -> Result<String, Refusal> {
-    check_query_under(sql, editor::Lexer::all_for(kind))
+    let statement = check_query_under(sql, editor::Lexer::all_for(kind))?;
+    // The reader the workbench's read-only mode uses (T1160).
+    if guard::access(sql, kind) == guard::Access::Read {
+        Ok(statement)
+    } else {
+        Err(Refusal::Unproven)
+    }
 }
 
 /// [`check_query`] under each of `lexers`: the first refusal, or the statement
