@@ -56,8 +56,8 @@ These keys work in any pane:
 - **F8** toggles write mode for the session; connections open read-only.
 - **Ctrl+C** cancels a running statement. On PostgreSQL and MySQL it asks the
   server to stop it, so temporary tables, session settings and an open
-  transaction survive (a cancelled statement inside a transaction leaves it
-  needing a `ROLLBACK`). On SQLite, or when the server refuses, Vix
+  transaction survive (on PostgreSQL a cancelled statement inside a
+  transaction leaves it needing a `ROLLBACK`). On SQLite, or when the server refuses, Vix
   reconnects instead, and the status line says if a transaction was lost.
 - **Ctrl+L** opens the **query log**: every statement run this session with
   its duration, row count and outcome, color-coded by latency; **Enter**
@@ -118,12 +118,14 @@ Type SQL; multiple statements separated by `;` are fine.
 - Statements that **write** (`INSERT`, `UPDATE`, `DELETE`, `DROP`, … — even
   hidden inside a `WITH` CTE) ask for confirmation first, showing the SQL:
   **Enter/y** runs, **Esc/n** cancels. `EXPLAIN ANALYZE` of a write asks
-  too, since it really executes. Inside an open transaction a write runs
+  too, since it really executes; Vix then rolls it back. Inside an open transaction a write runs
   without asking, except `DROP`/`TRUNCATE` and any write on a
   **production** connection.
 - **Transactions just work**: run `BEGIN`, some statements, then `COMMIT` or
   `ROLLBACK` — the persistent connection keeps the transaction open between
-  executions. Savepoints too.
+  executions. Savepoints too. The editor title shows `TX`, `TX!` (failed) or
+  `TX?` (Vix cannot tell; writes ask). Disconnecting, changing connection,
+  closing the workbench or quitting asks you to commit, roll back or stay.
 - **Alt+Shift+F** re-formats the statement at the cursor: keywords
   uppercased, major clauses on their own lines, `AND`/`OR` indented.
 - Autocomplete pops up as you type: SQL keywords, table names from the
@@ -172,9 +174,11 @@ key, the preview is editable; nothing is written until you commit.
   discards a row's changes. Changed cells are yellow, new rows green, and
   deleted rows red and struck through.
 - **W** commits everything in one transaction (write mode, **F8**, must be
-  on). If a row changed since you loaded it, or any statement would affect
-  anything other than exactly one row, the whole commit is rolled back and
-  your changes stay staged.
+  on). Inside a transaction you opened, it applies the changes under a
+  savepoint and commits nothing. If a row changed since you loaded it, or any
+  statement would affect anything other than exactly one row, the whole batch
+  is rolled back and your changes stay staged. Running something else first
+  asks whether to discard them.
 
 ### Searching a table on the server
 

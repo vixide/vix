@@ -15,6 +15,7 @@
 
 use vix_input::{KeyCode, KeyEvent, KeyModifiers};
 
+use super::hold::Held;
 use super::{
     Browser, Outcome, Pane, View, catalog, chart, editor, erd, execute, export, format, import,
     object_triples,
@@ -139,10 +140,13 @@ impl Browser {
     /// without rolling back (a failed `INSERT` leaves the empty table created
     /// by the first statement). On success the catalog is refreshed so the new
     /// table appears in the tree.
-    fn do_import(&mut self) {
+    pub(super) fn do_import(&mut self) {
         let Some(kind) = self.conn.as_ref().map(|c| c.kind) else {
             return;
         };
+        if self.hold_for_staged(Held::Import) {
+            return;
+        }
         let path = self.import_path.trim().to_string();
         let content = match std::fs::read_to_string(&path) {
             Ok(c) => c,
@@ -176,10 +180,17 @@ impl Browser {
     /// refresh the catalog (the tail of `do_import`, also reached from the
     /// production confirmation).
     pub(super) fn run_import(&mut self, statements: &[String], table: &str, rows: usize) {
+        // Staged changes were discarded when the import was asked for.
+        self.set_uneditable();
         for sql in statements {
-            if let Err(e) = self.run_sql(sql) {
-                self.message = Some(e.to_string());
-                return;
+            match self.run_sql(sql) {
+                // On MySQL the `CREATE TABLE` commits the open transaction.
+                Ok(_) => self.note_tx(sql, true),
+                Err(e) => {
+                    self.note_tx(sql, false);
+                    self.message = Some(e.to_string());
+                    return;
+                }
             }
         }
         self.refresh_catalog();

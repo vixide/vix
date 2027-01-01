@@ -25,9 +25,9 @@
 
 use vix_input::{KeyCode, KeyEvent};
 
+use super::hold::Held;
 use super::{
-    Browser, Outcome, Pane, Popup, TxState, View, catalog, columns, connect, execute, relations,
-    staging,
+    Browser, Outcome, Pane, Popup, View, catalog, columns, connect, execute, relations, staging,
 };
 
 /// `a - b`, or the declared `fallback` when it would go below zero. The
@@ -97,7 +97,8 @@ impl Browser {
     /// with a primary key).
     #[must_use]
     pub fn editable(&self) -> bool {
-        self.edit_table.is_some()
+        // While a statement runs the preview's rows are about to be replaced.
+        self.edit_table.is_some() && !self.query_running() && !self.reconnect_running()
     }
 
     /// Keys in the cell / text viewer (scrolls long content). Also used for
@@ -140,6 +141,9 @@ impl Browser {
         let Some(kind) = self.conn.as_ref().map(|c| c.kind) else {
             return;
         };
+        if self.hold_for_staged(Held::Preview) {
+            return;
+        }
         let sql = catalog::preview_sql(kind, &schema, &table);
         match self.run_catalog(&sql) {
             Ok((headers, rows)) => {
@@ -237,6 +241,9 @@ impl Browser {
         let Some(kind) = self.conn.as_ref().map(|c| c.kind) else {
             return;
         };
+        if self.hold_for_staged(Held::FollowFk) {
+            return;
+        }
         let (Some(table), Some(column), Some(value)) = (
             self.last_table.clone(),
             self.grid.headers.get(self.grid.cur_col).cloned(),
@@ -446,10 +453,11 @@ impl Browser {
         self.message = Some(t!("msg.db_edit_row_discarded").to_string());
     }
 
-    /// Commit every staged change (`W`): one `DELETE`, `UPDATE` or `INSERT`
-    /// per row, in one transaction, after re-checking each updated row for a
-    /// concurrent change. If any statement fails, or affects other than
+    /// Apply every staged change (`W`): one `DELETE`, `UPDATE` or `INSERT`
+    /// per row, as one unit, after re-checking each updated or deleted row for
+    /// a concurrent change. If any statement fails, or affects other than
     /// exactly one row, the whole batch rolls back and nothing is kept.
+    /// Inside the user's transaction nothing is committed ([`crate::apply`]).
     /// Needs write mode.
     pub(super) fn commit_edits(&mut self) {
         if !self.has_staged_changes() {
@@ -488,9 +496,6 @@ impl Browser {
             &self.edits,
             &self.staged,
         );
-        if !self.check_conflicts(&statements) {
-            return;
-        }
         // On production every write shows its SQL and asks first (T781).
         if self.active_environment().is_production() {
             self.pending_run = Some(execute::PendingRun::Commit {
@@ -505,8 +510,8 @@ impl Browser {
         self.finish_commit(&statements, &schema, &table, kind);
     }
 
-    /// Run the built statements in one transaction, then clear what was
-    /// staged and refresh the preview (the tail of [`Self::commit_edits`],
+    /// Apply the built statements ([`Self::apply_staged`]), then clear what
+    /// was staged and refresh the preview (the tail of [`Self::commit_edits`],
     /// also reached from the production confirmation).
     pub(super) fn finish_commit(
         &mut self,
@@ -515,15 +520,19 @@ impl Browser {
         table: &str,
         kind: connect::Kind,
     ) {
-        if !self.apply_in_transaction(statements) {
+        let Some(applied) = self.apply_staged(statements, kind) else {
             return;
-        }
+        };
         let (updated, inserted, deleted) = self.staged_counts();
         self.edits.clear();
         self.staged.clear();
+        let key = match applied {
+            crate::apply::Applied::Committed => "msg.db_changes_committed",
+            crate::apply::Applied::InTransaction => "msg.db_changes_in_tx",
+        };
         self.message = Some(
             t!(
-                "msg.db_changes_committed",
+                key,
                 updated = updated,
                 inserted = inserted,
                 deleted = deleted
@@ -533,80 +542,12 @@ impl Browser {
         self.refresh_preview(schema, table, kind);
     }
 
-    /// Re-read every row an `UPDATE` will touch and compare it with the
-    /// values loaded into the grid (optimistic conflict check). Sets
-    /// `self.message` and returns `false` on the first conflict or read error.
-    fn check_conflicts(&mut self, statements: &[staging::Statement]) -> bool {
-        for check in statements.iter().filter_map(|s| s.check.as_ref()) {
-            match self.run_catalog(&check.sql) {
-                Ok((_, rows)) => {
-                    let live = rows.first().cloned().unwrap_or_default();
-                    let changed = check
-                        .columns
-                        .iter()
-                        .enumerate()
-                        .find(|(i, _)| live.get(*i) != check.expected.get(*i));
-                    if let Some((_, column)) = changed {
-                        self.message =
-                            Some(t!("msg.db_edit_conflict", column = column.clone()).to_string());
-                        return false;
-                    }
-                }
-                Err(e) => {
-                    self.message = Some(e.to_string());
-                    return false;
-                }
-            }
-        }
-        true
-    }
-
-    /// Run every statement in one transaction. Any error, or any statement
-    /// that affects other than exactly one row, rolls the whole batch back
-    /// and sets `self.message`. Returns whether the commit succeeded.
-    ///
-    /// Uses the real `BEGIN`/`COMMIT` on the persistent session and resets the
-    /// client-side [`TxState`] afterwards, since a user transaction cannot be
-    /// open while the commit runs.
-    fn apply_in_transaction(&mut self, statements: &[staging::Statement]) -> bool {
-        if let Err(e) = self.run_sql("BEGIN") {
-            self.message = Some(e.to_string());
-            return false;
-        }
-        for stmt in statements {
-            let failure = match self.exec_sql(&stmt.sql) {
-                Ok(1) => None,
-                Ok(count) => Some(
-                    t!(
-                        "msg.db_edit_not_one_row",
-                        count = count,
-                        sql = stmt.sql.clone()
-                    )
-                    .to_string(),
-                ),
-                Err(e) => Some(e.to_string()),
-            };
-            if let Some(message) = failure {
-                let _ = self.run_sql("ROLLBACK");
-                self.tx = TxState::None;
-                self.message = Some(message);
-                return false;
-            }
-        }
-        if let Err(e) = self.run_sql("COMMIT") {
-            let _ = self.run_sql("ROLLBACK");
-            self.tx = TxState::None;
-            self.message = Some(e.to_string());
-            return false;
-        }
-        self.tx = TxState::None;
-        true
-    }
-
     /// Re-run the table preview — with the active row filter, if any — to
     /// show the persisted values.
     pub(super) fn refresh_preview(&mut self, schema: &str, table: &str, kind: connect::Kind) {
-        let sql = match &self.server_filter {
+        // A new result drops the filter; this one is the same preview again.
+        let filter = self.server_filter.clone();
+        let sql = match &filter {
             Some(clause) => catalog::filtered_preview_sql(kind, schema, table, clause),
             None => catalog::preview_sql(kind, schema, table),
         };
@@ -614,6 +555,7 @@ impl Browser {
             self.set_results(headers, rows);
             self.grid_source = Some((sql, Some((schema.to_string(), table.to_string()))));
             self.set_editable(schema, table, kind);
+            self.server_filter = filter;
         }
     }
 
@@ -628,6 +570,9 @@ impl Browser {
         let Some(kind) = self.conn.as_ref().map(|c| c.kind) else {
             return;
         };
+        if self.hold_for_staged(Held::Detail(detail)) {
+            return;
+        }
         let sql = catalog::detail_sql(kind, detail, &schema, &table);
         match self.run_catalog(&sql) {
             Ok((headers, rows)) => {
@@ -656,6 +601,9 @@ impl Browser {
         let Some(kind) = self.conn.as_ref().map(|c| c.kind) else {
             return;
         };
+        if self.hold_for_staged(Held::Relations) {
+            return;
+        }
         let q = relations::relations_sql(kind, &schema, &table);
         let mut found = Vec::new();
         for (sql, dir) in [
@@ -761,6 +709,7 @@ impl Browser {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::TxState;
     use crate::test_support::{family, key, press, preview, select_table, typed, workbench};
     use crate::{Pages, staging::ChangeKind};
 
@@ -1184,14 +1133,32 @@ mod tests {
         let mut b = orphaned();
         preview(&mut b, "parent");
         press(&mut b, KeyCode::Char('d'));
-        // The row's key changes behind the grid's back, so the DELETE
-        // (which has no conflict check) matches nothing.
-        query(&mut b, "UPDATE parent SET id = 99 WHERE id = 1");
+        // The row is unchanged, but a trigger skips the DELETE, so it
+        // matches nothing.
+        query(
+            &mut b,
+            "CREATE TRIGGER keep BEFORE DELETE ON parent BEGIN SELECT RAISE(IGNORE); END",
+        );
         press(&mut b, KeyCode::Char('W'));
         let msg = b.message.clone().unwrap();
         assert!(msg.contains("DELETE"), "{msg}");
         assert_eq!(b.tx, TxState::None);
         assert_eq!(query(&mut b, "SELECT count(*) FROM parent"), [["2"]]);
+    }
+
+    #[test]
+    fn a_trigger_that_ends_the_batch_leaves_no_transaction_in_doubt() {
+        let mut b = orphaned();
+        query(
+            &mut b,
+            "CREATE TRIGGER stop BEFORE DELETE ON parent BEGIN SELECT RAISE(ROLLBACK, 'no'); END",
+        );
+        preview(&mut b, "parent");
+        press(&mut b, KeyCode::Char('d'));
+        press(&mut b, KeyCode::Char('W'));
+        assert!(b.has_staged_changes(), "{:?}", b.message);
+        assert_eq!(b.tx, TxState::None);
+        assert!(!b.tx_unknown());
     }
 
     #[test]
@@ -1491,22 +1458,22 @@ mod tests {
     }
 
     #[test]
-    fn a_commit_inside_an_open_transaction_reports_the_refused_begin() {
-        let mut b = orphaned();
-        preview(&mut b, "parent");
-        b.grid.cur_col = 1;
-        press(&mut b, KeyCode::Char('i'));
-        typed(&mut b, "x");
-        press(&mut b, KeyCode::Enter);
-        b.begin_tx();
-        press(&mut b, KeyCode::Char('W'));
-        assert!(
-            b.message.as_deref().unwrap().contains("transaction"),
-            "{:?}",
-            b.message
-        );
-        assert!(b.has_staged_changes());
-        b.rollback_tx();
+    fn a_commit_in_a_failed_or_unknown_transaction_is_refused() {
+        for (tx, unknown) in [(TxState::Aborted, false), (TxState::Open, true)] {
+            let mut b = orphaned();
+            preview(&mut b, "parent");
+            b.grid.cur_col = 1;
+            press(&mut b, KeyCode::Char('i'));
+            typed(&mut b, "x");
+            press(&mut b, KeyCode::Enter);
+            b.tx = tx;
+            b.tx_doubt.unknown = unknown;
+            let sent = b.log.entries.len();
+            press(&mut b, KeyCode::Char('W'));
+            assert_eq!(b.message, Some(t!("msg.db_apply_tx_unsure").to_string()));
+            assert!(b.has_staged_changes());
+            assert_eq!(b.log.entries.len(), sent, "nothing was sent");
+        }
     }
 
     #[test]
@@ -1585,6 +1552,8 @@ mod tests {
         }
         b.stage_new_row(10);
         assert_eq!(b.message, Some(t!("msg.db_edit_row_added").to_string()));
+        // With the row staged, the views below would ask first.
+        b.staged.clear();
 
         // Empty DDL when the table no longer exists in sqlite_master.
         select_table(&mut b, "child");

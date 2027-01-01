@@ -186,7 +186,8 @@ TUI), fitted to Vix's persistent sqlx session (`db::session`):
   pending statement in full. Inside an explicit transaction a write runs
   without asking, since `ROLLBACK` can undo it — except `DROP`/`TRUNCATE`
   and anything on a `production` connection (`editor::needs_confirmation`,
-  T781).
+  T781). While the transaction's state is unknown (see *Transaction state*),
+  a write asks as it does outside one.
 - **Execute All** (`F9`) — runs every statement in order, stopping at the
   first error; the grid shows the last result.
 - **EXPLAIN / EXPLAIN ANALYZE** (`F6` / `F7`; `EXPLAIN QUERY PLAN` on SQLite)
@@ -369,12 +370,10 @@ and 2.
   session is not touched: the statement comes back as an error with SQL state
   `57014` (PostgreSQL) or `70100` (MySQL), which the workbench reports as
   cancelled rather than as an error to fix. Temporary tables, session
-  settings and an open transaction survive; a cancelled statement inside a
-  transaction marks it aborted (`TX!`), and the status line asks for a
-  rollback (`msg.db_cancelled_tx_aborted`). PostgreSQL really requires the
-  rollback; MySQL keeps the transaction usable after `KILL QUERY`, but the
-  client mirror marks any failure inside a transaction aborted, as it always
-  has.
+  settings and an open transaction survive. On PostgreSQL a cancelled
+  statement inside a transaction leaves it aborted (`TX!`), and the status
+  line asks for a rollback (`msg.db_cancelled_tx_aborted`); MySQL keeps the
+  transaction after `KILL QUERY`, and the state is marked unknown.
 - **Fallback: reconnect.** There is no server cancel on SQLite (in-process,
   no backend id), nor when the id could not be read at connect. A server
   cancel that fails (the second connection cannot be opened, the statement
@@ -447,7 +446,7 @@ primary key, and any other result, stays read only. Changes are staged in
 | `a` | stage a new, blank row at the end of the grid and select it |
 | `d` | stage the selected row's deletion, or restore it; on a new row, discard it |
 | `u` | discard every staged change to the selected row |
-| `W` | commit everything staged, in one transaction |
+| `W` | apply everything staged, as one unit |
 
 The grid colors a row by what is staged for it: the changed cells of a
 modified row bold yellow, a new row bold green, a row staged for deletion red
@@ -458,12 +457,27 @@ its cell edits come back with it.
 the order `DELETE`s, `UPDATE`s (all of a row's edited cells in one `SET`),
 `INSERT`s, so a deleted row's key is free before a new row reuses it. Rows are
 found by their full primary key; a row whose key cannot be resolved is skipped
-rather than risk a broader `WHERE`. Before the transaction, every row an
-`UPDATE` will touch is re-read and compared with the values loaded into the
-grid (the optimistic conflict check, `msg.db_edit_conflict`). Then `BEGIN`,
-each statement through `Session::execute`, and `COMMIT`. If any statement
+rather than risk a broader `WHERE`. On `production` the statements are
+confirmed first. Then, in `apply`:
+
+1. A unit of work is opened that fits the transaction state (T1164): `BEGIN`
+   (`BEGIN IMMEDIATE` on SQLite) outside a transaction; `SAVEPOINT
+   vix_apply` inside one the user opened, so nothing is committed and the
+   status line says so (`msg.db_changes_in_tx`). A failed or unknown
+   transaction refuses (`msg.db_apply_tx_unsure`) and sends nothing.
+2. Inside it, every row to be updated or deleted is re-read and compared with
+   the values loaded into the grid (the optimistic conflict check,
+   `msg.db_edit_conflict`): the edited columns for an `UPDATE`, all of them
+   for a `DELETE`. PostgreSQL and MySQL read with `FOR UPDATE`, which locks
+   the row and, on MySQL, reads past the transaction's snapshot (so on
+   PostgreSQL a `DELETE` needs the `UPDATE` privilege too).
+3. Each statement runs through `Session::execute`, then `COMMIT` or
+   `RELEASE SAVEPOINT`.
+
+If any statement
 fails, or affects other than exactly one row (`msg.db_edit_not_one_row`,
-naming the statement), the whole batch is rolled back and stays staged. A new
+naming the statement), the whole batch is rolled back (to the savepoint, which
+keeps the user's earlier work) and stays staged. A new
 row's blank cells are left out of its `INSERT`, so they take the column
 default; a new row with no values is `INSERT … DEFAULT VALUES` (`() VALUES
 ()` on MySQL). Committing needs write mode, then re-runs the preview (with its
@@ -1070,6 +1084,68 @@ so the workbench status lines are unchanged. `Browser::run_sql` and
 `run_catalog` return it too; the workbench turns it into text only at the
 point it shows a message.
 
+## What the grid may edit, and what is asked first (T1163, T1165)
+
+The grid is editable only for the table preview it shows. Every new result
+drops the edit target, the key columns and the staged changes
+(`results::keys::set_results`), and so does a statement that fails or is
+cancelled, a reconnect, and a connection change, which also clears the grid.
+While a statement runs nothing is editable. After a CSV/TSV import the grid is
+read only until it is previewed again.
+
+Before something would be lost, the workbench asks (`hold`,
+`Browser::question`, drawn by the host over the overlay), holds the action and
+runs it once the answer allows:
+
+| Lost | Asked before | Keys |
+| --- | --- | --- |
+| staged changes | running or explaining a statement, Run All, a preview, a detail or relations view, following a foreign key, a CSV/TSV import, and everything below | `y` discards; `n`, `Esc`, `Enter` stay |
+| an open or unknown transaction | connecting again or elsewhere, **DB → Disconnect**, closing the workbench, quitting Vix | `c` commits, `r` rolls back; `s`, `Esc`, `Enter` stay |
+
+The old session stays usable while a new one connects; if it gains staged
+changes or a transaction meanwhile, the question comes when the new one is
+ready, and staying drops the new one.
+
+A failed transaction, and one a statement is still running in, offers no
+commit. A commit or rollback that fails stays, with the error. An assistant
+reply that arrives while changes are staged puts its SQL in the editor without
+fetching a plan. A forced quit (`:qa!`) and a killed process do not ask; the
+server rolls back when the connection drops.
+
+## Transaction state (T1165)
+
+No driver offers the server's transaction status (`sqlx` keeps PostgreSQL's
+and MySQL's private; SQLite's needs `unsafe`), so `tx` reads it from each
+statement that ran, past its comments, under every way the engine may lex it:
+
+- **Opens:** `BEGIN`, `START TRANSACTION`, `… AND CHAIN`, and SQLite's
+  `SAVEPOINT`. Other `START` statements open none.
+- **Closes:** `COMMIT`, `ROLLBACK`, `END` (PostgreSQL, SQLite), `ABORT` and
+  `PREPARE TRANSACTION` (PostgreSQL), and on MySQL every statement that
+  commits by itself (data definition other than temporary tables, accounts,
+  maintenance, replication, `SET autocommit = 1` after `0`).
+- `ROLLBACK TO` keeps the transaction and recovers a failed one. With MySQL's
+  `autocommit = 0`, the next statement that touches data opens one.
+- **Unknown** (badge `TX?`): a statement the reader does not know, a MySQL
+  procedure call or `EXECUTE`, readings that disagree, SQLite's `RELEASE`, and
+  on MySQL and SQLite a failure inside a transaction, which may or may not
+  have ended it. SQLite's own refusals ("no transaction is active", "within a
+  transaction") settle it. While unknown a write asks, staged changes are not
+  applied, and `COMMIT` and `ROLLBACK` are always accepted.
+- PostgreSQL fails the whole transaction with a failed statement (`TX!`).
+
+## `EXPLAIN ANALYZE` is rolled back (T1173)
+
+`EXPLAIN ANALYZE` (PostgreSQL, MySQL) executes the statement, so the workbench
+runs it between `BEGIN` and `ROLLBACK`, or inside the user's transaction
+between `SAVEPOINT vix_explain` and `ROLLBACK TO` / `RELEASE`, whether it
+succeeds, fails or is cancelled (a dropped connection rolls back by itself).
+It is refused when the transaction has failed or is unknown, and when the text
+may be more than one statement. For a write the status line adds what a
+rollback cannot undo (`msg.db_explain_rolled_back`): sequence values, MySQL's
+non-transactional tables, and effects outside the database. SQLite's
+`EXPLAIN QUERY PLAN` executes nothing.
+
 ## datarig-inspired: planned hardening and additions (Run RIG)
 
 **Status:** planned, not built. From
@@ -1086,19 +1162,13 @@ and this one the intent.
   a hostile database role; the role's grants are.
 - **Generated SQL** (T1161, T1162) quotes every literal for its engine, and a
   value keeps the type it was read with.
-- **Editing** (T1163, T1164) is offered only for the preview on screen, never
-  discards staged changes silently, and never commits or rolls back a
-  transaction the user opened. Conflicts are checked inside the transaction
-  that writes.
-- **Transaction state** (T1165) is taken from the server or driver where
-  possible; when it is unknown, a write asks.
 - **Connections** (T1166, T1167) have an identity that saved passwords,
   environments and MCP sharing follow.
 - **Confirmations** (T1170) say why they ask, focus Cancel and run only on
   `y`.
 - **Additions** (T1171–T1180): no database wait on the interface thread, lock
-  and statement limits, `NULL` kept apart from empty text, a rolled-back
-  `EXPLAIN ANALYZE`, paging and server sort, a pending-changes view and range
+  and statement limits, `NULL` kept apart from empty text, paging and server
+  sort, a pending-changes view and range
   paste, atomic import and full export, foreign keys both ways, session
   settings and pooler detection, a sessions-and-blockers view, and a selection
   summary.

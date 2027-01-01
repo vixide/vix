@@ -18,10 +18,13 @@ impl Browser {
         if key.code != KeyCode::Enter {
             self.overwrite = None;
         }
+        if self.held.is_some() {
+            return self.key_question(key);
+        }
         if self.compare.is_some() {
             return self.key_compare(key, pages.results);
         }
-        match self.view {
+        let outcome = match self.view {
             View::Connections => self.key_connections(key),
             View::Form => self.key_form(key),
             View::Password => self.key_password(key),
@@ -38,7 +41,13 @@ impl Browser {
             View::Params => self.key_params(key),
             View::Import => self.key_import(key),
             View::CellEdit => self.key_cell_edit(key),
+        };
+        // Closing drops the connection, and with it staged changes and any
+        // open transaction.
+        if outcome == Outcome::Close && !self.request_close() {
+            return Outcome::Consumed;
         }
+        outcome
     }
 
     /// Write `text` to `path` if [`may_write`] allows it, and say

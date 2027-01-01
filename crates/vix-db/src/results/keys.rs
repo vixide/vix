@@ -116,8 +116,11 @@ impl Browser {
     }
 
     /// Load a new result into the grid (`Grid::set`) and clear the row
-    /// selection, whose ids named the old result's rows.
+    /// selection, whose ids named the old result's rows. The result is not
+    /// editable: the edit target, key columns and staged changes go with the
+    /// rows they were for, and a preview sets them again (T1163).
     pub(crate) fn set_results(&mut self, headers: Vec<String>, rows: Vec<Vec<String>>) {
+        self.set_uneditable();
         self.grid.set(headers, rows);
         self.sort_keys.clear();
         self.grid_view.selection_mut().clear();

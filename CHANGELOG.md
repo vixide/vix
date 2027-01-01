@@ -6,6 +6,11 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Fixed (database workbench): the grid is editable only for the preview it shows, so a failed or cancelled query, or a change of connection, no longer leaves another table's edit target behind; anything that would discard staged changes asks first (T1163).
+- Fixed (database workbench): applying grid edits inside your own transaction uses a savepoint and commits nothing, and the conflict check now runs inside the writing transaction, after any confirmation, and covers deleted rows (T1164).
+- Fixed (database workbench): the transaction badge reads comments, `END`, `ABORT`, `ROLLBACK TO`, `START` statements and MySQL's implicit commits; where it cannot tell it shows `TX?` and a write asks. Disconnecting, changing connection, closing the workbench or quitting with a transaction open offers commit, roll back or stay (T1165).
+- Changed (database workbench): `EXPLAIN ANALYZE` of a write is rolled back (T1173).
+- Added (library): `Browser::question`, `Question`, `Browser::request_close`, `Browser::request_disconnect` and `Browser::tx_unknown` in `vix-db`.
 - Fixed: plain remote `Authority::write` over SSH/exec now delegates to `write_atomic`, staging the upload and checking its byte length before installing so a dropped connection cannot truncate a remote file during multi-file edits or other non-buffer writes (T1137).
 - Fixed: Org `[[` wiki-link completion now writes `[[id:…][Title]]` (or `[[file:…][Title]]` when the target node has no `:ID:`) without doubling auto-paired `]]` brackets, disambiguates nodes with duplicate titles by path, and prefers exact headline matches when following internal links. **Org → Roam → List Dead Links** also flags bare `[[Title]]` links that name another node, and **Org → Roam → Fix Bare Title Links…** (`node.fix_links`) rewrites them through the Replace in Files preview so they can be reviewed and reverted as one change (T1105).
 - Fixed: AI edits check the original buffer before review and application. Failed HTTP requests and explicitly incomplete replies leave the buffer alone. Unchanged proposals keep their status message (T1117).
