@@ -422,7 +422,7 @@ impl Browser {
     /// with the plan-doctor full-scan insight; on `PostgreSQL` the plan comes
     /// back structured and is shown as a tree (T776, see [`crate::plan`]).
     /// `EXPLAIN ANALYZE` really executes the statement, so a write inside
-    /// still needs write mode and confirmation; see [`explain_executes`].
+    /// still needs write mode and confirmation (`explain_executes`).
     pub fn explain(&mut self, analyze: bool) {
         let Some(kind) = self.conn.as_ref().map(|c| c.kind) else {
             self.message = Some(t!("msg.db_not_connected").to_string());

@@ -338,6 +338,9 @@ mod integration;
 #[cfg(all(test, feature = "image"))]
 #[path = "../tests/support/poppler.rs"]
 mod test_poppler;
-#[cfg(all(test, any(feature = "ai", feature = "dap", feature = "lsp")))]
+#[cfg(all(
+    test,
+    any(feature = "ai", feature = "dap", feature = "git", feature = "lsp")
+))]
 #[path = "../tests/support/python.rs"]
 mod test_python;

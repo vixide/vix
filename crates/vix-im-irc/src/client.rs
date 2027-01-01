@@ -142,11 +142,6 @@ pub enum ErrorKind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Event {
-    /// The server declared how its nicks and channel names compare.
-    CaseMapping {
-        /// Its `CASEMAPPING`.
-        mapping: CaseMapping,
-    },
     /// Registration finished (`001`); `nick` is the nick the server gave us.
     Connected {
         /// Our nick.
@@ -252,6 +247,11 @@ pub enum Event {
     Disconnected {
         /// Why (the server's `ERROR` text, an I/O error, or a quit).
         reason: String,
+    },
+    /// The server declared how its nicks and channel names compare.
+    CaseMapping {
+        /// Its `CASEMAPPING`.
+        mapping: CaseMapping,
     },
 }
 
