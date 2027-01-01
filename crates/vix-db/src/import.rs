@@ -13,7 +13,7 @@
 //! prompt itself (Ctrl+U) lives in `panels`. Owning spec:
 //! `crates/vix-db/spec/index.md`.
 
-use super::catalog::{quote_ident, quote_literal};
+use super::catalog::{quote_ident, quote_value};
 use super::connect::Kind;
 
 /// `a + b`, or the declared `fallback` when the sum does not fit (see
@@ -159,9 +159,8 @@ pub fn parse(content: &str, delim: char) -> Vec<Vec<String>> {
 /// Header names are sanitized to `[A-Za-z0-9_]` (blank ones become `colN`);
 /// short data rows are padded with `''` and long ones truncated to the header
 /// width. With a header but no data only the `CREATE TABLE` is returned. Values
-/// go through [`quote_literal`], so plain numbers are emitted bare: on an
-/// engine with `TEXT` affinity such as `SQLite` that can normalize text like
-/// `007` to `7`, a known fidelity limit of the type-free import.
+/// go through [`quote_value`], so each is stored as the text in the file
+/// (`007` stays `007`) and no value can end its literal.
 ///
 /// # Examples
 ///
@@ -220,7 +219,7 @@ pub fn statements(kind: Kind, table: &str, records: &[Vec<String>]) -> Vec<Strin
             let vals: Vec<String> = (0..width)
                 .map(|i| {
                     row.get(i)
-                        .map_or_else(|| "''".to_string(), |v| quote_literal(v))
+                        .map_or_else(|| "''".to_string(), |v| quote_value(kind, v))
                 })
                 .collect();
             format!("({})", vals.join(", "))

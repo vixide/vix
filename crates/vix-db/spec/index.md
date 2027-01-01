@@ -141,7 +141,7 @@ The overlay's screens and keys:
     functions (`FROM (SELECT …) s`) bind nothing, though aliases inside the
     subquery still resolve. When two bindings share an alias, the last one
     written wins. A statement with `:name` placeholders
-    prompts for each value before running.
+    prompts for each value before running (see *Values in generated SQL*).
   - *Results*: `←`/`→` scroll wide sets by column, `/` filters live; `x`
     expands the selected row vertically, `f` follows a foreign-key cell to its
     parent row, `c` charts a `(label, number)` result, `A` copies the result
@@ -475,10 +475,13 @@ row search, if any).
   commit, inserted unquoted: `=now()`, `=upper('x')`, `=NULL`;
 - `\=` stores literal text that starts with `=` (`\=x` stores `=x`); a lone
   `=` is the text `=`;
-- anything else is a literal from `catalog::quote_value`: always quoted on
-  PostgreSQL (an untyped literal takes the column's type) and MySQL (where
-  backslashes are doubled too, since they escape in the default `sql_mode`),
-  and a bare number on SQLite, as before.
+- anything else is a literal from `catalog::quote_value` (see *Values in
+  generated SQL* below).
+
+A value counts as an expression only where the user typed the `=`
+(`staging::statements`): when the loaded value already started with `=` or
+`\=`, the new value is stored as the text typed (so such a cell cannot be set
+from an expression), and a pick-list value starting with `=` is text too.
 
 **Column facts.** When a preview becomes editable, `db::columns` reads each
 column's type and whether the server generates it, with best-effort catalog
@@ -538,6 +541,60 @@ Tests: the builders are unit-tested per engine in `staging`, `columns` and
 exactly-one-row rollback (a `DELETE` whose row someone else removed), and the
 row search end to end on SQLite.
 
+## Values in generated SQL (T1161, T1162)
+
+Every statement the workbench writes from data quotes each name with
+`catalog::quote_ident` and each value or compared name for its engine, so the
+server reads back exactly that text **under any server setting** and no value
+can end its literal: a `'` is doubled, and where a setting could change how a
+text is read the literal avoids depending on it (the private `literal`
+module):
+
+| Engine | Plain value | Holding a backslash | Holding a NUL |
+| ------ | ----------- | ------------------- | ------------- |
+| PostgreSQL | `'…'` | `E'…'`, doubled: the same with `standard_conforming_strings` on or off | `E'…\000…'`, which the server rejects |
+| MySQL | `'…'` | `_utf8mb4 X'…'`: the same with or without `NO_BACKSLASH_ESCAPES` | `_utf8mb4 X'…'` |
+| SQLite | `'…'` | `'…'` (not special) | `CAST(X'…' AS TEXT)` |
+
+**Text stays text.** On SQLite `catalog::quote_value` leaves a number bare only
+when SQLite prints it back exactly as written (`42`, `-7`, `1.5`), so a `TEXT`
+column sees the same text and a numeric or untyped one the same number;
+`007`, `+7`, `1.50` and `1e3` are quoted, and an integer column still matches
+them by its own conversion. A column that declares no type (or a `BLOB` one,
+or `ANY`) keeps the kind of value it was read with: a key that reads as a
+number is matched as that text or as a stored number (two rows then match and
+the commit is refused rather than writing the wrong one), and an edit keeps a
+text cell text and any other cell a number.
+
+Who builds what:
+
+- **Staged changes, row search, Copy as SQL INSERT:** `catalog::quote_value`.
+- **Follow a foreign key** (`f`): the same; on SQLite a number-like value is
+  looked for as a number and as text, since the parent column may have no type.
+- **`:name` parameters:** `params::substitute_for` reads the statement under
+  every server setting of the engine (*SQL lexing per engine*), replaces only a
+  placeholder that is live SQL in all of them, and writes each value with
+  `quote_value`, so a value stays the text typed. On MySQL a whole number
+  after `LIMIT` or `OFFSET` is bare, as it must be. (On PostgreSQL two
+  parameters in arithmetic together need a cast, such as `:a::int + :b`.)
+- **CSV/TSV import** and **results export as SQL** (`export::render_sql`, with
+  quoted identifiers): `quote_value`.
+- **Table export** (`table_export::sql_literal`): the same literals, with text
+  always quoted.
+- **Catalog, relations and compare queries:** names as engine literals, or as
+  identifiers where the table itself is read.
+- **Comments** in a dump or a migration script have line breaks blanked, so a
+  name cannot put a line of its own into the script.
+
+`catalog::quote_literal`, `params::substitute` and `export::render` with
+`Format::Sql` are published functions that know no engine; the workbench does
+not use them for SQL that runs, and their docs say not to.
+
+Tests: `quoting_tests` property-tests every builder against an independent
+reader of each engine's literals under each setting, and drives the workbench
+on SQLite files (text keys `007` and `7`, untyped columns, a loaded `=1+1`, a
+hostile table name). No test reaches a PostgreSQL or MySQL server.
+
 ## dbjoy-inspired: table export and running files
 
 From the same reading of [dbjoy](https://github.com/agustind/dbjoy) as the
@@ -573,8 +630,8 @@ self-referencing table stay in table order). If the keys form a cycle there
 is no valid order: the tables keep the chosen order and the file's header
 comment says so and asks to load with foreign-key checks off; the status
 line says so too. Generated columns are left out of `INSERT`s. Values keep
-their decoded type: `NULL`, bare numbers, `TRUE`/`FALSE`, quoted text (with
-`\` doubled on MySQL), binary as `X'…'` (`'\x…'::bytea` on PostgreSQL).
+their decoded type: `NULL`, bare numbers, `TRUE`/`FALSE`, quoted text (as in
+*Values in generated SQL*), binary as `X'…'` (`'\x…'::bytea` on PostgreSQL).
 `INSERT`s name the table schema-qualified on PostgreSQL and unqualified on
 SQLite and MySQL (a MySQL schema is the database, so the dump loads into a
 database of another name). The comments in the file are fixed English, like
@@ -840,6 +897,8 @@ Who uses which reading:
   `needs_confirmation` report a keyword seen under **any** engine's reading
   (every server-setting variant of each), so a write hidden from one
   engine's lexer is still caught.
+- `params::names_for` and `substitute_for` take a `:name` placeholder only
+  where every server-setting variant of the engine reads it as live SQL.
 - `mcp_share::check_query` must pass under every reading;
   `check_query_for(sql, kind)` under every server-setting variant of that
   engine (PostgreSQL: `standard_conforming_strings` on and off; MySQL:
@@ -1084,8 +1143,6 @@ and this one the intent.
   recognize, is a write. Every engine that has a server-side read-only mode
   uses it, MySQL included. The client guard is not a security boundary against
   a hostile database role; the role's grants are.
-- **Generated SQL** (T1161, T1162) quotes every literal for its engine, and a
-  value keeps the type it was read with.
 - **Editing** (T1163, T1164) is offered only for the preview on screen, never
   discards staged changes silently, and never commits or rolls back a
   transaction the user opened. Conflicts are checked inside the transaction

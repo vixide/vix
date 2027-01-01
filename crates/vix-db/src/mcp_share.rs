@@ -1169,9 +1169,18 @@ mod tests {
             "s",
             r"t\' UNION SELECT 1 -- ",
         );
-        assert!(detail.contains(r"t\\'' UNION SELECT 1 -- "), "{detail}");
+        // The hex bytes of the name, which no `sql_mode` reads differently.
+        let hex = |s: &str| {
+            s.bytes().fold(String::new(), |mut out, b| {
+                let _ = std::fmt::Write::write_fmt(&mut out, format_args!("{b:02x}"));
+                out
+            })
+        };
+        let union = format!("_utf8mb4 X'{}'", hex(r"t\' UNION SELECT 1 -- "));
+        assert!(detail.contains(&union), "{detail}");
         let pk = catalog::primary_key_sql(Kind::Mysql, "s", r"t\' OR 1=1 -- ");
-        assert!(pk.contains(r"t\\'' OR 1=1 -- "), "{pk}");
+        let or = format!("_utf8mb4 X'{}'", hex(r"t\' OR 1=1 -- "));
+        assert!(pk.contains(&or), "{pk}");
     }
 
     #[test]

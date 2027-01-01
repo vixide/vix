@@ -401,7 +401,8 @@ mod tests {
         );
         assert_eq!(
             where_clause(Kind::Mysql, "n", Op::Equals, r"\' OR 1=1 -- ").unwrap(),
-            r"`n` = '\\'' OR 1=1 --'"
+            // Hex bytes read the same with or without NO_BACKSLASH_ESCAPES.
+            "`n` = _utf8mb4 X'5c27204f5220313d31202d2d'"
         );
         assert_eq!(
             where_clause(Kind::Sqlite, "n\"; DROP TABLE t; --", Op::IsNull, "").unwrap(),

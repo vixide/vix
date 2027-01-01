@@ -26,8 +26,8 @@
 use vix_input::{KeyCode, KeyEvent};
 
 use super::{
-    Browser, Outcome, Pane, Popup, TxState, View, catalog, columns, connect, execute, relations,
-    staging,
+    Browser, Outcome, Pane, Popup, TxState, View, catalog, columns, connect, execute, literal,
+    relations, staging,
 };
 
 /// `a - b`, or the declared `fallback` when it would go below zero. The
@@ -262,11 +262,21 @@ impl Browser {
         } else {
             parent_col
         };
+        // The parent column may declare no type on SQLite, so a key that
+        // reads as a number is looked for as one and as text.
+        let column = catalog::quote_ident(kind, &col);
+        let condition = match kind {
+            connect::Kind::Sqlite if literal::displayed_number(&value) => {
+                format!(
+                    "({column} = {value} OR {column} = {})",
+                    literal::text(kind, &value)
+                )
+            }
+            _ => format!("{column} = {}", catalog::quote_value(kind, &value)),
+        };
         let sql = format!(
-            "SELECT * FROM {} WHERE {} = {} LIMIT {}",
+            "SELECT * FROM {} WHERE {condition} LIMIT {}",
             catalog::quote_ident(kind, &parent),
-            catalog::quote_ident(kind, &col),
-            catalog::quote_literal(&value),
             catalog::PREVIEW_LIMIT,
         );
         match self.run_catalog(&sql) {

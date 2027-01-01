@@ -460,7 +460,11 @@ impl Browser {
             .last_table
             .clone()
             .unwrap_or_else(|| "vix_export".to_string());
-        let text = export::render(format, &self.grid.headers, &rows, &table);
+        let text = if format == export::Format::Sql {
+            export::render_sql(self.engine(), &self.grid.headers, &rows, &table)
+        } else {
+            export::render(format, &self.grid.headers, &rows, &table)
+        };
         if self.export_clipboard {
             self.yank(&text);
             self.view = View::Workbench;

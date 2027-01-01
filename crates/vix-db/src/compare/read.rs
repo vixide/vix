@@ -121,10 +121,12 @@ pub fn read(
     Ok(snapshot)
 }
 
-/// A string literal, always quoted (unlike `catalog::quote_literal`, which
-/// leaves numbers bare).
+/// A `PostgreSQL` string literal, always quoted (unlike
+/// `catalog::quote_literal`, which leaves numbers bare). The compare queries
+/// and migrations that compare names, comments and enum values with it are
+/// `PostgreSQL`'s; `SQLite`'s have none.
 pub(crate) fn lit(s: &str) -> String {
-    format!("'{}'", s.replace('\'', "''"))
+    crate::literal::text(Kind::Postgres, s)
 }
 
 /// Cell `i` of `row`, or empty when the row is short.

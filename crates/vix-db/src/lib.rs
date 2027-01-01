@@ -89,10 +89,13 @@ pub mod highlight;
 pub mod import;
 mod keys;
 mod lifecycle;
+mod literal;
 pub mod mcp_share;
 mod panels;
 pub mod params;
 pub mod plan;
+#[cfg(test)]
+mod quoting_tests;
 pub mod relations;
 pub mod results;
 pub mod row_filter;
