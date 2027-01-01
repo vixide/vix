@@ -4126,52 +4126,6 @@ fn open_stdin_buffer_loads_the_exact_piped_content() {
     assert!(tab.path.is_none(), "unsaved, like any other new buffer");
 }
 
-#[test]
-fn open_diff_files_compares_two_files_directly() {
-    // T208's `--diff OLD NEW`: independent of any open buffer, unlike
-    // Tools -> Compare With File...
-    let dir = unique_dir("cli-diff");
-    let old = dir.join("old.txt");
-    let new = dir.join("new.txt");
-    fs::write(&old, "one\ntwo\nthree\n").unwrap();
-    fs::write(&new, "one\nTWO\nthree\n").unwrap();
-    let mut app = app_at(&dir);
-    app.open_diff_files(&old, &new);
-    let view = app.diff_view.as_ref().expect("diff overlay opened");
-    assert!(view.title.contains("old.txt"));
-    assert!(view.title.contains("new.txt"));
-    assert!(!view.lines.is_empty(), "one line differs");
-    fs::remove_dir_all(&dir).ok();
-}
-
-#[test]
-fn open_diff_files_reports_identical_files_without_opening_the_overlay() {
-    let dir = unique_dir("cli-diff-same");
-    let old = dir.join("old.txt");
-    let new = dir.join("new.txt");
-    fs::write(&old, "same\n").unwrap();
-    fs::write(&new, "same\n").unwrap();
-    let mut app = app_at(&dir);
-    app.open_diff_files(&old, &new);
-    assert!(app.diff_view.is_none());
-    fs::remove_dir_all(&dir).ok();
-}
-
-#[test]
-fn open_diff_files_reports_a_missing_file_without_panicking() {
-    let dir = unique_dir("cli-diff-missing");
-    let old = dir.join("missing.txt");
-    let new = dir.join("new.txt");
-    fs::write(&new, "here\n").unwrap();
-    let mut app = app_at(&dir);
-    app.open_diff_files(&old, &new);
-    assert!(
-        app.diff_view.is_none(),
-        "should not open an overlay for a failed read"
-    );
-    fs::remove_dir_all(&dir).ok();
-}
-
 /// T575 regression (found by the chaos monkey): popups sized with `clamp(30, width)`
 /// and an editor scroll step that subtracted from a tiny width panicked in a
 /// terminal narrower or shorter than they assumed. Every size from 1x1 up must

@@ -2,6 +2,17 @@
 
 use serde::{Deserialize, Serialize};
 
+/// The Git change marks beside the editor's lines.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DiffGutter {
+    /// Marked.
+    #[default]
+    Shown,
+    /// Not marked.
+    Hidden,
+}
+
 /// Independent toggles that don't share a natural sibling group (T149):
 /// ephemeral preview tabs, sticky search highlights, and two about AI replies.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -10,6 +21,9 @@ use serde::{Deserialize, Serialize};
 pub struct MiscSettings {
     /// Open single-clicked / arrow-scanned files in an ephemeral preview tab.
     pub preview_tabs: bool,
+    /// Whether lines that differ from Git are marked in the editor gutter
+    /// (View: Toggle Diff Gutter).
+    pub diff_gutter: DiffGutter,
     /// Keep search-match highlights visible after the Find box closes ("sticky"
     /// highlights), until they are explicitly toggled off. When false, closing
     /// Find clears the highlights.
@@ -35,6 +49,7 @@ impl Default for MiscSettings {
     fn default() -> Self {
         MiscSettings {
             preview_tabs: true,
+            diff_gutter: DiffGutter::Shown,
             sticky_search_highlight: true,
             ai_diff_review: true,
             ai_max_tokens: 0,

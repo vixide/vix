@@ -331,12 +331,19 @@ impl ImState {
     /// nick in a network conversation the server never vouched for, and not
     /// you.
     pub(crate) fn unverified(&self, id: &ConversationId, author: &str) -> bool {
+        let mapping = self.inbox.case_mapping_for(id);
         self.routes.contains_key(id)
             && !author.is_empty()
-            && !self.inbox.case_mapping().nick_eq(author, self.inbox.nick())
-            && !self
-                .verified
-                .contains(&(id.clone(), self.inbox.case_mapping().fold(author)))
+            && !mapping.nick_eq(author, self.inbox.nick())
+            && !self.verified.contains(&(id.clone(), mapping.fold(author)))
+    }
+
+    /// The id of `target` on `account`, folded as that account's server says.
+    pub(crate) fn room_id(&self, account: &str, target: &str) -> ConversationId {
+        let server = irc_id(account, None);
+        let prefix = ConversationId::new(format!("{}/", server.as_str()));
+        let folded = self.inbox.case_mapping_for(&prefix).fold(target);
+        ConversationId::new(format!("{}{folded}", prefix.as_str()))
     }
 }
 
@@ -583,7 +590,7 @@ impl App {
             return false;
         }
         let id = self.im_ensure_conversation(
-            irc_id(&account, Some(nick)),
+            self.im.room_id(&account, nick),
             ConversationKind::Direct,
             nick,
             Some(Route {

@@ -58,6 +58,10 @@ letters, digits and IRC's specials, plus any non-ASCII character that is
 not white space or common punctuation, so combining marks and the
 zero-width joiners stay inside a nick in any script.
 
+Each server declares its own mapping, so an inbox holding several accounts
+sets one per account (`set_case_mapping_for`, by conversation id prefix); room
+ids, the block list, mentions and verified authors all fold under it.
+
 ## Code references
 
 `find_refs(body)` finds `path:line`, `path:line:col` and `path:line-end`

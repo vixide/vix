@@ -55,6 +55,13 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Changed: the container image, not yet published, ships `Cargo.lock`, so that a vulnerability scanner sees its crates, and its build fails if Vix cannot start.
 - Added (library): `LspEvent::ServerFromOtherToolchain` in `vix-lsp` (T1101).
 
+### Fixed
+
+- **Toggle Diff Gutter** hides and shows the Git change marks in every open file, and remembers it (`diff_gutter`); it used to toggle the scroll bar.
+- **Toggle Which-Key Menu** is now called Toggle Keyboard Shortcuts, and **Force Quit** is now "Quit (asks about unsaved changes)": both say what they do, in every full locale.
+- IRC names are compared as each account's own server declares (`CASEMAPPING`).
+- `vix file:LINE:COL` no longer opens scrolled sideways.
+
 ## [3.5.1] - 2026-12-24
 
 Update if you use Org notes or edit `config.toml` by hand: earlier versions

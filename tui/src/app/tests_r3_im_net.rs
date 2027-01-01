@@ -393,3 +393,84 @@ fn a_missing_sasl_password_is_noted_and_disconnecting_closes_the_link() {
     );
     assert!(!app.im_connected());
 }
+
+/// A one-connection IRC server on a loopback port: it welcomes `me`, sends
+/// one `005` with `isupport`, then the `(nick, text)` private messages, and
+/// closes.
+fn irc_server(isupport: &'static str, messages: &'static [(&str, &str)]) -> u16 {
+    use std::fmt::Write as _;
+    use std::io::{BufRead as _, Write as _};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let mut lines = std::io::BufReader::new(stream.try_clone().unwrap()).lines();
+        let registering = |l: &String| !l.starts_with("USER ");
+        while lines.next().is_some_and(|l| registering(&l.unwrap())) {}
+        let mut out = format!(":srv 001 me :hi\r\n:srv 005 me {isupport} :are supported\r\n");
+        for (nick, text) in messages {
+            write!(out, ":{nick}!u@h PRIVMSG me :{text}\r\n").unwrap();
+        }
+        out.push_str("ERROR :done\r\n");
+        stream.write_all(out.as_bytes()).unwrap();
+        stream.shutdown(std::net::Shutdown::Write).unwrap();
+        // Until the client has read it all and closed its side.
+        while lines.next().is_some_and(|l| l.is_ok()) {}
+    });
+    port
+}
+
+/// Each account compares nicks and names rooms as its own server says
+/// (`CASEMAPPING`): `a[b` and `a{b` are two people under `ascii` and one
+/// under `rfc1459`, at the same time.
+#[test]
+fn each_account_matches_names_as_its_server_declares() {
+    const SAID: &[(&str, &str)] = &[("a[b", "one"), ("a{b", "two"), ("c{d", "three")];
+    let mut app = app();
+    app.im.inbox.set_blocked(["c[d".to_string()]);
+    let networks = [("asc", "CASEMAPPING=ascii"), ("rfc", "CASEMAPPING=rfc1459")];
+    for (name, isupport) in networks {
+        let mut a = account(name, "irc");
+        a.port = irc_server(isupport, SAID);
+        app.settings.im.accounts.push(a);
+    }
+    app.im_connect_account(0);
+    app.im_connect_account(1);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    while app.im_connected() {
+        app.im_poll_links();
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the links never ended"
+        );
+        std::thread::yield_now();
+    }
+    let direct = |account: &str| -> Vec<(String, Vec<String>)> {
+        app.im
+            .inbox
+            .conversations()
+            .iter()
+            .filter(|c| c.id.as_str().starts_with(&format!("irc/{account}/")))
+            .map(|c| (c.title.clone(), bodies(&app, &c.id)))
+            .filter(|(_, bodies)| !bodies.is_empty())
+            .collect()
+    };
+    let one = |title: &str, said: &[&str]| {
+        let said: Vec<String> = said.iter().map(ToString::to_string).collect();
+        (title.to_string(), said)
+    };
+    assert_eq!(
+        direct("asc"),
+        [
+            one("a[b", &["one"]),
+            one("a{b", &["two"]),
+            one("c{d", &["three"])
+        ],
+        "ascii: the brackets differ, and c{{d is not the blocked c[d"
+    );
+    assert_eq!(
+        direct("rfc"),
+        [one("a[b", &["one", "two"])],
+        "rfc1459: one person, and c{{d is blocked"
+    );
+}

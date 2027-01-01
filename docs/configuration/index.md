@@ -49,6 +49,7 @@ copy and put it back.
 | `terminal_shell_integration` | bool | `true` | Start zsh, bash and fish in Vix's terminal with shell integration: a mark beside each prompt says whether its command succeeded, and `Ctrl+Up`/`Ctrl+Down` go between commands. Your own startup files still run and are never edited. Applies to terminals opened afterwards. See [Integrated Terminal](../terminal/index.md#commands-and-their-output). |
 | `terminal_scrollback` | int | `2000` | Lines of scrollback each integrated terminal keeps (`Shift+PgUp` scrolls back). At most `50000`; `0` keeps none. Applies to terminals opened afterwards. See [Integrated Terminal](../terminal/index.md#scrollback). |
 | `preview_tabs`  | bool   | `true`   | Open single-clicked / arrow-scanned files in an ephemeral preview tab. |
+| `diff_gutter`   | string | `"shown"` | `"hidden"` removes the Git change marks beside the lines (View → Toggle Diff Gutter). |
 | `show_welcome_dialog` | bool | `true` | Show the welcome dialog on launch. Vix sets it to `false` and saves once the dialog has been shown, so it appears on the first run only; set it back to `true` to see it again. |
 | `indent_style`  | string | `"spaces"`| What Tab inserts: `"spaces"` or `"tabs"`.                           |
 | `tab_width`     | int    | `4`      | Number of spaces per indent when `indent_style = "spaces"`.          |

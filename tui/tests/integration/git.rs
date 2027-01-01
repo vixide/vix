@@ -44,6 +44,48 @@ fn git_gutter_marks_a_modified_line() {
     fs::remove_dir_all(&dir).ok();
 }
 
+/// The change-gutter marks of each open file.
+fn gutter_marks_per_tab(app: &App) -> Vec<usize> {
+    app.editor
+        .tabs
+        .iter()
+        .filter(|t| t.path.is_some())
+        .map(|t| t.editor.gutter_marks().map_or(0, Vec::len))
+        .collect()
+}
+
+#[test]
+fn toggle_diff_gutter_hides_and_shows_the_change_marks() {
+    let (dir, mut app) = app_with_a_committed_file("gutter-toggle");
+    app.settings.viewport.show_scrollbar = true;
+    app.on_key(key('x')); // modify the first line
+    draw_frame(&mut app, 100, 30);
+    // A second changed file, so one marked tab is not the active one.
+    fs::write(dir.join("b.txt"), "new\n").unwrap();
+    app.open_initial(&dir.join("b.txt"));
+    draw_frame(&mut app, 100, 30);
+    assert_eq!(gutter_marks_per_tab(&app), [1, 1]);
+
+    app.run_action("toggle_diff_gutter");
+    assert!(
+        app.settings.viewport.show_scrollbar,
+        "the scroll bar is another setting"
+    );
+    assert_eq!(app.status, t!("status.diff_gutter_off").to_string());
+    draw_frame(&mut app, 100, 30);
+    assert_eq!(gutter_marks_per_tab(&app), [0, 0], "hidden in every tab");
+    // Editing does not bring it back.
+    app.on_key(key('y'));
+    draw_frame(&mut app, 100, 30);
+    assert_eq!(gutter_marks_per_tab(&app), [0, 0]);
+
+    app.run_action("toggle_diff_gutter");
+    assert_eq!(app.status, t!("status.diff_gutter_on").to_string());
+    draw_frame(&mut app, 100, 30);
+    assert_eq!(gutter_marks_per_tab(&app)[1], 1, "back, without an edit");
+    fs::remove_dir_all(&dir).ok();
+}
+
 #[test]
 fn git_gutter_refresh_skips_recompute_until_the_buffer_revision_changes() {
     // T510: `refresh_git_gutter` is called every redraw, so it must not

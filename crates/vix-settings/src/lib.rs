@@ -36,7 +36,7 @@
 use serde::{Deserialize, Serialize};
 
 mod misc;
-pub use misc::MiscSettings;
+pub use misc::{DiffGutter, MiscSettings};
 mod layers;
 mod model;
 mod store;

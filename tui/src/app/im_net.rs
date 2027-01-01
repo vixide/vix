@@ -278,7 +278,7 @@ impl App {
             ConversationKind::Direct
         };
         self.im_ensure_conversation(
-            irc_id(account, Some(target)),
+            self.im.room_id(account, target),
             kind,
             target,
             Some(Route {
@@ -293,10 +293,23 @@ impl App {
         self.im_deliver(id, Message::system(now_ms(), text));
     }
 
+    /// Compare `account`'s nicks and rooms as its server declares.
+    fn im_irc_case_mapping(&mut self, account: &str, mapping: vix_im_irc::CaseMapping) {
+        let mapping = match mapping {
+            vix_im_irc::CaseMapping::Rfc1459 => vix_im::CaseMapping::Rfc1459,
+            vix_im_irc::CaseMapping::StrictRfc1459 => vix_im::CaseMapping::StrictRfc1459,
+            // `ascii`, and any mapping added later: the common subset.
+            _ => vix_im::CaseMapping::Ascii,
+        };
+        let prefix = format!("{}/", irc_id(account, None).as_str());
+        self.im.inbox.set_case_mapping_for(prefix, mapping);
+    }
+
     /// Turn one connection event into inbox changes.
     fn im_irc_event(&mut self, account: &str, event: Event) {
         let server = irc_id(account, None);
         match event {
+            Event::CaseMapping { mapping } => self.im_irc_case_mapping(account, mapping),
             Event::Connected { nick } => {
                 self.im_system(&server, &t!("msg.im_connected", nick = nick.as_str()));
                 self.im.inbox.set_nick(nick);
@@ -308,7 +321,7 @@ impl App {
                 self.im.panel.select(&mut self.im.inbox, &id);
             }
             Event::Parted { channel, .. } => {
-                let id = irc_id(account, Some(&channel));
+                let id = self.im.room_id(account, &channel);
                 self.im.inbox.remove(&id);
                 self.im.routes.remove(&id);
                 self.im.panel.clamp(&self.im.inbox);
@@ -416,7 +429,7 @@ impl App {
             self.im_target(account, from)
         };
         if verified {
-            let folded = self.im.inbox.case_mapping().fold(from);
+            let folded = self.im.inbox.case_mapping_for(&id).fold(from);
             self.im.verified.insert((id.clone(), folded));
         }
         let time = time.unwrap_or_else(now_ms);

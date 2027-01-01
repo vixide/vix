@@ -69,6 +69,7 @@ mod patterns;
 mod pdf;
 mod persistence;
 // The Project menu (and so `project.reload_env`) needs the `tasks` capability.
+mod command_line;
 #[cfg(feature = "tasks")]
 mod project_env;
 mod project_settings;

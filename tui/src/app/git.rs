@@ -247,7 +247,7 @@ impl App {
     /// revision)` check avoids a full buffer materialization + Myers diff on
     /// every frame a git-tracked file is open but untouched).
     pub fn refresh_git_gutter(&mut self) {
-        if !self.flags.contains(AppFlags::GIT_REPO) {
+        if !self.flags.contains(AppFlags::GIT_REPO) || self.diff_gutter_hidden() {
             if let Some(t) = self.editor.active_tab_mut() {
                 t.editor.clear_gutter_marks();
             }

@@ -58,6 +58,7 @@ mod data_grid;
 mod db;
 #[cfg(not(feature = "sql"))]
 mod db_off;
+mod diff_gutter;
 mod diff_tool;
 mod dir_edit;
 mod disk_watch;
@@ -2916,6 +2917,8 @@ pub struct App {
     git_refresh_job: Option<git_refresh::GitRefreshJob>,
     /// The startup sweep of the undo and Local History stores (T1144).
     history_sweep: Option<std::sync::mpsc::Receiver<vix_undo_store::retention::Swept>>,
+    /// Command-line `path:LINE:COL` files still waiting for the first frame.
+    unrevealed: Vec<PathBuf>,
     /// A background git refresh was asked for and has not started yet
     /// (T800a): the next [`App::tick`] starts it once none is in flight, so
     /// a burst of requests (Save All, a rebase's commands) costs one run.
@@ -3504,6 +3507,7 @@ impl App {
             workspace_search_timing: None,
             git_refresh_job: None,
             history_sweep: None,
+            unrevealed: Vec::new(),
             git_refresh_wanted: false,
             git_slow_status: git_refresh::SLOW_GIT_STATUS,
             git_fsmonitor_hinted: std::collections::HashSet::new(),
@@ -3678,13 +3682,10 @@ impl App {
         self.focus = Focus::Editor;
     }
 
-    /// Open a read-only unified-diff overlay comparing `old` and `new`
-    /// directly (T208's `--diff` CLI flag) — unlike the Tools → Compare
-    /// With File… overlay (which diffs the active buffer against another
-    /// file), this never touches the active buffer, so it works the moment
-    /// the app starts, with nothing open yet. This is the shape a `git
-    /// difftool` driver invokes with (`$LOCAL $REMOTE`); see
-    /// `docs/cli/index.md`.
+    /// Open a read-only unified-diff overlay comparing `old` and `new`,
+    /// without touching the active buffer. The command line's `--diff` opens
+    /// the two files side by side instead ([`App::open_compare_files`]); this
+    /// stays for embedders of the 3.x API.
     pub fn open_diff_files(&mut self, old: &Path, new: &Path) {
         let auth = crate::authority::current();
         let read = |p: &Path| {
@@ -4825,7 +4826,7 @@ impl App {
                     self.open_help();
                 }
             }
-            "toggle_diff_gutter" => self.run_action("view.scrollbar"),
+            "toggle_diff_gutter" => self.toggle_diff_gutter(),
             "escape" => {
                 if let Some(t) = self.editor.active_tab_mut() {
                     t.editor.clear_carets();

@@ -745,6 +745,31 @@ fn catalog_toggle_key_menu() {
     assert!(app.editor.active_tab().is_some());
 }
 
+/// The titles say what the actions do: `toggle_key_menu` opens the keyboard
+/// shortcuts, and `force_quit` is a quit that asks about unsaved changes.
+#[test]
+fn key_menu_and_force_quit_titles_say_what_they_do_in_every_full_locale() {
+    for locale in [
+        "en", "es", "fr", "de", "cy", "ga", "gd", "pl", "pt", "ru", "ar", "hi", "bn", "zh", "ja",
+    ] {
+        let menu = t!("action.toggle_key_menu", locale = locale).to_lowercase();
+        let shortcuts = t!("menu.item.help.shortcuts", locale = locale).to_lowercase();
+        assert!(menu.contains(&shortcuts), "{locale}: {menu} / {shortcuts}");
+        let force = t!("action.force_quit", locale = locale).to_string();
+        let quit = t!("action.quit", locale = locale).to_string();
+        assert!(
+            force.starts_with(&quit) && force != quit,
+            "{locale}: {force} / {quit}"
+        );
+    }
+    // What the second title promises.
+    let mut app = app_at(Path::new("."));
+    type_str(&mut app, "x");
+    app.run_action("force_quit");
+    assert!(app.unsaved.is_some(), "it asks about the unsaved buffer");
+    assert!(!app.flags.contains(AppFlags::SHOULD_QUIT));
+}
+
 #[test]
 fn catalog_toggle_diff_gutter() {
     let mut app = app_at(Path::new("."));

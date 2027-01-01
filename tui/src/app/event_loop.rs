@@ -119,12 +119,34 @@ impl App {
         if self.open_target(Path::new(&path)) {
             let area = self.editor_view();
             self.editor.goto(line, Some(column), area);
+            // Before the first frame the view has no size to scroll by.
+            if self.layout.editor.width == 0 {
+                let opened = self.editor.active_tab().and_then(|t| t.path.clone());
+                self.unrevealed.extend(opened);
+            }
+        }
+    }
+
+    /// Once the window has a size, put the command line's positions on screen:
+    /// scrolled sideways only as far as the window needs.
+    fn reveal_positions(&mut self) {
+        if self.unrevealed.is_empty() || self.layout.editor.width == 0 {
+            return;
+        }
+        let waiting = std::mem::take(&mut self.unrevealed);
+        let area = self.editor_view();
+        for tab in &mut self.editor.tabs {
+            if tab.path.as_ref().is_some_and(|p| waiting.contains(p)) {
+                tab.editor.set_offset_x(0);
+                tab.editor.focus(&area);
+            }
         }
     }
 
     /// Drain every background source into `App` state, ready for the next
     /// frame. Call once per loop iteration, before drawing.
     pub fn tick(&mut self) {
+        self.reveal_positions();
         // Drain any streamed output from a running command into the bottom dock,
         // and any finished dashboard metrics into the dashboard panel.
         self.poll_command();

@@ -243,7 +243,7 @@ A handful of ids are dynamically suffixed (`view.theme:Dark`, `script:my_script`
 | `find_previous` | Find Previous | Catalog |
 | `first_split` | First Split | Catalog |
 | `first_tab` | First Tab | Catalog |
-| `force_quit` | Force Quit | Catalog |
+| `force_quit` | Quit (asks about unsaved changes) | Catalog |
 | `git.amend` | Amend Commit | Menu |
 | `git.blame` | Blame Line | Menu |
 | `git.blame_inline` | Toggle Inline Blame | Menu |
@@ -822,7 +822,7 @@ A handful of ids are dynamically suffixed (`view.theme:Dark`, `script:my_script`
 | `toggle_diff_gutter` | Toggle Diff Gutter | Catalog |
 | `toggle_help` | Toggle Help | Catalog |
 | `toggle_highlight_search` | Toggle Search Highlights | Menu |
-| `toggle_key_menu` | Toggle Which-Key Menu | Catalog |
+| `toggle_key_menu` | Toggle Keyboard Shortcuts | Catalog |
 | `toggle_overwrite_mode` | Overwrite Mode | Menu |
 | `toggle_ruler` | Column Ruler | Menu |
 | `tools.ascii` | ASCII Characters… | Menu |

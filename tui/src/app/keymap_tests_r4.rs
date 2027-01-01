@@ -173,10 +173,15 @@ fn a_plain_dialog_closes_on_its_own_keys_only() {
 /// The dashboard closes on Esc or Enter and ignores other keys.
 #[test]
 fn dashboard_closes_on_escape_or_enter() {
-    let mut a = app_at(&temp("r4-km-dashboard"));
-    a.dashboard_key(key('x'));
-    a.dashboard_key(code(KeyCode::Esc));
-    a.dashboard_key(code(KeyCode::Enter));
+    let dir = temp("r4-km-dashboard");
+    let mut a = app_at(&dir);
+    for closer in [KeyCode::Esc, KeyCode::Enter] {
+        a.dashboard = Some(crate::app::Dashboard::new("folder".to_string()));
+        a.dashboard_key(key('x'));
+        assert!(a.dashboard.is_some(), "x does nothing");
+        a.dashboard_key(code(closer));
+        assert!(a.dashboard.is_none(), "{closer:?} closes it");
+    }
 }
 
 /// A key release is ignored; any other key dismisses a hover tooltip, and Esc

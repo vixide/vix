@@ -67,6 +67,9 @@ does **not** depend on `vix-im`; it has its own event types.
   `CHANTYPES=#&`. Nicks are compared with the server's mapping, not ASCII
   lowercasing alone (Worldwide).
 
+A `005` that changes the case mapping is reported as `Event::CaseMapping`, so
+the App compares that account's names as its server does.
+
 ## Splitting (`split`, pure)
 
 `MAX_LINE` is 512 bytes including CRLF. `privmsg_lines(target, text,
