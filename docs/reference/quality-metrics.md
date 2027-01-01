@@ -45,7 +45,7 @@ with `main`, and no file over 800 lines may grow. A line marked
 
 | Smell | Count |
 |---|---|
-| Files over 800 lines | 109 |
+| Files over 800 lines | 101 |
 | `.unwrap()` and `.expect(` calls | 29 |
 | `allow` and `expect` attributes | 147 |
 | `TODO` and `FIXME` without a task id | 4 |

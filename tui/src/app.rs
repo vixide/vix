@@ -2403,8 +2403,7 @@ pub struct App {
     /// The template awaiting the final review-buffer step of a capture, while
     /// that prompt is open.
     capture_review: Option<vix_org_capture::CaptureTemplate>,
-    /// The file the byte editor edits directly (a binary file opened from the
-    /// confirmation, T571), or `None` when it edits the active text buffer.
+    /// The binary file the byte editor edits (T571); `None` for the text buffer.
     edit_bytes_file: Option<PathBuf>,
     /// A fingerprint of that file as read or written (T1118).
     edit_bytes_seen: Option<u64>,
@@ -2412,16 +2411,14 @@ pub struct App {
     pub(crate) large_file: Option<crate::large_file::Viewer>,
     /// PDF preview (T803): Poppler, the limits and the worker channel.
     pub(crate) pdf: pdf::State,
-    /// DB workbench overlay (`spec/db`), when open.
+    /// DB workbench (`spec/db`), when open, and what follows closing it (T1165).
     pub db: Option<crate::db::Browser>,
-    /// What follows closing the DB workbench (T1165).
     after_db: quit::AfterDb,
     /// X11 color palette overlay, when open.
     pub(crate) x11_panel: Option<X11Panel>,
     /// Theme editor overlay (T202), when open.
     pub(crate) theme_editor: Option<vix_theme_editor_panel::Panel>,
-    /// The theme editor's committed baseline, to revert to if the editor is
-    /// closed (`Esc`) without saving. `None` when the editor is closed.
+    /// The theme editor's baseline, restored on `Esc`; `None` when closed.
     theme_editor_baseline: Option<String>,
     /// Undo tree overlay (T638) and what `Esc` restores, when open.
     pub(crate) undo_tree: Option<undo_tree::UndoTreeState>,

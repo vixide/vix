@@ -410,9 +410,9 @@ Declared figures, all screen geometry in terminal columns or rows:
   `crates/vix-data-grid/src/text.rs::cjk_is_two_columns_and_never_split`.
 - A CJK column beside an ASCII column, drawn by each grid (written failing
   first, T1028):
-  `tui/src/ui/edit_surfaces.rs::table_editor_measures_cells_by_display_width`,
-  `tui/src/ui/edit_surfaces.rs::column_view_measures_cells_by_display_width`,
-  `tui/src/ui/db.rs::the_results_grid_measures_cells_by_display_width`.
+  `tui/src/ui/edit_surfaces/tests.rs::table_editor_measures_cells_by_display_width`,
+  `tui/src/ui/edit_surfaces/tests.rs::column_view_measures_cells_by_display_width`,
+  `tui/src/ui/db/tests.rs::the_results_grid_measures_cells_by_display_width`.
 - Row reads over idle frames, a scroll and a page across 10,000 rows:
   `crates/vix-data-grid/src/view/tests.rs::idle_frames_read_only_the_visible_rows`;
   widening and never shrinking:
