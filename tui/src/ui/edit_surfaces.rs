@@ -68,7 +68,8 @@ pub(super) fn draw_edit_table(app: &mut App, frame: &mut Frame, area: Rect) {
         grid.draw(&look, rect, buf);
         grid.view().row_scroll()
     });
-    let status = data_grid::table_status_line(grid);
+    let summary = grid.selection_summary();
+    let status = data_grid::table_status_line(grid, summary.as_ref());
     frame.render_widget(Paragraph::new(status), chunk(&chunks, 2));
 
     app.layout.edit_table = chunk(&chunks, 1);
@@ -107,7 +108,8 @@ pub(super) fn draw_column_view(app: &mut App, frame: &mut Frame, area: Rect) {
         view.draw(&look, rect, buf);
         view.view().row_scroll()
     });
-    let status = data_grid::column_view_status_line(view);
+    let summary = view.selection_summary();
+    let status = data_grid::column_view_status_line(view, summary.as_ref());
     frame.render_widget(Paragraph::new(status), chunk(&chunks, 2));
 
     app.layout.column_view = chunk(&chunks, 1);

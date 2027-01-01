@@ -1,6 +1,6 @@
 # Data grid (vix-data-grid)
 
-**Status:** Shipped (T1028, T1029, T1030, T1031, T1032, T1033, T1034, T1051, T1052). One row-and-column grid
+**Status:** Shipped (T1028, T1029, T1030, T1031, T1032, T1033, T1034, T1051, T1052, T1180). One row-and-column grid
 view for Vix's tables: display-width cell fitting, remembered scroll offsets,
 sampled column widths and virtual scrolling, drawn over a small trait each
 grid implements; one key table, one sort rule, and a row selection with a
@@ -187,6 +187,40 @@ the header's box toggles every shown row, as `Space` and `Ctrl+A` do.
 | Table Editor | on |
 | Results grid | on |
 | Column View | off; the `column_view_checkboxes` setting turns it on |
+
+## Selection summary (T1180)
+
+While rows are selected, each grid shows a summary of their cells in the
+cursor's column, rows a filter hides included (the rows Copy and Export act
+on): the sum, average, minimum and maximum of the cells that are numbers,
+then the counts. The Table Editor and Column View show it in their status
+line, after "N of M selected" and before the key hint (after a filter or
+edit being typed); the results grid shows it in the pane's bottom border.
+With no row selected there is none.
+
+| Part | Meaning |
+| --- | --- |
+| `sum`, `avg`, `min`, `max` | of the numbers; left out when there are none |
+| `count` | cells that are not empty |
+| `numbers` | shown when only some of those are numbers |
+| `empty` | cells that are empty or only spaces (a database `NULL` is one), shown when not 0 |
+
+- A cell is a number exactly when the sort takes it as one: trimmed, it
+  parses as a finite number with a `.` decimal point and no digit grouping.
+- Integers and plain decimals are added and compared exactly (`0.1` and
+  `0.2` make `0.3`; a `bigint` keeps its last digit). An average that needs
+  more than six further places is rounded and marked `≈`, as is any value
+  worked in floating point (an exponent, or more digits than 128 bits hold).
+  A sum past that range reads "sum too large"; the average still shows.
+- Minimum and maximum are shown as their cells have them (rounded past 32
+  characters).
+- `View::selection_summary(revision, col, read)` returns a `Summary`;
+  `read` adds the selected cells to a `Tally`. The result is kept per column
+  until the grid's revision or the selection changes, so a frame reads no
+  cell for it however many rows are selected. A `Selection` carries a stamp,
+  renewed only when its rows change, so that comparing takes no walk of it.
+  The results grid's revision for this covers staged values
+  (`vix-db`'s `Browser::selection_summary`).
 
 ## The mouse (T1032)
 
@@ -400,6 +434,13 @@ Declared figures, all screen geometry in terminal columns or rows:
   `crates/vix-edit-table/src/tests.rs::every_shared_key_works_in_the_table_editor`,
   `crates/vix-column-view/src/tests.rs::every_shared_key_works_in_column_view`,
   `crates/vix-db/src/results/keys.rs::every_shared_key_works_in_the_results_grid`.
+- The selection summary (T1180): what counts, exactness, its words and that
+  it reads again only after a change, `crates/vix-data-grid/src/summary/tests.rs`;
+  the Table Editor after an edit and an undo,
+  `crates/vix-edit-table/src/tests.rs::the_selection_summary_follows_edits_undo_and_the_cursor_column`;
+  the results grid with staged values,
+  `crates/vix-db/src/results/summary.rs` tests; drawn by all three grids,
+  `tui/src/ui/edit_surfaces/data_grid/summary_tests.rs`.
 - The selection set across sort, filter, insert and delete (T1031):
   `crates/vix-data-grid/src/selection.rs` tests,
   `crates/vix-edit-table/src/tests.rs::the_selection_follows_its_rows_through_sort_filter_insert_and_delete`,
@@ -474,5 +515,5 @@ Untested: the scrollbar's position in a grid's frame is drawn by the shared
 ## Roadmap
 
 T1035 (more grid views; maintainer decision), in `tasks.md`, "Run GRID".
-Planned, from [the datarig lessons](../../../spec/lessons/dokadev/datarig/index.md): a summary of the selected cells (T1180),
-and `NULL` shown apart from empty text (T1172), both additive.
+Planned, from [the datarig lessons](../../../spec/lessons/dokadev/datarig/index.md): `NULL` shown apart from empty text
+(T1172), additive.

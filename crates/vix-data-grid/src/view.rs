@@ -4,6 +4,7 @@
 use std::borrow::Cow;
 use std::ops::Range;
 
+use crate::summary::{Cache, Summary, Tally};
 use crate::{
     Buffer, CheckGlyphs, ColumnWidth, Cursor, CursorRow, GridSource, HeaderCheck, Highlight, Look,
     Rect, RowId, SAMPLE_ROWS, SORT_ASCENDING, SORT_DESCENDING, Selection, SortMark, Style, add_or,
@@ -47,6 +48,8 @@ pub struct View {
     visible_rows: Range<usize>,
     /// The selected rows (T1031), apart from the grid's cursor.
     selection: Selection,
+    /// The selection's summaries worked out so far (T1180).
+    summaries: Cache,
     /// Columns added to (or taken from) each column's width by the shared
     /// widen and narrow keys (T1030).
     adjust: Vec<i32>,
@@ -133,6 +136,21 @@ impl View {
     /// The selected rows, to change them.
     pub fn selection_mut(&mut self) -> &mut Selection {
         &mut self.selection
+    }
+
+    /// The summary of the selected rows' cells in column `col` (T1180), or
+    /// `None` with no row selected. `read` adds each selected row's cell to
+    /// the tally, rows a filter hides included; it runs only when
+    /// `revision` (which must change whenever a cell does), the selection or
+    /// the column has not been summarized before, so a frame can ask every
+    /// time.
+    pub fn selection_summary(
+        &mut self,
+        revision: u64,
+        col: usize,
+        read: impl FnOnce(&Selection, &mut Tally),
+    ) -> Option<&Summary> {
+        self.summaries.summary(&self.selection, revision, col, read)
     }
 
     /// Widen column `col` by `by` columns (narrow it when negative); the

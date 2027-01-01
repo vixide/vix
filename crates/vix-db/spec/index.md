@@ -240,7 +240,12 @@ TUI), fitted to Vix's persistent sqlx session (`db::session`):
   (or the cursor's row) as TSV. A checkbox column selects rows by their
   place in the result (T1031): `Space` or a click on a box toggles a row,
   `Ctrl+A` or a click on the header box every shown row; the pane title
-  shows "N of M selected", and a new result clears the selection. The
+  shows "N of M selected", and a new result clears the selection. While rows
+  are selected the pane's bottom border summarizes their cells in the
+  cursor's column, staged values included
+  ([`vix-data-grid`](../../vix-data-grid/spec/index.md) "Selection summary",
+  T1180; `Browser::selection_summary`, `crates/vix-db/src/results/summary.rs`).
+  The
   mouse selects rows (click, drag, Shift and Ctrl clicks; T1032), a header
   click sorts and a header border resizes (T1034); `S` or Shift+click adds
   a further sort key, numbered in the header (`▲1`, `▼2`), as in the
@@ -1292,18 +1297,18 @@ non-transactional tables, and effects outside the database. SQLite's
 
 **Status:** planned, not built. From
 [the datarig lessons](../../../spec/lessons/dokadev/datarig/index.md); the tasks and
-their acceptance tests are in [`tasks.md`](../../../tasks.md). Where a rule
-below disagrees with a section above, the section above describes today's code
-and this one the intent.
+their acceptance tests are in [`tasks.md`](../../../tasks.md). The faults found
+in that comparison (T1160–T1165), the confirmation (T1170), the rolled-back
+`EXPLAIN ANALYZE` (T1173) and the selection summary (T1180) are built and
+described above.
 
 - **Connections** (T1166, T1167) have an identity that saved passwords,
   environments and MCP sharing follow.
-- **Additions** (T1171–T1180): no database wait on the interface thread, lock
-  and statement limits, `NULL` kept apart from empty text, paging and server
-  sort, a pending-changes view and range
-  paste, atomic import and full export, foreign keys both ways, session
-  settings and pooler detection, a sessions-and-blockers view, and a selection
-  summary.
+- **Additions** (T1171, T1172, T1174–T1179): no database wait on the interface
+  thread, lock and statement limits, `NULL` kept apart from empty text, paging
+  and server sort, a pending-changes view and range paste, atomic import and
+  full export, foreign keys both ways, session settings and pooler detection,
+  and a sessions-and-blockers view.
 
 ## Checked arithmetic
 
