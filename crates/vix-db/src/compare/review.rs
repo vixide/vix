@@ -1185,6 +1185,19 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// Replayed as keys, `ry` would open the confirmation and answer it.
+    #[test]
+    fn a_paste_cannot_run_the_migration() {
+        let dir = scratch("paste");
+        let mut b = at_review(&dir, true);
+        assert!(b.paste("ry"), "taken, so the host does not type it");
+        assert_eq!(b.compare().unwrap().screen, Screen::Review);
+        press(&mut b, KeyCode::Char('r'));
+        assert!(b.paste("y"));
+        assert_eq!(b.compare().unwrap().screen, Screen::Confirm);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn confirming_runs_the_migration_on_the_target_and_rereads_it() {
         let dir = scratch("run");

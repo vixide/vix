@@ -405,8 +405,15 @@ impl App {
             }
             return;
         }
-        // The DB connection form takes a pasted connection string whole
-        // (T781): it fills the form, and its password never reaches a field.
+        // A context menu takes no text, and a pasted line break would run its
+        // selected item.
+        if self.context_menu.is_some() {
+            return;
+        }
+        // The DB workbench takes a paste itself: into the input that has the
+        // focus, or nowhere, so it never answers one of its questions. A
+        // connection string pasted into its form fills the form (T781), and
+        // its password never reaches a field.
         if self.open_overlays().next_back().map(|o| o.id) == Some(super::overlays::OverlayId::Db)
             && self.db_paste(text)
         {

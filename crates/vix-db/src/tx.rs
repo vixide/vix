@@ -11,6 +11,7 @@
 use super::TxState;
 use super::connect::Kind;
 use super::editor::{self, Lexer};
+use super::guard;
 
 /// The client's view of the session's transaction.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -46,6 +47,9 @@ enum Effect {
     AutocommitOn,
     /// Cannot be told from the text.
     Unknown,
+    /// A `PostgreSQL` `COMMIT` or `ROLLBACK` with something this reader does not
+    /// expect after it: a typing mistake, which leaves the transaction failed.
+    Mistyped,
 }
 
 /// The state after `sql` ran on a `kind` session that was in `before`, having
@@ -57,6 +61,13 @@ pub(crate) fn after(before: State, sql: &str, kind: Kind, ok: bool) -> State {
         .map(|&lexer| read(before, sql, kind, lexer, ok));
     let first = readings.next().unwrap_or(before);
     let mut out = first;
+    // A statement whose text cannot be trusted may have done anything.
+    if kind == Kind::Mysql && editor::mysql_reading_unsure(sql) {
+        out.unknown = true;
+        if out.tx == TxState::None {
+            out.tx = before.tx;
+        }
+    }
     for other in readings {
         if other != first {
             out.unknown = true;
@@ -75,9 +86,16 @@ fn read(before: State, sql: &str, kind: Kind, lexer: Lexer, ok: bool) -> State {
         .into_iter()
         .filter_map(|(from, to)| chars.get(from..to))
         .map(|piece| piece.iter().collect::<String>())
-        .map(|piece| editor::code_words(&piece, lexer))
-        .filter(|words| !words.is_empty())
-        .map(|words| effect(&words, kind))
+        .map(|piece| (editor::code_words(&piece, lexer), piece))
+        .filter(|(words, _)| !words.is_empty())
+        .map(|(words, piece)| match effect(&words, kind) {
+            Effect::Closes | Effect::Opens
+                if kind == Kind::Postgres && !well_formed_end(&piece, lexer) =>
+            {
+                Effect::Mistyped
+            }
+            other => other,
+        })
         .collect();
     if ok {
         return effects.into_iter().fold(before, succeeded);
@@ -122,7 +140,7 @@ fn succeeded(mut state: State, effect: Effect) -> State {
                 state = State::default();
             }
         }
-        Effect::Unknown => state.unknown = true,
+        Effect::Unknown | Effect::Mistyped => state.unknown = true,
     }
     state
 }
@@ -141,12 +159,35 @@ fn failed(mut state: State, effect: Effect, kind: Kind) -> State {
         (Kind::Postgres, _) => {
             if open {
                 state.tx = TxState::Aborted;
+                state.unknown |= effect == Effect::Mistyped;
             }
         }
         (_, Effect::Unknown) => state.unknown = true,
         _ => state.unknown |= open,
     }
     state
+}
+
+/// Whether `piece`, a `PostgreSQL` statement that begins or ends a transaction,
+/// is one the server parses: `COMMIT`, `END`, `ABORT` or `ROLLBACK` with
+/// `[WORK | TRANSACTION] [AND [NO] CHAIN]`. Any other statement is not judged
+/// here.
+fn well_formed_end(piece: &str, lexer: Lexer) -> bool {
+    let first = editor::first_word(piece, lexer).unwrap_or_default();
+    if !["commit", "end", "abort", "rollback"].contains(&first.as_str()) {
+        return true;
+    }
+    let Some(words) = guard::bare_words(piece, lexer) else {
+        return false;
+    };
+    let mut rest: Vec<&str> = words.iter().skip(1).map(String::as_str).collect();
+    if matches!(rest.first(), Some(&("work" | "transaction"))) {
+        rest.remove(0);
+    }
+    matches!(
+        rest.as_slice(),
+        [] | ["and", "chain"] | ["and", "no", "chain"]
+    )
 }
 
 /// What `SQLite`'s refusal of a transaction command says about the session:
@@ -162,15 +203,10 @@ pub(crate) fn refusal(mut state: State, error: &str) -> State {
     state
 }
 
-/// Whether running `sql`, an `EXPLAIN`, executes the statement it explains.
+/// Whether running `sql` executes a statement it also explains
+/// ([`guard::explain_runs`]), so that it must be rolled back.
 pub(crate) fn explain_executes(sql: &str, kind: Kind) -> bool {
-    // SQLite's `EXPLAIN` never runs anything.
-    kind != Kind::Sqlite
-        && Lexer::all_for(kind).iter().any(|&lexer| {
-            let words = editor::code_words(sql, lexer);
-            words.first().is_some_and(|w| w == "explain")
-                && words.iter().any(|w| w == "analyze" || w == "analyse")
-        })
+    guard::explain_runs(sql, kind)
 }
 
 /// Whether `sql` is more than one statement under any way `kind` may read it.

@@ -7,7 +7,7 @@ use vix_input::{KeyCode, KeyEvent, KeyModifiers};
 use super::compare::review::Screen;
 use super::editor::Lexer;
 use super::execute::PendingRun;
-use super::{Browser, Outcome, TxState, View, connect, editor, guard};
+use super::{Browser, Outcome, TxState, View, connect, editor, guard, tx};
 
 /// Lines `PageUp` and `PageDown` scroll the statements by.
 const PAGE: usize = 10;
@@ -43,13 +43,24 @@ impl Browser {
     /// of [`editor::needs_confirmation`].
     pub(super) fn asks(&self, sql: &str) -> bool {
         self.writes(sql)
-            && editor::always_asks(
-                sql,
-                self.lexers(),
-                self.active_environment(),
-                // An uncertain transaction counts as none: the write asks.
-                self.tx != TxState::None && !self.tx_unknown(),
-            )
+            && (self.unreadable(sql)
+                || editor::always_asks(
+                    sql,
+                    self.lexers(),
+                    self.active_environment(),
+                    // An uncertain transaction counts as none: the write asks.
+                    self.tx != TxState::None && !self.tx_unknown(),
+                ))
+    }
+
+    /// Whether what the server runs of `sql` cannot be told from its text
+    /// ([`editor::mysql_reading_unsure`]), so a check for what it holds could
+    /// miss it.
+    fn unreadable(&self, sql: &str) -> bool {
+        self.conn
+            .as_ref()
+            .is_some_and(|c| c.kind == connect::Kind::Mysql)
+            && editor::mysql_reading_unsure(sql)
     }
 
     /// The readings of the active connection's engine (every engine's with
@@ -90,7 +101,11 @@ impl Browser {
         if written.iter().any(|s| !editor::is_write_statement(s)) {
             why.push(t!("ui.db_confirm_why_unrecognized").to_string());
         }
-        if matches!(self.pending_run, Some(PendingRun::Explain(..))) {
+        if matches!(self.pending_run, Some(PendingRun::Explain(..)))
+            || written
+                .iter()
+                .any(|s| tx::explain_executes(s, self.engine()))
+        {
             why.push(t!("ui.db_confirm_why_explain").to_string());
         }
         if self.active_environment().is_production() {

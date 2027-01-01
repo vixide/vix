@@ -61,6 +61,25 @@ fn quitting_offers_commit_rollback_or_stay() {
     assert!(app.db.is_none());
 }
 
+/// A context menu takes no text, and a pasted line break, replayed as
+/// `Enter`, would run its selected item.
+#[test]
+fn a_paste_does_not_run_a_context_menu_item_over_the_workbench() {
+    let mut app = in_a_transaction("rig-menu-paste");
+    app.db.as_mut().unwrap().query = crate::db::editor::Query::from_text("select 1");
+    app.db_key(key(KeyCode::F(5)));
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+    while app.db_query_running() {
+        app.poll_db_query();
+        assert!(std::time::Instant::now() < deadline, "query stalled");
+        std::thread::yield_now();
+    }
+    app.db_key(KeyEvent::new(KeyCode::F(10), KeyModifiers::SHIFT));
+    assert!(app.context_menu.is_some(), "the grid's menu");
+    app.on_paste("\n");
+    assert!(app.context_menu.is_some(), "nothing was chosen");
+}
+
 #[test]
 fn the_question_is_drawn_over_the_workbench() {
     let mut app = in_a_transaction("rig-drawn");

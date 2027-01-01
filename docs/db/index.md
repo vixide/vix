@@ -29,6 +29,9 @@ saved connections.
   string (`host=db port=5432 dbname=shop user=me sslmode=require`, values
   may be single-quoted). A password in the string is held in memory for the
   next connect and never saved.
+- A paste goes into the field, filter or SQL editor you are in, and nowhere
+  else: it never answers a question or a confirmation, submits a prompt or
+  acts on a list or the grid. A one-line field drops a paste of several lines.
 - The **Environment** row cycles `local` (default) → `development` →
   `testing` → `staging` → `production`, shown as a badge in the list and the
   editor title. On **production** every write shows its SQL and asks, even
@@ -59,7 +62,10 @@ These keys work in any pane:
   settings. Anything else, including what Vix does not recognize (`CALL`,
   `VACUUM`, `SELECT set_config(…)`), counts as a write. The server is set
   read-only too, on all three engines; a function that writes is for the
-  server setting and your database role to stop.
+  server setting and your database role to stop. On MySQL and MariaDB any
+  executable comment (`/*! … */`) counts as a write, since the server decides
+  by its version what runs. On PostgreSQL **F8** is refused while a transaction
+  is open, because a `ROLLBACK` would undo the server's setting.
 - **Ctrl+C** cancels a running statement. On PostgreSQL and MySQL it asks the
   server to stop it, so temporary tables, session settings and an open
   transaction survive (on PostgreSQL a cancelled statement inside a
@@ -126,7 +132,7 @@ Type SQL; multiple statements separated by `;` are fine.
   showing the SQL in full (the arrows and **PageUp**/**PageDown** scroll it).
   **Cancel** has the focus: only **y** runs; **Enter**, **Esc** and **n**
   cancel. `EXPLAIN ANALYZE` of a write asks too, since it really executes; Vix then
-  rolls it back.
+  rolls it back, whether you pressed **F7** or typed it and ran it.
   Inside an open transaction a write runs without asking, except
   `DROP`/`TRUNCATE`, an `UPDATE` or `DELETE` without a `WHERE`, and any
   write on a **production** connection.

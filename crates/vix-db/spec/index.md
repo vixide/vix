@@ -189,8 +189,10 @@ TUI), fitted to Vix's persistent sqlx session (`db::session`):
   **Cancel has the focus**: only `y` runs; `Enter`, `Esc`, `n` and `q`
   cancel; the arrows, `PageUp`/`PageDown` and `Home` scroll statements that
   do not fit, and the view says how many lines are left. A paste is taken and
-  dropped, so pasted text cannot answer. The schema compare's run confirmation
-  answers to the same keys and lists its statements. Inside
+  dropped, so pasted text cannot answer (*Pasted text*). The schema compare's
+  run confirmation answers to the same keys and lists its statements. A
+  statement whose text the guard cannot trust (*Read-only guard*) always
+  asks, even inside a transaction. Inside
   an explicit transaction a write runs without asking, since `ROLLBACK` can
   undo it — except `DROP` (a dropped column too), `TRUNCATE`, an `UPDATE` or
   `DELETE` without a `WHERE` of its own, and anything on a `production`
@@ -366,7 +368,9 @@ The same surus round added three companion features the AI surface builds on:
   cancel restores the setting for the current mode (or disconnects when it
   cannot), and the connection form's **Access** row sets the saved default.
   The editor pane title shows a `read-only` / `read-write` badge. A server
-  setting does not change a transaction already open.
+  setting does not change a transaction already open, and on PostgreSQL a
+  `ROLLBACK` undoes a setting made inside one, so there `F8` is refused while
+  a transaction is open, failed or unknown (`msg.db_write_mode_tx`).
 - **Query log** (`Ctrl+L`, `db::store::Log`) — an in-memory, session-scoped log
   of every execution with its duration, row count, outcome, and origin
   (`user` vs `app` for background catalog queries), color-coded by latency;
@@ -384,7 +388,13 @@ a statement runs without write mode, and without asking, only when it is
 provably one of the first three, for the connection's engine, under every
 server setting that changes how that engine reads the text (*SQL lexing per
 engine*). Everything else, including anything it does not recognize, is a
-write. The workbench applies it to execute-at-cursor, Execute All, a `.sql`
+write. One exception narrows "every setting": a reading that ends inside an
+unclosed string, identifier or comment, in text with no `;` anywhere as code,
+is one the server rejects whole, so it runs nothing and does not count
+(`editor::rejected_outright`). That is what lets `LIKE '50\%' ESCAPE '\'`,
+`'C:\'` and MySQL's `'O\'Brien'` be reads. At least one reading must be whole.
+The server's `standard_conforming_strings` and `sql_mode` are not asked: a
+user's own function can change them unseen. The workbench applies it to execute-at-cursor, Execute All, a `.sql`
 file or editor buffer run, `EXPLAIN ANALYZE`, the row search and the AI
 reply check; MCP `db_query` applies it after its own stricter rules
 (`mcp_share::check_query_for`).
@@ -398,17 +408,37 @@ reply check; MCP `db_query` applies it after its own stricter rules
 The conditions:
 
 - One statement. Text that any reading splits in two, or leaves inside an
-  unclosed string or comment, is a write.
+  unclosed string or comment (unless it is rejected outright, above), is a
+  write.
+- On MySQL and MariaDB, text no single reading can be trusted for is a write
+  (`editor::mysql_reading_unsure`), and MCP refuses it: any executable comment
+  (`/*! */`, `/*M! */`) outside a string or comment, since the server runs or
+  skips each by its own version; an optimizer hint (`/*+ */`) holding a quote
+  or a comment mark; and a `$tag$` quote (a string from MySQL 9) or a `[…]`
+  (MariaDB's `sql_mode=MSSQL`) holding a quote, `;`, `\` or a comment mark.
+  Such a statement also always asks, leaves the transaction state unknown,
+  and is refused as an `EXPLAIN ANALYZE`.
 - A query holding `INTO` or a write word is a write (a data-modifying
   `WITH`, `SELECT … INTO`, `INTO OUTFILE`, `FOR UPDATE`); `replace(…)`,
   `truncate(…)` and `insert(…)` are functions.
-- A call of a function known to act is a write, quoted or not:
-  `set_config` (it can switch the server setting off), `nextval`, `setval`,
-  `pg_terminate_backend`, `pg_cancel_backend`, `pg_reload_conf`,
-  `pg_rotate_logfile`, the `dblink` and `lo_` writers and `load_extension`;
-  so is a `U&"…"` identifier. **The list is not complete** and a user's own
+- A call of a function known to act is a write, quoted or schema-qualified or
+  not: `set_config` (it can switch the server setting off), `nextval`,
+  `setval`; functions that run SQL from a string (`query_to_xml…`,
+  `cursor_to_xml…`, `ts_stat`, `ts_rewrite`, `crosstab…`, `connectby`,
+  `xpath_table`, every `dblink…`); server, replication, backup, WAL,
+  statistics, advisory-lock and large-object actions (`pg_promote`,
+  `pg_terminate_backend`, `pg_replication_…`, `pg_logical_…`,
+  `pg_backup_…`, `pg_advisory_…`, …); and `load_extension`, MySQL's locks,
+  group replication, keyring and audit functions. `guard::ACTING_FUNCTIONS`
+  and `ACTING_PREFIXES` are the lists. So is a `U&"…"` identifier.
+  **The list is not complete** and a user's own
   function can do anything: the server's read-only setting and the database
   role are the boundary for those.
+- `SET NAMES`, `SET CHARACTER SET` and `client_encoding` are settings only for
+  `utf8`, `utf8mb3`, `utf8mb4`, `utf-8` or `unicode` (with an optional
+  `COLLATE`) and nothing after: under `gbk`, `sjis` or `big5` the server can
+  read a quote or backslash away, and on MySQL a `, variable = value` could
+  follow.
 - A plain `EXPLAIN` only plans. With `ANALYZE` (or a quoted option, which
   can spell it) the statement runs, so it must be a query itself. A `PRAGMA`
   or `SET` after `EXPLAIN` is judged as itself, since SQLite applies a pragma
@@ -974,14 +1004,14 @@ are per engine:
 
 | Rule | PostgreSQL | MySQL / MariaDB | SQLite |
 | --- | --- | --- | --- |
-| `--` line comment | always | only before whitespace, a control char or the end (`1--1` is `1 - -1`) | always |
+| `--` line comment | always; ends at a newline or a carriage return | only before ASCII whitespace, a control char or the end (`1--1` is `1 - -1`) | always |
 | `#` | operator (`#`, `#>`, `#>>`) | line comment | `#name` parameter |
 | `/* */` | nests | does not nest | does not nest |
-| `/*! */`, `/*M! */` | comment | body is live SQL (or a comment when version-gated) | comment |
-| `'…'` | `''` doubling; `\` escapes only in `E'…'` (or with `standard_conforming_strings` off) | `''` and `\` (unless `NO_BACKSLASH_ESCAPES`) | `''` |
+| `/*! */`, `/*M! */` | comment | body is live SQL or a comment by version: the guard trusts neither | comment |
+| `'…'` | `''` doubling; `\` escapes only in `E'…'` (or with `standard_conforming_strings` off), never in `B'…'` or `X'…'`; a quote on a later line continues an `E`, `B` or `X` string | `''` and `\` (unless `NO_BACKSLASH_ESCAPES`) | `''` |
 | `"…"` | identifier, `""` | string with `\` escapes (identifier under `ANSI_QUOTES`) | identifier, `""` |
 | `` `…` ``, `[…]` | — | backtick identifier | both identifiers |
-| `$$…$$`, `$tag$…$tag$` | dollar quote (not after an identifier char: `a$$` is one identifier; after `$1` it opens) | — | `$name` parameter, with a Tcl `(…)` suffix up to whitespace or `)` |
+| `$$…$$`, `$tag$…$tag$` | dollar quote; the tag may hold any non-ASCII char (not after an identifier char: `a$$` is one identifier; after `$1` it opens) | a string from MySQL 9: the guard trusts neither reading when it holds a quote, `;`, `\` or a comment mark | `$name` parameter, with a Tcl `(…)` suffix up to whitespace or `)` |
 
 Every engine allows `$` and non-ASCII letters inside unquoted identifiers.
 Words inside a dollar-quoted body still count as keywords (it is usually a
@@ -1006,7 +1036,8 @@ Who uses which reading:
   engine (PostgreSQL: `standard_conforming_strings` on and off; MySQL:
   backslash escapes on and off in each quote, executable comments live and
   skipped). An unclosed string, identifier, comment or dollar quote is
-  refused.
+  refused, unless that reading is rejected outright (*Read-only guard*) and
+  another is whole.
 
 ## Schema compare (T785)
 
@@ -1279,7 +1310,12 @@ statement that ran, past its comments, under every way the engine may lex it:
   have ended it. SQLite's own refusals ("no transaction is active", "within a
   transaction") settle it. While unknown a write asks, staged changes are not
   applied, and `COMMIT` and `ROLLBACK` are always accepted.
-- PostgreSQL fails the whole transaction with a failed statement (`TX!`).
+- PostgreSQL fails the whole transaction with a failed statement (`TX!`). A
+  failed `COMMIT` or `ROLLBACK` closes it only when the statement is well
+  formed (`[WORK | TRANSACTION] [AND [NO] CHAIN]`); a mistyped one
+  (`COMMIT WRK`) leaves it failed and unknown.
+- A MySQL statement the guard cannot read (*Read-only guard*) leaves the state
+  unknown.
 
 ## `EXPLAIN ANALYZE` is rolled back (T1173)
 
@@ -1287,11 +1323,28 @@ statement that ran, past its comments, under every way the engine may lex it:
 runs it between `BEGIN` and `ROLLBACK`, or inside the user's transaction
 between `SAVEPOINT vix_explain` and `ROLLBACK TO` / `RELEASE`, whether it
 succeeds, fails or is cancelled (a dropped connection rolls back by itself).
-It is refused when the transaction has failed or is unknown, and when the text
-may be more than one statement. For a write the status line adds what a
-rollback cannot undo (`msg.db_explain_rolled_back`): sequence values, MySQL's
-non-transactional tables, and effects outside the database. SQLite's
-`EXPLAIN QUERY PLAN` executes nothing.
+This goes by what the statement does, not by the key: `F6`/`F7`, a typed one
+run by `F5`, Execute All or a `.sql` file. The spellings
+(`guard::explain_runs`) are `EXPLAIN ANALYZE`/`ANALYSE`, a quoted PostgreSQL
+option, MySQL's `DESCRIBE`/`DESC ANALYZE` and MariaDB's `ANALYZE <statement>`.
+It is refused when the transaction has failed or is unknown, when the text may
+be more than one statement, and on MySQL when the guard cannot read it. For a
+write the status line adds what a rollback cannot undo
+(`msg.db_explain_rolled_back`): sequence values, MySQL's non-transactional
+tables, and effects outside the database. SQLite's `EXPLAIN QUERY PLAN`
+executes nothing.
+
+## Pasted text
+
+`Browser::paste` never lets a paste be replayed as keys. It goes into the
+input that has the focus (the SQL editor, as text; a prompt; a filter) or is
+dropped: questions, confirmations, lists, viewers, the grid and the tree read
+letters as commands. A one-line input cuts trailing line breaks and drops a
+paste holding other line breaks or tabs (`msg.db_paste_dropped`). It returns
+`false`, so the host types it, only for one-line text on a text field of the
+connection form. The terminal app also drops a paste while a context menu is
+open. Without bracketed paste the terminal sends keys, which Vix cannot tell
+from typing.
 
 ## datarig-inspired: planned hardening and additions (Run RIG)
 

@@ -363,6 +363,9 @@ impl Browser {
 /// `ANALYZE`. The prefix reaches the first statement only, so any other would
 /// run; and `EXPLAIN` before `ANALYZE …` is `EXPLAIN ANALYZE`, which runs too.
 pub(crate) fn explain_only_plans(sql: &str, kind: connect::Kind) -> bool {
+    if kind == connect::Kind::Mysql && editor::mysql_reading_unsure(sql) {
+        return false;
+    }
     let chars: Vec<char> = sql.chars().collect();
     editor::Lexer::all_for(kind).iter().all(|lexer| {
         let statements = editor::statement_spans_with(sql, *lexer)

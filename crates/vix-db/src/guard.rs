@@ -8,7 +8,10 @@
 //! text ([`Lexer::all_for`]). It is a lexical reader, not an SQL parser: it
 //! cannot know what a server function does, so the server's own read-only
 //! session ([`crate::connect::read_only_sql`]) and the database role stay the
-//! boundary for that. Owning spec: `crates/vix-db/spec/index.md`.
+//! boundary for that. A reading the server would reject outright does not count
+//! ([`editor::rejected_outright`]), and `MySQL` text that no one reading can be
+//! trusted for is a write ([`editor::mysql_reading_unsure`]).
+//! Owning spec: `crates/vix-db/spec/index.md`.
 //!
 //! The module also finds an `UPDATE` or `DELETE` without a `WHERE`
 //! ([`changes_every_row`]), which always asks (T1170).
@@ -41,16 +44,84 @@ const ACTING_FUNCTIONS: &[&str] = &[
     "pg_cancel_backend",
     "pg_reload_conf",
     "pg_rotate_logfile",
-    "dblink",
-    "dblink_exec",
-    "dblink_open",
-    "dblink_send_query",
     "lo_create",
     "lo_import",
     "lo_export",
     "lo_unlink",
+    "lo_from_bytea",
+    "lo_put",
+    "lo_open",
+    "lo_truncate",
+    "lo_truncate64",
+    "lowrite",
     "load_extension",
+    // These run SQL handed to them in a string.
+    "ts_stat",
+    "ts_rewrite",
+    "connectby",
+    "xpath_table",
+    // These act on the server.
+    "pg_promote",
+    "pg_drop_replication_slot",
+    "pg_create_physical_replication_slot",
+    "pg_create_logical_replication_slot",
+    "pg_copy_physical_replication_slot",
+    "pg_copy_logical_replication_slot",
+    "pg_sync_replication_slots",
+    "pg_start_backup",
+    "pg_stop_backup",
+    "pg_switch_wal",
+    "pg_switch_xlog",
+    "pg_create_restore_point",
+    "pg_rotate_logfile_old",
+    "pg_log_backend_memory_contexts",
+    "pg_log_standby_snapshot",
+    "pg_import_system_collations",
+    "pg_notify",
+    "pg_stat_statements_reset",
+    "pg_stat_force_next_flush",
+    "pg_extension_config_dump",
+    "pg_truncate_visibility_map",
+    "brin_summarize_new_values",
+    "brin_summarize_range",
+    "brin_desummarize_range",
+    "gin_clean_pending_list",
+    "get_lock",
+    "release_lock",
+    "release_all_locks",
+    "sys_exec",
+    "sys_eval",
+    "writefile",
+    "fts3_tokenizer",
 ];
+
+/// Families of [`ACTING_FUNCTIONS`]: every function whose name starts so.
+const ACTING_PREFIXES: &[&str] = &[
+    "query_to_xml",
+    "cursor_to_xml",
+    "crosstab",
+    "dblink",
+    "pg_advisory_",
+    "pg_try_advisory_",
+    "pg_replication_",
+    "pg_logical_",
+    "pg_backup_",
+    "pg_wal_replay_",
+    "pg_xlog_replay_",
+    "pg_stat_reset",
+    "pg_file_",
+    "binary_upgrade_",
+    "group_replication_",
+    "asynchronous_connection_failover_",
+    "keyring_key_",
+    "audit_log_",
+    "version_tokens_",
+];
+
+/// Character sets in which no byte of a longer character is a quote or a
+/// backslash. Under any other (`gbk`, `sjis`, `big5`, …) the server could read
+/// the `UTF-8` text sent to it otherwise than it was judged.
+const SAFE_CHARSETS: &[&str] = &["utf8", "utf8mb3", "utf8mb4", "utf-8", "unicode"];
 
 /// Write words that are also function names (`replace(a, 'x', 'y')`, and
 /// `MySQL`'s `insert()` and `truncate()`): harmless when a `(` follows.
@@ -245,11 +316,31 @@ fn tokens(sql: &str, lexer: Lexer, dollar_as_code: bool) -> Vec<Token> {
     out
 }
 
+/// The words of one statement, when it holds nothing else but comments, white
+/// space and `;`.
+pub(crate) fn bare_words(sql: &str, lexer: Lexer) -> Option<Vec<String>> {
+    tokens(sql, lexer, false)
+        .into_iter()
+        .filter(|t| *t != Token::Sym(';'))
+        .map(|t| match t {
+            Token::Word(w) => Some(w),
+            Token::Quoted(_) | Token::Sym(_) => None,
+        })
+        .collect()
+}
+
 /// What `sql` may do on a connection of `kind`: [`Access::Write`] unless every
-/// reading of the text agrees that it does less.
+/// reading of the text that a server would not reject outright
+/// ([`editor::rejected_outright`]) agrees that it does less.
 pub(crate) fn access(sql: &str, kind: Kind) -> Access {
+    if kind == Kind::Mysql && editor::mysql_reading_unsure(sql) {
+        return Access::Write;
+    }
     let mut first = None;
     for lexer in Lexer::all_for(kind) {
+        if editor::rejected_outright(sql, *lexer) {
+            continue;
+        }
         let read = access_with(sql, kind, *lexer);
         if read == Access::Write {
             return Access::Write;
@@ -292,8 +383,70 @@ fn calls_acting_function(statement: &[Token]) -> bool {
     unreadable
         || statement.windows(2).any(|w| {
             matches!(w, [name, Token::Sym('(')]
-                if name.name().is_some_and(|n| ACTING_FUNCTIONS.contains(&n.as_str())))
+            if name.name().is_some_and(|n| {
+                ACTING_FUNCTIONS.contains(&n.as_str())
+                    || ACTING_PREFIXES.iter().any(|prefix| n.starts_with(prefix))
+            }))
         })
+}
+
+/// What may follow `EXPLAIN` to be explained, and so ends its options.
+const EXPLAINED_VERBS: &[&str] = &[
+    "select", "with", "values", "table", "insert", "update", "delete", "merge", "replace",
+    "create", "execute", "declare", "pragma", "set",
+];
+
+/// Whether running `sql` executes a statement it also explains, by what any
+/// reading of it does: `EXPLAIN ANALYZE` (`ANALYSE`, or a quoted `PostgreSQL`
+/// option, which may spell it), `MySQL`'s `DESCRIBE`/`DESC ANALYZE` and
+/// `MariaDB`'s `ANALYZE <statement>`. `SQLite`'s `EXPLAIN` runs nothing.
+pub(crate) fn explain_runs(sql: &str, kind: Kind) -> bool {
+    if kind == Kind::Sqlite {
+        return false;
+    }
+    // Where no reading can be trusted, the word anywhere is enough.
+    if kind == Kind::Mysql
+        && editor::mysql_reading_unsure(sql)
+        && sql
+            .split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+            .any(|w| w.eq_ignore_ascii_case("analyze") || w.eq_ignore_ascii_case("analyse"))
+    {
+        return true;
+    }
+    Lexer::all_for(kind).iter().any(|&lexer| {
+        tokens(sql, lexer, false)
+            .split(|t| *t == Token::Sym(';'))
+            .any(|statement| statement_explain_runs(statement, kind))
+    })
+}
+
+/// [`explain_runs`] for the tokens of one statement of a server engine.
+fn statement_explain_runs(statement: &[Token], kind: Kind) -> bool {
+    let mut rest = statement.iter().skip_while(|t| **t == Token::Sym('('));
+    let Some(first) = rest.next().and_then(Token::word) else {
+        return false;
+    };
+    let rest: Vec<&Token> = rest.collect();
+    let analyzes = rest.iter().any(|t| t.is_one_of(&["analyze", "analyse"]));
+    match first {
+        "explain" => {
+            analyzes
+                || (kind == Kind::Postgres
+                    && rest
+                        .iter()
+                        .take_while(|t| !t.is_one_of(EXPLAINED_VERBS))
+                        .any(|t| matches!(t, Token::Quoted(_))))
+        }
+        "describe" | "desc" => kind == Kind::Mysql && analyzes,
+        // `ANALYZE [LOCAL] TABLE` gathers statistics and explains nothing.
+        "analyze" => {
+            kind == Kind::Mysql
+                && !rest
+                    .first()
+                    .is_some_and(|t| t.is_one_of(&["table", "local", "no_write_to_binlog"]))
+        }
+        _ => false,
+    }
 }
 
 /// [`access`] for the tokens of one statement.
@@ -356,11 +509,7 @@ fn query_access(statement: &[Token]) -> Access {
 /// so it must be a read itself. A `PRAGMA` or `SET` takes effect even when
 /// only explained, so it is judged as itself.
 fn explain_access(rest: &[Token], kind: Kind) -> Access {
-    const VERBS: &[&str] = &[
-        "select", "with", "values", "table", "insert", "update", "delete", "merge", "replace",
-        "create", "execute", "declare", "pragma", "set",
-    ];
-    let at = rest.iter().position(|t| t.is_one_of(VERBS));
+    let at = rest.iter().position(|t| t.is_one_of(EXPLAINED_VERBS));
     let (options, statement) = rest.split_at(at.unwrap_or(rest.len()));
     if statement
         .first()
@@ -449,9 +598,14 @@ fn postgres_set(rest: &[Token]) -> bool {
         }
         [a, modes @ ..] if a.is("transaction") => modes_only(modes) == Access::Transaction,
         [a, b, value @ ..] if a.is("time") && b.is("zone") => plain_value(value),
-        [a, value @ ..] if a.is("names") => plain_value(value),
+        [a, value @ ..] if a.is("names") => safe_charset(value),
         [name, op, value @ ..] if name.is_one_of(POSTGRES_SETTINGS) => {
-            (*op == Token::Sym('=') || op.is("to")) && plain_value(value)
+            (*op == Token::Sym('=') || op.is("to"))
+                && if name.is("client_encoding") {
+                    safe_charset(value)
+                } else {
+                    plain_value(value)
+                }
         }
         _ => false,
     }
@@ -466,10 +620,26 @@ fn mysql_set_statement(rest: &[Token]) -> bool {
     };
     match rest {
         [a, modes @ ..] if a.is("transaction") => modes_only(modes) == Access::Transaction,
-        [a, value @ ..] if a.is("names") => plain_value(value),
-        [a, b, value @ ..] if a.is("character") && b.is("set") => plain_value(value),
+        [a, value @ ..] if a.is("names") => safe_charset(value),
+        [a, b, value @ ..] if a.is("character") && b.is("set") => safe_charset(value),
         _ => false,
     }
+}
+
+/// Whether `value` names one of [`SAFE_CHARSETS`], with an optional `COLLATE`,
+/// and nothing after: a `, variable = value` could follow otherwise.
+fn safe_charset(value: &[Token]) -> bool {
+    let name = match value {
+        [name] => name,
+        [name, collate, Token::Word(_) | Token::Quoted(_)] if collate.is("collate") => name,
+        _ => return false,
+    };
+    let name = match name {
+        Token::Word(w) => w.clone(),
+        Token::Quoted(q) => q.trim_matches(['\'', '"']).to_ascii_lowercase(),
+        Token::Sym(_) => return false,
+    };
+    SAFE_CHARSETS.contains(&name.as_str())
 }
 
 /// Whether one `MySQL` assignment sets a user variable or a safe session
@@ -540,6 +710,8 @@ fn lacks_where(rest: &[Token], needs: &str) -> bool {
                 None => break,
             },
             Token::Sym(';') if depth == 0 => break,
+            // SQLite reads nothing after a NUL, a `WHERE` included.
+            Token::Sym('\0') => break,
             Token::Word(w) if depth == 0 => {
                 if w == "where" && found {
                     return false;
@@ -555,6 +727,7 @@ fn lacks_where(rest: &[Token], needs: &str) -> bool {
 #[cfg(test)]
 mod behavior_tests {
     use super::{Access, access, changes_every_row};
+    use crate::TxState;
     use crate::connect::{Environment, Kind, read_only_sql};
     use crate::editor::Lexer;
     use crate::test_support::{file_workbench, press};
@@ -703,6 +876,106 @@ mod behavior_tests {
         ("select 'unclosed", [W, W, W]),
         ("grant select on t to u", [W, W, W]),
         ("frobnicate", [W, W, W]),
+        // MySQL executable comments: which of them run depends on the server's
+        // version, comment by comment, so no reading of one is trusted.
+        (
+            "SELECT 1 /*!999999 , ' */ /*! ; COMMIT; SET SESSION TRANSACTION READ WRITE; DROP TABLE t -- ' */",
+            [R, W, R],
+        ),
+        ("select /*! 1 */", [R, W, R]),
+        ("select 1 /*!50100 , 2 */", [R, W, R]),
+        ("select 1 /*M! , 2 */", [R, W, R]),
+        ("select '/*! x */'", [R, R, R]),
+        ("select 1 -- /*! x */", [R, R, R]),
+        // Optimizer hints; a quoted string in one can hold its `*/`.
+        ("select /*+ MAX_EXECUTION_TIME(1000) */ 1", [R, R, R]),
+        ("select /*+ x('*/') */ 1; drop table t -- '", [R, W, R]),
+        ("select /*+ # */ 1", [R, W, R]),
+        ("select /*+ /* */ 1", [W, W, R]),
+        // Dollar quotes: MySQL 9 has them, and a PostgreSQL tag may hold any
+        // non-ASCII character.
+        ("select $x$ ' $x$; drop table t; -- '", [W, W, R]),
+        ("select $×$ ' $×$; drop table t; -- '", [W, W, R]),
+        ("select $1a$ ' $1a$; drop table t; -- '", [R, W, R]),
+        // MariaDB's `sql_mode=MSSQL` quotes an identifier with brackets.
+        ("select 1 as [']; drop table t; -- '", [R, W, W]),
+        // MySQL's `--` needs ASCII white space.
+        (
+            "select 1 --\u{a0}from (select 1 as \u{a0}) x; drop table t",
+            [R, W, R],
+        ),
+        // A PostgreSQL line comment ends at a carriage return too.
+        ("select 1 -- x\r; drop table t", [W, R, R]),
+        ("select 1 -- x\r into copy", [W, R, R]),
+        // Only a character set that cannot swallow a quote or a backslash.
+        ("set names gbk", [W, W, W]),
+        ("set character set sjis", [W, W, W]),
+        ("set client_encoding = 'SJIS'", [W, W, W]),
+        ("set client_encoding to 'UTF8'", [S, W, W]),
+        ("set names 'utf8'", [S, S, W]),
+        // A syntax error on PostgreSQL, so its answer there does not matter.
+        ("set names utf8mb4 collate utf8mb4_bin", [S, S, W]),
+        ("select $$hello world$$", [R, R, R]),
+        ("set names utf8mb4, global read_only = 0", [W, W, W]),
+        ("set names utf8mb4, transaction_read_only = 0", [W, W, W]),
+        (
+            "set character set utf8mb4, @@global.read_only = 0",
+            [W, W, W],
+        ),
+        // Functions that run SQL from a string, or act on the server.
+        (
+            "select query_to_xml('select 1', true, false, '')",
+            [W, W, W],
+        ),
+        (
+            "select pg_catalog.\"query_to_xml_and_xmlschema\"('x', true, false, '')",
+            [W, W, W],
+        ),
+        ("select query_to_xmlschema('x', true, false, '')", [W, W, W]),
+        ("select cursor_to_xml('c', 1, true, false, '')", [W, W, W]),
+        ("select ts_stat('select 1')", [W, W, W]),
+        ("select ts_rewrite('a'::tsquery, 'select 1')", [W, W, W]),
+        ("select * from crosstab('select 1') x (a int)", [W, W, W]),
+        (
+            "select * from connectby('t', 'a', 'b', '1', 0) x (a int)",
+            [W, W, W],
+        ),
+        ("select pg_promote()", [W, W, W]),
+        ("select pg_drop_replication_slot('s')", [W, W, W]),
+        ("select pg_create_physical_replication_slot('s')", [W, W, W]),
+        ("select pg_replication_slot_advance('s', '0/0')", [W, W, W]),
+        ("select pg_replication_origin_drop('o')", [W, W, W]),
+        (
+            "select * from pg_logical_slot_get_changes('s', null, null)",
+            [W, W, W],
+        ),
+        ("select pg_logical_emit_message(false, 'a', 'b')", [W, W, W]),
+        ("select pg_backup_start('l')", [W, W, W]),
+        ("select pg_start_backup('l')", [W, W, W]),
+        ("select pg_switch_wal()", [W, W, W]),
+        ("select pg_wal_replay_pause()", [W, W, W]),
+        ("select pg_create_restore_point('p')", [W, W, W]),
+        ("select pg_stat_reset_shared('bgwriter')", [W, W, W]),
+        ("select pg_notify('c', 'p')", [W, W, W]),
+        ("select pg_advisory_lock(1)", [W, W, W]),
+        ("select dblink_connect('x')", [W, W, W]),
+        ("select lo_put(1, 0, 'x')", [W, W, W]),
+        ("select get_lock('a', 1)", [W, W, W]),
+        ("select group_replication_set_as_primary('u')", [W, W, W]),
+        ("select pg_wal_lsn_diff('0/0', '0/0')", [R, R, R]),
+        ("select pg_current_wal_lsn()", [R, R, R]),
+        ("select lo_get(1)", [R, R, R]),
+        // A reading that ends inside a string, in text with no `;` anywhere
+        // code, is one the server rejects whole: it runs nothing.
+        (
+            "select * from t where v like '50\\%' escape '\\'",
+            [R, R, R],
+        ),
+        ("select * from t where v = 'C:\\'", [R, R, R]),
+        ("select * from t where v = 'O\\'Brien'", [R, R, W]),
+        ("delete from t where v = 'C:\\'", [W, W, W]),
+        ("select 'C:\\'; drop table t", [W, W, W]),
+        ("drop table t; select 'C:\\'", [W, W, W]),
     ];
 
     #[test]
@@ -719,6 +992,233 @@ mod behavior_tests {
         assert!(wrong.is_empty(), "{wrong:#?}");
     }
 
+    /// Text a server of the engine runs that a reading could have skipped:
+    /// none of these may be judged a read.
+    #[test]
+    fn what_the_server_runs_is_not_skipped() {
+        for sql in [
+            // `E'…'` continued on the next line keeps its escapes.
+            "select '\\', e'a'\n'\\'' ; drop table t; --'",
+            "select '\\', E'a' -- c\r '\\'' ; drop table t; --'",
+            // Bit strings never take backslash escapes.
+            "select b'\\', '\\'' ; drop table t; --'",
+            "select x'\\', '\\'' ; drop table t; --'",
+        ] {
+            assert_eq!(access(sql, Kind::Postgres), W, "{sql}");
+        }
+    }
+
+    #[test]
+    fn an_executable_comment_always_asks_and_leaves_the_transaction_unknown() {
+        let sql = "insert into t values (1) /*!999999 ' */ /*! ; COMMIT */";
+        let open = crate::tx::State {
+            tx: TxState::Open,
+            ..crate::tx::State::default()
+        };
+        let after = crate::tx::after(open, sql, Kind::Mysql, true);
+        assert!(after.unknown && after.tx == TxState::Open, "{after:?}");
+        let (mut b, dir) = file_workbench("guard-exec-ask", true, DDL);
+        b.conn.as_mut().expect("connected").kind = Kind::Mysql;
+        b.tx = TxState::Open;
+        assert!(b.asks("SELECT 1 /*! , 2 */"));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn mcp_refuses_every_executable_comment() {
+        for sql in ["SELECT /*! 1 */", "SELECT 1 /*!999999 ' */ /*! , 2 */"] {
+            assert!(
+                mcp_share::check_query_for(sql, Kind::Mysql).is_err(),
+                "{sql}"
+            );
+            assert!(mcp_share::check_query(sql).is_err(), "{sql}");
+        }
+    }
+
+    #[test]
+    fn mcp_takes_an_ordinary_read_with_a_backslash() {
+        for (sql, kind) in [
+            (
+                r"SELECT * FROM t WHERE v LIKE '50\%' ESCAPE '\'",
+                Kind::Postgres,
+            ),
+            (r"SELECT * FROM t WHERE v = 'C:\'", Kind::Postgres),
+            (r"SELECT * FROM t WHERE v = 'O\'Brien'", Kind::Mysql),
+        ] {
+            assert_eq!(
+                mcp_share::check_query_for(sql, kind).as_deref(),
+                Ok(sql),
+                "{kind:?}"
+            );
+        }
+        assert!(mcp_share::check_query_for("SELECT 'unclosed", Kind::Mysql).is_err());
+    }
+
+    /// Every spelling that runs the statement it explains.
+    #[test]
+    fn every_explain_that_executes_is_seen() {
+        for (sql, kind) in [
+            ("explain analyze delete from t", Kind::Postgres),
+            ("EXPLAIN ANALYSE delete from t", Kind::Postgres),
+            ("explain (analyze, verbose) delete from t", Kind::Postgres),
+            ("explain (\"analyze\") delete from t", Kind::Postgres),
+            (
+                "/* c */ -- d\n explain analyze delete from t",
+                Kind::Postgres,
+            ),
+            ("select 1; explain analyze delete from t", Kind::Postgres),
+            ("explain analyze delete from t", Kind::Mysql),
+            ("describe analyze delete from t", Kind::Mysql),
+            ("desc analyze delete from t", Kind::Mysql),
+            ("desc format=tree analyze delete from t", Kind::Mysql),
+            ("analyze delete from t", Kind::Mysql),
+            ("analyze format=json delete from t", Kind::Mysql),
+            ("/*! explain analyze */ delete from t", Kind::Mysql),
+            (
+                "/*!999999 ' */ /*! EXPLAIN ANALYZE */ delete from t",
+                Kind::Mysql,
+            ),
+            (
+                "explain /*!999999 ' */ /*! ANALYZE */ delete from t",
+                Kind::Mysql,
+            ),
+        ] {
+            assert!(crate::tx::explain_executes(sql, kind), "{kind:?}: {sql}");
+        }
+        for (sql, kind) in [
+            ("explain delete from t", Kind::Postgres),
+            ("explain analyze delete from t", Kind::Sqlite),
+            ("analyze t", Kind::Postgres),
+            ("analyze table t", Kind::Mysql),
+            ("analyze local table t", Kind::Mysql),
+            ("analyze no_write_to_binlog table t", Kind::Mysql),
+            ("describe t", Kind::Mysql),
+            ("select 'explain analyze'", Kind::Mysql),
+        ] {
+            assert!(!crate::tx::explain_executes(sql, kind), "{kind:?}: {sql}");
+        }
+        assert!(!crate::ai_features::explain_only_plans(
+            "/*!999999 ' */ /*! ANALYZE */ delete from t",
+            Kind::Mysql
+        ));
+    }
+
+    /// A workbench that reads its SQL as `PostgreSQL` does, on `SQLite`: what
+    /// is sent is what matters here, and the log holds it.
+    fn as_postgres(name: &str) -> (Browser, std::path::PathBuf) {
+        let (mut b, dir) = file_workbench(name, true, DDL);
+        b.conn.as_mut().expect("connected").kind = Kind::Postgres;
+        (b, dir)
+    }
+
+    /// The statements sent since the log was cleared, oldest first.
+    fn sent(b: &Browser) -> Vec<String> {
+        let mut all: Vec<String> = b.log.entries.iter().map(|e| e.sql.clone()).collect();
+        all.reverse();
+        all
+    }
+
+    fn answer_yes(b: &mut Browser) {
+        assert_eq!(b.view, View::Confirm, "{:?}", b.message);
+        press(b, KeyCode::Char('y'));
+        while b.query_running() {
+            b.poll_query();
+        }
+    }
+
+    const EXPLAINED: &str = "EXPLAIN ANALYZE DELETE FROM t WHERE id = 1";
+
+    #[test]
+    fn a_typed_explain_analyze_is_rolled_back_by_execute() {
+        let (mut b, dir) = as_postgres("guard-typed");
+        b.log = crate::store::Log::default();
+        run(&mut b, EXPLAINED);
+        answer_yes(&mut b);
+        assert_eq!(sent(&b), ["BEGIN", EXPLAINED, "ROLLBACK"]);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_typed_explain_analyze_is_rolled_back_by_execute_all_and_a_file() {
+        let (mut b, dir) = as_postgres("guard-typed-all");
+        b.log = crate::store::Log::default();
+        b.run_script(&format!("{EXPLAINED};"));
+        answer_yes(&mut b);
+        assert_eq!(sent(&b), ["BEGIN", EXPLAINED, "ROLLBACK"]);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_typed_explain_analyze_keeps_the_users_transaction() {
+        let (mut b, dir) = as_postgres("guard-typed-tx");
+        for all in [false, true] {
+            b.tx = TxState::Open;
+            b.log = crate::store::Log::default();
+            if all {
+                b.run_script(EXPLAINED);
+                answer_yes(&mut b);
+            } else {
+                run(&mut b, EXPLAINED);
+                // A narrow write inside a transaction does not ask.
+                if b.view == View::Confirm {
+                    answer_yes(&mut b);
+                }
+            }
+            let sent = sent(&b);
+            assert_eq!(
+                sent.first().map(String::as_str),
+                Some("SAVEPOINT vix_explain")
+            );
+            assert!(
+                !sent.iter().any(|s| s == "ROLLBACK" || s == "BEGIN"),
+                "{sent:?}"
+            );
+            assert_eq!(b.tx, TxState::Open);
+        }
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn write_mode_does_not_change_inside_a_postgres_transaction() {
+        let (mut b, dir) = as_postgres("guard-f8");
+        for (tx, unknown) in [
+            (TxState::Open, false),
+            (TxState::Aborted, false),
+            (TxState::None, true),
+        ] {
+            b.tx = tx;
+            b.tx_doubt.unknown = unknown;
+            b.log = crate::store::Log::default();
+            b.toggle_write_mode();
+            assert!(b.write_enabled(), "{tx:?} {unknown}");
+            assert_eq!(b.message, Some(t!("msg.db_write_mode_tx").to_string()));
+            assert!(sent(&b).is_empty(), "nothing is sent");
+        }
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_mistyped_commit_leaves_a_postgres_transaction_unknown() {
+        let open = crate::tx::State {
+            tx: TxState::Open,
+            ..crate::tx::State::default()
+        };
+        for sql in ["COMMIT WRK", "ROLLBACK TRANSACTON", "END x"] {
+            let after = crate::tx::after(open, sql, Kind::Postgres, false);
+            assert!(
+                after.unknown && after.tx != TxState::None,
+                "{sql}: {after:?}"
+            );
+        }
+        for sql in ["COMMIT", "commit work", "COMMIT TRANSACTION AND NO CHAIN"] {
+            let after = crate::tx::after(open, sql, Kind::Postgres, false);
+            assert!(
+                !after.unknown && after.tx == TxState::None,
+                "{sql}: {after:?}"
+            );
+        }
+    }
+
     #[test]
     fn an_update_or_delete_without_where_changes_every_row() {
         for sql in [
@@ -730,6 +1230,8 @@ mod behavior_tests {
             "with d as (delete from t returning *) select * from d where x = 1",
             "delete t from t join u using (id)",
             "explain analyze delete from t",
+            // SQLite reads no further than a NUL.
+            "delete from t\0 where id = 1",
             "do $$ begin delete from t; delete from u where 1 = 1; end $$",
             "delete from t; select * from t where id = 1",
         ] {

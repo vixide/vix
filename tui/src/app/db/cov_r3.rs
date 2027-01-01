@@ -87,8 +87,9 @@ fn the_overlay_takes_keys_only_while_open_and_esc_closes_it() {
     app.db_key(key('x'));
     assert!(!app.db_paste("postgres://u@h/db"));
     app.db_action("db.connections");
-    // Outside the connection form a paste is not a connection string.
-    assert!(!app.db_paste("postgres://u@h/db"));
+    // Outside the connection form a paste is taken and dropped, never typed:
+    // the list reads letters as commands.
+    assert!(app.db_paste("postgres://u@h/db"));
     app.db_key(code(KeyCode::Esc));
     assert!(app.db.is_none(), "Esc closes the connections list");
 }

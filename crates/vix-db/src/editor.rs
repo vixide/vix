@@ -122,6 +122,27 @@ impl Query {
         }
     }
 
+    /// Insert `text`, which may hold line breaks (`\n`), at the cursor and
+    /// advance past it: a paste.
+    pub(crate) fn insert_text(&mut self, text: &str) {
+        let col = self.byte_col();
+        let Some(line) = self.lines.get_mut(self.row) else {
+            return;
+        };
+        let tail = line.split_off(col);
+        let mut parts = text.split('\n');
+        line.push_str(parts.next().unwrap_or(""));
+        let rest: Vec<String> = parts.map(str::to_string).collect();
+        let last = ahead(self.row, rest.len());
+        let below = ahead(self.row, 1).min(self.lines.len());
+        self.lines.splice(below..below, rest);
+        self.row = last.min(self.last_row());
+        self.col = self.line_chars();
+        if let Some(line) = self.lines.get_mut(self.row) {
+            line.push_str(&tail);
+        }
+    }
+
     /// Replace the chars from `start` to the cursor on the current line with
     /// `text` (autocomplete acceptance), leaving the cursor after it.
     pub fn replace_prefix(&mut self, start: usize, text: &str) {
@@ -521,9 +542,13 @@ impl Lexer {
     /// `$name`, `@name`, `:name`, `#name` parameters, with `SQLite`'s Tcl
     /// `(…)` suffix that may hold quotes and semicolons.
     const SQLITE_PARAMETERS: u16 = 1 << 9;
+    /// A carriage return ends a line comment, as a newline does
+    /// (`PostgreSQL`).
+    const CR_ENDS_COMMENT: u16 = 1 << 10;
 
     /// `PostgreSQL` with `standard_conforming_strings` on (the default).
-    pub(crate) const POSTGRES: Lexer = Lexer(Lexer::NESTED_COMMENTS | Lexer::POSTGRES_QUOTES);
+    pub(crate) const POSTGRES: Lexer =
+        Lexer(Lexer::NESTED_COMMENTS | Lexer::POSTGRES_QUOTES | Lexer::CR_ENDS_COMMENT);
     /// `MySQL` with its default `sql_mode`.
     pub(crate) const MYSQL: Lexer = Lexer(
         Lexer::HASH_COMMENT
@@ -591,6 +616,98 @@ impl Lexer {
     fn has(self, rule: u16) -> bool {
         self.0 & rule != 0
     }
+}
+
+/// Whether the `MySQL` server may run `sql` otherwise than any one lexer here
+/// reads it, so no reading of it can be trusted (the guard fails closed):
+///
+/// - an executable comment (`/*! … */`, `/*M! … */`), which the server runs
+///   or skips by its own version, one comment at a time;
+/// - an optimizer hint holding a quote or a comment mark, whose end may be
+///   inside that string or comment;
+/// - a `$tag$` or `$$` quote (a string from `MySQL` 9, an identifier before),
+///   or a `[…]` (an identifier under `MariaDB`'s `sql_mode=MSSQL`), whose body
+///   holds a quote, `;`, `\` or a comment mark.
+///
+/// The first of these outside a string or comment is at the same place in every
+/// reading, as the readings only part ways after it.
+pub(crate) fn mysql_reading_unsure(sql: &str) -> bool {
+    let chars: Vec<char> = sql.chars().collect();
+    Lexer::all_for(crate::connect::Kind::Mysql)
+        .iter()
+        .any(|&lexer| {
+            let mut i = 0;
+            while i < chars.len() {
+                if executable_opener(&chars, i, lexer).is_some()
+                    || unsure_hint(&chars, i)
+                    || hides_in_quote(&chars, i)
+                {
+                    return true;
+                }
+                let (end, ..) = next_token(&chars, i, lexer);
+                i = end.max(ahead(i, 1));
+            }
+            false
+        })
+}
+
+/// Whether a `$tag$` or `[…]` quote opens at `i`, as some `MySQL` or `MariaDB`
+/// server reads it, whose body reads otherwise as plain SQL than as one token:
+/// it holds a quote, a `;`, a `\` or a comment mark.
+fn hides_in_quote(chars: &[char], i: usize) -> bool {
+    let rest = span(chars, ahead(i, 1), chars.len());
+    let (from, closer): (usize, Vec<char>) = match ch(chars, i) {
+        // A tag follows the rules of an identifier, so it may start a digit.
+        '$' => match rest.iter().position(|&c| c == '$') {
+            Some(len) if span(rest, 0, len).iter().all(|&c| is_ident_char(c)) => {
+                let end = ahead(ahead(i, len), 2);
+                (end, span(chars, i, end).to_vec())
+            }
+            _ => return false,
+        },
+        '[' => (ahead(i, 1), vec![']']),
+        _ => return false,
+    };
+    let body = span(chars, from, chars.len());
+    let end = body
+        .windows(closer.len())
+        .position(|w| w == closer.as_slice())
+        .unwrap_or(body.len());
+    span(body, 0, end)
+        .iter()
+        .any(|c| matches!(c, '\'' | '"' | '`' | ';' | '\\' | '#' | '-' | '/'))
+}
+
+/// Whether an optimizer hint (`/*+ … */`) starting at `i` holds, before its
+/// first `*/`, a quote or a comment mark: the server's hint reader could then
+/// end the hint elsewhere.
+fn unsure_hint(chars: &[char], i: usize) -> bool {
+    if span(chars, i, ahead(i, 3)) != ['/', '*', '+'].as_slice() {
+        return false;
+    }
+    let body = span(chars, ahead(i, 3), chars.len());
+    let end = body
+        .windows(2)
+        .position(|w| w == ['*', '/'])
+        .unwrap_or(body.len());
+    let body = span(body, 0, end);
+    body.iter().any(|c| matches!(c, '\'' | '"' | '`' | '#'))
+        || body.windows(2).any(|w| w == ['-', '-'] || w == ['/', '*'])
+}
+
+/// Whether a server reading `text` as `lexer` does rejects all of it, running
+/// nothing: it ends inside an unclosed string, identifier or comment and holds
+/// no `;` as code, so no statement is complete before the syntax error. Such a
+/// reading cannot make a statement do anything; where another reading of the
+/// text is whole, that one decides.
+pub(crate) fn rejected_outright(text: &str, lexer: Lexer) -> bool {
+    let chars: Vec<char> = text.chars().collect();
+    let (classes, unclosed) = lex(&chars, lexer);
+    unclosed
+        && !chars
+            .iter()
+            .zip(&classes)
+            .any(|(c, class)| *c == ';' && *class == Class::Code)
 }
 
 /// What a character of SQL text is, as [`lex`] reads it.
@@ -666,7 +783,7 @@ fn executable_opener(chars: &[char], i: usize, lexer: Lexer) -> Option<usize> {
     }
     let mut j = match (chars.get(ahead(i, 2)), chars.get(ahead(i, 3))) {
         (Some('!'), _) => ahead(i, 3),
-        (Some('M'), Some('!')) => ahead(i, 4),
+        (Some('M' | 'm'), Some('!')) => ahead(i, 4),
         _ => return None,
     };
     while chars.get(j).is_some_and(char::is_ascii_digit) {
@@ -682,13 +799,16 @@ fn next_token(chars: &[char], i: usize, lexer: Lexer) -> (usize, Class, bool) {
     let next = chars.get(ahead(i, 1)).copied();
     match c {
         '-' if next == Some('-') && dash_comment(chars, i, lexer) => {
-            (line_end(chars, i), Class::Comment, true)
+            (line_end(chars, i, lexer), Class::Comment, true)
         }
-        '#' if lexer.has(Lexer::HASH_COMMENT) => (line_end(chars, i), Class::Comment, true),
+        '#' if lexer.has(Lexer::HASH_COMMENT) => (line_end(chars, i, lexer), Class::Comment, true),
         '/' if next == Some('*') => block_comment_end(chars, i, lexer),
         '\'' => quoted_end(chars, ahead(i, 1), '\'', lexer.has(Lexer::SINGLE_BACKSLASH)),
-        'e' | 'E' if next == Some('\'') && lexer.has(Lexer::POSTGRES_QUOTES) => {
-            quoted_end(chars, ahead(i, 2), '\'', true)
+        // `E'…'` takes backslash escapes; bit strings never do.
+        'e' | 'E' | 'b' | 'B' | 'x' | 'X'
+            if next == Some('\'') && lexer.has(Lexer::POSTGRES_QUOTES) =>
+        {
+            prefixed_end(chars, i, matches!(c, 'e' | 'E'), lexer)
         }
         '"' => quoted_end(chars, ahead(i, 1), '"', lexer.has(Lexer::DOUBLE_BACKSLASH)),
         '`' if lexer.has(Lexer::BACKTICKS) => quoted_end(chars, ahead(i, 1), '`', false),
@@ -720,15 +840,47 @@ fn dash_comment(chars: &[char], i: usize, lexer: Lexer) -> bool {
     !lexer.has(Lexer::DASH_NEEDS_SPACE)
         || chars
             .get(ahead(i, 2))
-            .is_none_or(|c| c.is_whitespace() || c.is_control())
+            // ASCII only: a no-break space is part of an identifier.
+            .is_none_or(|c| c.is_ascii_whitespace() || c.is_ascii_control())
 }
 
-/// The index of the newline ending the line comment at `i` (or the end).
-fn line_end(chars: &[char], i: usize) -> usize {
+/// The index of the line break ending the line comment at `i` (or the end).
+fn line_end(chars: &[char], i: usize, lexer: Lexer) -> usize {
+    let cr = lexer.has(Lexer::CR_ENDS_COMMENT);
     span(chars, i, chars.len())
         .iter()
-        .position(|&c| c == '\n')
+        .position(|&c| c == '\n' || (cr && c == '\r'))
         .map_or(chars.len(), |n| ahead(i, n))
+}
+
+/// The end of the `PostgreSQL` `E'…'`, `B'…'` or `X'…'` string whose prefix is
+/// at `i`, with the parts that continue it: a quote after white space holding a
+/// line break goes on in the same string, with the same escapes.
+fn prefixed_end(chars: &[char], i: usize, backslash: bool, lexer: Lexer) -> (usize, Class, bool) {
+    let (mut end, class, mut closed) = quoted_end(chars, ahead(i, 2), '\'', backslash);
+    while closed && let Some(open) = continued_at(chars, end, lexer) {
+        (end, _, closed) = quoted_end(chars, ahead(open, 1), '\'', backslash);
+    }
+    (end, class, closed)
+}
+
+/// The quote that continues the string closed just before `from`, if any: only
+/// white space and `--` comments, with at least one line break, come between.
+fn continued_at(chars: &[char], from: usize, lexer: Lexer) -> Option<usize> {
+    let mut at = from;
+    let mut broken = false;
+    loop {
+        match chars.get(at)? {
+            '\n' | '\r' => {
+                broken = true;
+                at = ahead(at, 1);
+            }
+            ' ' | '\t' | '\u{b}' | '\u{c}' => at = ahead(at, 1),
+            '-' if chars.get(ahead(at, 1)) == Some(&'-') => at = line_end(chars, at, lexer),
+            '\'' if broken => return Some(at),
+            _ => return None,
+        }
+    }
 }
 
 /// The end of the block comment opening at `i`: nested ones count in
@@ -934,13 +1086,15 @@ pub fn meta_commands(text: &str) -> Vec<(usize, String)> {
 }
 
 /// The dollar-quote opener at the start of `chars` (`$$` or `$tag$`), if any.
-/// A tag is letters, digits and `_`, not starting with a digit — so a
-/// positional parameter like `$1` is not a quote.
+/// A tag is letters, digits, `_` and any non-ASCII character, not starting with
+/// a digit — so a positional parameter like `$1` is not a quote.
 fn dollar_tag(chars: &[char]) -> Option<String> {
     let close = ahead(chars.iter().skip(1).position(|&c| c == '$')?, 1);
     let tag = chars.get(1..close)?;
     let valid = tag.first().is_none_or(|c| !c.is_ascii_digit())
-        && tag.iter().all(|c| c.is_alphanumeric() || *c == '_');
+        && tag
+            .iter()
+            .all(|c| c.is_alphanumeric() || *c == '_' || !c.is_ascii());
     valid.then(|| chars.get(..=close).unwrap_or(&[]).iter().collect())
 }
 

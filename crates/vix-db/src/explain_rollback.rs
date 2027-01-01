@@ -22,6 +22,12 @@ impl Browser {
         if !tx::explain_executes(sql, kind) {
             return true;
         }
+        // Which of it the server runs cannot be told, so neither can whether
+        // it would stay inside the rollback.
+        if kind == connect::Kind::Mysql && editor::mysql_reading_unsure(sql) {
+            self.message = Some(t!("msg.db_explain_comment").to_string());
+            return false;
+        }
         // Only the first statement would be explained; a second one could
         // commit its way out of the rollback.
         if tx::several_statements(sql, kind) {

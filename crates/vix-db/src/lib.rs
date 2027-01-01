@@ -98,6 +98,7 @@ mod literal;
 pub mod mcp_share;
 mod panels;
 pub mod params;
+mod paste;
 pub mod plan;
 #[cfg(test)]
 mod quoting_tests;
@@ -846,35 +847,6 @@ impl Browser {
         self.form_password.is_some()
     }
 
-    /// Offer a bracketed paste to the overlay. On the add/edit form, a
-    /// connection string (see [`conn_string::parse`]) fills the engine,
-    /// file, host, port, user, database and TLS-mode fields — and the name,
-    /// when it is still empty — and its password is held in memory for the
-    /// next connect, never saved. Returns `true` when the paste was used
-    /// that way (or was a malformed connection string, reported on the
-    /// status line); `false` means the host should deliver it as keystrokes.
-    /// A confirmation takes and drops a paste, so pasted text can never be the
-    /// `y` that runs (T1170).
-    pub fn paste(&mut self, text: &str) -> bool {
-        if self.confirming() {
-            return true;
-        }
-        if self.view != View::Form {
-            return false;
-        }
-        match conn_string::parse(text) {
-            Ok(parsed) => {
-                self.fill_form(parsed);
-                true
-            }
-            Err(conn_string::ParseError::NotAConnectionString) => false,
-            Err(e) => {
-                self.message = Some(t!("msg.db_dsn_invalid", error = e.to_string()).to_string());
-                true
-            }
-        }
-    }
-
     /// Fill the form from a parsed connection string (see [`Self::paste`]).
     fn fill_form(&mut self, parsed: conn_string::Parsed) {
         let c = parsed.connection;
@@ -1530,9 +1502,10 @@ mod tests {
     fn pasted_connection_string_fills_the_form_and_holds_the_password() {
         let mut b = browser();
         assert!(
-            !b.paste("postgres://u:pw@h/d"),
-            "only the form takes a paste"
+            b.paste("postgres://u:pw@h/d"),
+            "dropped: the list reads letters as commands"
         );
+        assert_eq!(b.connections.len(), 1);
         b.handle_key(key(KeyCode::Char('a')), Pages::default());
         assert!(!b.paste("just some text"), "ordinary text is typed instead");
         assert!(b.paste("postgresql://joel:s%40cret@db.example.com:5433/orders?sslmode=require"));

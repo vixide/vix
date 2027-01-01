@@ -14968,6 +14968,14 @@ then the rest in any order.
 
 ### Left over from the first fixes
 
+An adversarial review of T1160–T1173 (2027-01-01) found, and the same day
+fixed: MySQL executable comments and other text the server runs that the guard
+skipped; a typed `EXPLAIN ANALYZE` not rolled back by **F5**, **F9** or a file;
+pastes replayed as keys into questions and lists; server functions that act or
+run SQL taken for reads; ordinary reads with a backslash refused; **F8** inside
+a PostgreSQL transaction; and a mistyped `COMMIT` read as closing. The new
+PostgreSQL and MySQL rules are among what T1185 has to prove.
+
 - [ ] **T1185 — Prove the PostgreSQL and MySQL paths on real servers.** The
   guard, the MySQL read-only session, the literals, `FOR UPDATE`, savepoints and
   the `EXPLAIN ANALYZE` rollback were tested on SQLite and by unit tests only.

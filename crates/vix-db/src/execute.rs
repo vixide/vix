@@ -467,10 +467,13 @@ impl Browser {
             self.message = Some(t!("msg.db_not_connected").to_string());
             return;
         }
-        // An `EXPLAIN ANALYZE` needs its transaction before it is sent.
-        if let QueryKind::Explain(engine) = kind
-            && !self.guard_explain(&sql, engine)
-        {
+        // An `EXPLAIN ANALYZE`, typed or asked for, needs its transaction
+        // before it is sent.
+        let engine = match kind {
+            QueryKind::Explain(engine) => engine,
+            QueryKind::Run => self.engine(),
+        };
+        if !self.guard_explain(&sql, engine) {
             return;
         }
         let sent = match self.session.as_ref() {
@@ -706,6 +709,7 @@ impl Browser {
         });
         self.focus = Pane::Results;
         self.set_uneditable();
+        let guarded = self.explain_guard.is_some();
         let rollback_note = self.roll_back_explain();
         match pending.kind {
             QueryKind::Run => {
@@ -715,7 +719,10 @@ impl Browser {
                 self.history.push(&pending.history_sql);
                 self.dirty.history = true;
                 self.last_error = None;
-                self.note_tx(&pending.sql, true);
+                // What was rolled back left the transaction as it was.
+                if !guarded {
+                    self.note_tx(&pending.sql, true);
+                }
                 self.message = Some(if truncated {
                     t!(
                         "msg.db_rows_truncated",
@@ -742,11 +749,11 @@ impl Browser {
                 } else {
                     t!("msg.db_rows", count = rows).to_string()
                 });
-                if let (Some(note), Some(message)) = (rollback_note, self.message.as_mut()) {
-                    message.push_str(" · ");
-                    message.push_str(&note);
-                }
             }
+        }
+        if let (Some(note), Some(message)) = (rollback_note, self.message.as_mut()) {
+            message.push_str(" · ");
+            message.push_str(&note);
         }
     }
 
@@ -929,45 +936,84 @@ impl Browser {
 
     /// Run `stmts` in order on the live session, stopping at the first error;
     /// the grid shows the last statement's output. On failure the status line
-    /// reads `n/total: error` and later statements are not run.
+    /// reads `n/total: error` and later statements are not run. What an
+    /// `EXPLAIN ANALYZE` among them executes is rolled back (T1173).
     fn run_all(&mut self, stmts: &[String]) {
         let mut last = (Vec::new(), Vec::new());
+        let mut rolled_back = None;
+        let kind = self.engine();
         for (i, stmt) in stmts.iter().enumerate() {
-            match self.run_sql(stmt) {
+            let number = add_or(i, 1, usize::MAX);
+            if !self.guard_explain(stmt, kind) {
+                let why = self.message.take().unwrap_or_default();
+                self.set_uneditable();
+                self.message = Some(format!("{number}/{}: {why}", stmts.len()));
+                return;
+            }
+            let guarded = self.explain_guard.is_some();
+            let result = self.run_sql(stmt);
+            let note = self.roll_back_explain();
+            match result {
                 Ok(table) => {
                     self.history.push(stmt);
                     self.dirty.history = true;
-                    self.note_tx(stmt, true);
+                    // What was rolled back left the transaction as it was.
+                    if !guarded {
+                        self.note_tx(stmt, true);
+                    }
                     last = table;
                 }
                 Err(e) => {
                     self.last_error = Some((stmt.clone(), e.to_string()));
-                    self.note_tx(stmt, false);
-                    self.tx_refused(&e.to_string());
+                    if !guarded {
+                        self.note_tx(stmt, false);
+                        self.tx_refused(&e.to_string());
+                    }
                     self.set_uneditable();
-                    self.message =
-                        Some(format!("{}/{}: {e}", add_or(i, 1, usize::MAX), stmts.len()));
+                    self.message = Some(format!("{number}/{}: {e}", stmts.len()));
                     return;
                 }
             }
+            // A rollback that failed ends the run, with its error.
+            if guarded && self.tx_unknown() {
+                self.set_uneditable();
+                self.message = Some(format!(
+                    "{number}/{}: {}",
+                    stmts.len(),
+                    note.unwrap_or_default()
+                ));
+                return;
+            }
+            rolled_back = note.or(rolled_back);
         }
         let (headers, rows) = last;
         self.set_results(headers, rows);
         self.grid_source = stmts.last().map(|s| (s.clone(), None));
         self.focus = Pane::Results;
         self.set_uneditable();
-        self.message = Some(t!("msg.db_ran_all", count = stmts.len()).to_string());
+        let mut message = t!("msg.db_ran_all", count = stmts.len()).to_string();
+        if let Some(note) = rolled_back {
+            message.push_str(" · ");
+            message.push_str(&note);
+        }
+        self.message = Some(message);
     }
 
     /// Toggle write mode for this session (the surus "enable write mode from
     /// the editor" gesture, F8). Where the engine has a session-level switch,
     /// the database's read-only flag is flipped to match; otherwise only the
-    /// client guard changes. Refuses with a message when disconnected.
+    /// client guard changes. Refuses with a message when disconnected, and on
+    /// `PostgreSQL` while a transaction is open or may be, where a
+    /// `ROLLBACK` would undo the server's setting.
     pub fn toggle_write_mode(&mut self) {
         let Some(kind) = self.conn.as_ref().map(|c| c.kind) else {
             self.message = Some(t!("msg.db_not_connected").to_string());
             return;
         };
+        if kind == connect::Kind::Postgres && (self.tx != TxState::None || self.tx_unknown()) {
+            self.message = Some(t!("msg.db_write_mode_tx").to_string());
+            return;
+        }
         let want_writable = !self.write_enabled;
         if let Some(sql) = connect::read_only_sql(kind, !want_writable)
             && let Err(e) = self.run_sql(&sql)

@@ -313,6 +313,10 @@ pub fn check_query(sql: &str) -> Result<String, Refusal> {
     // dollar quotes, backslash escapes, executable comments) could otherwise
     // see a second statement or a keyword the others do not.
     let statement = check_query_under(sql, &editor::Lexer::ALL)?;
+    // A `MySQL` server would run what other engines take for a comment.
+    if editor::mysql_reading_unsure(sql) {
+        return Err(Refusal::Unproven);
+    }
     let reads_somewhere = [Kind::Sqlite, Kind::Postgres, Kind::Mysql]
         .into_iter()
         .any(|kind| guard::access(sql, kind) == guard::Access::Read);
@@ -327,7 +331,10 @@ pub fn check_query(sql: &str) -> Result<String, Refusal> {
 /// that engine reads SQL (`#` is a comment only in `MySQL`, block comments nest
 /// only in `PostgreSQL`, dollar quotes are `PostgreSQL`'s, …), under every server
 /// setting that changes the reading (`standard_conforming_strings`,
-/// `NO_BACKSLASH_ESCAPES`, `ANSI_QUOTES`, version-gated executable comments).
+/// `NO_BACKSLASH_ESCAPES`, `ANSI_QUOTES`). A reading that server would reject
+/// outright (an unclosed string and no `;`) runs nothing and does not refuse a
+/// statement another reading takes. `MySQL` text with an executable comment, or
+/// anything else that no one reading can be trusted for, is refused.
 /// `db_query` uses this one.
 ///
 /// # Errors
@@ -360,11 +367,21 @@ pub fn check_query_for(sql: &str, kind: Kind) -> Result<String, Refusal> {
 /// as the first lexer reads it.
 fn check_query_under(sql: &str, lexers: &[editor::Lexer]) -> Result<String, Refusal> {
     let mut statement = None;
+    let mut rejected = None;
     for lexer in lexers {
-        let read = check_query_with(sql, *lexer)?;
-        statement.get_or_insert(read);
+        match check_query_with(sql, *lexer) {
+            Ok(read) => {
+                statement.get_or_insert(read);
+            }
+            // A server reading it so would run nothing: the other readings
+            // decide, and where there is none this refusal stands.
+            Err(refusal) if editor::rejected_outright(sql, *lexer) => {
+                rejected.get_or_insert(refusal);
+            }
+            Err(refusal) => return Err(refusal),
+        }
     }
-    statement.ok_or(Refusal::Empty)
+    statement.ok_or_else(|| rejected.unwrap_or(Refusal::Empty))
 }
 
 /// [`check_query`] under one engine's lexical rules (`lexer`).
