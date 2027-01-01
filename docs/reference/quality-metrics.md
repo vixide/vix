@@ -24,9 +24,9 @@ Every other number (crates, tests, keys, allowlist entries) is exact.
 | Workspace crates (`tui/` and `crates/`) | 151 |
 | Desktop GUI crates (`gui/`) | 7 |
 | Lines of Rust in `src/` | 443,000 |
-| Lines of Rust in `tests/` | 87,000 |
+| Lines of Rust in `tests/` | 88,000 |
 | Lines of Rust elsewhere (`benches/`, `examples/`, `build.rs`) | 8,000 |
-| Test functions (`#[test]`, `#[tokio::test]`) | 8,951 |
+| Test functions (`#[test]`, `#[tokio::test]`) | 8,966 |
 | Property tests (`#[test]` in `proptest!`) | 140 in 63 blocks |
 | Fuzz targets (`fuzz/fuzz_targets/`) | 30 |
 | Criterion benchmark files (`benches/`) | 17 |
@@ -109,7 +109,7 @@ count is worth a look.
 | Files that may print | 5 (24 print macros) | `PRINT_ALLOWED` in `tui/tests/code_lints.rs` |
 | Untranslated message-sink literals | 0 | `SINK_ALLOWED` in `tui/tests/code_lints.rs` |
 | Files that may hold secret-shaped text | 0 | `allow` lines in `scripts/secret-patterns` |
-| Equivalent mutants | 14 | `exclude_re` in `.cargo/mutants.toml` |
+| Equivalent mutants | 13 | `exclude_re` in `.cargo/mutants.toml` |
 | Ignored security advisories | 1 | `[advisories] ignore` in `deny.toml` |
 
 ## Per crate
@@ -125,7 +125,7 @@ file of the crate, property tests included.
 | `vix-action-catalog` | 1,200 | 0 | 4 | 0 | 0 |
 | `vix-affix` | 100 | 0 | 3 | 0 | 0 |
 | `vix-ai-agents` | 1,800 | 0 | 30 | 0 | 0 |
-| `vix-ai-core` | 1,100 | 300 | 37 | 0 | 0 |
+| `vix-ai-core` | 1,200 | 300 | 40 | 0 | 0 |
 | `vix-ai-diff` | 300 | 0 | 9 | 0 | 0 |
 | `vix-ai-panel` | 200 | 0 | 4 | 0 | 0 |
 | `vix-align` | 100 | 0 | 4 | 0 | 0 |
@@ -165,7 +165,7 @@ file of the crate, property tests included.
 | `vix-coverage` | 500 | 0 | 11 | 0 | 0 |
 | `vix-cowork` | 5,000 | 900 | 100 | 7 | 0 |
 | `vix-cowork-net` | 1,800 | 800 | 40 | 0 | 0 |
-| `vix-dap` | 3,200 | 700 | 36 | 0 | 0 |
+| `vix-dap` | 3,200 | 600 | 36 | 0 | 0 |
 | `vix-data-grid` | 4,400 | 0 | 55 | 0 | 0 |
 | `vix-db` | 34,700 | 0 | 591 | 0 | 0 |
 | `vix-diff-view` | 700 | 0 | 19 | 0 | 0 |
@@ -238,7 +238,7 @@ file of the crate, property tests included.
 | `vix-roam` | 3,600 | 0 | 49 | 0 | 0 |
 | `vix-script` | 2,200 | 1,200 | 52 | 0 | 0 |
 | `vix-session` | 1,700 | 0 | 26 | 0 | 0 |
-| `vix-settings` | 3,200 | 0 | 41 | 0 | 0 |
+| `vix-settings` | 3,200 | 200 | 45 | 0 | 0 |
 | `vix-settings-bundle` | 800 | 0 | 17 | 0 | 0 |
 | `vix-snippet-tool` | 1,300 | 0 | 23 | 0 | 0 |
 | `vix-snippets` | 1,200 | 100 | 38 | 0 | 0 |
@@ -257,7 +257,7 @@ file of the crate, property tests included.
 | `vix-theme-model` | 1,400 | 0 | 19 | 0 | 0 |
 | `vix-time-zone-model` | 2,800 | 0 | 8 | 0 | 0 |
 | `vix-todo-tree` | 500 | 0 | 9 | 0 | 0 |
-| `vix-tui` | 157,600 | 61,900 | 3,448 | 0 | 10 |
+| `vix-tui` | 157,600 | 62,000 | 3,456 | 0 | 10 |
 | `vix-tutor` | 500 | 0 | 14 | 0 | 0 |
 | `vix-undo-store` | 2,200 | 0 | 33 | 0 | 0 |
 | `vix-undo-tree-panel` | 500 | 0 | 7 | 0 | 0 |
