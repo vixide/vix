@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""What GitHub Actions says about a commit (T1144; spec/ci).
+
+    scripts/github-runs last-rust-pass
+    scripts/github-runs security REV
+
+last-rust-pass prints the newest ancestor of HEAD whose push, scheduled or
+manual CI run on main passed the Linux Rust job ("fmt + clippy + test (linux)"), and
+exits 1 when it finds none. `scripts/ci plan` compares a push with that commit,
+not with the previous push: the previous one may have failed or been cancelled.
+
+security exits 0 only when the newest Security run of REV completed with
+success. `scripts/ci release-verify` and `scripts/release-local --publish` need
+it: the gate cannot run those checks (the advisory database is online), so its
+record only names them as delegated. A failed, cancelled, running or missing
+run, and GitHub not answering, all exit 1.
+
+A pull request's run never counts: it tested a merge commit, not REV.
+
+Asks with `gh api` when gh is installed, then without credentials over HTTPS
+(CodeFloe and GitLab runners have no gh; the repository is public).
+VIX_GITHUB_API replaces https://api.github.com (scripts/test-ci).
+"""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import urllib.request
+
+REPO = "vixide/vix"
+# The `name:` of the `check` job in .github/workflows/ci.yml (scripts/test-ci
+# compares the two).
+RUST_JOB = "fmt + clippy + test (linux)"
+TIMEOUT = 60
+
+
+def fail(msg):
+    print(f"scripts/github-runs: {msg}", file=sys.stderr)
+    return 1
+
+
+def fetch(path):
+    """The JSON of a GitHub API path; OSError or ValueError when it cannot be had."""
+    if shutil.which("gh"):
+        try:
+            out = subprocess.run(["gh", "api", path], capture_output=True, timeout=TIMEOUT)
+            if out.returncode == 0:
+                return json.loads(out.stdout)
+        except (OSError, ValueError, subprocess.TimeoutExpired):
+            pass
+    base = os.environ.get("VIX_GITHUB_API", "https://api.github.com")
+    request = urllib.request.Request(f"{base}/{path}", headers={"User-Agent": "vix-ci"})
+    with urllib.request.urlopen(request, timeout=TIMEOUT) as reply:
+        return json.load(reply)
+
+
+def runs(workflow, query):
+    """The runs of a workflow, newest first, without those of pull requests."""
+    path = f"repos/{REPO}/actions/workflows/{workflow}/runs?{query}"
+    found = [r for r in fetch(path)["workflow_runs"] if r["event"] != "pull_request"]
+    return sorted(found, key=lambda r: r["created_at"], reverse=True)
+
+
+def git(*args):
+    return subprocess.run(["git", *args], capture_output=True, text=True)
+
+
+def last_rust_pass():
+    for run in runs("ci.yml", "branch=main&per_page=50"):
+        sha = run["head_sha"]
+        if git("merge-base", "--is-ancestor", sha, "HEAD").returncode != 0:
+            continue
+        jobs = fetch(f"repos/{REPO}/actions/runs/{run['id']}/jobs?per_page=100")["jobs"]
+        if any(j["name"] == RUST_JOB and j["conclusion"] == "success" for j in jobs):
+            print(sha)
+            return 0
+    return fail(f"no recent CI run on main passed '{RUST_JOB}' for an ancestor of HEAD")
+
+
+def security(rev):
+    parsed = git("rev-parse", "--verify", "--quiet", f"{rev}^{{commit}}")
+    sha = parsed.stdout.strip()
+    if parsed.returncode != 0 or not sha:
+        return fail(f"'{rev}' is not a commit")
+    found = runs("security.yml", f"head_sha={sha}&per_page=50")
+    hint = f"; run 'gh workflow run security.yml --ref <main or the tag, at {sha[:12]}>' and wait for success"
+    if not found:
+        return fail(f"GitHub has no Security run for {sha}{hint}")
+    state = f"{found[0]['status']} {found[0]['conclusion'] or ''}".strip()
+    if state != "completed success":
+        return fail(f"the Security run for {sha} is '{state}'{hint}")
+    print(f"scripts/github-runs: the Security run for {sha} succeeded")
+    return 0
+
+
+def main(argv):
+    try:
+        if argv == ["last-rust-pass"]:
+            return last_rust_pass()
+        if len(argv) == 2 and argv[0] == "security":
+            return security(argv[1])
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        return fail(f"cannot ask GitHub: {type(e).__name__}: {e}")
+    print("usage: scripts/github-runs last-rust-pass | security REV", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

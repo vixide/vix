@@ -125,6 +125,9 @@ echo "scripts/release-local: checking preconditions for $version"
 [ "$(git rev-parse --abbrev-ref HEAD)" = main ] || die "refusing: not on main"
 [ -z "$(git status --porcelain)" ] || die "refusing: working tree is not clean"
 sh scripts/attest --verify --release HEAD || die "refusing: HEAD's tree has no release-qualifying attestation (every release check run, none skipped: install the missing tools and run scripts/attest)"
+if [ "$publish" = 1 ]; then
+	python3 scripts/github-runs security HEAD || die "refusing: no successful Security run for HEAD: see the line above"
+fi
 wsver=$(awk '/^\[workspace\.package\]/ { p = 1; next } /^\[/ { p = 0 } p && /^version[ ]*=/ { gsub(/[" ]/, "", $0); sub(/^version=/, "", $0); print; exit }' Cargo.toml)
 [ "$wsver" = "$version" ] || die "refusing: workspace version is '$wsver', not $version"
 grep -Eq "^## \[$(printf '%s' "$version" | sed 's/[.]/\\./g')\]" CHANGELOG.md ||

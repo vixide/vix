@@ -54,7 +54,7 @@ fail "no job is a usage error" scripts/ci
 fail "unknown job is rejected" scripts/ci nonsense
 has "unknown job"
 pass "list works" scripts/ci list
-for j in fmt clippy build test examples doc reference-docs man-page licenses identifiers secret-history check feature-combos docs-check shellcheck fuzz-check docs-links docs-links-external docs test-impact verify release-verify; do
+for j in fmt clippy build test examples doc reference-docs man-page licenses identifiers secret-history check feature-combos docs-check shellcheck fuzz-check docs-links docs-links-external docs test-impact plan verify release-verify; do
 	if grep -qx "$j" "$work/out"; then ok "list names $j"; else bad "list names $j"; fi
 done
 pass "fmt" scripts/ci fmt
@@ -344,7 +344,7 @@ git config commit.gpgsign false
 git config tag.gpgsign false
 mkdir -p scripts
 cp "$src/attest" scripts/attest
-cp "$src/ci" scripts/ci
+cp "$src/ci" "$src/github-runs" scripts/
 # A stub gate: asked for a check report (as scripts/attest asks), it reports
 # every release check as run, except the ids in STUB_SKIP (reported skipped).
 cat >scripts/check <<'EOF'
@@ -412,6 +412,54 @@ git push -q origin :refs/notes/vix-gate
 git update-ref -d refs/notes/vix-gate
 fail "required: missing notes ref on the remote fails" v VIX_ALLOWED_SIGNERS="$work/allowed" VIX_VERIFY_REQUIRED=1
 pass "advisory: missing notes ref warns, exits 0" v VIX_ALLOWED_SIGNERS="$work/allowed"
+pass "...and on GitHub it annotates the run (T1147)" v VIX_ALLOWED_SIGNERS="$work/allowed" GITHUB_ACTIONS=true
+has "^::warning "
+
+echo "== plan (throwaway repository, T1147)"
+# A stub gh answers for GitHub: STUB_SECURITY is the Security run's conclusion.
+mkdir -p "$work/stub"
+cat >"$work/stub/gh" <<'EOF'
+#!/bin/sh
+case "$2" in
+*/security.yml/runs*)
+	printf '{"workflow_runs":[{"id":2,"event":"push","status":"completed","conclusion":"%s","head_sha":"x","created_at":"2026-01-01T00:00:00Z"}]}\n' "${STUB_SECURITY:-success}"
+	;;
+*/ci.yml/runs*)
+	printf '{"workflow_runs":[{"id":1,"event":"push","head_sha":"%s","created_at":"2026-01-02T00:00:00Z"},{"id":3,"event":"push","head_sha":"%s","created_at":"2026-01-01T00:00:00Z"}]}\n' "$STUB_BAD" "$STUB_GOOD"
+	;;
+*/runs/1/jobs*) echo '{"jobs":[{"name":"fmt + clippy + test (linux)","conclusion":"cancelled"}]}' ;;
+*/runs/3/jobs*) echo '{"jobs":[{"name":"fmt + clippy + test (linux)","conclusion":"success"}]}' ;;
+*) exit 1 ;;
+esac
+EOF
+chmod +x "$work/stub/gh"
+PATH="$work/stub:$PATH"
+export PATH
+plan_repo="$work/plan"
+git init -q -b main "$plan_repo"
+mkdir -p "$plan_repo/scripts" "$plan_repo/src"
+cp "$src/ci" "$src/github-runs" "$plan_repo/scripts/"
+(
+	cd "$plan_repo" || exit 1
+	git config user.name t && git config user.email t@example.invalid
+	echo one >src/lib.rs && git add . && git commit -q --no-gpg-sign -m good
+	echo two >src/lib.rs && git commit -q --no-gpg-sign -am bad
+	echo note >README.md && git add . && git commit -q --no-gpg-sign -m docs
+) || bad "setup: the plan repository"
+good=$(git -C "$plan_repo" rev-parse HEAD~2)
+broken=$(git -C "$plan_repo" rev-parse HEAD~1)
+plan() { (cd "$plan_repo" && env STUB_GOOD="$good" STUB_BAD="$broken" "$@" sh scripts/ci plan); }
+pass "a docs-only push after a cancelled run" plan EVENT=push REF=refs/heads/main
+has "^rust=true"
+has "^full=false"
+pass "a docs-only push after a passing run" plan EVENT=push REF=refs/heads/main STUB_GOOD="$broken" STUB_BAD="$good"
+has "^rust=false"
+pass "a pull request compares with its base" plan EVENT=pull_request REF=refs/pull/1/merge BASE_PR="$broken"
+has "^rust=false"
+pass "no passing run found: run the Rust job" plan EVENT=push REF=refs/heads/main STUB_GOOD=0000000000000000000000000000000000000000
+has "^rust=true"
+pass "the schedule runs everything" plan EVENT=schedule REF=refs/heads/main
+has "^full=true"
 
 echo "== release-verify (throwaway repository, T866)"
 rv() { env -u VIX_ALLOWED_SIGNERS -u VIX_ALLOWED_SIGNERS_DATA -u VIX_VERIFY_REQUIRED -u VIX_CI_SHA "$@" sh scripts/ci release-verify; }
@@ -428,6 +476,8 @@ attest_tip
 sha=$(git rev-parse HEAD)
 pass "valid evidence for the tagged commit allows the release" rv VIX_ALLOWED_SIGNERS_DATA="$signers" VIX_RELEASE_TAG=3.1.0 VIX_CI_SHA="$sha"
 has "release-qualifying"
+fail "a red Security run stops the release (T1147)" rv VIX_ALLOWED_SIGNERS_DATA="$signers" VIX_RELEASE_TAG=3.1.0 VIX_CI_SHA="$sha" STUB_SECURITY=failure
+has "Security run"
 fail "no tag named: fails" rv VIX_ALLOWED_SIGNERS_DATA="$signers" VIX_CI_SHA="$sha"
 has "VIX_RELEASE_TAG"
 fail "no trusted signers: fails even without VIX_VERIFY_REQUIRED" rv VIX_RELEASE_TAG=3.1.0 VIX_CI_SHA="$sha"

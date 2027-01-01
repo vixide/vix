@@ -36,8 +36,9 @@ jobs:
       - name: Checkout
         uses: https://code.forgejo.org/actions/checkout@v4
       # The runner image has no ssh-keygen, which checks the signatures.
-      - name: Install ssh-keygen
-        run: apt-get update && apt-get install --yes --no-install-recommends openssh-client
+      # python3 asks GitHub for the Security result (T1147).
+      - name: Install ssh-keygen and python3
+        run: apt-get update && apt-get install --yes --no-install-recommends openssh-client python3
       - name: scripts/ci release-verify
         env:
           VIX_ALLOWED_SIGNERS_DATA: ${{ secrets.VIX_ALLOWED_SIGNERS }}

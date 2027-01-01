@@ -90,6 +90,12 @@ echo "cargo $*" >>"$STUB_LOG"
 EOF
 cat >"$work/bin/gh" <<'EOF'
 #!/bin/sh
+# A read-only query (the Security result, T1147) is logged apart: "no gh" below
+# means nothing was created or uploaded.
+if [ "$1" = api ]; then
+	printf '{"workflow_runs":[{"id":2,"event":"push","status":"completed","conclusion":"%s","created_at":"2026-01-01T00:00:00Z"}]}\n' "${STUB_SECURITY:-success}"
+	exit 0
+fi
 echo "gh $*" >>"$GH_LOG"
 [ "$1 $2" = "release view" ] && exit 1
 exit 0
@@ -122,7 +128,7 @@ git config commit.gpgsign false
 git config tag.gpgsign false
 mkdir -p scripts .cargo
 cp "$src/attest" scripts/attest
-cp "$src/release-local" scripts/release-local
+cp "$src/release-local" "$src/github-runs" scripts/
 # A stub gate: asked for a check report (as scripts/attest asks), it reports
 # every release check as run, except the ids in STUB_SKIP (reported skipped).
 cat >scripts/check <<'EOF'
@@ -275,6 +281,10 @@ ssh-keygen -Y sign -f "$work/key" -n vix-gate "$work/dl5/SHA256SUMS" >/dev/null 
 expect_fail "a signature in another namespace is rejected" sh $rl --verify-dir "$work/dl5"
 
 echo "publish"
+export STUB_SECURITY=failure
+expect_fail "--publish with a red Security run is refused (T1147)" sh $rl 2.0.0 --publish
+expect_msg "Security run"
+unset STUB_SECURITY
 expect_fail "--publish with no tag on the forges is refused" sh $rl 2.0.0 --publish
 expect_msg "does not exist on github"
 expect_log_empty "...and ran no gh" "$GH_LOG"

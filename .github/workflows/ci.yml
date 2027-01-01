@@ -68,34 +68,8 @@ jobs:
           EVENT: ${{ github.event_name }}
           REF: ${{ github.ref }}
           BASE_PR: ${{ github.event.pull_request.base.sha }}
-          BASE_PUSH: ${{ github.event.before }}
-        run: |
-          full=false
-          case "$EVENT" in
-            schedule|workflow_dispatch) full=true ;;
-          esac
-          case "$REF" in refs/tags/*) full=true ;; esac
-          rust=true
-          if [ "$full" = false ]; then
-            base="$BASE_PR"
-            [ -n "$base" ] || base="$BASE_PUSH"
-            if [ -n "$base" ] && ! echo "$base" | grep -Eq '^0+$' \
-               && git cat-file -e "$base^{commit}" 2>/dev/null; then
-              # Docs-only: every changed file is prose or lives under docs/,
-              # spec/ or agents/ -- except the generated reference pages and
-              # the man page, which the Rust job regenerates and diffs.
-              rustfiles=$(git diff --name-only "$base" HEAD \
-                | grep -Ev '^(docs|spec|agents)/|\.md$' || true)
-              generated=$(git diff --name-only "$base" HEAD \
-                | grep -E '^(docs/reference/|tui/man/)' || true)
-              if [ -z "$rustfiles" ] && [ -z "$generated" ]; then
-                rust=false
-              fi
-            fi
-          fi
-          echo "full=$full" >> "$GITHUB_OUTPUT"
-          echo "rust=$rust" >> "$GITHUB_OUTPUT"
-          echo "full=$full rust=$rust"
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/ci plan | tee -a "$GITHUB_OUTPUT"
       # T831 (spec/test "Test impact"): which crates' tests this pull request
       # can affect (the changed crates and every crate depending on them), in
       # the run's summary. A report only: it never fails or skips anything.

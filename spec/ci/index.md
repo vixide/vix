@@ -108,7 +108,8 @@ deliberately copied into each file, which is a standing risk of drift.
 | `docs-check`, `docs-links`, `docs-links-external`, `docs` | `scripts/check-docs`; lychee offline (blocking); lychee http(s) (advisory, marked so by the workflow); the first two together |
 | `shellcheck` | `VIX_REQUIRE_SHELLCHECK=1 sh scripts/check-shell`: `shellcheck -x --severity=warning` over every shell script in `scripts/` and `bin/` (T1078) |
 | `verify` | the signed gate attestation for the pushed tip (below) |
-| `release-verify` | release-qualifying evidence for a release candidate, always required (T866; "Release evidence" below) |
+| `release-verify` | release-qualifying evidence and a successful Security run for a release candidate, always required (T866, T1147; "Release evidence" below) |
+| `plan` | `full=` and `rust=` for `ci.yml`, from `EVENT`, `REF` and `BASE_PR` (T1147; "Slim hosted CI" below) |
 
 What deliberately stays in a workflow file: triggers and path filters,
 `concurrency`, runner images, installing Rust, CSpell, lychee, cargo-hack or
@@ -163,7 +164,15 @@ shared contract is the job `scripts/ci release-verify`:
 - the trust root and the notes fetch are `verify`'s (`VIX_ALLOWED_SIGNERS_DATA`
   from the `VIX_ALLOWED_SIGNERS` secret or CI/CD variable, never a committed
   file), but it is **never advisory**: `VIX_VERIFY_REQUIRED` does not apply,
-  and a missing secret, notes ref, record or check fails it.
+  and a missing secret, notes ref, record or check fails it;
+- the gate records the Security checks as delegated (the advisory database is
+  online), so the job then asks GitHub, on every forge
+  (`scripts/github-runs security`): the newest Security run of the commit,
+  pull requests' runs aside, must have completed with success. A failed,
+  cancelled, running or missing run, or no answer, fails the release. Push
+  `main`, wait for Security, then tag; for a commit that was never a pushed
+  tip, dispatch `security.yml` first. `scripts/release-local --publish` asks
+  the same.
 
 Where each forge runs it, before the first release-creating or publishing step:
 
@@ -212,7 +221,10 @@ cost money or, on GitLab, are exhausted. Two tiers:
   references, binary licenses), plus the documentation checks (`check-docs`,
   lychee, mdBook). A **docs-only** change (only `*.md` and files under
   `docs/`, `spec/` or `agents/`, and not the generated `docs/reference/` or
-  `tui/man/`) skips the Rust job but still runs the docs checks.
+  `tui/man/`) skips the Rust job but still runs the docs checks. A push is
+  compared with the last commit on `main` whose Linux Rust job passed
+  (`scripts/github-runs last-rust-pass`), not with the previous push, which may
+  have failed or been cancelled; when none is found the Rust job runs (T1147).
 - **Weekly schedule, version tags and `workflow_dispatch`:** everything else.
   The macOS and Windows test matrix, `cargo hack --each-feature` and the other
   feature combinations, semver, offline tests, coverage, MSRV, binary size,

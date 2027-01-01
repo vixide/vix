@@ -56,6 +56,7 @@ jobs:
       - name: scripts/ci release-verify
         env:
           VIX_ALLOWED_SIGNERS_DATA: ${{ secrets.VIX_ALLOWED_SIGNERS }}
+          GH_TOKEN: ${{ github.token }}
           VIX_RELEASE_TAG: ${{ inputs.tag || (github.ref_type == 'tag' && github.ref_name) || '' }}
           # On the tag itself the commit is the one being built; for a named
           # tag the script fetches the tag and verifies its commit.

@@ -43,9 +43,13 @@
 #                   markdown report on stdout (T831, scripts/test-impact);
 #                   VIX_IMPACT_BASE names the commit to compare with (the
 #                   pull request's base). A report: the workflow never fails on it
-#   release-verify  release-qualifying evidence for the release candidate (T866):
-#                   always required, run before any release-creating or
-#                   publishing step on every forge
+#   release-verify  release-qualifying evidence for the release candidate (T866)
+#                   and a successful Security run on GitHub (T1147): always
+#                   required, run before any release-creating or publishing
+#                   step on every forge
+#   plan            full=/rust= lines for GITHUB_OUTPUT, from EVENT, REF and
+#                   BASE_PR; a push is compared with the last commit whose
+#                   Rust job passed (T1147, scripts/github-runs)
 #
 # `verify` trust model. The allowed-signers file is the trust root and must NOT
 # come from the content under verification (a push could swap it). It is
@@ -194,6 +198,8 @@ fail() {
 		exit 1
 	fi
 	echo "scripts/ci $jobname: WARNING (advisory, not failing): $*" >&2
+	# The job passes, so put the warning where the run's page shows it.
+	[ -z "${GITHUB_ACTIONS:-}" ] || echo "::warning title=scripts/ci $jobname (advisory)::$*"
 	exit 0
 }
 
@@ -227,6 +233,28 @@ job_verify() {
 		fail "no valid signed full-tier attestation for $rev"
 }
 
+# What a run of ci.yml must do, as GITHUB_OUTPUT lines (T1147).
+job_plan() {
+	full=false
+	case "${EVENT:-}" in schedule | workflow_dispatch) full=true ;; esac
+	case "${REF:-}" in refs/tags/*) full=true ;; esac
+	rust=true
+	if [ "$full" = false ]; then
+		base=${BASE_PR:-}
+		# Not the previous push: that one may have failed or been cancelled.
+		[ -n "$base" ] || base=$(python3 "$(dirname "$0")/github-runs" last-rust-pass) || base=
+		if [ -n "$base" ] && changed=$(git diff --name-only "$base" HEAD 2>/dev/null); then
+			# Docs-only: every changed file is prose or lives under docs/,
+			# spec/ or agents/ -- except the generated reference pages and
+			# the man page, which the Rust job regenerates and diffs.
+			rustfiles=$(printf '%s\n' "$changed" | grep -Ev '^(docs|spec|agents)/|\.md$' || true)
+			generated=$(printf '%s\n' "$changed" | grep -E '^(docs/reference/|tui/man/)' || true)
+			[ -n "$rustfiles$generated" ] || rust=false
+		fi
+	fi
+	printf 'full=%s\nrust=%s\n' "$full" "$rust"
+}
+
 job_release_verify() {
 	jobname=release-verify
 	required=1 # never advisory: VIX_VERIFY_REQUIRED does not apply
@@ -253,6 +281,10 @@ job_release_verify() {
 		fail "tag $tag is version '$version', but the candidate's workspace version is '${wsver:-unknown}'"
 	VIX_ALLOWED_SIGNERS=$signers run sh scripts/attest --verify --release "$rev" ||
 		fail "no release-qualifying gate evidence for $tag ($rev): see the line above"
+	# The gate cannot run the Security checks (the advisory database is
+	# online), so ask GitHub how they went (T1147).
+	run python3 "$(dirname "$0")/github-runs" security "$rev" ||
+		fail "no successful Security run for $tag ($rev): see the line above"
 	echo "scripts/ci release-verify: OK $tag ($rev) has release-qualifying evidence" >&2
 }
 
@@ -272,7 +304,7 @@ list)
 esac
 name=$(printf '%s' "$job" | tr '-' '_')
 case "$name" in
-fmt | clippy | build | test | examples | doc | reference_docs | man_page | licenses | identifiers | secret_history | check | feature_combos | docs_check | shellcheck | fuzz_check | docs_links | docs_links_external | docs | test_impact | verify | release_verify)
+fmt | clippy | build | test | examples | doc | reference_docs | man_page | licenses | identifiers | secret_history | check | feature_combos | docs_check | shellcheck | fuzz_check | docs_links | docs_links_external | docs | test_impact | plan | verify | release_verify)
 	"job_$name"
 	;;
 *) die "unknown job '$job' (try: scripts/ci list)" ;;
