@@ -21,7 +21,7 @@ macOS (Apple silicon and Intel) and Linux (x86_64 and aarch64).
   archive.
 - **Published** by `.github/workflows/publish-homebrew.yml`, which copies
   `vix.rb` into the tap's `Formula/` (see [index.md](index.md)).
-  dist's formula would put `vix.1` with its unknown files into `pkgshare`,
+  dist's formula would put `vix.1` with its unknown files into the formula's `share` folder (`pkgshare`),
   where `man` does not look, so `scripts/desktop-apps tap` adds
   `man1.install "vix.1"` to the copy, and fails if dist's formula no longer
   has the line it goes before (T1147). The `vix.rb` attached to the release

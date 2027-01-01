@@ -75,10 +75,14 @@ jobs:
       # Also audit the separate GUI and Matrix workspaces for RUSTSEC
       # advisories so vulnerable transitive crates cannot linger outside root,
       # each against its own policy (gui/deny.toml, matrix/deny.toml).
-      - name: cargo deny advisories (gui & matrix workspaces)
-        run: |
-          cargo deny --config gui/deny.toml --manifest-path gui/Cargo.toml --workspace check advisories
-          cargo deny --config matrix/deny.toml --manifest-path matrix/Cargo.toml --workspace check advisories
+      # A step each, and run whatever failed before: one workspace's advisory
+      # must not hide another's (T1147).
+      - name: cargo deny advisories (gui workspace)
+        if: ${{ !cancelled() }}
+        run: cargo deny --config gui/deny.toml --manifest-path gui/Cargo.toml --workspace check advisories
+      - name: cargo deny advisories (matrix workspace)
+        if: ${{ !cancelled() }}
+        run: cargo deny --config matrix/deny.toml --manifest-path matrix/Cargo.toml --workspace check advisories
 
   # The secret rules of scripts/secret-patterns over every line any fetched
   # commit added (T832), so a secret pushed from a clone without the opt-in
@@ -95,3 +99,12 @@ jobs:
           fetch-depth: 0
       - name: scripts/ci secret-history
         run: scripts/ci secret-history
+
+  report:
+    needs: [deny, secret-history]
+    if: failure() && github.event_name == 'schedule'
+    permissions:
+      issues: write
+    uses: ./.github/workflows/report-failure.yml
+    with:
+      title: "Weekly security checks failed"

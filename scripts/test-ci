@@ -278,6 +278,42 @@ block_has "CodeFloe: check lints with the pinned toolchain (T1104)" .forgejo/wor
 block_has "CodeFloe: check runs shellcheck" .forgejo/workflows/ci.yml check "scripts/ci shellcheck"
 block_has "GitLab: shellcheck job runs shellcheck" .gitlab-ci.yml shellcheck "scripts/ci shellcheck"
 
+echo "== scheduled runs, advisories and tools (T1147)"
+if python3 - "$root/.github/workflows" >"$work/out" 2>&1 <<'P'; then ok "every scheduled workflow reports a failure, of any of its jobs"; else bad "every scheduled workflow reports a failure, of any of its jobs"; fi
+import pathlib, re, sys
+bad = 0
+for f in sorted(pathlib.Path(sys.argv[1]).glob("*.yml")):
+    text = f.read_text()
+    if not re.search(r"^  schedule:", text, re.M):
+        continue
+    body = text[text.index("\njobs:\n"):]
+    jobs = re.findall(r"^  ([A-Za-z0-9_-]+):\s*$", body, re.M)
+    block = re.search(r"^  report:\n((?:    .*\n|\s*\n)*)", body + "\n", re.M)
+    needs = re.search(r"^    needs: (.*)$", block.group(1), re.M) if block else None
+    named = set(re.findall(r"[A-Za-z0-9_-]+", needs.group(1))) if needs else set()
+    missing = [j for j in jobs if j != "report" and j not in named]
+    if not block or missing:
+        bad = 1
+        print(f"{f.name}: {'no report job' if not block else 'report does not need ' + ', '.join(missing)}")
+sys.exit(bad)
+P
+for w in gui.yml mutants.yml; do
+	if grep -q '^    continue-on-error: true' "$root/.github/workflows/$w"; then bad "$w: a failed job is not shown as success"; else ok "$w: a failed job is not shown as success"; fi
+done
+for ws in gui matrix; do
+	if grep -B1 "run: cargo deny --config $ws/deny.toml" "$root/.github/workflows/security.yml" | grep -q '!cancelled()'; then
+		ok "GitHub: the $ws advisories are checked whatever failed before"
+	else bad "GitHub: the $ws advisories are checked whatever failed before"; fi
+done
+for pat in 'npm install --global' '| sh$' 'aka.ms/wingetcreate/latest'; do
+	if grep -h -v '^[[:space:]]*#' "$root"/.github/workflows/publish-npm.yml "$root"/.github/workflows/sbom.yml "$root"/.github/workflows/packaging.yml | grep -q -- "$pat"; then
+		bad "publishing runs no unverified tool: '$pat'"
+	else ok "publishing runs no unverified tool: '$pat'"; fi
+done
+if grep -v '^[[:space:]]*#' "$src/ci" | grep -q 'cargo hack check -p vix-tui --each-feature --all-targets'; then
+	ok "the hosted feature check builds the tests too"
+else bad "the hosted feature check builds the tests too"; fi
+
 echo "== fuzz compile check on the three forges (T1079)"
 block_has "GitHub: check runs scripts/ci check (includes fuzz-check)" $gh/ci.yml check "scripts/ci check"
 block_has "GitHub: scripts-tests runs test-check-fuzz" $gh/ci.yml scripts-tests "scripts/test-check-fuzz"

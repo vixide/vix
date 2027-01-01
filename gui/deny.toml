@@ -19,10 +19,6 @@
 [advisories]
 yanked = "deny"
 ignore = [
-    # 2026-09-02 (root deny.toml): `smartstring` is unmaintained. Reached
-    # through the editor every GUI embeds:
-    #   vix-tui -> vix-script -> rhai -> smartstring
-    "RUSTSEC-2026-0249",
     # 2026-12-01: `instant` is unmaintained. vix-gpui only:
     #   vix-gpui -> gpui-kit 0.8 -> gpui-base 0.8 -> instant 0.1
     "RUSTSEC-2024-0384",

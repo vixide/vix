@@ -3,12 +3,12 @@
 # (GTK 4), vix-slint (Slint), vix-bui (BUI) and vix-zgui (zgui), each self-contained -- so no
 # GUI toolkit enters the terminal build, which also means ci.yml never builds
 # it. The local gate does (scripts/check-gui, T974), on the machine it runs on;
-# this workflow does on all three desktop platforms. Advisory for now (`continue-on-error`): both toolkits are
-# pre-1.0 and their platform layers still move, so a GUI break should be visible
-# without blocking the terminal editor. GitHub only; see spec/ci/index.md.
-# The one exception is the `egui-qualification` job (T871): vix-egui is the
-# production candidate (gui/spec/index.md, "Support qualification"), so its
-# tests and its real-window edit/save/reopen/crash check are not advisory.
+# this workflow does on all three desktop platforms. A broken GUI turns this
+# run red and, on the schedule, files an issue; no required check depends on it,
+# so it does not block the terminal editor. GitHub only; see spec/ci/index.md.
+# The `egui-qualification` job (T871) also runs vix-egui's tests and its
+# real-window edit/save/reopen/crash check (gui/spec/index.md, "Support
+# qualification").
 
 name: GUI
 
@@ -38,7 +38,6 @@ jobs:
     name: gui (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
-    continue-on-error: true
     strategy:
       fail-fast: false
       matrix:
@@ -154,3 +153,12 @@ jobs:
           name: vix-egui-qualification
           path: ${{ runner.temp }}/vix-egui-*.png
           if-no-files-found: ignore
+
+  report:
+    needs: [gui, egui-qualification]
+    if: failure() && github.event_name == 'schedule'
+    permissions:
+      issues: write
+    uses: ./.github/workflows/report-failure.yml
+    with:
+      title: "Weekly GUI run failed"

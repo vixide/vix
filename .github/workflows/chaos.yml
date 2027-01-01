@@ -73,3 +73,12 @@ jobs:
           EVENTS: ${{ inputs.events || '600' }}
         run: |
           sudo unshare -n -- sh -c "ip link set lo up && exec sudo -u $USER env PATH=$PATH HOME=$HOME target/release/examples/chaos_monkey --seed $SEED --iterations $ITERATIONS --events $EVENTS"
+
+  report:
+    needs: [chaos]
+    if: failure() && github.event_name == 'schedule'
+    permissions:
+      issues: write
+    uses: ./.github/workflows/report-failure.yml
+    with:
+      title: "Nightly chaos run failed"

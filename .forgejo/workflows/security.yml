@@ -83,10 +83,12 @@ jobs:
       # the graph; `--workspace` so every `crates/vix-*` member is a root.
       - name: cargo deny check (root workspace)
         run: cargo deny --workspace --all-features check
-      - name: cargo deny advisories (gui & matrix workspaces)
-        run: |
-          cargo deny --config gui/deny.toml --manifest-path gui/Cargo.toml --workspace check advisories
-          cargo deny --config matrix/deny.toml --manifest-path matrix/Cargo.toml --workspace check advisories
+      - name: cargo deny advisories (gui workspace)
+        if: always()
+        run: cargo deny --config gui/deny.toml --manifest-path gui/Cargo.toml --workspace check advisories
+      - name: cargo deny advisories (matrix workspace)
+        if: always()
+        run: cargo deny --config matrix/deny.toml --manifest-path matrix/Cargo.toml --workspace check advisories
 
   # The secret rules of scripts/secret-patterns over every line any fetched
   # commit added (T832); in step with the GitHub job of the same name.

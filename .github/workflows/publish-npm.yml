@@ -69,11 +69,12 @@ jobs:
           # Trusted publishing needs Node 22.14+ and npm 11.5.1+.
           node-version: '24.x'
           registry-url: 'https://registry.npmjs.org'
-      - name: Use npm 11.5.1 or later
+      # Node 24 carries such an npm; installing another one would run an
+      # unpinned download in the job that holds the publish rights (T1147).
+      - name: npm must be 11.5.1 or later
         run: |
           npm --version
-          npm install --global 'npm@>=11.5.1'
-          npm --version
+          [ "$(printf '11.5.1\n%s\n' "$(npm --version)" | sort -V | head -n1)" = 11.5.1 ]
       # Provenance is automatic with OIDC from a public repository.
       - name: Publish
         env:

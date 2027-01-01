@@ -1245,3 +1245,4 @@ Fulgur
 libssh
 NTLM
 tmpfs
+pkgshare

@@ -335,9 +335,11 @@ adds, on top of 1–5:
    `scripts/attest --release-checks`: `fmt`, `build`, `clippy`, `test`,
    `feature-combos`, `each-feature` (cargo-hack), `examples`,
    `reference-docs`, `man-page`, `doc`, `semver` (cargo-semver-checks),
-   `packaging`, `check-docs`, `spelling` (CSpell), every
-   `scripts/test-*` step of the gate, and `licenses`. A check the gate
-   stops recording therefore blocks a release instead of disappearing.
+   `packaging`, `check-docs`, `spelling` (CSpell), `identifiers`,
+   `shellcheck`, `smell-ratchet`, `fuzz-check`, every `scripts/test-*` step
+   of the gate, `gui` and `licenses`: every step the gate records (T1147;
+   `scripts/test-attest` compares the two). A check the gate stops recording
+   therefore blocks a release instead of disappearing.
 
 `delegated` lines are allowed: they name gate-equivalent checks that only a
 forge runs (`docs-links`, lychee; `deny`, cargo-deny in `security.yml`).

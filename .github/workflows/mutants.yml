@@ -1,7 +1,8 @@
 # Mutation testing (T606, T831; tasks.md): `cargo mutants` rewrites operators
 # and return values, and every mutant the tests do not catch points at an
-# unasserted behavior. Advisory -- a missed mutant never fails the workflow,
-# and some are equivalent (no observable difference). The run is scheduled
+# unasserted behavior. Advisory -- a missed mutant never fails the workflow
+# (a run that could not measure anything does), and some are equivalent (no
+# observable difference). The run is scheduled
 # rather than per-push because it rebuilds each crate once per mutant.
 #
 # Two parts:
@@ -37,8 +38,6 @@ jobs:
     name: pure crates
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    # Advisory: report missed mutants without failing the workflow.
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v7
         with:
@@ -63,7 +62,13 @@ jobs:
             -p vix-ai-diff -p vix-base16 -p vix-org-contacts -p vix-calculator-tool \
             -p vix-conflict-tool -p vix-encoding -p vix-editorconfig -p vix-snippets \
             -p vix-html-character-picker -p vix-x11-color-picker \
-            --no-shuffle
+            --no-shuffle || {
+            # 2: mutants survived; 3: some timed out. Both are the report, not
+            # a failed run. Anything else means nothing was measured (T1147).
+            rc=$?
+            [ "$rc" = 2 ] || [ "$rc" = 3 ] || exit "$rc"
+            echo "::warning::cargo mutants exit $rc: see the report"
+          }
       - name: upload the report
         if: always()
         uses: actions/upload-artifact@v7
@@ -152,8 +157,6 @@ jobs:
     # The runner limit is 360; the mutants step stops at 330 so the report
     # still uploads.
     timeout-minutes: 350
-    # Advisory until a first full pass is triaged (spec/ci/index.md).
-    continue-on-error: true
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.core-plan.outputs.matrix) }}
@@ -186,7 +189,11 @@ jobs:
           fi
           cargo mutants -p "${{ matrix.crate }}" "${diff_args[@]}" \
             --shard "${{ matrix.shard }}" --timeout "${{ matrix.timeout }}" \
-            --no-shuffle
+            --no-shuffle || {
+            rc=$?
+            [ "$rc" = 2 ] || [ "$rc" = 3 ] || exit "$rc"
+            echo "::warning::cargo mutants exit $rc: see the summary"
+          }
       - name: summary
         if: always()
         run: |
@@ -208,3 +215,12 @@ jobs:
         with:
           name: mutants-out-${{ matrix.name }}
           path: mutants.out/
+
+  report:
+    needs: [mutants, core-plan, core]
+    if: failure() && github.event_name == 'schedule'
+    permissions:
+      issues: write
+    uses: ./.github/workflows/report-failure.yml
+    with:
+      title: "Weekly mutation testing could not run"

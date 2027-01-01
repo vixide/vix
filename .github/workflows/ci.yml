@@ -671,3 +671,12 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
+
+  report:
+    needs: [plan, check, verify, docs-check, dist-workflow, offline-test, scripts-tests, vim-parity, feature-combos, semver, docs-links, test, coverage, msrv, binary-size, docs-build, docs-deploy]
+    if: failure() && github.event_name == 'schedule'
+    permissions:
+      issues: write
+    uses: ./.github/workflows/report-failure.yml
+    with:
+      title: "Weekly full CI failed"

@@ -465,8 +465,10 @@ run builds both architectures and pushes nothing. It has not run yet. See
   counts of caught, missed and timed-out mutants and of those that do not build and the first 100 missed mutants to the job summary
   and uploads `mutants.out/` as `mutants-out-<crate>-<k>-of-<n>`.
 
-Both are advisory (`continue-on-error`): a missed mutant points at an unasserted behavior,
-and is reported, not failed. The core crates start report-only because they have never had
+Both are advisory: a missed mutant points at an unasserted behavior, and is
+reported, not failed (`cargo mutants` exits 2 for survivors and 3 for
+timeouts, which the step accepts). A run that could not measure anything, such
+as a failing baseline build or test, fails (T1147). The core crates start report-only because they have never had
 a full pass, so their survivors and equivalent mutants are unknown; once a `since: full`
 dispatch has been triaged, the `core` jobs are to fail on a missed mutant, which then can
 only be in code changed that week. `.cargo/mutants.toml` lists only mutants proven
@@ -485,6 +487,19 @@ inside `scripts/ci check` on GitHub and CodeFloe and as the `fuzz-check` job on 
 checks formatting, target registration (`fuzz/Cargo.toml`, `.github/workflows/fuzz.yml`,
 and `fuzz/corpus/<target>/seed-*`), and stable/MSRV `cargo check --locked --bins` so
 crate API changes cannot break a fuzz target silently until Sunday.
+
+### Scheduled failures and publishing tools (T1147)
+
+Nobody watches the Actions page, so every scheduled workflow has a `report` job
+that needs all its other jobs and, when one fails on the schedule, opens an
+issue unless one with that title is open (`.github/workflows/report-failure.yml`;
+`smoke.yml` and `beta.yml` keep their own). `scripts/test-ci` checks that none
+is left out. The three `cargo deny` runs of the security workflow each run
+whatever the others found, so one workspace's advisory cannot hide another's.
+
+A publishing job runs no unpinned download: npm is the one Node 24 carries,
+`cargo-cyclonedx` and `wingetcreate` are fixed releases checked against their
+SHA-256.
 
 ### Pinned third-party actions (T1066)
 
@@ -544,11 +559,12 @@ denied over all features, and the unit tests, all via `--manifest-path gui/Cargo
 --locked`. On macOS it also runs each front end's real render (the `screenshot` feature:
 open the window, type into the command palette, save a PNG; `vix-bui`'s renders an off-screen BUI window; `vix-zgui` has none, since zgui 0.1 publishes no off-screen window or pixel readback) and uploads the images. Linux
 installs the windowing/font system libraries, GTK 4 and OpenGL/EGL first; macOS installs
-Homebrew's `gtk4`; Windows runners have no GTK, so `vix-gtk4` is excluded there. It is advisory (`continue-on-error`) and runs weekly, on version tags and on demand (T762), no longer on every push or PR. The matrix also includes
+Homebrew's `gtk4`; Windows runners have no GTK, so `vix-gtk4` is excluded there. No required check
+depends on it, but a broken leg turns the run red (T1147). It runs weekly, on version tags and on demand (T762), no longer on every push or PR. The matrix also includes
 `ubuntu-22.04` and `ubuntu-22.04-arm`, the runners `release.yml` builds the GUIs on: dist
 releases `vix-gpui`, `vix-egui`, `vix-iced` and `vix-slint` (not `vix-gtk4`, `vix-bui` or `vix-zgui`) from the same tag as `vix-tui` (T645; `dist-workspace.toml`
 members `cargo:.` and `cargo:gui`), so a GUI that does not build there fails the whole release.
-One job is not advisory: `egui-qualification` (T871) runs `vix-egui`'s tests and,
+The `egui-qualification` job (T871) runs `vix-egui`'s tests and,
 in a real window on macOS with a throwaway `HOME`, edits, saves and reopens a
 file, crashes a debug build on purpose and checks the report and the next
 start, because `vix-egui` is the production candidate.
@@ -620,7 +636,7 @@ run on a runner (the test itself passed against a local kind cluster).
 All three forges (a `feature-combos` job on GitHub and GitLab, a step on
 CodeFloe) run, for the `vix-tui` package: `cargo clippy --no-default-features
 --all-targets -- -D warnings`, `cargo test --no-default-features`, and
-`cargo hack check --each-feature --no-dev-deps`, so every capability feature
+`cargo hack check --each-feature --all-targets` (the tests too, T1147), so every capability feature
 (`spec/cargo-features/index.md`) keeps compiling alone and all-off. `scripts/check`
 runs the same three (the `cargo hack` step is skipped with a note when
 `cargo-hack` isn't installed). The opt-in `ai-agents` feature has a Clippy build and shared App conversation tests.

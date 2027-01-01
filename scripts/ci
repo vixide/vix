@@ -170,7 +170,7 @@ job_feature_combos() {
 	run cargo test -p vix-tui --features matrix --lib matrix
 	run cargo test -p vix-matrix-protocol --features net
 	run cargo test -p vix-tui --features cowork,jupyter,matrix,ai-agents --lib
-	run cargo hack check -p vix-tui --each-feature --no-dev-deps
+	run cargo hack check -p vix-tui --each-feature --all-targets
 }
 job_docs_check() { run python3 scripts/check-docs; }
 job_shellcheck() { VIX_REQUIRE_SHELLCHECK=1 run sh scripts/check-shell; }

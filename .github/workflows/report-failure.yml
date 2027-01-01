@@ -1,0 +1,33 @@
+# A scheduled run that fails files an issue, once (T1147; spec/ci): nobody
+# watches the Actions page. Called by each scheduled workflow's `report` job,
+# which needs every other job of that workflow.
+name: report a failed run
+
+on:
+  workflow_call:
+    inputs:
+      title:
+        description: "The issue's title; an open issue with it is not repeated"
+        required: true
+        type: string
+
+jobs:
+  issue:
+    name: file the failure
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: open an issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TITLE: ${{ inputs.title }}
+        run: |
+          open=$(gh issue list --state open --search "in:title \"$TITLE\"" --json number --jq 'length')
+          if [ "$open" = 0 ]; then
+            gh issue create --title "$TITLE" --body "A scheduled run failed: $RUN_URL. See spec/ci/index.md."
+          else
+            echo "an issue is already open"
+          fi

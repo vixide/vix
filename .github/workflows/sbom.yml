@@ -35,6 +35,8 @@ jobs:
       # The same cargo-cyclonedx release dist installs for vix-tui's SBOM, so
       # every SBOM of a release comes from one tool version.
       CARGO_CYCLONEDX_VERSION: "0.5.5"
+      # Of cargo-cyclonedx-x86_64-unknown-linux-gnu.tar.xz; change both together.
+      CARGO_CYCLONEDX_SHA256: "9136714bd6e1ac703f5c2c889af578d9783852886d6ebfe18d471555637ad2b3"
     steps:
       - uses: actions/checkout@v7
         with:
@@ -43,8 +45,12 @@ jobs:
         # bash for pipefail, so a failed download fails the step.
         shell: bash
         run: |
-          curl --proto '=https' --tlsv1.2 --retry 3 --retry-all-errors -LsSf \
-            "https://github.com/CycloneDX/cyclonedx-rust-cargo/releases/download/cargo-cyclonedx-$CARGO_CYCLONEDX_VERSION/cargo-cyclonedx-installer.sh" | sh
+          name=cargo-cyclonedx-x86_64-unknown-linux-gnu
+          curl --proto '=https' --tlsv1.2 --retry 3 --retry-all-errors -LsSf -o "$name.tar.xz" \
+            "https://github.com/CycloneDX/cyclonedx-rust-cargo/releases/download/cargo-cyclonedx-$CARGO_CYCLONEDX_VERSION/$name.tar.xz"
+          echo "$CARGO_CYCLONEDX_SHA256  $name.tar.xz" | sha256sum --check --strict
+          mkdir -p "$HOME/.cargo/bin"
+          tar -xJf "$name.tar.xz" --strip-components=1 -C "$HOME/.cargo/bin" "$name/cargo-cyclonedx"
       - name: Write the GUI SBOMs
         shell: bash
         run: |

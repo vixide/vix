@@ -200,6 +200,14 @@ note_has "a delegated check is recorded as delegated" "^check=docs-links delegat
 expect_pass "release checks are listed" scripts/attest --release-checks
 expect_msg "^each-feature$"
 expect_msg "^semver$"
+# Every check the gate records is one a release needs (T1147). `desktop-apps`
+# and friends come from scripts/check's step ids.
+scripts/attest --release-checks >"$work/required"
+missing=$(sed -n 's/^[[:space:]]*step_begin "[^"]*" \([a-z0-9-]*\)$/\1/p' "$src/check" | sort -u |
+	while read -r id; do grep -qx "$id" "$work/required" || printf '%s ' "$id"; done)
+if [ -z "$missing" ]; then ok "every recorded gate check is required for a release"; else
+	bad "every recorded gate check is required for a release (missing: $missing)"
+fi
 
 # The audit's reproduction (PQ-05): the gate skips cargo-hack and
 # cargo-semver-checks and still passes. Offline feedback stays: it attests and

@@ -97,3 +97,12 @@ jobs:
       - name: cargo deny check
         working-directory: matrix
         run: cargo deny --workspace --all-features check
+
+  report:
+    needs: [matrix, deny]
+    if: failure() && github.event_name == 'schedule'
+    permissions:
+      issues: write
+    uses: ./.github/workflows/report-failure.yml
+    with:
+      title: "Scheduled Matrix run failed"

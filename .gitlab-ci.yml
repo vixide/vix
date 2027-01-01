@@ -102,9 +102,13 @@ deny:
     - tar -xzf "$tarball" --strip-components=1 -C /usr/local/bin "cargo-deny-$CARGO_DENY_VERSION-x86_64-unknown-linux-musl/cargo-deny"
     # `--all-features` so the optional Tree-sitter grammar features are in the
     # graph; `--workspace` so every `crates/vix-*` member is a root.
-    - cargo deny --workspace --all-features check
-    - cargo deny --config gui/deny.toml --manifest-path gui/Cargo.toml --workspace check advisories
-    - cargo deny --config matrix/deny.toml --manifest-path matrix/Cargo.toml --workspace check advisories
+    # All three run whatever fails, then the job fails (T1147).
+    - |
+      rc=0
+      cargo deny --workspace --all-features check || rc=1
+      cargo deny --config gui/deny.toml --manifest-path gui/Cargo.toml --workspace check advisories || rc=1
+      cargo deny --config matrix/deny.toml --manifest-path matrix/Cargo.toml --workspace check advisories || rc=1
+      exit $rc
 
 # Secret scan of the whole git history (T832): the rules of
 # scripts/secret-patterns over every line any fetched commit added. In step
