@@ -184,9 +184,13 @@ side is the four `db_*` connection tools above.
   `WITH … DELETE` and `FOR UPDATE`), and `INTO` (`SELECT … INTO`,
   `INTO OUTFILE`), `LOCK`, `SHARE`, `COMMIT`, `ROLLBACK` and `SAVEPOINT`. The
   scans are the workbench's whole-word scans outside strings and comments,
-  so they are conservative (`replace(…)` is refused too). A refused
-  statement opens nothing. The check is `vix_db::mcp_share::check_query`,
-  pure and unit-tested.
+  so they are conservative (`replace(…)` is refused too). The statement must
+  also be a read by the workbench's fail-closed guard
+  ([vix-db](../../crates/vix-db/spec/index.md#read-only-guard-t1160)), which
+  refuses a `PRAGMA` behind `EXPLAIN` and functions that act, such as
+  `set_config`. That guard cannot know every server function, so the database
+  role stays the boundary. A refused statement opens nothing. The check is
+  `vix_db::mcp_share::check_query_for`, pure and unit-tested.
 - **A read-only transaction with a timeout, rolled back.** Every call opens
   its own connection, runs these first, then its statements, then
   `ROLLBACK`, and closes:

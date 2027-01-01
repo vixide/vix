@@ -75,6 +75,7 @@ pub mod chart;
 pub mod columns;
 pub mod compare;
 pub mod complete;
+mod confirm;
 mod conn;
 pub mod conn_string;
 pub mod connect;
@@ -85,6 +86,7 @@ pub mod erd;
 mod execute;
 pub mod export;
 pub mod format;
+mod guard;
 pub mod highlight;
 pub mod import;
 mod keys;
@@ -820,7 +822,12 @@ impl Browser {
     /// next connect, never saved. Returns `true` when the paste was used
     /// that way (or was a malformed connection string, reported on the
     /// status line); `false` means the host should deliver it as keystrokes.
+    /// A confirmation takes and drops a paste, so pasted text can never be the
+    /// `y` that runs (T1170).
     pub fn paste(&mut self, text: &str) -> bool {
+        if self.confirming() {
+            return true;
+        }
         if self.view != View::Form {
             return false;
         }
@@ -1669,7 +1676,7 @@ mod tests {
         // A plain write inside the transaction runs without asking (it fails
         // here, with no session, which is all this test needs).
         b.query = editor::Query::default();
-        type_into(&mut b, "update t set x = 1");
+        type_into(&mut b, "update t set x = 1 where x = 2");
         b.handle_key(key(KeyCode::F(5)), Pages::default());
         assert_eq!(b.view, View::Workbench);
         assert_eq!(b.pending_statements(), Vec::<String>::new());

@@ -6,7 +6,7 @@
 
 use vix_input::{KeyCode, KeyEvent};
 
-use super::{Browser, Outcome, Pane, catalog, editor, row_filter};
+use super::{Browser, Outcome, Pane, catalog, row_filter};
 
 /// `a - b`, or the declared `fallback` when it would go below zero. The
 /// fallback is a parameter so each call names the declaration it comes from;
@@ -135,7 +135,7 @@ impl Browser {
         };
         // Only a raw condition can carry a write; refuse it, whatever the
         // session's write mode, since a search must never change data.
-        if editor::is_write_statement(&sql) {
+        if self.writes(&sql) {
             self.message = Some(t!("msg.db_filter_write").to_string());
             return false;
         }

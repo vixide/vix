@@ -113,13 +113,15 @@ fn server_url(conn: &Connection, password: &str, host: &str, port: &str) -> Stri
 }
 
 /// The statement that puts a session into (or out of) read-only mode at the
-/// database level, or `None` for engines without a session-level switch.
+/// database level, or `None` for an engine without a session-level switch
+/// (every engine supported today has one).
 ///
-/// `SQLite`'s `query_only` pragma and `PostgreSQL`'s
-/// `default_transaction_read_only` both make the server itself reject writes —
-/// defense in depth behind the client-side
-/// [`crate::editor::is_write_statement`] guard. `MySQL` has no equivalent
-/// that survives autocommit, so it relies on the client guard alone.
+/// `SQLite`'s `query_only` pragma, `PostgreSQL`'s
+/// `default_transaction_read_only` and `MySQL`'s session transaction access
+/// mode (which covers autocommitted statements) make the server itself reject
+/// writes — defense in depth behind the workbench's client-side guard, and the
+/// boundary for what that guard cannot see, such as a function that writes.
+/// None of them changes a transaction already open.
 ///
 /// The returned statement is meant to be run on the live session right after
 /// connect and whenever the user toggles write mode (F8).
@@ -132,7 +134,10 @@ fn server_url(conn: &Connection, password: &str, host: &str, port: &str) -> Stri
 ///     read_only_sql(Kind::Sqlite, true).as_deref(),
 ///     Some("PRAGMA query_only = ON")
 /// );
-/// assert_eq!(read_only_sql(Kind::Mysql, true), None);
+/// assert_eq!(
+///     read_only_sql(Kind::Mysql, true).as_deref(),
+///     Some("SET SESSION TRANSACTION READ ONLY")
+/// );
 /// ```
 #[must_use]
 pub fn read_only_sql(kind: Kind, read_only: bool) -> Option<String> {
@@ -145,7 +150,10 @@ pub fn read_only_sql(kind: Kind, read_only: bool) -> Option<String> {
             "SET default_transaction_read_only = {}",
             if read_only { "on" } else { "off" }
         )),
-        Kind::Mysql => None,
+        Kind::Mysql => Some(format!(
+            "SET SESSION TRANSACTION READ {}",
+            if read_only { "ONLY" } else { "WRITE" }
+        )),
     }
 }
 
@@ -784,9 +792,12 @@ mod tests {
             Some("SET default_transaction_read_only = on")
         );
         assert_eq!(
-            read_only_sql(Kind::Mysql, true),
-            None,
-            "mysql relies on the client guard"
+            read_only_sql(Kind::Mysql, true).as_deref(),
+            Some("SET SESSION TRANSACTION READ ONLY")
+        );
+        assert_eq!(
+            read_only_sql(Kind::Mysql, false).as_deref(),
+            Some("SET SESSION TRANSACTION READ WRITE")
         );
     }
 

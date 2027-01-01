@@ -23,7 +23,9 @@ use super::trunc;
 use crate::app::App;
 use crate::theme::{self, icon};
 
+mod confirm;
 mod grid;
+use confirm::{draw_db_compare_confirm, draw_db_confirm};
 use grid::draw_db_results;
 
 /// Draw the DB overlay (`spec/db`): the connections list, the add/edit form,
@@ -488,29 +490,6 @@ fn draw_db_ask(app: &mut App, frame: &mut Frame, area: Rect) {
     frame.focus_at((area.x.plus(col.min(area.width.minus(1))), area.y.plus(1)));
 }
 
-/// The write/DDL confirmation of the DB overlay.
-fn draw_db_confirm(app: &mut App, frame: &mut Frame, area: Rect) {
-    let Some(b) = app.db.as_ref() else {
-        return;
-    };
-    // Every pending statement in full (T781): on production in particular the
-    // user approves exactly the SQL that will run.
-    let env = b.active_environment();
-    let mut lines = vec![Line::from(vec![
-        Span::styled(format!(" {} ", t!("ui.db_confirm")), theme::title(true)),
-        Span::styled(
-            crate::db::environment::badge(env),
-            crate::db::environment::style(env),
-        ),
-    ])];
-    for stmt in b.pending_statements() {
-        for text in stmt.lines() {
-            lines.push(Line::from(Span::raw(format!(" {text}"))));
-        }
-    }
-    frame.render_widget(Paragraph::new(lines).wrap(Wrap { trim: false }), area);
-}
-
 /// The full-content cell viewer of the DB overlay.
 fn draw_db_cell(app: &mut App, frame: &mut Frame, area: Rect) {
     let Some(b) = app.db.as_ref() else {
@@ -937,6 +916,11 @@ fn compare_hint(screen: crate::db::compare::review::Screen) -> String {
 /// confirmation, the save prompt and the script viewer.
 fn draw_db_compare(app: &mut App, frame: &mut Frame, area: Rect) {
     use crate::db::compare::review::Screen;
+    let screen = app.db.as_ref().and_then(crate::db::Browser::compare);
+    if screen.is_some_and(|c| c.screen == Screen::Confirm) {
+        draw_db_compare_confirm(app, frame, area);
+        return;
+    }
     let Some(b) = app.db.as_ref() else {
         return;
     };
@@ -991,27 +975,6 @@ fn draw_db_compare(app: &mut App, frame: &mut Frame, area: Rect) {
         Screen::Review => {
             draw_db_compare_review(c, frame, area);
             return;
-        }
-        Screen::Confirm => {
-            let count = c.plan().runnable().len();
-            lines.push(title(
-                t!(
-                    "ui.db_compare_confirm",
-                    count = count,
-                    name = c.target_name()
-                )
-                .to_string(),
-            ));
-            if let Some(env) = c.target_environment() {
-                lines.push(Line::from(format!(
-                    " {}",
-                    t!("ui.db_compare_confirm_env", env = env)
-                )));
-            }
-            lines.push(Line::from(Span::styled(
-                format!(" {}", t!("ui.db_compare_confirm_note")),
-                theme::dim(),
-            )));
         }
         Screen::SavePath => {
             lines.push(title(t!("ui.db_compare_save").to_string()));
@@ -1378,6 +1341,41 @@ mod tests {
         ));
         assert!(t.contains(&t!("ui.db_confirm").to_string()));
         assert!(t.contains(&t!("ui.db_confirm_hint").to_string()));
+    }
+
+    #[test]
+    fn the_confirm_screen_says_why_focuses_cancel_and_scrolls_to_every_statement() {
+        use vix_input::{KeyCode, KeyEvent, KeyModifiers};
+        let root = vix_fileops::user_dirs::temp_dir()
+            .join(format!("vix-ui-db-confirm-{}", std::process::id()));
+        let (mut b, pages) = connect_two_diff_dbs(&root);
+        if !b.write_enabled() {
+            b.toggle_write_mode();
+        }
+        let sql: Vec<String> = (1..=40)
+            .map(|n| format!("DELETE FROM items WHERE id = {n};"))
+            .collect();
+        b.query = crate::db::editor::Query::from_text(&sql.join("\n"));
+        let _ = b.handle_key(KeyEvent::new(KeyCode::F(9), KeyModifiers::NONE), pages);
+        let mut app = app_with(b);
+        let top = text(&draw(&mut app, 100, 14));
+        for shown in [
+            format!("[ {} ]", t!("ui.db_confirm_cancel")),
+            format!("[ {} ]", t!("ui.db_confirm_run")),
+            t!("ui.db_confirm_why_no_transaction").to_string(),
+            "WHERE id = 1 ".to_string(),
+        ] {
+            assert!(top.contains(&shown), "{shown}: {top}");
+        }
+        assert!(!top.contains("id = 40 "), "{top}");
+        for _ in 0..10 {
+            let b = app.db.as_mut().unwrap();
+            let _ = b.handle_key(KeyEvent::new(KeyCode::PageDown, KeyModifiers::NONE), pages);
+            let _ = draw(&mut app, 100, 14);
+        }
+        let end = text(&draw(&mut app, 100, 14));
+        assert!(end.contains("id = 40 "), "{end}");
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

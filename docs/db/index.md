@@ -53,7 +53,13 @@ These keys work in any pane:
 
 - **F5** / **Ctrl+Enter** run the statement at the cursor, **F9** runs them
   all, **F6** / **F7** explain (see [Query editor](#query-editor-right-top)).
-- **F8** toggles write mode for the session; connections open read-only.
+- **F8** toggles write mode for the session; connections open read-only. While
+  read-only, only what is provably harmless runs: queries, `SHOW`, plain
+  `EXPLAIN`, reporting `PRAGMA`s, transaction control and a few session
+  settings. Anything else, including what Vix does not recognize (`CALL`,
+  `VACUUM`, `SELECT set_config(…)`), counts as a write. The server is set
+  read-only too, on all three engines; a function that writes is for the
+  server setting and your database role to stop.
 - **Ctrl+C** cancels a running statement. On PostgreSQL and MySQL it asks the
   server to stop it, so temporary tables, session settings and an open
   transaction survive (a cancelled statement inside a transaction leaves it
@@ -116,11 +122,13 @@ Type SQL; multiple statements separated by `;` are fine.
   total time, the slowest steps are highlighted in red, and a step whose row
   estimate is off from the real count by 10× or more is flagged in yellow.
 - Statements that **write** (`INSERT`, `UPDATE`, `DELETE`, `DROP`, … — even
-  hidden inside a `WITH` CTE) ask for confirmation first, showing the SQL:
-  **Enter/y** runs, **Esc/n** cancels. `EXPLAIN ANALYZE` of a write asks
-  too, since it really executes. Inside an open transaction a write runs
-  without asking, except `DROP`/`TRUNCATE` and any write on a
-  **production** connection.
+  hidden inside a `WITH` CTE) ask for confirmation first, saying why and
+  showing the SQL in full (the arrows and **PageUp**/**PageDown** scroll it).
+  **Cancel** has the focus: only **y** runs; **Enter**, **Esc** and **n**
+  cancel. `EXPLAIN ANALYZE` of a write asks too, since it really executes.
+  Inside an open transaction a write runs without asking, except
+  `DROP`/`TRUNCATE`, an `UPDATE` or `DELETE` without a `WHERE`, and any
+  write on a **production** connection.
 - **Transactions just work**: run `BEGIN`, some statements, then `COMMIT` or
   `ROLLBACK` — the persistent connection keeps the transaction open between
   executions. Savepoints too.
@@ -250,8 +258,8 @@ other database — the **target** — match the one you are connected to.
   that use a dropped or retyped column are dropped and recreated around it.
 - **Enter** shows the whole script, **y** copies it, **s** saves it as a
   `.sql` file, **o** opens it in the editor, and **r** runs it on the target
-  in one transaction after a confirmation — if any statement fails, nothing
-  changes. A read-only target refuses to run until **F8** allows writes.
+  in one transaction after a confirmation (**y** runs, **Enter** cancels) — if
+  any statement fails, nothing changes. A read-only target refuses to run until **F8** allows writes.
 - SQLite can only add and drop columns in place; other SQLite table changes
   show as *manual* notes in the script.
 

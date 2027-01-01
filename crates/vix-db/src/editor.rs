@@ -14,9 +14,9 @@
 //! **char offsets** into [`Query::text`] (lines joined with `\n`), which is
 //! what [`Query::cursor_offset`] returns, so the two compare directly.
 //!
-//! The module also hosts [`is_write_statement`], the client-side guard behind
-//! the read-only default and the write-confirmation prompt; it is a
-//! conservative lexical scan, not a SQL parser. Owning spec:
+//! The module also hosts the per-engine lexer and [`is_write_statement`], a
+//! keyword scan. The guard behind the read-only default and the
+//! write-confirmation prompt is `guard.rs`, which fails closed. Owning spec:
 //! `crates/vix-db/spec/index.md`.
 
 /// The char at `i`, or NUL past the end: the end-of-text sentinel (the scanners
@@ -561,7 +561,7 @@ impl Lexer {
 
 /// What a character of SQL text is, as [`lex`] reads it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Class {
+pub(crate) enum Class {
     /// Live SQL: keywords count and `;` ends a statement.
     Code,
     /// A comment, or the opener of an executable comment.
@@ -595,7 +595,7 @@ fn is_ident_char(c: char) -> bool {
 
 /// Classify every char of `chars` under `lexer`'s rules, and say whether the
 /// text ends inside an unclosed string, identifier, comment or dollar quote.
-fn lex(chars: &[char], lexer: Lexer) -> (Vec<Class>, bool) {
+pub(crate) fn lex(chars: &[char], lexer: Lexer) -> (Vec<Class>, bool) {
     let mut classes = vec![Class::Code; chars.len()];
     let mut unclosed = false;
     let mut in_executable = false;
@@ -917,8 +917,13 @@ pub(crate) const WRITE_KEYWORDS: &[&str] = &[
     "merge", "replace", "vacuum", "reindex", "attach", "detach",
 ];
 
-/// Whether `sql` writes or changes schema, so execution should be confirmed.
-/// Scans every keyword outside strings and comments — which also catches a
+/// Whether `sql` holds a word that writes or changes schema.
+///
+/// This is a scan for write words, **not** the read-only guard: a statement
+/// with none of them can still change data or settings (`CALL p()`,
+/// `PRAGMA query_only = OFF`). The workbench decides what may run with its
+/// per-engine reader, which treats anything it does not recognize as a write
+/// (`crates/vix-db/spec/index.md`, *Read-only guard*). Scans every keyword outside strings and comments — which also catches a
 /// CTE like `WITH … AS (…) DELETE FROM …` whose first word is a harmless
 /// `WITH` (pgsavvy calls this CTE detection).
 ///
@@ -930,8 +935,7 @@ pub(crate) const WRITE_KEYWORDS: &[&str] = &[
 /// under every engine's comment and quote rules (`#` is a comment only in
 /// `MySQL`, block comments nest only in `PostgreSQL`, …) and a keyword seen
 /// under any of them counts. Only a keyword split across tokens could evade
-/// it, and the database-level read-only pragma (see
-/// [`crate::connect::read_only_sql`]) backs it up.
+/// it.
 ///
 /// # Examples
 ///
@@ -972,7 +976,8 @@ pub fn is_destructive_statement(sql: &str) -> bool {
 /// Whether running `sql` must first show it and ask (T781), given the
 /// connection's `environment` and whether an explicit transaction is open.
 ///
-/// A read never asks. `DROP` and `TRUNCATE` always ask. On
+/// A read never asks. `DROP` (a dropped column too), `TRUNCATE` and an
+/// `UPDATE` or `DELETE` without a `WHERE` always ask (T1170). On
 /// [`crate::connect::Environment::Production`] every write asks, even inside
 /// a transaction. Elsewhere a write asks only outside a transaction, where
 /// `ROLLBACK` cannot undo it.
@@ -982,11 +987,12 @@ pub fn is_destructive_statement(sql: &str) -> bool {
 /// ```
 /// use vix_db::connect::Environment;
 /// use vix_db::editor::needs_confirmation;
-/// let update = "UPDATE t SET x = 1";
+/// let update = "UPDATE t SET x = 1 WHERE id = 2";
 /// assert!(needs_confirmation(update, Environment::Local, false));
 /// assert!(!needs_confirmation(update, Environment::Local, true));
 /// assert!(needs_confirmation(update, Environment::Production, true));
 /// assert!(needs_confirmation("DROP TABLE t", Environment::Local, true));
+/// assert!(needs_confirmation("DELETE FROM t", Environment::Local, true));
 /// assert!(!needs_confirmation("SELECT 1", Environment::Production, false));
 /// ```
 #[must_use]
@@ -995,10 +1001,21 @@ pub fn needs_confirmation(
     environment: crate::connect::Environment,
     in_transaction: bool,
 ) -> bool {
-    if !is_write_statement(sql) {
-        return false;
-    }
-    is_destructive_statement(sql) || environment.is_production() || !in_transaction
+    is_write_statement(sql) && always_asks(sql, &Lexer::ALL, environment, in_transaction)
+}
+
+/// Whether a statement already known to write must ask (see
+/// [`needs_confirmation`]); the workbench decides "writes" per engine.
+pub(crate) fn always_asks(
+    sql: &str,
+    lexers: &[Lexer],
+    environment: crate::connect::Environment,
+    in_transaction: bool,
+) -> bool {
+    is_destructive_statement(sql)
+        || crate::guard::changes_every_row(sql, lexers)
+        || environment.is_production()
+        || !in_transaction
 }
 
 /// Whether any of `keywords` (lowercase) appears in `sql` as a whole word
@@ -1067,19 +1084,14 @@ mod tests {
             assert!(needs_confirmation("insert into t values (1)", env, false));
         }
         // Inside a transaction only production asks for a plain write.
-        assert!(!needs_confirmation(
-            "delete from t",
-            Environment::Local,
-            true
-        ));
-        assert!(!needs_confirmation(
-            "delete from t",
-            Environment::Staging,
-            true
-        ));
+        let narrow = "delete from t where id = 1";
+        assert!(!needs_confirmation(narrow, Environment::Local, true));
+        assert!(!needs_confirmation(narrow, Environment::Staging, true));
+        assert!(needs_confirmation(narrow, Environment::Production, true));
+        // Without a WHERE it asks everywhere (T1170).
         assert!(needs_confirmation(
             "delete from t",
-            Environment::Production,
+            Environment::Local,
             true
         ));
     }
@@ -1433,7 +1445,12 @@ mod tests {
         assert!(is_write_statement(body));
         assert!(needs_confirmation(body, Environment::Local, false));
         assert!(needs_confirmation(body, Environment::Production, true));
-        assert!(!needs_confirmation(body, Environment::Local, true));
+        assert!(
+            needs_confirmation(body, Environment::Local, true),
+            "no WHERE"
+        );
+        let narrow = "DO $$ BEGIN DELETE FROM t WHERE id = 1; END $$";
+        assert!(!needs_confirmation(narrow, Environment::Local, true));
         assert!(is_destructive_statement(
             "DO $f$ BEGIN DROP TABLE t; END $f$"
         ));
