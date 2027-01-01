@@ -317,9 +317,14 @@ pub fn check_query(sql: &str) -> Result<String, Refusal> {
     if editor::mysql_reading_unsure(sql) {
         return Err(Refusal::Unproven);
     }
+    check_query_under(&statement, &editor::Lexer::ALL)?;
     let reads_somewhere = [Kind::Sqlite, Kind::Postgres, Kind::Mysql]
         .into_iter()
-        .any(|kind| guard::access(sql, kind) == guard::Access::Read);
+        .any(|kind| {
+            [sql, statement.as_str()]
+                .into_iter()
+                .all(|text| guard::access(text, kind) == guard::Access::Read)
+        });
     if reads_somewhere {
         Ok(statement)
     } else {
@@ -354,9 +359,14 @@ pub fn check_query(sql: &str) -> Result<String, Refusal> {
 /// );
 /// ```
 pub fn check_query_for(sql: &str, kind: Kind) -> Result<String, Refusal> {
-    let statement = check_query_under(sql, editor::Lexer::all_for(kind))?;
+    let lexers = editor::Lexer::all_for(kind);
+    let statement = check_query_under(sql, lexers)?;
+    // What is sent is cut out of `sql`, so it is judged again: a reading
+    // thrown out on the whole text can be complete, and write, on the piece.
+    check_query_under(&statement, lexers)?;
     // The reader the workbench's read-only mode uses (T1160).
-    if guard::access(sql, kind) == guard::Access::Read {
+    let reads = |text: &str| guard::access(text, kind) == guard::Access::Read;
+    if reads(sql) && reads(&statement) {
         Ok(statement)
     } else {
         Err(Refusal::Unproven)

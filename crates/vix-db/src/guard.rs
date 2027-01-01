@@ -1054,6 +1054,25 @@ mod behavior_tests {
         assert!(mcp_share::check_query_for("SELECT 'unclosed", Kind::Mysql).is_err());
     }
 
+    /// MCP sends a piece cut out of the text, so that piece is judged too: a
+    /// reading thrown out on the whole text can be complete, and write, on it.
+    #[test]
+    fn mcp_judges_the_text_it_sends() {
+        for (sql, kind) in [
+            (
+                "SELECT 'a\\'', dblink_exec($$dbname=d$$, $$delete from t$$) -- '; /*\n' */",
+                Kind::Postgres,
+            ),
+            (
+                "SELECT 'a\\', 1 INTO OUTFILE '/tmp/x' -- '; /*\n' */",
+                Kind::Mysql,
+            ),
+        ] {
+            let sent = mcp_share::check_query_for(sql, kind);
+            assert!(sent.is_err(), "{kind:?} sends {sent:?}");
+        }
+    }
+
     /// Every spelling that runs the statement it explains.
     #[test]
     fn every_explain_that_executes_is_seen() {
