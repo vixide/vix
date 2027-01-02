@@ -82,6 +82,7 @@ mod structural_replace;
 mod subproject;
 mod task_problems;
 mod terminal_protocol;
+mod terminal_safety;
 #[cfg(all(unix, feature = "terminal"))]
 mod terminals;
 mod text_fidelity;

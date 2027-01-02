@@ -348,6 +348,22 @@ mod tests {
         assert!(parse("x\n# vim: set ts=2:\n", "", 1).is_empty());
     }
 
+    /// Vim's GHSA-f7c2-f595-5frh: a modeline that sets a key code makes the
+    /// terminal's own replies into key presses. No modeline here reaches a key.
+    #[test]
+    fn a_modeline_cannot_set_a_key_code_a_binding_or_run_anything() {
+        for line in [
+            "# vim: set <F9>=\x1b[2 :",
+            "# vim: set <Char-0x59>=\x1b[2 :",
+            "# vim: t_ku=\x1b[I t_F9=Y",
+            "# vim: set langmap=aq keymap=x :",
+            "-*- eval: (global-set-key (kbd \"<f9>\") 'shell-command) -*-",
+            "# Local Variables:\n# eval: (shell-command \"id\")\n# End:",
+        ] {
+            assert!(one(line).is_empty(), "{line:?}");
+        }
+    }
+
     #[test]
     fn zero_lines_turns_modelines_off() {
         assert!(parse("# vim: set ts=2:\n", "# vim: set ts=2:\n", 0).is_empty());

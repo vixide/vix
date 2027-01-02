@@ -77,7 +77,10 @@ Recognized, and nothing else:
 Widths must be 1–16 and the wrap column 1–1000; anything else, and every
 other option or variable, is ignored. Vim's other options (and Emacs's
 `eval:` and `mode:`) are never applied, so a file cannot make Vix run
-anything or change more than that buffer's layout. `ft`/`filetype` and
+anything or change more than that buffer's layout. That includes key codes
+(`set <F9>=…`, `t_ku=`) and bindings, the hole in Vim's GHSA-f7c2-f595-5frh
+([`spec/security`](../../../spec/security/index.md#opened-content-never-types)).
+`ft`/`filetype` and
 `mode` are not applied either: a buffer's language comes from its file name.
 
 **Precedence.** Emacs settings win over Vim ones, and the `-*-` line over a

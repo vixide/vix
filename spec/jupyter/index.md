@@ -527,7 +527,9 @@ as well as in Messages.
 `# %% [<type>] In[<n>] id=<id>` (Jupytext's "percent" style), its source,
 then its outputs after `# > `. `vix --notebook-text PATH` prints the same
 text and exits (1 with a message on stderr when the file is not a
-notebook), for a git `textconv` driver:
+notebook). It prints straight to a terminal, so control characters are shown,
+not sent (`ansi::visible_controls`: `ESC` is `␛`, a C1 control `U+FFFD`;
+T1191). It is made for a git `textconv` driver:
 
 ```ini
 # .gitattributes
