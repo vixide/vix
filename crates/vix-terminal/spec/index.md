@@ -153,8 +153,11 @@ The renderer records the terminal's screen rectangle (`Layout::terminal`).
   location if there is one under the pointer, else goes to the child.
 - **Send to Terminal.** `Terminal::send_text` wraps the text in bracketed-paste
   markers when the shell asked for them (`paste_bytes`), else sends newlines as
-  carriage returns, then Enter. With no terminal open one is opened; with no
-  buffer or only blank text, `status.terminal_nothing_to_send`.
+  carriage returns, then Enter. Every control character but tab, LF and CR is
+  dropped first: the text usually comes from a file, and an `ESC [ 201 ~` in it
+  would end the paste early, so that the shell ran the rest (T1191). With no
+  terminal open one is opened; with no buffer or only blank text,
+  `status.terminal_nothing_to_send`.
 - **Restart in place.** `Terminal::restart` starts the saved command (program,
   arguments and directory) on a new PTY **sharing the same parser**, so screen
   and scrollback are kept; it first leaves the alternate screen (only if the old

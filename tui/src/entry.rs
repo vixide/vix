@@ -8,7 +8,7 @@
 //! global allocator stays in each binary: a library must not declare one.
 
 use std::io::{self, Write};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use crossterm::cursor::SetCursorStyle;
@@ -27,6 +27,7 @@ use crate::app::{App, AppFlags};
 use crate::cli::Cli;
 use crate::frame_gate::{FrameGate, draw_if_due};
 use crate::frame_signal::{self, FrameSignal};
+use crate::notebook_text::notebook_text;
 use crate::profile::{Phase, Profiler};
 use crate::settings::{Settings, TerminalCursor};
 use crate::stall::StallWatch;
@@ -344,19 +345,6 @@ fn run_post_settings_modes(cli: &Cli, settings: &Settings) -> Option<bool> {
         return Some(true);
     }
     handle_settings_bundle_flags(cli, settings)
-}
-
-/// `--notebook-text` (T804): the notebook at `path` as plain text, or why it cannot be read.
-fn notebook_text(path: &Path) -> Result<String, String> {
-    use vix_jupyter_core::notebook::{self, MAX_NOTEBOOK_BYTES, Notebook};
-    let size = std::fs::metadata(path).map_err(|e| e.to_string())?.len();
-    if usize::try_from(size).map_or(true, |s| s > MAX_NOTEBOOK_BYTES) {
-        return Err(notebook::NotebookError::TooLarge.to_string());
-    }
-    let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
-    Notebook::parse(&text)
-        .map(|nb| notebook::plain_text(&nb))
-        .map_err(|e| e.to_string())
 }
 
 /// Detect the terminal background when `theme` is `"auto"`.
@@ -917,31 +905,6 @@ mod tests {
         app.settings.editor_behavior.auto_save = crate::settings::AutoSave::FocusLost;
         handle_event(&mut app, Event::FocusLost);
         assert!(std::fs::read_to_string(&file).unwrap().contains('!'));
-    }
-
-    #[test]
-    fn notebook_text_prints_cells_or_says_why_not() {
-        let dir = temp("nbtext");
-        let nb = dir.join("a.ipynb");
-        std::fs::write(
-            &nb,
-            "{\"cells\": [{\"cell_type\": \"code\", \"execution_count\": 2, \"metadata\": {}, \"outputs\": [], \"source\": [\"1 + 1\"]}], \"metadata\": {}, \"nbformat\": 4, \"nbformat_minor\": 4}",
-        )
-        .unwrap();
-        assert_eq!(notebook_text(&nb).unwrap(), "# %% [code] In[2]\n1 + 1\n");
-        let old = dir.join("old.ipynb");
-        std::fs::write(
-            &old,
-            "{\"cells\": [], \"nbformat\": 3, \"nbformat_minor\": 0}",
-        )
-        .unwrap();
-        assert!(notebook_text(&old).unwrap_err().contains("3.0"));
-        assert!(notebook_text(&dir.join("missing.ipynb")).is_err());
-        let (_, path) =
-            crate::cli::try_parse_from(["vix", "--notebook-text", nb.to_str().unwrap()]).unwrap();
-        assert_eq!(path.as_deref(), Some(nb.as_path()));
-        let (c, path) = crate::cli::try_parse_from(["vix", "--tutor"]).unwrap();
-        assert!(c.tutor && path.is_none());
     }
 
     fn bundle_result(c: &Cli) -> Option<bool> {

@@ -358,11 +358,6 @@ const LOCAL: &[(&str, usize, &str)] = &[
         "crash reports in the user's state folder",
     ),
     (
-        "tui/src/entry.rs",
-        2,
-        "`vix --notebook-text`: the file named on the command line",
-    ),
-    (
         "tui/src/forward_cli.rs",
         3,
         "`vix` run inside Vix's terminal names a local file",
@@ -382,6 +377,11 @@ const LOCAL: &[(&str, usize, &str)] = &[
         "tui/src/mcp_suggest.rs",
         2,
         "the MCP server is its own process beside the files it serves",
+    ),
+    (
+        "tui/src/notebook_text.rs",
+        2,
+        "`vix --notebook-text`: the file named on the command line",
     ),
     (
         "tui/src/playback/headless.rs",

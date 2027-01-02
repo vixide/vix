@@ -32,6 +32,11 @@ its own layout, but it cannot make Vix run anything or change any other
 setting. A file type (`ft=`, `mode:`) is ignored too; Vix picks the language
 from the file name.
 
+In particular, a modeline cannot set a terminal key code or a key binding,
+which is how Vim's
+[GHSA-f7c2-f595-5frh](https://github.com/vim/vim/security/advisories/GHSA-f7c2-f595-5frh)
+let an opened file run commands.
+
 ## Where Vix looks
 
 - **Vim** modelines in the first and last five lines of the file: `vim:`,

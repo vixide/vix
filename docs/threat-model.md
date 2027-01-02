@@ -345,6 +345,23 @@ read in a file.
   trusted one once per file and origin per session
   (`crates/vix-http-client/src/rest.rs`, `tui/src/app/http.rs`).
 
+### Opened content and the terminal
+
+- **Assets.** The user's keyboard: bytes on the terminal's input are read as
+  key presses, by Vix or by the shell.
+- **Entry points.** File text and names, Git messages, search results,
+  notebooks, text sent to the integrated terminal.
+- **Mitigations.** Modelines set layout only
+  (`crates/vix-editorconfig/src/modeline.rs`); no control character reaches a
+  screen cell (`tui/tests/integration/terminal_safety.rs`); `--notebook-text`
+  shows controls instead of sending them (`tui/src/notebook_text.rs`); Send to Terminal
+  drops them (`paste_bytes`, `crates/vix-terminal/src/paste.rs`). See
+  `spec/security`, "Opened content never types" (T1191).
+- **Open risks.** A paste *into* the integrated terminal is replayed key by key
+  without bracketed-paste markers, so pasted line breaks run as typed. A
+  terminal's late answer to Vix's own startup color query (a slow link) is read
+  as typing; the file has no say in that answer.
+
 ### The repository itself
 
 - **Assets.** Credentials that could be committed by mistake, and private

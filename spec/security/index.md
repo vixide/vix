@@ -44,6 +44,33 @@ forges) and `cargo yank`. Every outward-facing step in it is marked
 maintainer-only, as [`AI_STATEMENT.md`](../../AI_STATEMENT.md) requires, and
 it adds no step the release process does not already have.
 
+## Opened content never types
+
+A terminal answers some control sequences by sending bytes on its input, and
+a program reads them as key presses. Vim's
+[GHSA-f7c2-f595-5frh](https://github.com/vim/vim/security/advisories/GHSA-f7c2-f595-5frh)
+(CVE-2026-160591) let a modeline turn such replies into commands. Vix keeps
+both halves shut (T1191):
+
+- **A file cannot change what a key or a byte means.** Modelines and Emacs
+  file variables set one buffer's layout and nothing else: no key code, binding,
+  option or expression ([`vix-editorconfig`](../../crates/vix-editorconfig/spec/index.md#modelines)).
+  Key bindings come from the user's own `keybindings.toml` and from scripts,
+  and a repository's scripts load only in a trusted workspace.
+- **A file cannot make the terminal reply.** No control character from a file,
+  a file name or other outside text reaches the terminal. On screen, `ratatui`
+  drops them from spans and strings and the text area shows C0 ones as pictures;
+  `tui/tests/integration/terminal_safety.rs` fails if any screen cell holds one,
+  so a new drawing path that writes cells directly is caught. Text printed
+  outside the screen (`--notebook-text`) goes through
+  `vix_jupyter_core::ansi::visible_controls`.
+- **Text sent to the integrated terminal stays a paste.** `paste_bytes` drops
+  every control character but tab, LF and CR
+  ([`vix-terminal`](../../crates/vix-terminal/spec/index.md)).
+
+The integrated terminal answers a program's DA1, DSR and CPR queries with
+numbers only, never with text the program chose.
+
 ## Keeping it true
 
 - Every claim in the threat model is backed by the owning crate's or topic's

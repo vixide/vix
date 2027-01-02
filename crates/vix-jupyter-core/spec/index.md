@@ -19,7 +19,7 @@ decides what they mean. The feature design and the choice of ZeroMQ are in
 | `connection` | `ConnectionInfo` (the `kernel-*.json` connection file), `Transport` (`tcp`, `ipc`), `Channel`, `endpoint`, `is_local`. |
 | `kernelspec` | `KernelSpec::parse` (`kernel.json`), `argv_for` (`{connection_file}`, `{resource_dir}`), `runs` (language match, `jupyter-python` = `python`), the search path: `PathEnv`, `data_dirs`, `kernel_dirs`, `user_data_dir`, and the project-kernelspec rule (T734f): `gate_project_dirs`, `PROJECT_ENVS`. |
 | `output` | `Output` (`Stream`, `Result`, `Display`, `Error`), `MimeBundle::choose`, `Choice`, `Payload`. |
-| `ansi` | `strip_ansi`. |
+| `ansi` | `strip_ansi`, `visible_controls`. |
 | `cell` | `# %%` code cells (T734d): `is_marker` (the language's line-comment prefix, then `%%`) and `cell_at`, the `Cell` around a line (its marker and body range; lines above the first marker are a cell of their own; `None` when the text has no marker). |
 | `org` | `results_block`, `find_results`, `results_edit`, `results_append_edit`, `apply`. |
 | `babel` | Org header arguments (T734e): `Header::parse` (`:results` as `Collect` and `Handling`, `:file`, `:eval` as `Eval`), `result_text`, `first_image`. |
@@ -121,6 +121,11 @@ every other control character except newline and tab: the 8-bit CSI
 `U+009B`, a bare CR, backspace. A truncated sequence at the end is dropped.
 The output is a fixed point of `strip_ansi`. A kernel's text cannot move the
 cursor, retitle the terminal or plant a hyperlink through Vix.
+
+`visible_controls` is for text printed straight to a terminal, where a control
+character must neither act nor vanish (a diff has to show it): C0 controls
+become their pictures (`ESC` is `␛`), DEL `␡`, C1 controls `U+FFFD`;
+newlines, tabs and the CR of a CRLF stay.
 
 ## Org results
 

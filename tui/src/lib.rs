@@ -74,6 +74,7 @@ pub(crate) mod graphics_probe;
 pub mod mcp;
 #[cfg(feature = "network-canary")]
 mod network_canary;
+mod notebook_text;
 pub mod playback;
 pub mod profile;
 pub mod remote;

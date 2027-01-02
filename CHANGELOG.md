@@ -6,6 +6,9 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Security: `vix --notebook-text` shows a notebook's control characters instead of sending them to your terminal, where a hidden sequence could retitle it, write the clipboard or make it type a reply (T1191).
+- Security: **Send to Terminal** drops control characters other than tab and line breaks, so text from a file can no longer end the bracketed paste early and have the shell run what follows (T1191).
+- Vix is not affected by Vim's GHSA-f7c2-f595-5frh (CVE-2026-160591): modelines set layout only, and no opened file puts a control character on the screen; tests now hold both (T1191).
 - Security: in the database workbench, every value and name in SQL that Vix builds (followed foreign keys, `:name` parameters, CSV import, row search, staged edits, copy and export as SQL, table dumps, catalog queries, schema compare) is now quoted for its engine, so no value can end its literal, whatever `standard_conforming_strings` or `NO_BACKSLASH_ESCAPES` is set to; a hostile table name can no longer run a statement from the statistics report or a dump's comment (T1161).
 - Fixed: on SQLite a text value such as `007` is no longer matched or stored as the number 7, so following a key, editing a row, searching, importing or passing a parameter reaches the row you see; and editing a cell whose stored text starts with `=` no longer runs it as SQL (T1162).
 - Added (library): `vix_db::params::names_for` and `substitute_for`, and `vix_db::export::render_sql`, which know the engine (T1161).

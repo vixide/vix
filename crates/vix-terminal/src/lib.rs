@@ -80,6 +80,7 @@ mod encode;
 pub mod integration;
 mod marks;
 mod osc7;
+mod paste;
 mod queries;
 mod tabs;
 pub use encode::{encode_key, encode_mouse};
@@ -89,6 +90,7 @@ pub use marks::{
 pub use osc7::Osc7Scanner;
 #[cfg(test)]
 use osc7::{OSC7_MAX, find_sub};
+pub use paste::paste_bytes;
 pub use queries::{DEVICE_ATTRIBUTES, Queries, Query, REPLY_QUEUE, STATUS_OK};
 use queries::{SharedWriter, write_input};
 pub use tabs::Tabs;
@@ -751,40 +753,6 @@ impl Terminal {
     }
 }
 
-/// What [`paste_bytes`] ends a pasted line with: Enter.
-const ENTER: u8 = b'\r';
-
-/// The bytes that send `text` to a shell as a pasted command and press
-/// Enter: inside bracketed-paste markers when `bracketed`, else with every
-/// newline sent as a carriage return (what Enter types).
-///
-/// Trailing newlines of `text` are dropped first so exactly one Enter ends the
-/// paste.
-///
-/// # Examples
-///
-/// ```
-/// use vix_terminal::paste_bytes;
-///
-/// assert_eq!(paste_bytes("ls\n", false), b"ls\r");
-/// assert_eq!(paste_bytes("a\nb", false), b"a\rb\r");
-/// assert_eq!(paste_bytes("ls", true), b"\x1b[200~ls\x1b[201~\r");
-/// ```
-#[must_use]
-pub fn paste_bytes(text: &str, bracketed: bool) -> Vec<u8> {
-    let text = text.trim_end_matches(['\r', '\n']);
-    let mut out = Vec::new();
-    if bracketed {
-        out.extend_from_slice(b"\x1b[200~");
-        out.extend_from_slice(text.as_bytes());
-        out.extend_from_slice(b"\x1b[201~");
-    } else {
-        out.extend_from_slice(text.replace("\r\n", "\r").replace('\n', "\r").as_bytes());
-    }
-    out.push(ENTER);
-    out
-}
-
 /// The whitespace-delimited word of `line` that covers character column
 /// `col`, with surrounding quotes and brackets (and `,` / `;`) trimmed from both
 /// ends and trailing `.` trimmed from the end; `None` on blank space. The pure
@@ -1153,13 +1121,6 @@ mod tests {
         assert_eq!(word_in(line, 6), Some("at".to_string()));
         assert_eq!(word_in(line, 5), None);
         assert_eq!(word_in(line, 500), None);
-    }
-
-    #[test]
-    fn paste_bytes_brackets_or_converts_newlines() {
-        assert_eq!(paste_bytes("ls\n", false), b"ls\r");
-        assert_eq!(paste_bytes("a\nb\r\nc", false), b"a\rb\rc\r");
-        assert_eq!(paste_bytes("a\nb", true), b"\x1b[200~a\nb\x1b[201~\r");
     }
 
     #[test]
