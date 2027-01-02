@@ -60,8 +60,9 @@ both halves shut (T1191):
 - **A file cannot make the terminal reply.** No control character from a file,
   a file name or other outside text reaches the terminal. On screen, `ratatui`
   drops them from spans and strings and the text area shows C0 ones as pictures;
-  `tui/tests/integration/terminal_safety.rs` fails if any screen cell holds one,
-  so a new drawing path that writes cells directly is caught. Text printed
+  `tui/tests/integration/terminal_safety.rs` fails if any screen cell holds one
+  while it shows hostile files and file names, so a new way of drawing those
+  that writes cells directly is caught (other views: T1193). Text printed
   outside the screen (`--notebook-text`) goes through
   `vix_jupyter_core::ansi::visible_controls`.
 - **Text sent to the integrated terminal stays a paste.** `paste_bytes` drops
